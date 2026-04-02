@@ -1,0 +1,203 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmBudgetExecution;
+import org.dromara.rpm.domain.RpmProjectBudget;
+import org.dromara.rpm.domain.RpmProjectBudgetItem;
+import org.dromara.rpm.domain.bo.RpmProjectBudgetBo;
+import org.dromara.rpm.domain.vo.RpmBudgetCollectionExportVo;
+import org.dromara.rpm.domain.vo.RpmBudgetOverviewVo;
+import org.dromara.rpm.domain.vo.RpmProjectBudgetVo;
+import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.service.IRpmProjectBudgetService;
+import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 项目预算主表服务实现
+ */
+@RequiredArgsConstructor
+@Service
+@DS("slave")
+public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
+
+    private final RpmProjectBudgetMapper budgetMapper;
+    private final RpmProjectBudgetItemMapper itemMapper;
+    private final RpmBudgetExecutionMapper executionMapper;
+    private final IRpmProjectService projectService;
+
+    @Override
+    public TableDataInfo<RpmProjectBudgetVo> queryPageList(RpmProjectBudgetBo bo, PageQuery pageQuery) {
+        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        LambdaQueryWrapper<RpmProjectBudget> lqw = Wrappers.<RpmProjectBudget>lambdaQuery()
+            .eq(RpmProjectBudget::getProjectId, bo.getProjectId())
+            .orderByDesc(RpmProjectBudget::getVersionNo)
+            .orderByDesc(RpmProjectBudget::getBudgetId);
+        Page<RpmProjectBudgetVo> page = budgetMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public RpmProjectBudgetVo queryById(Long budgetId) {
+        RpmProjectBudget budget = mustGet(budgetId);
+        projectService.ensureInProgressOrCompleted(budget.getProjectId());
+        return MapstructUtils.convert(budget, RpmProjectBudgetVo.class);
+    }
+
+    @Override
+    public RpmBudgetOverviewVo queryOverviewByProjectId(Long projectId) {
+        projectService.ensureInProgressOrCompleted(projectId);
+        RpmBudgetOverviewVo vo = new RpmBudgetOverviewVo();
+        vo.setProjectId(projectId);
+        RpmProjectBudget locked = budgetMapper.selectOne(Wrappers.<RpmProjectBudget>lambdaQuery()
+            .eq(RpmProjectBudget::getProjectId, projectId)
+            .eq(RpmProjectBudget::getBudgetStatus, "2")
+            .orderByDesc(RpmProjectBudget::getVersionNo)
+            .orderByDesc(RpmProjectBudget::getBudgetId)
+            .last("limit 1"));
+        RpmProjectBudget target = locked;
+        if (target == null) {
+            target = budgetMapper.selectOne(Wrappers.<RpmProjectBudget>lambdaQuery()
+                .eq(RpmProjectBudget::getProjectId, projectId)
+                .orderByDesc(RpmProjectBudget::getVersionNo)
+                .orderByDesc(RpmProjectBudget::getBudgetId)
+                .last("limit 1"));
+        }
+        List<Object> execSum = executionMapper.selectObjs(
+            Wrappers.<RpmBudgetExecution>query()
+                .select("COALESCE(SUM(amount),0)")
+                .eq("project_id", projectId));
+        BigDecimal executed = BigDecimal.ZERO;
+        if (execSum != null && !execSum.isEmpty() && execSum.get(0) != null) {
+            executed = new BigDecimal(execSum.get(0).toString());
+        }
+        vo.setExecutedAmount(executed);
+        if (target == null) {
+            vo.setBudgetTotalAmount(BigDecimal.ZERO);
+            vo.setItemAmountSum(BigDecimal.ZERO);
+            vo.setExecutionRatePercent(BigDecimal.ZERO);
+            return vo;
+        }
+        vo.setBudgetId(target.getBudgetId());
+        vo.setBudgetName(target.getBudgetName());
+        vo.setVersionNo(target.getVersionNo());
+        vo.setBudgetStatus(target.getBudgetStatus());
+        BigDecimal total = target.getTotalAmount() == null ? BigDecimal.ZERO : target.getTotalAmount();
+        vo.setBudgetTotalAmount(total);
+        List<RpmProjectBudgetItem> items = itemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, target.getBudgetId()));
+        BigDecimal itemSum = RpmApplyBudgetSubjectRules.sumExpenseTotalYuan(items);
+        vo.setItemAmountSum(itemSum);
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            vo.setExecutionRatePercent(BigDecimal.ZERO);
+        } else {
+            vo.setExecutionRatePercent(executed.multiply(new BigDecimal("100")).divide(total, 2, RoundingMode.HALF_UP));
+        }
+        return vo;
+    }
+
+    @Override
+    public List<RpmBudgetCollectionExportVo> buildCollectionExport(Long projectId) {
+        RpmBudgetOverviewVo overview = queryOverviewByProjectId(projectId);
+        RpmBudgetCollectionExportVo row = new RpmBudgetCollectionExportVo();
+        row.setProjectId(overview.getProjectId());
+        row.setBudgetId(overview.getBudgetId());
+        row.setBudgetName(overview.getBudgetName());
+        row.setVersionNo(overview.getVersionNo());
+        row.setBudgetStatus(overview.getBudgetStatus());
+        row.setBudgetTotalAmount(overview.getBudgetTotalAmount());
+        row.setItemAmountSum(overview.getItemAmountSum());
+        row.setExecutedAmount(overview.getExecutedAmount());
+        row.setExecutionRatePercent(overview.getExecutionRatePercent());
+        return Collections.singletonList(row);
+    }
+
+    @Override
+    public Boolean insertByBo(RpmProjectBudgetBo bo) {
+        projectService.ensureInProgress(bo.getProjectId());
+        RpmProjectBudget add = MapstructUtils.convert(bo, RpmProjectBudget.class);
+        validBeforeSave(add);
+        if (add.getVersionNo() == null) {
+            add.setVersionNo(nextVersionNo(add.getProjectId()));
+        }
+        if (add.getTotalAmount() == null) {
+            add.setTotalAmount(BigDecimal.ZERO);
+        }
+        if (add.getBudgetStatus() == null) {
+            add.setBudgetStatus("0");
+        }
+        return budgetMapper.insert(add) > 0;
+    }
+
+    @Override
+    public Boolean updateByBo(RpmProjectBudgetBo bo) {
+        RpmProjectBudget exist = mustGet(bo.getBudgetId());
+        projectService.ensureInProgress(exist.getProjectId());
+        RpmProjectBudget update = MapstructUtils.convert(bo, RpmProjectBudget.class);
+        update.setProjectId(exist.getProjectId());
+        update.setVersionNo(exist.getVersionNo());
+        update.setTotalAmount(exist.getTotalAmount());
+        validBeforeSave(update);
+        return budgetMapper.updateById(update) > 0;
+    }
+
+    @Override
+    public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
+        if (isValid) {
+            List<RpmProjectBudget> list = budgetMapper.selectByIds(ids);
+            if (list.size() != ids.size()) {
+                throw new ServiceException("预算记录不存在或已删除");
+            }
+            for (RpmProjectBudget budget : list) {
+                projectService.ensureInProgress(budget.getProjectId());
+            }
+        }
+        boolean ok = budgetMapper.deleteByIds(ids) > 0;
+        if (ok) {
+            for (Long budgetId : ids) {
+                itemMapper.delete(Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budgetId));
+            }
+        }
+        return ok;
+    }
+
+    private void validBeforeSave(RpmProjectBudget entity) {
+        String status = entity.getBudgetStatus();
+        if (status != null && !"0".equals(status) && !"1".equals(status) && !"2".equals(status) && !"3".equals(status)) {
+            throw new ServiceException("预算状态仅支持 0/1/2/3");
+        }
+    }
+
+    private RpmProjectBudget mustGet(Long budgetId) {
+        RpmProjectBudget budget = budgetMapper.selectById(budgetId);
+        if (budget == null) {
+            throw new ServiceException("预算记录不存在");
+        }
+        return budget;
+    }
+
+    private Integer nextVersionNo(Long projectId) {
+        RpmProjectBudget latest = budgetMapper.selectOne(Wrappers.<RpmProjectBudget>lambdaQuery()
+            .eq(RpmProjectBudget::getProjectId, projectId)
+            .orderByDesc(RpmProjectBudget::getVersionNo)
+            .last("limit 1"));
+        return latest == null || latest.getVersionNo() == null ? 1 : latest.getVersionNo() + 1;
+    }
+}

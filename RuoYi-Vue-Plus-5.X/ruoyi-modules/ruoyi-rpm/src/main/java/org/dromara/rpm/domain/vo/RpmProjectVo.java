@@ -1,0 +1,117 @@
+package org.dromara.rpm.domain.vo;
+
+import io.github.linpeilie.annotations.AutoMapper;
+import lombok.Data;
+import org.dromara.common.translation.annotation.Translation;
+import org.dromara.common.translation.constant.TransConstant;
+import org.dromara.rpm.domain.RpmProject;
+
+import java.io.Serial;
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.util.Date;
+import java.util.List;
+
+/**
+ * 科研项目视图对象
+ */
+@Data
+@AutoMapper(target = RpmProject.class)
+public class RpmProjectVo implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private Long projectId;
+
+    /**
+     * 关联申报计划（来自 rpm_project_apply）
+     */
+    private Long planId;
+
+    private String projectNo;
+
+    private String projectName;
+
+    private String projectCategory;
+
+    private String applyStatus;
+
+    private String projectStatus;
+
+    private Long leaderUserId;
+
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "leaderUserId")
+    private String leaderNickName;
+
+    private Long applicantUserId;
+
+    private String applicantName;
+
+    private Long undertakingDeptId;
+
+    @Translation(type = TransConstant.DEPT_ID_TO_NAME, mapper = "undertakingDeptId")
+    private String undertakingDeptName;
+
+    private String reportingUnit;
+
+    private String partnerDeptIds;
+
+    private Date planStartDate;
+
+    private Date planEndDate;
+
+    private Date applyFillDate;
+
+    private Date actualStartDate;
+
+    private Date actualEndDate;
+
+    private String researchSummary;
+
+    private String backgroundNecessity;
+
+    private String researchFoundation;
+
+    private String progressPlan;
+
+    private String expectedTarget;
+
+    private String technicalRoute;
+
+    private String innovationPoints;
+
+    private String expectedBenefits;
+
+    private String keywords;
+
+    private BigDecimal totalBudgetAmount;
+
+    private BigDecimal appliedBudgetAmount;
+
+    private Long flowInstanceId;
+
+    private Date preApplyTime;
+
+    private Date formalApplyTime;
+
+    private Date approvePassTime;
+
+    private Integer version;
+
+    private String remark;
+
+    private String applyAttachmentOssIds;
+
+    private Date createTime;
+
+    private Long createBy;
+
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "createBy")
+    private String createByName;
+
+    /**
+     * 项目组主要成员（rpm_project_member）
+     */
+    private List<RpmProjectMemberVo> memberList;
+}

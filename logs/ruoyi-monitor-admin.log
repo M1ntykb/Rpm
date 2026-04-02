@@ -1,0 +1,262 @@
+2026-04-02 16:01:41 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.10 with PID 16864 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-04-02 16:01:41 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-04-02 16:01:43 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-04-02 16:01:43 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-04-02 16:01:43 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1321 ms
+2026-04-02 16:01:43 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-04-02 16:01:43 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-04-02 16:01:44 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-04-02 16:01:44 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-04-02 16:01:44 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-04-02 16:01:44 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-04-02 16:01:44 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-04-02 16:01:44 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 3.922 seconds (process running for 4.837)
+2026-04-02 16:01:45 [XNIO-1 task-2] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-04-02 16:01:45 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-04-02 16:01:45 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-04-02 16:01:45 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 70a16fa106c6
+2026-04-02 16:01:45 [reactor-http-nio-3] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【70a16fa106c6】, 状态【UP】, 服务URL【http://3.3.3.7:9090/】
+2026-04-02 16:02:14 [reactor-http-nio-4] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-snailjob-server】, 实例ID【9098f57e6fe4】, 状态【UP】, 服务URL【http://3.3.3.7:8800/snail-job】
+2026-04-02 16:02:45 [reactor-http-nio-5] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【RuoYi-Vue-Plus】, 实例ID【fcf4dadf2066】, 状态【UP】, 服务URL【http://3.3.3.7:8080/】
+2026-04-02 16:07:54 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-04-02 16:07:54 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-04-02 16:07:54 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final
+2026-04-02 16:07:54 [reactor-http-nio-7] INFO  d.c.b.a.s.services.StatusUpdater - Couldn't retrieve status for Instance(id=fcf4dadf2066, version=2, registration=Registration(name=RuoYi-Vue-Plus, managementUrl=http://3.3.3.7:8080/actuator, healthUrl=http://3.3.3.7:8080/actuator/health, serviceUrl=http://3.3.3.7:8080/, source=http-api), registered=true, statusInfo=StatusInfo(status=UP, details={ssl={status=UP, details={validChains=[], invalidChains=[]}}, db={status=UP, details={database=MySQL, validationQuery=isValid()}}, diskSpace={status=UP, details={total=500090007552, free=76560789504, threshold=10485760, path=F:\Code\RuoYi-Vue-Plus-5.X\., exists=true}}, ping={status=UP}, redis={status=UP, details={version=8.0.3}}}), statusTimestamp=2026-04-02T08:02:45.211951500Z, info=Info(values={}), endpoints=Endpoints(endpoints={caches=Endpoint(id=caches, url=http://3.3.3.7:8080/actuator/caches), loggers=Endpoint(id=loggers, url=http://3.3.3.7:8080/actuator/loggers), logfile=Endpoint(id=logfile, url=http://3.3.3.7:8080/actuator/logfile), health=Endpoint(id=health, url=http://3.3.3.7:8080/actuator/health), env=Endpoint(id=env, url=http://3.3.3.7:8080/actuator/env), scheduledtasks=Endpoint(id=scheduledtasks, url=http://3.3.3.7:8080/actuator/scheduledtasks), mappings=Endpoint(id=mappings, url=http://3.3.3.7:8080/actuator/mappings), startup=Endpoint(id=startup, url=http://3.3.3.7:8080/actuator/startup), beans=Endpoint(id=beans, url=http://3.3.3.7:8080/actuator/beans), configprops=Endpoint(id=configprops, url=http://3.3.3.7:8080/actuator/configprops), threaddump=Endpoint(id=threaddump, url=http://3.3.3.7:8080/actuator/threaddump), sbom=Endpoint(id=sbom, url=http://3.3.3.7:8080/actuator/sbom), metrics=Endpoint(id=metrics, url=http://3.3.3.7:8080/actuator/metrics), conditions=Endpoint(id=conditions, url=http://3.3.3.7:8080/actuator/conditions), info=Endpoint(id=info, url=http://3.3.3.7:8080/actuator/info)}), buildVersion=null, tags=Tags(values={}))
+org.springframework.web.reactive.function.client.WebClientRequestException: executor not accepting a task
+	at org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction.lambda$wrapException$9(ExchangeFunctions.java:137)
+	Suppressed: The stacktrace has been enhanced by Reactor, refer to additional information below: 
+Error has been observed at the following site(s):
+	*__checkpoint ⇢ Request to GET health [DefaultWebClient]
+Original Stack Trace:
+		at org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction.lambda$wrapException$9(ExchangeFunctions.java:137)
+		at reactor.core.publisher.MonoErrorSupplied.subscribe(MonoErrorSupplied.java:55)
+		at reactor.core.publisher.Mono.subscribe(Mono.java:4576)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:103)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.MonoNext$NextSubscriber.onError(MonoNext.java:93)
+		at reactor.core.publisher.MonoFlatMapMany$FlatMapManyMain.onError(MonoFlatMapMany.java:205)
+		at reactor.core.publisher.SerializedSubscriber.onError(SerializedSubscriber.java:124)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.whenError(FluxRetryWhen.java:229)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenOtherSubscriber.onError(FluxRetryWhen.java:279)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onError(FluxContextWrite.java:121)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.maybeOnError(FluxConcatMapNoPrefetch.java:327)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.onNext(FluxConcatMapNoPrefetch.java:212)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onNext(FluxContextWrite.java:107)
+		at reactor.core.publisher.SinkManyEmitterProcessor.drain(SinkManyEmitterProcessor.java:476)
+		at reactor.core.publisher.SinkManyEmitterProcessor$EmitterInner.drainParent(SinkManyEmitterProcessor.java:620)
+		at reactor.core.publisher.FluxPublish$PubSubInner.request(FluxPublish.java:874)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.request(FluxContextWrite.java:136)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.request(FluxConcatMapNoPrefetch.java:337)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.request(FluxContextWrite.java:136)
+		at reactor.core.publisher.Operators$DeferredSubscription.request(Operators.java:1742)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.onError(FluxRetryWhen.java:196)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.http.client.HttpClientConnect$MonoHttpConnect$ClientTransportSubscriber.onError(HttpClientConnect.java:333)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.resources.DefaultPooledConnectionProvider$DisposableAcquire.onError(DefaultPooledConnectionProvider.java:174)
+		at reactor.netty.internal.shaded.reactor.pool.AbstractPool$Borrower.fail(AbstractPool.java:479)
+		at reactor.netty.internal.shaded.reactor.pool.SimpleDequePool.lambda$drainLoop$9(SimpleDequePool.java:443)
+		at reactor.core.publisher.FluxDoOnEach$DoOnEachSubscriber.onError(FluxDoOnEach.java:186)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.resources.DefaultPooledConnectionProvider$PooledConnectionAllocator$PooledConnectionInitializer.onError(DefaultPooledConnectionProvider.java:593)
+		at reactor.core.publisher.MonoFlatMap$FlatMapMain.secondError(MonoFlatMap.java:241)
+		at reactor.core.publisher.MonoFlatMap$FlatMapInner.onError(MonoFlatMap.java:315)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:106)
+		at reactor.core.publisher.Operators.error(Operators.java:198)
+		at reactor.core.publisher.MonoError.subscribe(MonoError.java:53)
+		at reactor.core.publisher.Mono.subscribe(Mono.java:4576)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:103)
+		at reactor.core.publisher.Operators.error(Operators.java:198)
+		at reactor.core.publisher.MonoError.subscribe(MonoError.java:53)
+		at reactor.core.publisher.InternalMonoOperator.subscribe(InternalMonoOperator.java:76)
+		at reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext(MonoFlatMap.java:165)
+		at reactor.netty.transport.TransportConnector$MonoChannelPromise._subscribe(TransportConnector.java:662)
+		at reactor.netty.transport.TransportConnector$MonoChannelPromise.lambda$subscribe$0(TransportConnector.java:574)
+		at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+		at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+		at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+		at io.netty.channel.nio.NioEventLoop.run(NioEventLoop.java:569)
+		at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+		at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+		at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+		at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: java.lang.IllegalStateException: executor not accepting a task
+	at io.netty.resolver.AddressResolverGroup.getResolver(AddressResolverGroup.java:61)
+	at reactor.netty.transport.TransportConnector.doResolveAndConnect(TransportConnector.java:304)
+	at reactor.netty.transport.TransportConnector.lambda$connect$6(TransportConnector.java:166)
+	at reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext(MonoFlatMap.java:132)
+	at reactor.netty.transport.TransportConnector$MonoChannelPromise._subscribe(TransportConnector.java:662)
+	at reactor.netty.transport.TransportConnector$MonoChannelPromise.lambda$subscribe$0(TransportConnector.java:574)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.nio.NioEventLoop.run(NioEventLoop.java:569)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-04-02 16:07:54 [reactor-http-nio-6] INFO  d.c.b.a.s.services.StatusUpdater - Couldn't retrieve status for Instance(id=9098f57e6fe4, version=3, registration=Registration(name=ruoyi-snailjob-server, managementUrl=http://3.3.3.7:8800/snail-job/actuator, healthUrl=http://3.3.3.7:8800/snail-job/actuator/health, serviceUrl=http://3.3.3.7:8800/snail-job, source=http-api), registered=true, statusInfo=StatusInfo(status=UP, details={ssl={status=UP, details={validChains=[], invalidChains=[]}}, db={status=UP, details={database=MySQL, validationQuery=isValid()}}, diskSpace={status=UP, details={total=500090007552, free=76562075648, threshold=10485760, path=F:\Code\RuoYi-Vue-Plus-5.X\., exists=true}}, ping={status=UP}}), statusTimestamp=2026-04-02T08:02:14.654701100Z, info=Info(values={build={artifact=snail-job-server-starter, name=snail-job-server-starter, time=2025-12-21T11:52:54.429Z, version=1.9.0, group=com.aizuda}}), endpoints=Endpoints(endpoints={caches=Endpoint(id=caches, url=http://3.3.3.7:8800/snail-job/actuator/caches), loggers=Endpoint(id=loggers, url=http://3.3.3.7:8800/snail-job/actuator/loggers), logfile=Endpoint(id=logfile, url=http://3.3.3.7:8800/snail-job/actuator/logfile), health=Endpoint(id=health, url=http://3.3.3.7:8800/snail-job/actuator/health), env=Endpoint(id=env, url=http://3.3.3.7:8800/snail-job/actuator/env), scheduledtasks=Endpoint(id=scheduledtasks, url=http://3.3.3.7:8800/snail-job/actuator/scheduledtasks), mappings=Endpoint(id=mappings, url=http://3.3.3.7:8800/snail-job/actuator/mappings), beans=Endpoint(id=beans, url=http://3.3.3.7:8800/snail-job/actuator/beans), configprops=Endpoint(id=configprops, url=http://3.3.3.7:8800/snail-job/actuator/configprops), threaddump=Endpoint(id=threaddump, url=http://3.3.3.7:8800/snail-job/actuator/threaddump), sbom=Endpoint(id=sbom, url=http://3.3.3.7:8800/snail-job/actuator/sbom), metrics=Endpoint(id=metrics, url=http://3.3.3.7:8800/snail-job/actuator/metrics), conditions=Endpoint(id=conditions, url=http://3.3.3.7:8800/snail-job/actuator/conditions), info=Endpoint(id=info, url=http://3.3.3.7:8800/snail-job/actuator/info)}), buildVersion=1.9.0, tags=Tags(values={}))
+org.springframework.web.reactive.function.client.WebClientRequestException: executor not accepting a task
+	at org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction.lambda$wrapException$9(ExchangeFunctions.java:137)
+	Suppressed: The stacktrace has been enhanced by Reactor, refer to additional information below: 
+Error has been observed at the following site(s):
+	*__checkpoint ⇢ Request to GET health [DefaultWebClient]
+Original Stack Trace:
+		at org.springframework.web.reactive.function.client.ExchangeFunctions$DefaultExchangeFunction.lambda$wrapException$9(ExchangeFunctions.java:137)
+		at reactor.core.publisher.MonoErrorSupplied.subscribe(MonoErrorSupplied.java:55)
+		at reactor.core.publisher.Mono.subscribe(Mono.java:4576)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:103)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.FluxPeek$PeekSubscriber.onError(FluxPeek.java:222)
+		at reactor.core.publisher.MonoNext$NextSubscriber.onError(MonoNext.java:93)
+		at reactor.core.publisher.MonoFlatMapMany$FlatMapManyMain.onError(MonoFlatMapMany.java:205)
+		at reactor.core.publisher.SerializedSubscriber.onError(SerializedSubscriber.java:124)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.whenError(FluxRetryWhen.java:229)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenOtherSubscriber.onError(FluxRetryWhen.java:279)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onError(FluxContextWrite.java:121)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.maybeOnError(FluxConcatMapNoPrefetch.java:327)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.onNext(FluxConcatMapNoPrefetch.java:212)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.onNext(FluxContextWrite.java:107)
+		at reactor.core.publisher.SinkManyEmitterProcessor.drain(SinkManyEmitterProcessor.java:476)
+		at reactor.core.publisher.SinkManyEmitterProcessor$EmitterInner.drainParent(SinkManyEmitterProcessor.java:620)
+		at reactor.core.publisher.FluxPublish$PubSubInner.request(FluxPublish.java:874)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.request(FluxContextWrite.java:136)
+		at reactor.core.publisher.FluxConcatMapNoPrefetch$FluxConcatMapNoPrefetchSubscriber.request(FluxConcatMapNoPrefetch.java:337)
+		at reactor.core.publisher.FluxContextWrite$ContextWriteSubscriber.request(FluxContextWrite.java:136)
+		at reactor.core.publisher.Operators$DeferredSubscription.request(Operators.java:1742)
+		at reactor.core.publisher.FluxRetryWhen$RetryWhenMainSubscriber.onError(FluxRetryWhen.java:196)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.http.client.HttpClientConnect$MonoHttpConnect$ClientTransportSubscriber.onError(HttpClientConnect.java:333)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.resources.DefaultPooledConnectionProvider$DisposableAcquire.onError(DefaultPooledConnectionProvider.java:174)
+		at reactor.netty.internal.shaded.reactor.pool.AbstractPool$Borrower.fail(AbstractPool.java:479)
+		at reactor.netty.internal.shaded.reactor.pool.SimpleDequePool.lambda$drainLoop$9(SimpleDequePool.java:443)
+		at reactor.core.publisher.FluxDoOnEach$DoOnEachSubscriber.onError(FluxDoOnEach.java:186)
+		at reactor.core.publisher.MonoCreate$DefaultMonoSink.error(MonoCreate.java:205)
+		at reactor.netty.resources.DefaultPooledConnectionProvider$PooledConnectionAllocator$PooledConnectionInitializer.onError(DefaultPooledConnectionProvider.java:593)
+		at reactor.core.publisher.MonoFlatMap$FlatMapMain.secondError(MonoFlatMap.java:241)
+		at reactor.core.publisher.MonoFlatMap$FlatMapInner.onError(MonoFlatMap.java:315)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:106)
+		at reactor.core.publisher.Operators.error(Operators.java:198)
+		at reactor.core.publisher.MonoError.subscribe(MonoError.java:53)
+		at reactor.core.publisher.Mono.subscribe(Mono.java:4576)
+		at reactor.core.publisher.FluxOnErrorResume$ResumeSubscriber.onError(FluxOnErrorResume.java:103)
+		at reactor.core.publisher.Operators.error(Operators.java:198)
+		at reactor.core.publisher.MonoError.subscribe(MonoError.java:53)
+		at reactor.core.publisher.InternalMonoOperator.subscribe(InternalMonoOperator.java:76)
+		at reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext(MonoFlatMap.java:165)
+		at reactor.netty.transport.TransportConnector$MonoChannelPromise._subscribe(TransportConnector.java:662)
+		at reactor.netty.transport.TransportConnector$MonoChannelPromise.lambda$subscribe$0(TransportConnector.java:574)
+		at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+		at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+		at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+		at io.netty.channel.nio.NioEventLoop.run(NioEventLoop.java:569)
+		at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+		at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+		at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+		at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: java.lang.IllegalStateException: executor not accepting a task
+	at io.netty.resolver.AddressResolverGroup.getResolver(AddressResolverGroup.java:61)
+	at reactor.netty.transport.TransportConnector.doResolveAndConnect(TransportConnector.java:304)
+	at reactor.netty.transport.TransportConnector.lambda$connect$6(TransportConnector.java:166)
+	at reactor.core.publisher.MonoFlatMap$FlatMapMain.onNext(MonoFlatMap.java:132)
+	at reactor.netty.transport.TransportConnector$MonoChannelPromise._subscribe(TransportConnector.java:662)
+	at reactor.netty.transport.TransportConnector$MonoChannelPromise.lambda$subscribe$0(TransportConnector.java:574)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.nio.NioEventLoop.run(NioEventLoop.java:569)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-04-02 16:07:54 [reactor-http-nio-6] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务离线】, 注册名称【ruoyi-snailjob-server】, 实例ID【9098f57e6fe4】, 状态【OFFLINE】, 服务URL【http://3.3.3.7:8800/snail-job】
+2026-04-02 16:07:54 [reactor-http-nio-7] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务离线】, 注册名称【RuoYi-Vue-Plus】, 实例ID【fcf4dadf2066】, 状态【OFFLINE】, 服务URL【http://3.3.3.7:8080/】
+2026-04-02 16:07:56 [SpringApplicationShutdownHook] INFO  io.undertow.servlet - Destroying Spring FrameworkServlet 'dispatcherServlet'
+2026-04-02 16:07:59 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.10 with PID 11908 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-04-02 16:07:59 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-04-02 16:08:00 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-04-02 16:08:00 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-04-02 16:08:00 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1070 ms
+2026-04-02 16:08:00 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-04-02 16:08:00 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-04-02 16:08:01 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-04-02 16:08:01 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-04-02 16:08:01 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-04-02 16:08:01 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-04-02 16:08:01 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-04-02 16:08:01 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 2.928 seconds (process running for 3.726)
+2026-04-02 16:08:01 [RMI TCP Connection(3)-3.3.3.7] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-04-02 16:08:01 [RMI TCP Connection(3)-3.3.3.7] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-04-02 16:08:01 [RMI TCP Connection(3)-3.3.3.7] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 3 ms
+2026-04-02 16:08:02 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 70a16fa106c6
+2026-04-02 16:08:02 [reactor-http-nio-3] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【70a16fa106c6】, 状态【UP】, 服务URL【http://3.3.3.7:9090/】
+2026-04-02 16:08:05 [reactor-http-nio-4] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-snailjob-server】, 实例ID【9098f57e6fe4】, 状态【UP】, 服务URL【http://3.3.3.7:8800/snail-job】
+2026-04-02 16:08:32 [reactor-http-nio-5] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【RuoYi-Vue-Plus】, 实例ID【fcf4dadf2066】, 状态【UP】, 服务URL【http://3.3.3.7:8080/】
+2026-04-02 16:53:33 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-04-02 16:53:33 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-04-02 16:53:33 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final
+2026-04-02 16:53:35 [SpringApplicationShutdownHook] INFO  io.undertow.servlet - Destroying Spring FrameworkServlet 'dispatcherServlet'
+2026-04-02 17:19:46 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.10 with PID 32940 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-04-02 17:19:46 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-04-02 17:19:47 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-04-02 17:19:47 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-04-02 17:19:47 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1107 ms
+2026-04-02 17:19:48 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-04-02 17:19:48 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-04-02 17:19:49 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-04-02 17:19:49 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-04-02 17:19:49 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-04-02 17:19:49 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-04-02 17:19:49 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-04-02 17:19:49 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 3.361 seconds (process running for 4.135)
+2026-04-02 17:19:49 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-04-02 17:19:49 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-04-02 17:19:49 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final
+2026-04-02 17:19:49 [registrationTask1] WARN  d.c.b.a.c.r.DefaultApplicationRegistrator - Failed to register application as Application(name=ruoyi-monitor-admin, managementUrl=http://3.3.3.7:9090/actuator, healthUrl=http://3.3.3.7:9090/actuator/health, serviceUrl=http://3.3.3.7:9090/) at spring-boot-admin ([http://localhost:9090/admin/instances]): java.lang.InterruptedException. Further attempts are logged on DEBUG level
+reactor.core.Exceptions$ReactiveException: java.lang.InterruptedException
+	at reactor.core.Exceptions.propagate(Exceptions.java:410)
+	at reactor.core.publisher.BlockingSingleSubscriber.blockingGet(BlockingSingleSubscriber.java:96)
+	at reactor.core.publisher.Mono.block(Mono.java:1779)
+	at de.codecentric.boot.admin.client.registration.ReactiveRegistrationClient.register(ReactiveRegistrationClient.java:51)
+	at de.codecentric.boot.admin.client.registration.DefaultApplicationRegistrator.register(DefaultApplicationRegistrator.java:80)
+	at de.codecentric.boot.admin.client.registration.DefaultApplicationRegistrator.register(DefaultApplicationRegistrator.java:61)
+	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:54)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
+	at java.base/java.util.concurrent.FutureTask.runAndReset(FutureTask.java:358)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:305)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: java.lang.InterruptedException
+	at java.base/java.util.concurrent.locks.AbstractQueuedSynchronizer.acquireSharedInterruptibly(AbstractQueuedSynchronizer.java:1100)
+	at java.base/java.util.concurrent.CountDownLatch.await(CountDownLatch.java:230)
+	at reactor.core.publisher.BlockingSingleSubscriber.blockingGet(BlockingSingleSubscriber.java:91)
+	... 11 common frames omitted
+2026-04-02 17:19:54 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.10 with PID 27912 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-04-02 17:19:54 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-04-02 17:19:55 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-04-02 17:19:55 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-04-02 17:19:55 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1005 ms
+2026-04-02 17:19:55 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-04-02 17:19:55 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-04-02 17:19:56 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-04-02 17:19:56 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-04-02 17:19:56 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-04-02 17:19:56 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-04-02 17:19:56 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-04-02 17:19:56 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 2.845 seconds (process running for 3.602)
+2026-04-02 17:19:56 [RMI TCP Connection(1)-3.3.3.7] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-04-02 17:19:56 [RMI TCP Connection(1)-3.3.3.7] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-04-02 17:19:56 [RMI TCP Connection(1)-3.3.3.7] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 3 ms
+2026-04-02 17:19:57 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 70a16fa106c6
+2026-04-02 17:19:57 [reactor-http-nio-3] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【70a16fa106c6】, 状态【UP】, 服务URL【http://3.3.3.7:9090/】
+2026-04-02 17:20:09 [reactor-http-nio-4] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-snailjob-server】, 实例ID【9098f57e6fe4】, 状态【UP】, 服务URL【http://3.3.3.7:8800/snail-job】
+2026-04-02 17:20:57 [reactor-http-nio-5] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【RuoYi-Vue-Plus】, 实例ID【fcf4dadf2066】, 状态【UP】, 服务URL【http://3.3.3.7:8080/】
+2026-04-02 17:28:39 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-04-02 17:28:39 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-04-02 17:28:39 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final
+2026-04-02 17:28:41 [SpringApplicationShutdownHook] INFO  io.undertow.servlet - Destroying Spring FrameworkServlet 'dispatcherServlet'

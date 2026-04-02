@@ -1,0 +1,28 @@
+import request from '@/utils/request';
+import { AxiosPromise } from 'axios';
+import type { BudgetOverviewVO, ProjectBudgetVO } from '@/api/rpm/project/budget';
+
+/** 经费管理综合看板 */
+export interface BudgetExecutionMonthlyVO {
+  bizYearMonth?: string;
+  executedAmount?: number;
+  cumulativeExecutedAmount?: number;
+  yearCumulativeExecutedAmount?: number;
+}
+
+export interface BudgetManageDashboardVO {
+  overview?: BudgetOverviewVO;
+  recentBudgets?: ProjectBudgetVO[];
+  budgetVersionCount?: number;
+  executionRecordCount?: number;
+  currentVersionItemCount?: number;
+  monthlyExecutionSummaries?: BudgetExecutionMonthlyVO[];
+}
+
+export const getBudgetManageDashboard = (projectId: string | number, recentExecMonths?: number): AxiosPromise<BudgetManageDashboardVO> => {
+  return request({
+    url: '/rpm/project/budgetManage/dashboard/' + projectId,
+    params: { recentExecMonths },
+    method: 'get'
+  });
+};

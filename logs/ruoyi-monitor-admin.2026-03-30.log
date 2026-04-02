@@ -1,0 +1,58 @@
+2026-03-30 10:03:48 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.10 with PID 9972 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-03-30 10:03:48 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-03-30 10:03:50 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-03-30 10:03:50 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-03-30 10:03:50 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1872 ms
+2026-03-30 10:03:50 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-03-30 10:03:50 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-03-30 10:03:51 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-03-30 10:03:51 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-03-30 10:03:51 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-03-30 10:03:51 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-03-30 10:03:51 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-03-30 10:03:51 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 4.596 seconds (process running for 5.476)
+2026-03-30 10:03:52 [XNIO-1 task-2] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-03-30 10:03:52 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-03-30 10:03:52 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-03-30 10:03:52 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 7c792ae6033c
+2026-03-30 10:03:52 [reactor-http-nio-3] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【7c792ae6033c】, 状态【UP】, 服务URL【http://192.168.31.87:9090/】
+2026-03-30 10:04:02 [reactor-http-nio-5] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【64862736a389】, 状态【UP】, 服务URL【http://3.3.3.3:9090/】
+2026-03-30 10:04:05 [parallel-8] INFO  d.c.b.a.s.services.StatusUpdater - Couldn't retrieve status for Instance(id=cee4dbc8e7bd, version=0, registration=Registration(name=ruoyi-snailjob-server, managementUrl=http://192.168.31.87:8800/snail-job/actuator, healthUrl=http://192.168.31.87:8800/snail-job/actuator/health, serviceUrl=http://192.168.31.87:8800/snail-job, source=http-api), registered=true, statusInfo=StatusInfo(status=UNKNOWN, details={}), statusTimestamp=2026-03-30T02:03:56.616083200Z, info=Info(values={}), endpoints=Endpoints(endpoints={health=Endpoint(id=health, url=http://192.168.31.87:8800/snail-job/actuator/health)}), buildVersion=null, tags=Tags(values={}))
+java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 9000ms in 'log' (and no fallback has been configured)
+	at reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.handleTimeout(FluxTimeout.java:296)
+	at reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.doTimeout(FluxTimeout.java:281)
+	at reactor.core.publisher.FluxTimeout$TimeoutTimeoutSubscriber.onNext(FluxTimeout.java:420)
+	at reactor.core.publisher.FluxOnErrorReturn$ReturnSubscriber.onNext(FluxOnErrorReturn.java:162)
+	at reactor.core.publisher.MonoDelay$MonoDelayRunnable.propagateDelay(MonoDelay.java:270)
+	at reactor.core.publisher.MonoDelay$MonoDelayRunnable.run(MonoDelay.java:285)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:68)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:28)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-03-30 10:04:05 [parallel-8] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务离线】, 注册名称【ruoyi-snailjob-server】, 实例ID【cee4dbc8e7bd】, 状态【OFFLINE】, 服务URL【http://192.168.31.87:8800/snail-job】
+2026-03-30 10:04:15 [parallel-15] INFO  d.c.b.a.s.services.StatusUpdater - Couldn't retrieve status for Instance(id=fa1bc389eee2, version=0, registration=Registration(name=ruoyi-snailjob-server, managementUrl=http://3.3.3.3:8800/snail-job/actuator, healthUrl=http://3.3.3.3:8800/snail-job/actuator/health, serviceUrl=http://3.3.3.3:8800/snail-job, source=http-api), registered=true, statusInfo=StatusInfo(status=UNKNOWN, details={}), statusTimestamp=2026-03-30T02:04:06.524325300Z, info=Info(values={}), endpoints=Endpoints(endpoints={health=Endpoint(id=health, url=http://3.3.3.3:8800/snail-job/actuator/health)}), buildVersion=null, tags=Tags(values={}))
+java.util.concurrent.TimeoutException: Did not observe any item or terminal signal within 9000ms in 'log' (and no fallback has been configured)
+	at reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.handleTimeout(FluxTimeout.java:296)
+	at reactor.core.publisher.FluxTimeout$TimeoutMainSubscriber.doTimeout(FluxTimeout.java:281)
+	at reactor.core.publisher.FluxTimeout$TimeoutTimeoutSubscriber.onNext(FluxTimeout.java:420)
+	at reactor.core.publisher.FluxOnErrorReturn$ReturnSubscriber.onNext(FluxOnErrorReturn.java:162)
+	at reactor.core.publisher.MonoDelay$MonoDelayRunnable.propagateDelay(MonoDelay.java:270)
+	at reactor.core.publisher.MonoDelay$MonoDelayRunnable.run(MonoDelay.java:285)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:68)
+	at reactor.core.scheduler.SchedulerTask.call(SchedulerTask.java:28)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:304)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-03-30 10:04:15 [parallel-15] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务离线】, 注册名称【ruoyi-snailjob-server】, 实例ID【fa1bc389eee2】, 状态【OFFLINE】, 服务URL【http://3.3.3.3:8800/snail-job】
+2026-03-30 10:04:21 [reactor-http-nio-7] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-snailjob-server】, 实例ID【cee4dbc8e7bd】, 状态【UP】, 服务URL【http://192.168.31.87:8800/snail-job】
+2026-03-30 10:04:31 [reactor-http-nio-8] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-snailjob-server】, 实例ID【fa1bc389eee2】, 状态【UP】, 服务URL【http://3.3.3.3:8800/snail-job】
+2026-03-30 10:04:42 [reactor-http-nio-9] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【RuoYi-Vue-Plus】, 实例ID【a386aa50afac】, 状态【UP】, 服务URL【http://3.3.3.3:8080/】
+2026-03-30 10:13:16 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-03-30 10:13:16 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-03-30 10:13:16 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final
+2026-03-30 10:13:18 [SpringApplicationShutdownHook] INFO  io.undertow.servlet - Destroying Spring FrameworkServlet 'dispatcherServlet'

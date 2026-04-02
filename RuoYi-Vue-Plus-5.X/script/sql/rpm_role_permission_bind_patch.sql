@@ -1,0 +1,65 @@
+-- ============================================================================================
+-- 将 rpm 权限菜单绑定到三类科研角色
+-- 角色：
+-- 2001 rpm_specialist
+-- 2002 rpm_manager
+-- 2003 rpm_admin
+-- ============================================================================================
+
+-- 科研专员：项目申报相关
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2001, menu_id
+FROM sys_menu
+WHERE perms IN (
+  'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit',
+  'rpm:project:export',
+  'rpm:project:submitPre','rpm:project:submitFormal','rpm:project:submitClosure',
+  'rpm:milestone:list','rpm:milestone:query','rpm:milestone:add','rpm:milestone:edit','rpm:milestone:remove',
+  'rpm:budgetExec:list','rpm:budgetExec:query','rpm:budgetExec:add','rpm:budgetExec:edit','rpm:budgetExec:remove',
+  'rpm:achievement:list','rpm:achievement:query','rpm:achievement:add','rpm:achievement:edit','rpm:achievement:remove',
+  'rpm:achievement:export',
+  'rpm:budgetManage:list','rpm:budgetManage:query',
+  'rpm:achievementCollection:list','rpm:achievementCollection:query','rpm:achievementCollection:export',
+  'rpm:budget:list','rpm:budget:query','rpm:budget:add','rpm:budget:edit','rpm:budget:remove',
+  'rpm:budget:export',
+  'rpm:budgetItem:list','rpm:budgetItem:query','rpm:budgetItem:add','rpm:budgetItem:edit','rpm:budgetItem:remove',
+  'rpm:statusReq:list','rpm:statusReq:query','rpm:statusReq:add',
+  'rpm:projectFile:list','rpm:projectFile:query','rpm:projectFile:add','rpm:projectFile:edit','rpm:projectFile:remove',
+  'rpm:periodRecord:list','rpm:periodRecord:query','rpm:periodRecord:add','rpm:periodRecord:edit','rpm:periodRecord:remove',
+  'workflow:task:list'
+);
+
+-- 部门负责人：继承专员 + 审批办理（workflow:task:approve 已在种子脚本中）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2002, menu_id
+FROM sys_role_menu
+WHERE role_id = 2001;
+
+-- 科研管理员：继承负责人 + 计划规则维护 + workflow 高权限兜底
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2003, menu_id
+FROM sys_role_menu
+WHERE role_id = 2002;
+
+-- 负责人审批权限显式绑定（避免仅执行 bind_patch 时缺失）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2002, menu_id
+FROM sys_menu
+WHERE perms IN ('workflow:task:approve');
+
+-- 管理员 workflow 高权限显式绑定（避免历史继承链路不完整）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2003, menu_id
+FROM sys_menu
+WHERE perms IN ('workflow:task:approve','workflow:task:monitor','workflow:task:start');
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT 2003, menu_id
+FROM sys_menu
+WHERE perms IN (
+  'rpm:plan:list','rpm:plan:query','rpm:plan:add','rpm:plan:edit','rpm:plan:remove',
+  'rpm:rule:list','rpm:rule:query','rpm:rule:add','rpm:rule:edit','rpm:rule:remove',
+  'rpm:statusReq:approve',
+  'workflow:task:monitor','workflow:task:start'
+);
+

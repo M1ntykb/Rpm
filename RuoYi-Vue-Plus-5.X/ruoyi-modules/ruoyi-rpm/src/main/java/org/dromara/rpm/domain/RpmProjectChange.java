@@ -1,0 +1,55 @@
+package org.dromara.rpm.domain;
+
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
+import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import org.dromara.common.tenant.core.TenantEntity;
+
+import java.io.Serial;
+import java.util.Date;
+
+/**
+ * 科研项目字段变更申请 rpm_project_change
+ */
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("rpm_project_change")
+public class RpmProjectChange extends TenantEntity {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @TableId(value = "change_id")
+    private Long changeId;
+
+    private Long projectId;
+
+    private String changeTitle;
+
+    private String changeContent;
+
+    /** 变更前快照 JSON */
+    private String beforeSnapshot;
+
+    /** 变更后快照 JSON */
+    private String afterSnapshot;
+
+    /** DRAFT / APPROVING / APPROVED / REJECTED */
+    private String changeStatus;
+
+    private Long flowInstanceId;
+
+    private Long applyUserId;
+
+    private Date applyTime;
+
+    private Date finishTime;
+
+    private String remark;
+
+    @TableLogic
+    private String delFlag;
+}
+

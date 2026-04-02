@@ -1,0 +1,348 @@
+<template>
+  <div class="p-2">
+    <el-card shadow="hover">
+      <template #header>
+        <div class="flex flex-wrap items-center gap-3">
+          <span>预算明细 · 科研项目费用预算表</span>
+          <el-select v-model="projectId" filterable clearable placeholder="选择在研项目" style="width: 280px" @change="onProjectChange">
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+          <el-select
+            v-model="queryParams.budgetId"
+            filterable
+            clearable
+            placeholder="选择预算版本"
+            style="width: 260px"
+            :disabled="!projectId"
+            @change="handleBudgetChange"
+          >
+            <el-option v-for="b in budgetOptions" :key="b.budgetId" :label="budgetLabel(b)" :value="b.budgetId!" />
+          </el-select>
+          <el-button
+            v-if="queryParams.budgetId"
+            v-hasPermi="['rpm:budgetItem:edit']"
+            type="primary"
+            :loading="saveLoading"
+            :disabled="!budgetSaveEnabled"
+            @click="handleSaveTable"
+          >
+            保存预算表
+          </el-button>
+        </div>
+      </template>
+
+      <el-empty v-if="!queryParams.budgetId" description="请先选择项目与预算主表" />
+      <template v-else>
+        <p class="text-gray-600 text-sm mb-2">
+          预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零）或通过下拉筛选小项。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款
+          I 行、不含大类汇总行）。
+        </p>
+        <div v-loading="loading" class="min-h-[120px]">
+          <div v-for="block in APPLY_BUDGET_MAJOR_BLOCKS" :key="block.key" class="mb-4 rounded border border-[var(--el-border-color-lighter)] p-3">
+            <div class="flex flex-wrap items-center gap-3 mb-2">
+              <el-switch
+                v-model="majorEnabled[block.key]"
+                :disabled="!budgetSaveEnabled"
+                inline-prompt
+                active-text="填报本类"
+                inactive-text="不填报"
+                @change="(v: string | number | boolean) => onMajorEnabledChange(block, !!v)"
+              />
+              <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
+              <el-select
+                v-if="block.childCodes.length"
+                v-model="blockChildFilter[block.key]"
+                clearable
+                filterable
+                placeholder="下拉选择预算小项（筛选表格行）"
+                style="width: 320px"
+                size="small"
+              >
+                <el-option v-for="c in block.childCodes" :key="c" :label="applyLineLabel(c)" :value="c" />
+              </el-select>
+            </div>
+            <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
+              <el-table-column label="序号" type="index" width="50" align="center" />
+              <el-table-column label="费用项目" min-width="260">
+                <template #default="scope">
+                  <span :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="预算额(万元)" width="130" align="right">
+                <template #default="scope">
+                  <el-input-number
+                    v-model="scope.row.amountWan"
+                    :min="0"
+                    :precision="4"
+                    :step="0.1"
+                    :disabled="!budgetSaveEnabled || isExpenseParentRow(scope.row.subjectCode)"
+                    controls-position="right"
+                    style="width: 118px"
+                    @change="onLineAmountChange"
+                  />
+                </template>
+              </el-table-column>
+              <el-table-column label="预算依据" min-width="140">
+                <template #default="scope">
+                  <el-input v-model="scope.row.remark" placeholder="选填" maxlength="500" :disabled="!budgetSaveEnabled" />
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-6 text-sm">
+          <span
+            >支出费用合计（万元，不含专项拨款）：<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b> ；对应主表预算总额
+            <b>{{ formatAmountYuan(currentBudgetTotalYuan) }}</b> 元</span
+          >
+          <span
+            >专项拨款合计（万元）：<b>{{ formatBudgetWan(incomeGrantWan) }}</b></span
+          >
+        </div>
+      </template>
+    </el-card>
+  </div>
+</template>
+
+<script setup name="RpmProjectBudgetItem" lang="ts">
+import { listProject, getProject } from '@/api/rpm/project';
+import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
+import { listProjectBudgetItem, ProjectBudgetItemVO, saveProjectBudgetApplyTable } from '@/api/rpm/project/budgetItem';
+import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
+import {
+  APPLY_BUDGET_EXPENSE_PARENT_CODES,
+  BUDGET_YUAN_PER_WAN,
+  DEFAULT_APPLY_BUDGET_TEMPLATE,
+  recomputeApplyBudgetParentAmountsWan,
+  type ApplyBudgetLine
+} from '@/api/rpm/project/applyBudget/types';
+import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
+
+const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const route = useRoute();
+
+const projectOptions = ref<{ label: string; value: string | number }[]>([]);
+const budgetOptions = ref<ProjectBudgetVO[]>([]);
+const projectId = ref<string | number | undefined>(undefined);
+const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
+const loading = ref(false);
+const saveLoading = ref(false);
+const budgetSaveEnabled = ref(false);
+const currentBudgetTotalYuan = ref(0);
+
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 500,
+  budgetId: undefined as string | number | undefined
+});
+
+const budgetLabel = (b: ProjectBudgetVO) => {
+  const ta = b.totalAmount ?? 0;
+  return `V${b.versionNo ?? '-'} ${b.budgetName || ''}（支出合计 ${ta} 元）`;
+};
+
+const isExpenseParentRow = (code?: string) => (code ? APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code) : false);
+
+const totalBudgetWanFromExpense = computed(() => {
+  let s = 0;
+  for (const r of applyBudgetLines.value) {
+    const code = r.subjectCode ?? '';
+    if (code.startsWith('I')) continue;
+    if (APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code)) continue;
+    s += Number(r.amountWan ?? 0);
+  }
+  return s;
+});
+
+const incomeGrantWan = computed(() => {
+  let s = 0;
+  for (const r of applyBudgetLines.value) {
+    if (!r.subjectCode?.startsWith('I')) continue;
+    s += Number(r.amountWan ?? 0);
+  }
+  return s;
+});
+
+const formatBudgetWan = (v: number) => {
+  if (v == null || Number.isNaN(Number(v))) return '0.00';
+  return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(v));
+};
+
+const formatAmountYuan = (v: number) => {
+  if (v == null || Number.isNaN(Number(v))) return '0.00';
+  return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v));
+};
+
+const onLineAmountChange = () => {
+  recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
+};
+
+const {
+  APPLY_BUDGET_MAJOR_BLOCKS,
+  majorEnabled,
+  blockChildFilter,
+  resetMajorAndFilters,
+  majorBlockTitle,
+  applyLineLabel,
+  budgetRowsForBlock,
+  onMajorEnabledChange
+} = useApplyBudgetMajorBlocks(applyBudgetLines);
+
+const cloneTemplateLines = (): ApplyBudgetLine[] =>
+  DEFAULT_APPLY_BUDGET_TEMPLATE.map((r) => ({
+    subjectCode: r.subjectCode,
+    subjectName: r.subjectName,
+    amountWan: r.amountWan ?? 0,
+    sortOrder: r.sortOrder,
+    remark: r.remark
+  }));
+
+const mergeTemplateWithApiRows = (rows: ProjectBudgetItemVO[]): ApplyBudgetLine[] => {
+  const byCode = new Map<string, ProjectBudgetItemVO>();
+  for (const r of rows || []) {
+    if (r.subjectCode) {
+      byCode.set(r.subjectCode, r);
+    }
+  }
+  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+    const db = byCode.get(t.subjectCode!);
+    const base: ApplyBudgetLine = {
+      itemId: db?.itemId,
+      subjectCode: t.subjectCode,
+      subjectName: t.subjectName,
+      amountWan: t.amountWan ?? 0,
+      sortOrder: t.sortOrder,
+      remark: db?.remark
+    };
+    if (db?.amount != null) {
+      base.amountWan = Math.round((Number(db.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6;
+    }
+    return base;
+  });
+};
+
+const loadProjectOptions = async () => {
+  const res = await listProject({
+    pageNum: 1,
+    pageSize: 300,
+    applyStatusEq: '2',
+    projectStatusIn: RPM_PROJECT_STATUS_IN_RESEARCH_MODULES
+  } as ProjectQuery);
+  projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
+    label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
+    value: p.projectId as string | number
+  }));
+};
+
+const refreshBudgetSaveEnabled = async () => {
+  if (!projectId.value) {
+    budgetSaveEnabled.value = false;
+    return;
+  }
+  try {
+    const res = await getProject(projectId.value);
+    budgetSaveEnabled.value = res.data?.projectStatus === 'IN_PROGRESS';
+  } catch {
+    budgetSaveEnabled.value = false;
+  }
+};
+
+const fetchBudgetOptions = async () => {
+  if (!projectId.value) {
+    budgetOptions.value = [];
+    return;
+  }
+  const res = await listProjectBudget({ projectId: projectId.value, pageNum: 1, pageSize: 100 });
+  budgetOptions.value = res.rows || [];
+};
+
+const onProjectChange = async () => {
+  queryParams.pageNum = 1;
+  queryParams.budgetId = undefined;
+  budgetOptions.value = [];
+  applyBudgetLines.value = [];
+  currentBudgetTotalYuan.value = 0;
+  resetMajorAndFilters();
+  if (!projectId.value) return;
+  await refreshBudgetSaveEnabled();
+  await fetchBudgetOptions();
+  if (budgetOptions.value.length === 1) {
+    queryParams.budgetId = budgetOptions.value[0].budgetId;
+    currentBudgetTotalYuan.value = Number(budgetOptions.value[0].totalAmount ?? 0);
+    await getList();
+  }
+};
+
+const handleBudgetChange = () => {
+  queryParams.pageNum = 1;
+  const b = budgetOptions.value.find((x) => x.budgetId === queryParams.budgetId);
+  currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;
+  getList();
+};
+
+const getList = async () => {
+  if (!queryParams.budgetId) return;
+  loading.value = true;
+  try {
+    const res = await listProjectBudgetItem({
+      budgetId: queryParams.budgetId,
+      pageNum: queryParams.pageNum,
+      pageSize: queryParams.pageSize
+    });
+    const rows = (res as any).rows ?? [];
+    if (rows.length) {
+      applyBudgetLines.value = mergeTemplateWithApiRows(rows);
+    } else {
+      applyBudgetLines.value = cloneTemplateLines();
+    }
+    recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
+    resetMajorAndFilters();
+  } finally {
+    loading.value = false;
+  }
+};
+
+const handleSaveTable = async () => {
+  if (!queryParams.budgetId) return;
+  recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
+  saveLoading.value = true;
+  try {
+    await saveProjectBudgetApplyTable({
+      budgetId: queryParams.budgetId,
+      items: applyBudgetLines.value.map((r) => ({
+        itemId: r.itemId,
+        subjectCode: r.subjectCode,
+        subjectName: r.subjectName,
+        amount: Math.round(Number(r.amountWan ?? 0) * BUDGET_YUAN_PER_WAN * 100) / 100,
+        sortOrder: r.sortOrder,
+        remark: r.remark
+      }))
+    });
+    proxy?.$modal.msgSuccess('保存成功');
+    await fetchBudgetOptions();
+    const b = budgetOptions.value.find((x) => x.budgetId === queryParams.budgetId);
+    currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;
+    await getList();
+  } finally {
+    saveLoading.value = false;
+  }
+};
+
+onMounted(async () => {
+  await loadProjectOptions();
+  const qp = route.query.projectId;
+  const qb = route.query.budgetId;
+  if (qp) {
+    projectId.value = Array.isArray(qp) ? qp[0] : qp;
+    await refreshBudgetSaveEnabled();
+    await fetchBudgetOptions();
+    if (qb) {
+      queryParams.budgetId = Array.isArray(qb) ? qb[0] : qb;
+      const b = budgetOptions.value.find((x) => String(x.budgetId) === String(queryParams.budgetId));
+      currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;
+      await getList();
+    }
+  }
+});
+</script>

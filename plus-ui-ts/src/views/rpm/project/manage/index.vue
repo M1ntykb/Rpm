@@ -1,0 +1,623 @@
+<template>
+  <div class="p-4 rpm-project-manage">
+    <div class="hero mb-4">
+      <div>
+        <div class="hero-title">{{ t('projectManage.hero.title') }}</div>
+        <div class="hero-subtitle">{{ t('projectManage.hero.subtitle') }}</div>
+      </div>
+      <div class="hero-actions">
+        <el-button type="primary" plain icon="Refresh" @click="loadAll">{{ t('projectManage.hero.refresh') }}</el-button>
+      </div>
+    </div>
+
+    <el-row :gutter="12" class="mb-4">
+      <el-col :xs="24" :sm="12" :md="8">
+        <el-card class="metric-card" shadow="never">
+          <div class="metric-title">{{ t('projectManage.metrics.inProgress.title') }}</div>
+          <div class="metric-value">{{ inProgressTotal }}</div>
+          <div class="metric-desc">{{ t('projectManage.metrics.inProgress.desc') }}</div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :sm="12" :md="8">
+        <el-card class="metric-card" shadow="never">
+          <div class="metric-title">{{ t('projectManage.metrics.archived.title') }}</div>
+          <div class="metric-value">{{ archivedTotal }}</div>
+          <div class="metric-desc">{{ t('projectManage.metrics.archived.desc') }}</div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :sm="24" :md="8">
+        <el-card class="metric-card" shadow="never">
+          <div class="metric-title">{{ t('projectManage.metrics.total.title') }}</div>
+          <div class="metric-value">{{ inProgressTotal + archivedTotal }}</div>
+          <div class="metric-desc">{{ t('projectManage.metrics.total.desc') }}</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-card shadow="never" class="manage-card">
+      <template #header>
+        <div class="flex items-center justify-between">
+          <span>{{ t('projectManage.tableHeader') }}</span>
+        </div>
+      </template>
+
+      <el-form :inline="true" :model="filters" class="mb-3 filter-panel">
+        <el-form-item :label="t('projectManage.filters.projectNo.label')">
+          <el-input v-model="filters.projectNo" :placeholder="t('projectManage.filters.projectNo.placeholder')" clearable />
+        </el-form-item>
+        <el-form-item :label="t('projectManage.filters.projectName.label')">
+          <el-input v-model="filters.projectName" :placeholder="t('projectManage.filters.projectName.placeholder')" clearable />
+        </el-form-item>
+        <el-form-item :label="t('projectManage.filters.projectCategory.label')">
+          <el-select v-model="filters.projectCategory" :placeholder="t('projectManage.filters.projectCategory.placeholder')" clearable style="width: 120px">
+            <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="activeTab === 'archived'" :label="t('projectManage.filters.approvePassTime.label')">
+          <el-date-picker
+            v-model="filters.approvePassRange"
+            type="daterange"
+            value-format="YYYY-MM-DD"
+            :range-separator="t('projectManage.filters.approvePassTime.rangeSeparator')"
+            :start-placeholder="t('projectManage.filters.approvePassTime.startPlaceholder')"
+            :end-placeholder="t('projectManage.filters.approvePassTime.endPlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" icon="Search" @click="loadAll">{{ t('projectManage.actions.search') }}</el-button>
+          <el-button icon="Refresh" @click="resetFilters">{{ t('projectManage.actions.reset') }}</el-button>
+        </el-form-item>
+      </el-form>
+
+      <el-tabs v-model="activeTab">
+        <el-tab-pane :label="t('projectManage.tabs.inProgress')" name="inProgress">
+          <el-table v-loading="loadingInProgress" :data="inProgressList" border stripe>
+            <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="150" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="180" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.category')" prop="projectCategory" width="90">
+              <template #default="scope">
+                <dict-tag :options="rpm_project_category" :value="scope.row.projectCategory" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectManage.tableColumns.leader')" prop="leaderNickName" min-width="120" />
+            <el-table-column :label="t('projectManage.tableColumns.undertakingDept')" prop="undertakingDeptName" min-width="140" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.projectStatus')" prop="projectStatus" width="120">
+              <template #default="scope">
+                <project-status-tag :options="rpm_project_status" :value="scope.row.projectStatus" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectManage.tableColumns.actions')" width="460" fixed="right">
+              <template #default="scope">
+                <el-button link type="primary" @click="openDetail(scope.row)">{{ t('projectManage.tableActions.detail') }}</el-button>
+                <el-button link type="primary" @click="openMilestoneDetail(scope.row)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
+                <el-button v-hasPermi="['rpm:project:list']" link type="primary" @click="goProcessTrace(scope.row)">{{ t('projectManage.tableActions.processTrace') }}</el-button>
+                <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="goProjectFile(scope.row)">{{ t('projectManage.tableActions.projectFile') }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <pagination
+            v-show="inProgressTotal > 0"
+            v-model:page="inProgressPage.pageNum"
+            v-model:limit="inProgressPage.pageSize"
+            :total="inProgressTotal"
+            @pagination="loadInProgress"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('projectManage.tabs.archived')" name="archived">
+          <el-table v-loading="loadingArchived" :data="archivedList" border stripe>
+            <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="150" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="180" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.category')" prop="projectCategory" width="90">
+              <template #default="scope">
+                <dict-tag :options="rpm_project_category" :value="scope.row.projectCategory" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectManage.tableColumns.leader')" prop="leaderNickName" min-width="120" />
+            <el-table-column :label="t('projectManage.tableColumns.undertakingDept')" prop="undertakingDeptName" min-width="140" show-overflow-tooltip />
+            <el-table-column :label="t('projectManage.tableColumns.projectStatus')" prop="projectStatus" width="120">
+              <template #default="scope">
+                <project-status-tag :options="rpm_project_status" :value="scope.row.projectStatus" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectManage.tableColumns.approvePassTime')" prop="approvePassTime" min-width="165" />
+            <el-table-column :label="t('projectManage.tableColumns.actions')" width="460" fixed="right">
+              <template #default="scope">
+                <el-button link type="primary" @click="openDetail(scope.row)">{{ t('projectManage.tableActions.detail') }}</el-button>
+                <el-button link type="primary" @click="openMilestoneDetail(scope.row)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
+                <el-button v-hasPermi="['rpm:project:list']" link type="primary" @click="goProcessTrace(scope.row)">{{ t('projectManage.tableActions.processTrace') }}</el-button>
+                <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="goProjectFile(scope.row)">{{ t('projectManage.tableActions.projectFile') }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <pagination
+            v-show="archivedTotal > 0"
+            v-model:page="archivedPage.pageNum"
+            v-model:limit="archivedPage.pageSize"
+            :total="archivedTotal"
+            @pagination="loadArchived"
+          />
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+
+    <el-drawer v-model="detailVisible" :title="t('projectManage.drawer.title')" size="55%" destroy-on-close class="project-detail-drawer">
+      <template #header>
+        <div class="flex items-center justify-between w-full flex-wrap gap-2">
+          <span>{{ t('projectManage.drawer.title') }}</span>
+          <div>
+            <el-button v-if="detail?.projectId" type="primary" plain @click="openMilestoneDetail(detail!)">{{ t('projectManage.drawer.actions.milestoneDetail') }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace(detail!)">
+              {{ t('projectManage.drawer.actions.processTrace') }}
+            </el-button>
+            <el-button v-if="detail?.projectId" type="primary" plain icon="Memo" @click="openStatusLog">{{ t('projectManage.drawer.actions.statusLog') }}</el-button>
+            <el-button type="primary" plain icon="Download" @click="exportDetail">{{ t('projectManage.drawer.actions.exportDetail') }}</el-button>
+          </div>
+        </div>
+      </template>
+      <el-row :gutter="12" class="mb-3" v-if="overview">
+        <el-col :span="8">
+          <el-card shadow="never" class="drawer-metric-card">
+            <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.milestones.title') }}</div>
+            <div class="drawer-metric-value">{{ overview.milestoneCompletedCount ?? 0 }} / {{ overview.milestoneCount ?? 0 }}</div>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card shadow="never" class="drawer-metric-card">
+            <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.budgetExecution.title') }}</div>
+            <div class="drawer-metric-value">{{ overview.budgetExecutionCount ?? 0 }} / {{ formatAmount(overview.budgetExecutionTotalAmount) }}</div>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card shadow="never" class="drawer-metric-card">
+            <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.achievements.title') }}</div>
+            <div class="drawer-metric-value">{{ overview.achievementCount ?? 0 }}</div>
+          </el-card>
+        </el-col>
+      </el-row>
+
+      <div class="drawer-section" v-if="detail">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.baseInfo') }}</div>
+        <el-descriptions :column="2" border>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.projectNo')">{{ detail.projectNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.projectName')">{{ detail.projectName || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.projectCategory')">
+            <dict-tag :options="rpm_project_category" :value="detail.projectCategory" />
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.projectStatus')">
+            <project-status-tag :options="rpm_project_status" :value="detail.projectStatus" />
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.leader')">{{ detail.leaderNickName || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.undertakingDept')">{{ detail.undertakingDeptName || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.planStartDate')">{{ detail.planStartDate || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.planEndDate')">{{ detail.planEndDate || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.totalBudgetAmount')">{{ formatAmount(detail.totalBudgetAmount) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.approvePassTime')">{{ detail.approvePassTime || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.researchSummary')">{{ detail.researchSummary || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.backgroundNecessity')">{{ detail.backgroundNecessity || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.researchFoundation')">{{ detail.researchFoundation || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.progressPlan')">{{ detail.progressPlan || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.expectedTarget')">{{ detail.expectedTarget || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.technicalRoute')">{{ detail.technicalRoute || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.innovationPoints')">{{ detail.innovationPoints || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.expectedBenefits')">{{ detail.expectedBenefits || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.keywords')">{{ detail.keywords || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.remark')">{{ detail.remark || '-' }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.closureInfo') }}</div>
+        <el-descriptions :column="2" border>
+          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.closureSummary')">{{ formatDisplay(closureInfo?.closureSummary) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.acceptanceResult')">{{ formatDisplay(closureInfo?.acceptanceResult) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.acceptanceDate')">{{ formatDisplay(closureInfo?.acceptanceDate) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.archiveTime')">{{ formatDisplay(closureInfo?.archiveTime) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectManage.drawer.labels.archiveUserName')">{{ formatDisplay(closureInfo?.archiveUserName) }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.members') }}</div>
+        <el-table :data="detail?.memberList || []" border stripe size="small">
+          <el-table-column :label="t('projectManage.drawer.memberColumns.name')" prop="name" min-width="100" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.gender')" prop="gender" width="70" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.age')" prop="age" width="70" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.education')" prop="education" min-width="100" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.major')" prop="major" min-width="120" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.title')" prop="title" min-width="100" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.position')" prop="position" min-width="100" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.projectRole')" prop="projectRole" min-width="150" show-overflow-tooltip />
+        </el-table>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestMilestones') }}</div>
+        <el-table :data="milestoneRows" border stripe size="small">
+          <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.name')" prop="milestoneName" min-width="180" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.status')" prop="milestoneStatus" width="100" />
+          <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.planDate')" prop="planDate" width="130" />
+          <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.actualDate')" prop="actualDate" width="130" />
+        </el-table>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestBudgetExecutions') }}</div>
+        <el-table :data="budgetExecRows" border stripe size="small">
+          <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.occurDate')" prop="occurDate" width="130" />
+          <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.amount')" prop="amount" width="120">
+            <template #default="scope">
+              {{ formatAmount(scope.row.amount) }}
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.voucherNo')" prop="voucherNo" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.summary')" prop="summary" min-width="180" show-overflow-tooltip />
+        </el-table>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestAchievements') }}</div>
+        <el-table :data="achievementRows" border stripe size="small">
+          <el-table-column :label="t('projectManage.drawer.latestAchievements.columns.title')" prop="achvTitle" min-width="200" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.drawer.latestAchievements.columns.type')" prop="achvType" width="120" />
+          <el-table-column :label="t('projectManage.drawer.latestAchievements.columns.publishDate')" prop="publishDate" width="130" />
+          <el-table-column :label="t('projectManage.drawer.latestAchievements.columns.publishOrg')" prop="publishOrg" min-width="160" show-overflow-tooltip />
+        </el-table>
+      </div>
+    </el-drawer>
+
+    <el-dialog v-model="statusLogVisible" :title="t('projectManage.statusLogDialog.title')" width="920px" destroy-on-close append-to-body @opened="loadStatusLogs">
+      <div class="mb-2 flex justify-end">
+        <el-button type="primary" plain icon="Download" :disabled="!detail?.projectId" @click="exportStatusLog">{{ t('projectManage.statusLogDialog.actions.exportExcel') }}</el-button>
+      </div>
+      <el-table v-loading="statusLogLoading" :data="statusLogRows" border size="small" max-height="440">
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.operateTime')" prop="operateTime" width="165" />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.changeType')" prop="changeType" width="130" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.fieldCode')" prop="fieldCode" width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.beforeValue')" prop="beforeValue" min-width="100" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.afterValue')" prop="afterValue" min-width="100" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.changeReason')" prop="changeReason" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.operatorNickName')" prop="operatorNickName" width="110" show-overflow-tooltip />
+      </el-table>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup name="RpmProjectManage" lang="ts">
+import { getProject, getProjectManageOverview, listProject, listProjectStatusLogs } from '@/api/rpm/project';
+import { ProjectManageOverviewVO, ProjectQuery, ProjectStatusLogVO, ProjectVO } from '@/api/rpm/project/types';
+import { download } from '@/utils/request';
+import { listProjectMilestone, ProjectMilestoneVO } from '@/api/rpm/project/milestone';
+import { BudgetExecutionVO, listBudgetExecution } from '@/api/rpm/project/budgetExecution';
+import { AchievementVO, listAchievement } from '@/api/rpm/project/achievement';
+import { getProjectClosure, ProjectClosureVO } from '@/api/rpm/project/closure';
+import { useDictStore } from '@/store/modules/dict';
+import ProjectStatusTag from '../components/ProjectStatusTag.vue';
+import { useI18n } from 'vue-i18n';
+
+const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
+// 直接 SQL 改字典不会清 Redis；清掉 Pinia 缓存以便进入本页时重新拉取（若后端仍旧缓存，ProjectStatusTag 对「已归档」仍有前端兜底）
+useDictStore().removeDict('rpm_project_status');
+const { rpm_project_category, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_category', 'rpm_project_status'));
+const router = useRouter();
+
+const activeTab = ref('inProgress');
+const loadingInProgress = ref(false);
+const loadingArchived = ref(false);
+const inProgressList = ref<ProjectVO[]>([]);
+const archivedList = ref<ProjectVO[]>([]);
+const inProgressTotal = ref(0);
+const archivedTotal = ref(0);
+const inProgressPage = reactive({ pageNum: 1, pageSize: 10 });
+const archivedPage = reactive({ pageNum: 1, pageSize: 10 });
+const detailVisible = ref(false);
+const detail = ref<ProjectVO>();
+const overview = ref<ProjectManageOverviewVO>();
+const milestoneRows = ref<ProjectMilestoneVO[]>([]);
+const budgetExecRows = ref<BudgetExecutionVO[]>([]);
+const achievementRows = ref<AchievementVO[]>([]);
+const closureInfo = ref<ProjectClosureVO>();
+const statusLogVisible = ref(false);
+const statusLogLoading = ref(false);
+const statusLogRows = ref<ProjectStatusLogVO[]>([]);
+const filters = reactive({
+  projectNo: '',
+  projectName: '',
+  projectCategory: '',
+  approvePassRange: [] as string[]
+});
+
+const loadInProgress = async () => {
+  loadingInProgress.value = true;
+  try {
+    const res = await listProject({
+      pageNum: inProgressPage.pageNum,
+      pageSize: inProgressPage.pageSize,
+      projectNo: filters.projectNo || undefined,
+      projectName: filters.projectName || undefined,
+      projectCategory: filters.projectCategory || undefined,
+      applyStatusEq: '2',
+      projectStatusEq: 'IN_PROGRESS'
+    } as ProjectQuery);
+    inProgressList.value = res.rows || [];
+    inProgressTotal.value = res.total || 0;
+  } finally {
+    loadingInProgress.value = false;
+  }
+};
+
+const loadArchived = async () => {
+  loadingArchived.value = true;
+  try {
+    const begin = filters.approvePassRange?.[0];
+    const end = filters.approvePassRange?.[1];
+    const res = await listProject({
+      pageNum: archivedPage.pageNum,
+      pageSize: archivedPage.pageSize,
+      projectNo: filters.projectNo || undefined,
+      projectName: filters.projectName || undefined,
+      projectCategory: filters.projectCategory || undefined,
+      applyStatusEq: '2',
+      projectStatusIn: 'CLOSED,ARCHIVED',
+      approvePassTimeBegin: begin || undefined,
+      approvePassTimeEnd: end || undefined
+    } as ProjectQuery);
+    archivedList.value = res.rows || [];
+    archivedTotal.value = res.total || 0;
+  } finally {
+    loadingArchived.value = false;
+  }
+};
+
+const loadAll = async () => {
+  inProgressPage.pageNum = 1;
+  archivedPage.pageNum = 1;
+  await Promise.all([loadInProgress(), loadArchived()]);
+};
+
+const formatDisplay = (value?: string | number | null) => {
+  return value === undefined || value === null || value === '' ? '-' : String(value);
+};
+
+const formatAmount = (value?: number | string | null) => {
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  if (Number.isNaN(num)) return String(value);
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(num);
+};
+
+const openMilestoneDetail = (row: ProjectVO) => {
+  if (!row.projectId) return;
+  router.push({ path: '/rpm/milestoneDetail', query: { projectId: String(row.projectId) } });
+};
+
+const goProjectFile = (row: ProjectVO) => {
+  if (!row.projectId) return;
+  router.push({ path: '/rpm/projectFile', query: { projectId: String(row.projectId) } });
+};
+
+const goProcessTrace = (row: ProjectVO) => {
+  if (!row.projectId) return;
+  router.push({ path: '/rpm/processTrace', query: { projectId: String(row.projectId) } });
+};
+
+const openDetail = async (row: ProjectVO) => {
+  const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes] = await Promise.all([
+    getProject(row.projectId!),
+    getProjectManageOverview(row.projectId!),
+    listProjectMilestone({ projectId: row.projectId, pageNum: 1, pageSize: 5 }),
+    listBudgetExecution({ projectId: row.projectId, pageNum: 1, pageSize: 5 }),
+    listAchievement({ projectId: row.projectId, pageNum: 1, pageSize: 5 }),
+    getProjectClosure(row.projectId!)
+  ]);
+  detail.value = detailRes.data;
+  overview.value = overviewRes.data;
+  milestoneRows.value = milestoneRes.rows || [];
+  budgetExecRows.value = budgetRes.rows || [];
+  achievementRows.value = achievementRes.rows || [];
+  closureInfo.value = closureRes.data;
+  detailVisible.value = true;
+};
+
+const resetFilters = () => {
+  filters.projectNo = '';
+  filters.projectName = '';
+  filters.projectCategory = '';
+  filters.approvePassRange = [];
+  loadAll();
+};
+
+const openStatusLog = () => {
+  if (!detail.value?.projectId) return;
+  statusLogVisible.value = true;
+};
+
+const loadStatusLogs = async () => {
+  if (!detail.value?.projectId) return;
+  statusLogLoading.value = true;
+  try {
+    const res = await listProjectStatusLogs(detail.value.projectId);
+    statusLogRows.value = res.data || [];
+  } finally {
+    statusLogLoading.value = false;
+  }
+};
+
+const exportStatusLog = () => {
+  if (!detail.value?.projectId) return;
+  download('/rpm/project/' + detail.value.projectId + '/statusLog/export', {}, `rpm_project_status_log_${detail.value.projectId}_${Date.now()}.xlsx`);
+};
+
+const exportDetail = () => {
+  if (!detail.value) return;
+  const payload = {
+    detail: detail.value,
+    overview: overview.value,
+    closure: closureInfo.value,
+    milestones: milestoneRows.value,
+    budgetExecutions: budgetExecRows.value,
+    achievements: achievementRows.value
+  };
+  const content = JSON.stringify(payload, null, 2);
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `project-detail-${detail.value.projectNo || detail.value.projectId}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+watch(activeTab, (name) => {
+  if (name === 'inProgress') loadInProgress();
+  else loadArchived();
+});
+
+onMounted(() => {
+  loadAll();
+});
+</script>
+
+<style scoped>
+.rpm-project-manage {
+  background: #f8f9fa;
+}
+
+.hero {
+  padding: 20px 24px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #000666 0%, #1a237e 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hero-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hero-subtitle {
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+}
+
+.hero-actions :deep(.el-button) {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.metric-card {
+  border: 1px solid #ebeef5;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(26, 35, 126, 0.08);
+}
+
+.metric-title {
+  color: #606266;
+  font-size: 13px;
+}
+
+.metric-value {
+  margin-top: 4px;
+  color: #1a237e;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.metric-desc {
+  color: #909399;
+  font-size: 12px;
+}
+
+.manage-card {
+  border-radius: 12px;
+}
+
+.filter-panel {
+  padding: 14px 14px 0;
+  border-radius: 10px;
+  background: #f3f4f5;
+}
+
+:deep(.el-tabs__item.is-active) {
+  color: #1a237e;
+  font-weight: 600;
+}
+
+:deep(.el-tabs__active-bar) {
+  background: #1a237e;
+}
+
+:deep(.project-detail-drawer .el-drawer__body) {
+  background: #f8f9fa;
+}
+
+.drawer-metric-card {
+  border: 1px solid #ebeef5;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.drawer-metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(26, 35, 126, 0.08);
+}
+
+.drawer-metric-title {
+  color: #606266;
+  font-size: 12px;
+}
+
+.drawer-metric-value {
+  margin-top: 4px;
+  color: #1a237e;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.drawer-section {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.drawer-section-title {
+  margin-bottom: 10px;
+  color: #303133;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background: #f3f4f5;
+  color: #303133;
+  font-weight: 600;
+}
+
+:deep(.el-button.is-plain) {
+  border-color: rgba(26, 35, 126, 0.28);
+  transition: all 0.2s ease;
+}
+
+:deep(.el-button.is-plain:hover) {
+  transform: translateY(-1px);
+}
+
+:deep(.el-table__body tr:hover > td.el-table__cell) {
+  background: #eef1ff !important;
+}
+</style>

@@ -1,0 +1,235 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmProjectBudget;
+import org.dromara.rpm.domain.RpmProjectBudgetItem;
+import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBatchSaveBo;
+import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBo;
+import org.dromara.rpm.domain.bo.RpmProjectBudgetItemLineBatchBo;
+import org.dromara.rpm.domain.vo.RpmProjectBudgetItemVo;
+import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.service.IRpmProjectBudgetItemService;
+import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 项目预算明细服务实现
+ */
+@RequiredArgsConstructor
+@Service
+@DS("slave")
+public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemService {
+
+    private final RpmProjectBudgetItemMapper itemMapper;
+    private final RpmProjectBudgetMapper budgetMapper;
+    private final IRpmProjectService projectService;
+
+    @Override
+    public TableDataInfo<RpmProjectBudgetItemVo> queryPageList(RpmProjectBudgetItemBo bo, PageQuery pageQuery) {
+        RpmProjectBudget budget = mustGetBudget(bo.getBudgetId());
+        projectService.ensureInProgressOrCompleted(budget.getProjectId());
+        LambdaQueryWrapper<RpmProjectBudgetItem> lqw = Wrappers.<RpmProjectBudgetItem>lambdaQuery()
+            .eq(RpmProjectBudgetItem::getBudgetId, bo.getBudgetId())
+            .orderByAsc(RpmProjectBudgetItem::getSortOrder)
+            .orderByDesc(RpmProjectBudgetItem::getItemId);
+        Page<RpmProjectBudgetItemVo> page = itemMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public RpmProjectBudgetItemVo queryById(Long itemId) {
+        RpmProjectBudgetItem item = mustGet(itemId);
+        RpmProjectBudget budget = mustGetBudget(item.getBudgetId());
+        projectService.ensureInProgressOrCompleted(budget.getProjectId());
+        return MapstructUtils.convert(item, RpmProjectBudgetItemVo.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean insertByBo(RpmProjectBudgetItemBo bo) {
+        RpmProjectBudget budget = mustGetBudget(bo.getBudgetId());
+        projectService.ensureInProgress(budget.getProjectId());
+        RpmProjectBudgetItem add = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
+        rejectParentLineMutation(add.getSubjectCode(), true);
+        validBeforeSave(add);
+        if (add.getSortOrder() == null) {
+            add.setSortOrder(0);
+        }
+        boolean ok = itemMapper.insert(add) > 0;
+        if (ok) {
+            recalcBudgetTotal(bo.getBudgetId());
+        }
+        return ok;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean updateByBo(RpmProjectBudgetItemBo bo) {
+        RpmProjectBudgetItem exist = mustGet(bo.getItemId());
+        RpmProjectBudget budget = mustGetBudget(exist.getBudgetId());
+        projectService.ensureInProgress(budget.getProjectId());
+        RpmProjectBudgetItem update = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
+        update.setBudgetId(exist.getBudgetId());
+        String mergedCode = update.getSubjectCode() != null ? update.getSubjectCode() : exist.getSubjectCode();
+        rejectParentLineMutation(mergedCode, true);
+        validBeforeSave(update);
+        boolean ok = itemMapper.updateById(update) > 0;
+        if (ok) {
+            recalcBudgetTotal(exist.getBudgetId());
+        }
+        return ok;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
+        Long budgetId = null;
+        if (isValid) {
+            List<RpmProjectBudgetItem> list = itemMapper.selectByIds(ids);
+            if (list.size() != ids.size()) {
+                throw new ServiceException("预算明细不存在或已删除");
+            }
+            for (RpmProjectBudgetItem item : list) {
+                if (RpmApplyBudgetSubjectRules.isTemplateSubjectCode(item.getSubjectCode())) {
+                    throw new ServiceException("标准预算表行不可删除：" + item.getSubjectName());
+                }
+                RpmProjectBudget budget = mustGetBudget(item.getBudgetId());
+                projectService.ensureInProgress(budget.getProjectId());
+                budgetId = budget.getBudgetId();
+            }
+        }
+        boolean ok = itemMapper.deleteByIds(ids) > 0;
+        if (ok && budgetId != null) {
+            recalcBudgetTotal(budgetId);
+        }
+        return ok;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean saveApplyBudgetTable(RpmProjectBudgetItemBatchSaveBo bo) {
+        RpmProjectBudget budget = mustGetBudget(bo.getBudgetId());
+        projectService.ensureInProgress(budget.getProjectId());
+
+        Map<String, RpmProjectBudgetItemLineBatchBo> incomingByCode = new LinkedHashMap<>();
+        for (RpmProjectBudgetItemLineBatchBo line : bo.getItems()) {
+            if (!RpmApplyBudgetSubjectRules.isTemplateSubjectCode(line.getSubjectCode())) {
+                throw new ServiceException("非法预算科目编码：" + line.getSubjectCode());
+            }
+            incomingByCode.put(line.getSubjectCode(), line);
+        }
+
+        List<RpmProjectBudgetItem> existing = itemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, bo.getBudgetId()));
+        Map<String, RpmProjectBudgetItem> existingByCode = new LinkedHashMap<>();
+        for (RpmProjectBudgetItem e : existing) {
+            if (e.getSubjectCode() != null && !existingByCode.containsKey(e.getSubjectCode())) {
+                existingByCode.put(e.getSubjectCode(), e);
+            }
+        }
+
+        List<RpmProjectBudgetItem> merged = new ArrayList<>();
+        for (RpmApplyBudgetSubjectRules.TemplateRow tr : RpmApplyBudgetSubjectRules.defaultTemplateRows()) {
+            String code = tr.code();
+            RpmProjectBudgetItemLineBatchBo inc = incomingByCode.get(code);
+            RpmProjectBudgetItem old = existingByCode.get(code);
+            RpmProjectBudgetItem row = new RpmProjectBudgetItem();
+            if (old != null) {
+                row.setItemId(old.getItemId());
+            }
+            row.setBudgetId(bo.getBudgetId());
+            row.setSubjectCode(code);
+            row.setSubjectName(tr.name());
+            BigDecimal amt = inc != null && inc.getAmount() != null ? inc.getAmount() : BigDecimal.ZERO;
+            if (amt.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ServiceException("预算金额不能为负数：" + tr.name());
+            }
+            if (RpmApplyBudgetSubjectRules.isExpenseParent(code)) {
+                row.setAmount(BigDecimal.ZERO);
+            } else {
+                row.setAmount(amt);
+            }
+            row.setSortOrder(tr.sort());
+            row.setRemark(inc != null ? inc.getRemark() : null);
+            merged.add(row);
+        }
+
+        RpmApplyBudgetSubjectRules.recomputeParentAmountsYuan(merged);
+
+        for (RpmProjectBudgetItem row : merged) {
+            if (row.getItemId() != null) {
+                RpmProjectBudgetItem db = itemMapper.selectById(row.getItemId());
+                if (db == null || !bo.getBudgetId().equals(db.getBudgetId())) {
+                    throw new ServiceException("预算明细不存在或已变更");
+                }
+                db.setSubjectCode(row.getSubjectCode());
+                db.setSubjectName(row.getSubjectName());
+                db.setAmount(row.getAmount());
+                db.setSortOrder(row.getSortOrder());
+                db.setRemark(row.getRemark());
+                itemMapper.updateById(db);
+            } else {
+                itemMapper.insert(row);
+            }
+        }
+
+        recalcBudgetTotal(bo.getBudgetId());
+        return true;
+    }
+
+    private void rejectParentLineMutation(String subjectCode, boolean throwOnParent) {
+        if (throwOnParent && RpmApplyBudgetSubjectRules.isExpenseParent(subjectCode)) {
+            throw new ServiceException("费用大类金额由小类汇总，请使用「科研项目费用预算表」整表保存");
+        }
+    }
+
+    private void validBeforeSave(RpmProjectBudgetItem entity) {
+        if (entity.getAmount() == null || entity.getAmount().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ServiceException("预算金额不能为空且不能小于0");
+        }
+    }
+
+    private RpmProjectBudgetItem mustGet(Long itemId) {
+        RpmProjectBudgetItem item = itemMapper.selectById(itemId);
+        if (item == null) {
+            throw new ServiceException("预算明细不存在");
+        }
+        return item;
+    }
+
+    private RpmProjectBudget mustGetBudget(Long budgetId) {
+        RpmProjectBudget budget = budgetMapper.selectById(budgetId);
+        if (budget == null) {
+            throw new ServiceException("预算主表不存在");
+        }
+        return budget;
+    }
+
+    private void recalcBudgetTotal(Long budgetId) {
+        List<RpmProjectBudgetItem> items = itemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budgetId));
+        BigDecimal total = RpmApplyBudgetSubjectRules.sumExpenseTotalYuan(items);
+        RpmProjectBudget budget = new RpmProjectBudget();
+        budget.setBudgetId(budgetId);
+        budget.setTotalAmount(total);
+        budgetMapper.updateById(budget);
+    }
+}

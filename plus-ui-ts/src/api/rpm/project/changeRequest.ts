@@ -1,0 +1,64 @@
+import request from '@/utils/request';
+import { AxiosPromise } from 'axios';
+
+export interface ProjectChangeRequestVO {
+  changeId?: string | number;
+  projectId?: string | number;
+  projectName?: string;
+  projectNo?: string;
+  changeTitle?: string;
+  changeContent?: string;
+  beforeSnapshot?: string;
+  afterSnapshot?: string;
+  changeStatus?: string;
+  applyTime?: string;
+  finishTime?: string;
+  remark?: string;
+}
+
+export interface ProjectChangeRequestForm {
+  projectId?: string | number;
+  changeContent?: string;
+  targetLeaderUserId?: string | number;
+  targetUndertakingDeptId?: string | number;
+  targetPlanEndDate?: string;
+  targetTotalBudgetAmount?: number;
+  targetProgressPlan?: string;
+}
+
+export interface ProjectChangeApproveForm {
+  changeId: string | number;
+  approved: boolean;
+  approveRemark?: string;
+}
+
+export const listProjectChangeRequest = (query?: Record<string, any>): AxiosPromise<ProjectChangeRequestVO[]> => {
+  return request({
+    url: '/rpm/project/changeRequest/list',
+    method: 'get',
+    params: query
+  });
+};
+
+export const getProjectChangeRequest = (changeId: string | number): AxiosPromise<ProjectChangeRequestVO> => {
+  return request({
+    url: '/rpm/project/changeRequest/' + changeId,
+    method: 'get'
+  });
+};
+
+export const submitProjectChangeRequest = (data: ProjectChangeRequestForm) => {
+  return request({
+    url: '/rpm/project/changeRequest',
+    method: 'post',
+    data
+  });
+};
+
+export const approveProjectChangeRequest = (data: ProjectChangeApproveForm) => {
+  return request({
+    url: '/rpm/project/changeRequest/approve',
+    method: 'put',
+    data
+  });
+};

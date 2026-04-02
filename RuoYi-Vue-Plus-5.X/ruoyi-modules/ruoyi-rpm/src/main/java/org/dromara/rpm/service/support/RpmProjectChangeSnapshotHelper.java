@@ -1,0 +1,122 @@
+package org.dromara.rpm.service.support;
+
+import lombok.Data;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * 项目字段变更快照能力（构建/解析/一致性校验/差异计算）
+ */
+@Component
+public class RpmProjectChangeSnapshotHelper {
+
+    public Snapshot fromProject(RpmProject p) {
+        Snapshot s = new Snapshot();
+        s.setLeaderUserId(p.getLeaderUserId());
+        s.setUndertakingDeptId(p.getUndertakingDeptId());
+        s.setPlanEndDate(p.getPlanEndDate());
+        s.setTotalBudgetAmount(p.getTotalBudgetAmount());
+        s.setProgressPlan(p.getProgressPlan());
+        return s;
+    }
+
+    public Snapshot fromBoWithFallback(RpmProjectChangeBo bo, Snapshot fallback) {
+        Snapshot s = new Snapshot();
+        s.setLeaderUserId(bo.getTargetLeaderUserId() == null ? fallback.getLeaderUserId() : bo.getTargetLeaderUserId());
+        s.setUndertakingDeptId(bo.getTargetUndertakingDeptId() == null ? fallback.getUndertakingDeptId() : bo.getTargetUndertakingDeptId());
+        s.setPlanEndDate(bo.getTargetPlanEndDate() == null ? fallback.getPlanEndDate() : bo.getTargetPlanEndDate());
+        s.setTotalBudgetAmount(bo.getTargetTotalBudgetAmount() == null ? fallback.getTotalBudgetAmount() : bo.getTargetTotalBudgetAmount());
+        s.setProgressPlan(bo.getTargetProgressPlan() == null ? fallback.getProgressPlan() : bo.getTargetProgressPlan());
+        return s;
+    }
+
+    public Snapshot parseSnapshot(String json, String failMsg) {
+        Snapshot snap = JsonUtils.parseObject(json, Snapshot.class);
+        if (snap == null) {
+            throw new ServiceException(failMsg);
+        }
+        return snap;
+    }
+
+    public void assertSnapshotConsistent(RpmProject project, Snapshot before) {
+        if (!Objects.equals(project.getLeaderUserId(), before.getLeaderUserId())
+            || !Objects.equals(project.getUndertakingDeptId(), before.getUndertakingDeptId())
+            || !sameDate(project.getPlanEndDate(), before.getPlanEndDate())
+            || !sameAmount(project.getTotalBudgetAmount(), before.getTotalBudgetAmount())
+            || !StringUtils.equals(project.getProgressPlan(), before.getProgressPlan())) {
+            throw new ServiceException("项目当前关键字段与申请快照不一致，无法审批，请重新发起申请");
+        }
+    }
+
+    public void applyProjectChanges(RpmProject project, Snapshot after) {
+        project.setLeaderUserId(after.getLeaderUserId());
+        project.setUndertakingDeptId(after.getUndertakingDeptId());
+        project.setPlanEndDate(after.getPlanEndDate());
+        project.setTotalBudgetAmount(after.getTotalBudgetAmount());
+        project.setProgressPlan(after.getProgressPlan());
+    }
+
+    public List<String> collectChangedLabels(Snapshot before, Snapshot after) {
+        List<String> labels = new ArrayList<>(5);
+        if (!Objects.equals(before.getLeaderUserId(), after.getLeaderUserId())) {
+            labels.add("负责人");
+        }
+        if (!Objects.equals(before.getUndertakingDeptId(), after.getUndertakingDeptId())) {
+            labels.add("承担部门");
+        }
+        if (!sameDate(before.getPlanEndDate(), after.getPlanEndDate())) {
+            labels.add("计划截止日期");
+        }
+        if (!sameAmount(before.getTotalBudgetAmount(), after.getTotalBudgetAmount())) {
+            labels.add("预算总额");
+        }
+        if (!StringUtils.equals(before.getProgressPlan(), after.getProgressPlan())) {
+            labels.add("任务安排");
+        }
+        return labels;
+    }
+
+    public String str(Object obj) {
+        return obj == null ? "" : obj.toString();
+    }
+
+    private static boolean sameAmount(BigDecimal a, BigDecimal b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.compareTo(b) == 0;
+    }
+
+    private static boolean sameDate(Date a, Date b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.getTime() == b.getTime();
+    }
+
+    @Data
+    public static class Snapshot {
+        private Long leaderUserId;
+        private Long undertakingDeptId;
+        private Date planEndDate;
+        private BigDecimal totalBudgetAmount;
+        private String progressPlan;
+    }
+}
+

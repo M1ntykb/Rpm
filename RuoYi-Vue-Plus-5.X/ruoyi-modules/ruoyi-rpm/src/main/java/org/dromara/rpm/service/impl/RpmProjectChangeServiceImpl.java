@@ -1,0 +1,203 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
+import org.dromara.common.core.domain.model.LoginUser;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.service.WorkflowService;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.RpmProjectChange;
+import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
+import org.dromara.rpm.handler.RpmProjectChangeWorkflowHandler;
+import org.dromara.rpm.domain.bo.RpmProjectChangeApproveBo;
+import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.dromara.rpm.domain.vo.RpmProjectChangeVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmProjectChangeMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
+import org.dromara.rpm.service.IRpmProjectChangeService;
+import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
+import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
+import org.dromara.rpm.service.support.RpmProjectChangeWorkflowSupport;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 项目字段变更申请（预算/负责人/期限/任务）
+ */
+@RequiredArgsConstructor
+@Service
+@DS("slave")
+public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
+
+    private static final String ROLE_RPM_ADMIN = "rpm_admin";
+
+    private final RpmProjectChangeMapper changeMapper;
+    private final RpmProjectMapper projectMapper;
+    private final RpmProjectChangeSnapshotHelper snapshotHelper;
+    private final RpmProjectChangeDecisionService changeDecisionService;
+    private final RpmProjectChangeWorkflowSupport workflowSupport;
+    private final IRpmProjectService projectService;
+    private final WorkflowService workflowService;
+
+    @Override
+    public TableDataInfo<RpmProjectChangeVo> queryPageList(RpmProjectChangeBo bo, PageQuery pageQuery) {
+        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        LambdaQueryWrapper<RpmProjectChange> lqw = Wrappers.lambdaQuery();
+        lqw.eq(RpmProjectChange::getProjectId, bo.getProjectId());
+        lqw.orderByDesc(RpmProjectChange::getApplyTime).orderByDesc(RpmProjectChange::getChangeId);
+        Page<RpmProjectChangeVo> page = changeMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public RpmProjectChangeVo queryById(Long changeId) {
+        RpmProjectChange row = mustGet(changeId);
+        projectService.ensureInProgressOrCompleted(row.getProjectId());
+        RpmProjectChangeVo vo = MapstructUtils.convert(row, RpmProjectChangeVo.class);
+        fillProjectInfo(List.of(vo));
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitByBo(RpmProjectChangeBo bo) {
+        projectService.ensureEligibleForStatusRequest(bo.getProjectId());
+        projectService.ensureNotCompleted(bo.getProjectId());
+        RpmProject project = projectMapper.selectById(bo.getProjectId());
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        assertChangeSubmitter(project);
+        long pending = changeMapper.selectCount(Wrappers.<RpmProjectChange>lambdaQuery()
+            .eq(RpmProjectChange::getProjectId, bo.getProjectId())
+            .eq(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.APPROVING));
+        if (pending > 0) {
+            throw new ServiceException("该项目已有待审批的字段变更申请");
+        }
+
+        RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.fromProject(project);
+        RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.fromBoWithFallback(bo, before);
+        List<String> changedLabels = snapshotHelper.collectChangedLabels(before, after);
+        if (changedLabels.isEmpty()) {
+            throw new ServiceException("未检测到有效字段变化，请至少修改预算/负责人/期限/任务中的一项");
+        }
+
+        Date now = new Date();
+        RpmProjectChange add = MapstructUtils.convert(bo, RpmProjectChange.class);
+        add.setChangeTitle("字段变更申请：" + String.join("、", changedLabels));
+        add.setBeforeSnapshot(JsonUtils.toJsonString(before));
+        add.setAfterSnapshot(JsonUtils.toJsonString(after));
+        add.setChangeStatus(RpmProjectChangeStatus.APPROVING);
+        add.setApplyUserId(LoginHelper.getUserId());
+        add.setApplyTime(now);
+        boolean inserted = changeMapper.insert(add) > 0;
+        if (!inserted) {
+            return false;
+        }
+        boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
+        if (startFlow) {
+            startChangeFlow(add, project);
+        }
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean approveByBo(RpmProjectChangeApproveBo bo) {
+        RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批字段变更申请");
+        RpmProjectChange req = mustGet(bo.getChangeId());
+        RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
+        if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
+            throw new ServiceException("仅待审批的申请可办理");
+        }
+        return changeDecisionService.finishRequest(req, Boolean.TRUE.equals(bo.getApproved()), bo.getApproveRemark(), LoginHelper.getUserId());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean finishByWorkflow(Long changeId, Boolean approved, String message, Long operatorId) {
+        RpmProjectChange req = mustGet(changeId);
+        if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
+            return true;
+        }
+        return changeDecisionService.finishRequest(req, Boolean.TRUE.equals(approved), message, operatorId);
+    }
+
+    private void fillProjectInfo(List<RpmProjectChangeVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectChangeVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream()
+            .collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmProjectChangeVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
+    }
+
+    private RpmProjectChange mustGet(Long changeId) {
+        RpmProjectChange row = changeMapper.selectById(changeId);
+        if (row == null) {
+            throw new ServiceException("申请不存在");
+        }
+        return row;
+    }
+
+    private void assertChangeSubmitter(RpmProject p) {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw new ServiceException("未登录");
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && (roles.contains(ROLE_RPM_ADMIN) || roles.contains("rpm_manager"))) {
+            return;
+        }
+        Long uid = loginUser.getUserId();
+        if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
+            return;
+        }
+        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交字段变更申请");
+    }
+
+    private void startChangeFlow(RpmProjectChange row, RpmProject project) {
+        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        if (ret == null || ret.getProcessInstanceId() == null) {
+            throw new ServiceException("字段变更审批流程发起失败，请在主库部署流程定义编码 "
+                + RpmProjectChangeWorkflowHandler.FLOW_CODE);
+        }
+        row.setFlowInstanceId(ret.getProcessInstanceId());
+        changeMapper.updateById(row);
+    }
+
+}
+

@@ -1,0 +1,92 @@
+<template>
+  <div class="p-2">
+    <el-card shadow="hover">
+      <template #header>
+        <div class="flex flex-wrap items-center gap-3">
+          <span>项目流程与留痕</span>
+          <el-select v-model="projectId" filterable clearable placeholder="选择项目" style="width: 420px" @change="handleProjectChange">
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </div>
+      </template>
+
+      <el-empty v-if="!projectId" description="请先选择项目" />
+      <div v-else v-loading="loading">
+        <el-timeline v-if="traceList.length">
+          <el-timeline-item v-for="row in traceList" :key="row.traceType + '-' + row.refId" :timestamp="row.occurTime || '-'" placement="top">
+            <el-card shadow="never" class="trace-card">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <el-tag v-if="row.traceType === 'STATUS_LOG'" type="info" size="small">结构化履历</el-tag>
+                <el-tag v-else-if="row.traceType === 'APPROVAL'" type="warning" size="small">审批留痕</el-tag>
+                <el-tag v-else size="small">{{ row.traceType || '-' }}</el-tag>
+                <span class="font-medium">{{ row.title || '-' }}</span>
+              </div>
+              <div v-if="row.summary" class="text-sm text-gray-600 whitespace-pre-wrap">{{ row.summary }}</div>
+              <div v-if="row.operatorNickName" class="text-xs text-gray-500 mt-2">操作人：{{ row.operatorNickName }}</div>
+            </el-card>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="暂无留痕数据" />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup name="RpmProjectProcessTrace" lang="ts">
+import { listProject, listProjectProcessTrace } from '@/api/rpm/project';
+import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
+import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+
+const route = useRoute();
+const projectOptions = ref<{ label: string; value: string | number }[]>([]);
+const projectId = ref<string | number | undefined>(undefined);
+const traceList = ref<ProjectProcessTraceVO[]>([]);
+const loading = ref(false);
+
+const loadProjectOptions = async () => {
+  const res = await listProject({
+    pageNum: 1,
+    pageSize: 400,
+    applyStatusEq: '2',
+    projectStatusIn: RPM_PROJECT_STATUS_IN_RESEARCH_MODULES
+  } as ProjectQuery);
+  projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
+    label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
+    value: p.projectId as string | number
+  }));
+};
+
+const loadTrace = async () => {
+  if (!projectId.value) {
+    traceList.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    const res = await listProjectProcessTrace(projectId.value);
+    traceList.value = res.data || [];
+  } finally {
+    loading.value = false;
+  }
+};
+
+const handleProjectChange = () => {
+  loadTrace();
+};
+
+onMounted(async () => {
+  await loadProjectOptions();
+  const q = route.query.projectId;
+  if (q) {
+    const id = Array.isArray(q) ? q[0] : q;
+    projectId.value = id as string | number;
+    await loadTrace();
+  }
+});
+</script>
+
+<style scoped>
+.trace-card {
+  --el-card-padding: 12px;
+}
+</style>

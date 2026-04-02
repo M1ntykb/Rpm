@@ -1,0 +1,130 @@
+package org.dromara.rpm.service;
+
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
+import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
+import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
+import org.dromara.rpm.domain.vo.RpmProjectManageOverviewVo;
+import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
+import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * 科研项目（申报）服务
+ */
+public interface IRpmProjectService {
+
+    RpmProjectVo queryById(Long projectId);
+
+    /**
+     * 项目管理-详情聚合概览
+     */
+    RpmProjectManageOverviewVo getManageOverview(Long projectId);
+
+    /**
+     * 项目结构化变更履历（申报/审批/状态等写入 {@code rpm_project_status_log} 的记录）
+     */
+    List<RpmProjectStatusLogVo> listProjectStatusLogs(Long projectId);
+
+    /**
+     * 导出项目变更履历 Excel（概要设计：变更类结构化日志可导出）
+     */
+    void exportProjectStatusLogs(Long projectId, HttpServletResponse response);
+
+    /**
+     * 项目流程与留痕时间线（结构化履历 + 预/正式申报审批留痕，按时间倒序）
+     */
+    List<RpmProjectProcessTraceVo> listProcessTrace(Long projectId);
+
+    TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery);
+
+    List<RpmProjectVo> queryList(RpmProjectBo bo);
+
+    /**
+     * 导出项目申报列表（按查询条件全量，与列表筛选一致）
+     */
+    void exportProjectList(RpmProjectBo bo, HttpServletResponse response);
+
+    Boolean insertByBo(RpmProjectBo bo);
+
+    Boolean updateByBo(RpmProjectBo bo);
+
+    Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid);
+
+    /**
+     * 草稿 → 预申报
+     */
+    Boolean submitPreApply(Long projectId);
+
+    /**
+     * 预申报 → 正式申报
+     */
+    Boolean submitFormalApply(Long projectId);
+
+    /**
+     * 在研项目申请完结
+     */
+    Boolean submitComplete(Long projectId);
+
+    /**
+     * 在研业务前置校验：项目必须为在研状态
+     */
+    void ensureInProgress(Long projectId);
+
+    /**
+     * 在研模块读操作校验：在研、系统完结(COMPLETED)或结题/归档(CLOSED/ARCHIVED)均可查（后者仅只读）
+     */
+    void ensureInProgressOrCompleted(Long projectId);
+
+    /**
+     * 在研模块写操作校验：已完结项目禁止写入
+     */
+    void ensureNotCompleted(Long projectId);
+
+    /**
+     * 正式申报且处于可协商变更的生命周期状态时，允许发起「项目状态变更申请」
+     */
+    void ensureEligibleForStatusRequest(Long projectId);
+
+    /**
+     * 申报阶段经费预算可读：筹备/立项审批中，或在研查看历史申报预算
+     */
+    void ensureApplyBudgetReadable(Long projectId);
+
+    /**
+     * 申报阶段经费预算可写：未进入正式申报锁定前
+     */
+    void ensureApplyBudgetWritable(Long projectId);
+
+    /**
+     * 项目材料上传/删除：已结题归档项目禁止写入
+     */
+    void ensureProjectFileWritable(Long projectId);
+
+    /**
+     * 状态变更申请审批通过后：按约定快照更新项目状态并写入 rpm_project_status_log
+     */
+    void applyApprovedProjectStatusChange(Long projectId, String fromStatus, String toStatus, String reason);
+
+    /**
+     * 首页概览统计
+     */
+    RpmDashboardSummaryVo getDashboardSummary();
+
+    /**
+     * 首页近期事项
+     */
+    List<RpmDashboardTodoVo> getDashboardTodos();
+
+    /**
+     * 首页趋势数据（近N个月）
+     */
+    List<RpmDashboardTrendVo> getDashboardTrends(Integer months);
+}

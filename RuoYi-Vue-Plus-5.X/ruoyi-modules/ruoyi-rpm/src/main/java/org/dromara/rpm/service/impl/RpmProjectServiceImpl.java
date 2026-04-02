@@ -1,0 +1,1148 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
+import org.dromara.common.core.domain.event.ProcessEvent;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.service.WorkflowService;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.excel.utils.ExcelUtil;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.core.domain.model.LoginUser;
+import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.rpm.domain.RpmApplyPlan;
+import org.dromara.rpm.domain.RpmAchievement;
+import org.dromara.rpm.domain.RpmBudgetExecution;
+import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.RpmProjectApply;
+import org.dromara.rpm.domain.RpmProjectApproval;
+import org.dromara.rpm.domain.RpmProjectDocType;
+import org.dromara.rpm.domain.RpmProjectFile;
+import org.dromara.rpm.domain.RpmProjectMember;
+import org.dromara.rpm.domain.RpmProjectMilestone;
+import org.dromara.rpm.domain.RpmProjectStatusLog;
+import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
+import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
+import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
+import org.dromara.rpm.domain.vo.RpmProjectManageOverviewVo;
+import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
+import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
+import org.dromara.rpm.domain.vo.RpmProjectExportVo;
+import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
+import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmApplyPlanMapper;
+import org.dromara.rpm.mapper.RpmAchievementMapper;
+import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
+import org.dromara.rpm.mapper.RpmProjectApplyMapper;
+import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
+import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
+import org.dromara.rpm.mapper.RpmProjectFileMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
+import org.dromara.rpm.mapper.RpmProjectMemberMapper;
+import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
+import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
+import org.dromara.rpm.service.IRpmApplyValidationService;
+import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.RpmProjectStatusLogService;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.text.SimpleDateFormat;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.Objects;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.time.Year;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * 科研项目（申报）服务实现
+ */
+@RequiredArgsConstructor
+@Service
+@Slf4j
+@DS("slave")
+public class RpmProjectServiceImpl implements IRpmProjectService {
+
+    private static final String APPLY_DRAFT = "0";
+    private static final String APPLY_PRE = "1";
+    private static final String APPLY_FORMAL = "2";
+    private static final String FLOW_CODE_PROJECT_APPROVAL = "rpm_project_approval";
+
+    private static final String TRACE_TYPE_STATUS_LOG = "STATUS_LOG";
+    private static final String TRACE_TYPE_APPROVAL = "APPROVAL";
+    private static final String APPROVAL_STAGE_PRE = "PRE_APPLY";
+    private static final String APPROVAL_STAGE_FORMAL = "FORMAL_APPLY";
+    private static final String APPROVAL_RESULT_PENDING = "0";
+    private static final String APPROVAL_RESULT_PASS = "1";
+    private static final String APPROVAL_RESULT_REJECT = "2";
+
+    private static final String MEMBER_ROLE_DECL = "DECL";
+
+    /**
+     * 结题申请（submitComplete）前：项目材料中须至少各 1 份，与 {@code rpm_project_doc_type.type_code} 一致
+     */
+    private static final List<String> CLOSURE_REQUIRED_DOC_TYPE_CODES = List.of(
+        "ACCEPT_MATERIAL_LIST",
+        "TECH_NOVELTY_SEARCH"
+    );
+
+    /** 状态变更申请允许的 from|to，与字典 rpm_project_status 取值对齐 */
+    private static final Set<String> ALLOWED_PROJECT_STATUS_TRANSITIONS = Set.of(
+        "IN_PROGRESS|SUSPENDED",
+        "SUSPENDED|IN_PROGRESS",
+        "IN_PROGRESS|PENDING_ACCEPTANCE",
+        "PENDING_ACCEPTANCE|IN_PROGRESS");
+
+    private final RpmProjectMapper baseMapper;
+    private final RpmApplyPlanMapper applyPlanMapper;
+    private final RpmProjectStatusLogMapper statusLogMapper;
+    private final RpmProjectStatusLogService projectStatusLogService;
+    private final RpmProjectApprovalMapper projectApprovalMapper;
+    private final RpmProjectApplyMapper projectApplyMapper;
+    private final RpmBudgetExecutionMapper budgetExecutionMapper;
+    private final RpmAchievementMapper achievementMapper;
+    private final RpmProjectMilestoneMapper milestoneMapper;
+    private final RpmProjectMemberMapper projectMemberMapper;
+    private final RpmProjectFileMapper projectFileMapper;
+    private final RpmProjectDocTypeMapper projectDocTypeMapper;
+    private final IRpmApplyValidationService applyValidationService;
+    private final WorkflowService workflowService;
+
+    @Override
+    public RpmProjectVo queryById(Long projectId) {
+        RpmProjectVo vo = baseMapper.selectVoById(projectId);
+        if (vo != null) {
+            RpmProjectApply pa = projectApplyMapper.selectOne(
+                Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, projectId));
+            if (pa != null) {
+                vo.setPlanId(pa.getPlanId());
+            }
+            vo.setMemberList(loadMemberVos(projectId));
+        }
+        return vo;
+    }
+
+    @Override
+    public RpmProjectManageOverviewVo getManageOverview(Long projectId) {
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        RpmProjectManageOverviewVo vo = new RpmProjectManageOverviewVo();
+        vo.setProjectId(projectId);
+
+        long milestoneCount = milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery().eq(RpmProjectMilestone::getProjectId, projectId));
+        long milestoneCompletedCount = milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery()
+                .eq(RpmProjectMilestone::getProjectId, projectId)
+                .eq(RpmProjectMilestone::getMilestoneStatus, "2"));
+        vo.setMilestoneCount(milestoneCount);
+        vo.setMilestoneCompletedCount(milestoneCompletedCount);
+
+        List<RpmBudgetExecution> executions = budgetExecutionMapper.selectList(
+            Wrappers.<RpmBudgetExecution>lambdaQuery().eq(RpmBudgetExecution::getProjectId, projectId));
+        vo.setBudgetExecutionCount((long) executions.size());
+        BigDecimal execTotal = BigDecimal.ZERO;
+        for (RpmBudgetExecution execution : executions) {
+            if (execution.getAmount() != null) {
+                execTotal = execTotal.add(execution.getAmount());
+            }
+        }
+        vo.setBudgetExecutionTotalAmount(execTotal);
+
+        long achievementCount = achievementMapper.selectCount(
+            Wrappers.<RpmAchievement>lambdaQuery().eq(RpmAchievement::getProjectId, projectId));
+        vo.setAchievementCount(achievementCount);
+        return vo;
+    }
+
+    @Override
+    public List<RpmProjectStatusLogVo> listProjectStatusLogs(Long projectId) {
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        List<RpmProjectStatusLog> list = statusLogMapper.selectList(
+            Wrappers.<RpmProjectStatusLog>lambdaQuery()
+                .eq(RpmProjectStatusLog::getProjectId, projectId)
+                .orderByDesc(RpmProjectStatusLog::getOperateTime));
+        return MapstructUtils.convert(list, RpmProjectStatusLogVo.class);
+    }
+
+    @Override
+    public void exportProjectStatusLogs(Long projectId, HttpServletResponse response) {
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        List<RpmProjectStatusLog> list = statusLogMapper.selectList(
+            Wrappers.<RpmProjectStatusLog>lambdaQuery()
+                .eq(RpmProjectStatusLog::getProjectId, projectId)
+                .orderByDesc(RpmProjectStatusLog::getOperateTime));
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        List<RpmProjectStatusLogExportVo> rows = new ArrayList<>(list.size());
+        for (RpmProjectStatusLog e : list) {
+            RpmProjectStatusLogExportVo r = new RpmProjectStatusLogExportVo();
+            r.setProjectId(e.getProjectId());
+            r.setChangeType(e.getChangeType());
+            r.setFieldCode(e.getFieldCode());
+            r.setBeforeValue(e.getBeforeValue());
+            r.setAfterValue(e.getAfterValue());
+            r.setChangeReason(e.getChangeReason());
+            r.setOperatorId(e.getOperatorId());
+            r.setOperateTimeStr(e.getOperateTime() == null ? "" : sdf.format(e.getOperateTime()));
+            rows.add(r);
+        }
+        ExcelUtil.exportExcel(rows, "项目变更履历", RpmProjectStatusLogExportVo.class, response);
+    }
+
+    @Override
+    public List<RpmProjectProcessTraceVo> listProcessTrace(Long projectId) {
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        List<RpmProjectStatusLog> logs = statusLogMapper.selectList(
+            Wrappers.<RpmProjectStatusLog>lambdaQuery().eq(RpmProjectStatusLog::getProjectId, projectId));
+        List<RpmProjectApproval> approvals = projectApprovalMapper.selectList(
+            Wrappers.<RpmProjectApproval>lambdaQuery()
+                .eq(RpmProjectApproval::getProjectId, projectId)
+                .in(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_PRE, APPROVAL_STAGE_FORMAL));
+
+        List<RpmProjectProcessTraceVo> merged = new ArrayList<>(logs.size() + approvals.size());
+        for (RpmProjectStatusLog log : logs) {
+            merged.add(toStatusLogTrace(log));
+        }
+        for (RpmProjectApproval approval : approvals) {
+            merged.add(toApprovalTrace(approval));
+        }
+        merged.sort(Comparator
+            .comparing(RpmProjectProcessTraceVo::getOccurTime, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(RpmProjectProcessTraceVo::getRefId, Comparator.nullsLast(Comparator.reverseOrder())));
+        return merged;
+    }
+
+    private static RpmProjectProcessTraceVo toStatusLogTrace(RpmProjectStatusLog log) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_STATUS_LOG);
+        vo.setRefId(log.getLogId());
+        vo.setOccurTime(log.getOperateTime());
+        String type = StringUtils.blankToDefault(log.getChangeType(), "变更");
+        vo.setTitle(StringUtils.isNotBlank(log.getFieldCode()) ? type + " · " + log.getFieldCode() : type);
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(log.getBeforeValue()) || StringUtils.isNotBlank(log.getAfterValue())) {
+            sb.append(StringUtils.blankToDefault(log.getBeforeValue(), "（空）"))
+                .append(" → ")
+                .append(StringUtils.blankToDefault(log.getAfterValue(), "（空）"));
+        }
+        if (StringUtils.isNotBlank(log.getChangeReason())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(log.getChangeReason());
+        }
+        vo.setSummary(sb.length() > 0 ? sb.toString() : null);
+        vo.setOperatorUserId(log.getOperatorId());
+        return vo;
+    }
+
+    private static RpmProjectProcessTraceVo toApprovalTrace(RpmProjectApproval approval) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_APPROVAL);
+        vo.setRefId(approval.getApprovalId());
+        vo.setOccurTime(approval.getApprovalTime());
+        String title = StringUtils.isNotBlank(approval.getApprovalTitle())
+            ? approval.getApprovalTitle()
+            : defaultApprovalTitle(approval.getApprovalStage());
+        if (StringUtils.isNotBlank(approval.getNodeCode())) {
+            title = title + " · " + approval.getNodeCode();
+        }
+        vo.setTitle(title);
+        StringBuilder sb = new StringBuilder();
+        sb.append("结果：").append(approvalResultLabel(approval.getApprovalResult()));
+        if (StringUtils.isNotBlank(approval.getApprovalOpinion())) {
+            sb.append("；意见：").append(approval.getApprovalOpinion());
+        }
+        vo.setSummary(sb.toString());
+        vo.setOperatorUserId(approval.getApproverUserId());
+        return vo;
+    }
+
+    private static String defaultApprovalTitle(String stage) {
+        if (APPROVAL_STAGE_PRE.equals(stage)) {
+            return "预申报审批";
+        }
+        if (APPROVAL_STAGE_FORMAL.equals(stage)) {
+            return "正式申报审批";
+        }
+        return "审批留痕";
+    }
+
+    private static String approvalResultLabel(String code) {
+        if (APPROVAL_RESULT_PENDING.equals(code)) {
+            return "待处理";
+        }
+        if (APPROVAL_RESULT_PASS.equals(code)) {
+            return "通过";
+        }
+        if (APPROVAL_RESULT_REJECT.equals(code)) {
+            return "驳回";
+        }
+        return StringUtils.blankToDefault(code, "-");
+    }
+
+    @Override
+    public TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery) {
+        LambdaQueryWrapper<RpmProject> lqw = buildQueryWrapper(bo);
+        Page<RpmProjectVo> page = baseMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public List<RpmProjectVo> queryList(RpmProjectBo bo) {
+        return baseMapper.selectVoList(buildQueryWrapper(bo));
+    }
+
+    @Override
+    public void exportProjectList(RpmProjectBo bo, HttpServletResponse response) {
+        List<RpmProjectVo> list = queryList(bo);
+        List<RpmProjectExportVo> rows = new ArrayList<>(list.size());
+        for (RpmProjectVo v : list) {
+            RpmProjectExportVo e = new RpmProjectExportVo();
+            e.setProjectId(v.getProjectId());
+            e.setProjectNo(v.getProjectNo());
+            e.setProjectName(v.getProjectName());
+            e.setProjectCategory(v.getProjectCategory());
+            e.setApplyStatus(v.getApplyStatus());
+            e.setProjectStatus(v.getProjectStatus());
+            e.setLeaderNickName(v.getLeaderNickName());
+            e.setApplicantName(v.getApplicantName());
+            e.setUndertakingDeptName(v.getUndertakingDeptName());
+            e.setReportingUnit(v.getReportingUnit());
+            e.setPlanStartDate(v.getPlanStartDate());
+            e.setPlanEndDate(v.getPlanEndDate());
+            e.setApplyFillDate(v.getApplyFillDate());
+            e.setTotalBudgetAmount(v.getTotalBudgetAmount());
+            e.setAppliedBudgetAmount(v.getAppliedBudgetAmount());
+            e.setPreApplyTime(v.getPreApplyTime());
+            e.setFormalApplyTime(v.getFormalApplyTime());
+            e.setApprovePassTime(v.getApprovePassTime());
+            e.setCreateTime(v.getCreateTime());
+            rows.add(e);
+        }
+        ExcelUtil.exportExcel(rows, "科研项目申报", RpmProjectExportVo.class, response);
+    }
+
+    private LambdaQueryWrapper<RpmProject> buildQueryWrapper(RpmProjectBo bo) {
+        LambdaQueryWrapper<RpmProject> lqw = Wrappers.lambdaQuery();
+        lqw.like(StringUtils.isNotBlank(bo.getProjectNo()), RpmProject::getProjectNo, bo.getProjectNo());
+        lqw.like(StringUtils.isNotBlank(bo.getProjectName()), RpmProject::getProjectName, bo.getProjectName());
+        lqw.eq(StringUtils.isNotBlank(bo.getApplyStatusEq()), RpmProject::getApplyStatus, bo.getApplyStatusEq());
+        lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmProject::getProjectCategory, bo.getProjectCategory());
+        lqw.eq(bo.getUndertakingDeptId() != null, RpmProject::getUndertakingDeptId, bo.getUndertakingDeptId());
+        lqw.eq(bo.getLeaderUserId() != null, RpmProject::getLeaderUserId, bo.getLeaderUserId());
+        lqw.ge(bo.getApprovePassTimeBegin() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeBegin());
+        lqw.le(bo.getApprovePassTimeEnd() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeEnd());
+        if (StringUtils.isNotBlank(bo.getProjectStatusIn())) {
+            List<String> inList = java.util.Arrays.stream(bo.getProjectStatusIn().split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .toList();
+            if (!inList.isEmpty()) {
+                lqw.in(RpmProject::getProjectStatus, inList);
+            }
+            lqw.orderByDesc(RpmProject::getApprovePassTime);
+            lqw.orderByDesc(RpmProject::getCreateTime);
+        } else {
+            lqw.eq(StringUtils.isNotBlank(bo.getProjectStatusEq()), RpmProject::getProjectStatus, bo.getProjectStatusEq());
+            lqw.notIn(StringUtils.isBlank(bo.getProjectStatusEq()), RpmProject::getProjectStatus, "CLOSED", "ARCHIVED");
+            lqw.orderByDesc(RpmProject::getCreateTime);
+        }
+        return lqw;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean insertByBo(RpmProjectBo bo) {
+        RpmProject add = MapstructUtils.convert(bo, RpmProject.class);
+        validEntityBeforeSave(add, true);
+        add.setApplyStatus(APPLY_DRAFT);
+        if (StringUtils.isBlank(add.getProjectStatus())) {
+            add.setProjectStatus("PREPARING");
+        }
+        if (add.getTotalBudgetAmount() == null) {
+            add.setTotalBudgetAmount(java.math.BigDecimal.ZERO);
+        }
+        boolean flag = baseMapper.insert(add) > 0;
+        if (flag) {
+            bo.setProjectId(add.getProjectId());
+            saveOrUpdateProjectApply(bo.getProjectId(), bo.getPlanId());
+            saveProjectMembers(bo.getProjectId(), bo.getMemberList());
+        }
+        return flag;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean updateByBo(RpmProjectBo bo) {
+        RpmProject exist = baseMapper.selectById(bo.getProjectId());
+        if (exist == null) {
+            throw new ServiceException("项目不存在");
+        }
+        assertEditable(exist);
+        RpmProject update = MapstructUtils.convert(bo, RpmProject.class);
+        validEntityBeforeSave(update, false);
+        update.setApplyStatus(exist.getApplyStatus());
+        update.setProjectStatus(exist.getProjectStatus());
+        update.setPreApplyTime(exist.getPreApplyTime());
+        update.setFormalApplyTime(exist.getFormalApplyTime());
+        update.setApprovePassTime(exist.getApprovePassTime());
+        update.setFlowInstanceId(exist.getFlowInstanceId());
+        update.setProjectNo(exist.getProjectNo());
+        boolean ok = baseMapper.updateById(update) > 0;
+        if (ok) {
+            if (bo.getPlanId() != null) {
+                saveOrUpdateProjectApply(bo.getProjectId(), bo.getPlanId());
+            }
+            saveProjectMembers(bo.getProjectId(), bo.getMemberList());
+        }
+        return ok;
+    }
+
+    private void saveProjectMembers(Long projectId, List<RpmProjectMemberBo> members) {
+        projectMemberMapper.delete(Wrappers.<RpmProjectMember>lambdaQuery()
+            .eq(RpmProjectMember::getProjectId, projectId)
+            .eq(RpmProjectMember::getMemberRole, MEMBER_ROLE_DECL));
+        if (members == null || members.isEmpty()) {
+            return;
+        }
+        int sort = 0;
+        for (RpmProjectMemberBo row : members) {
+            if (isMemberRowEmpty(row)) {
+                continue;
+            }
+            RpmProjectMember e = new RpmProjectMember();
+            e.setProjectId(projectId);
+            e.setMemberName(StringUtils.trim(row.getName()));
+            e.setGender(StringUtils.trim(row.getGender()));
+            e.setAge(row.getAge());
+            e.setEducation(StringUtils.trim(row.getEducation()));
+            e.setMajor(StringUtils.trim(row.getMajor()));
+            e.setMemberTitle(StringUtils.trim(row.getTitle()));
+            e.setMemberPosition(StringUtils.trim(row.getPosition()));
+            e.setProjectRole(StringUtils.trim(row.getProjectRole()));
+            e.setMemberRole(MEMBER_ROLE_DECL);
+            e.setSortOrder(sort++);
+            projectMemberMapper.insert(e);
+        }
+    }
+
+    private boolean isMemberRowEmpty(RpmProjectMemberBo row) {
+        if (row == null) {
+            return true;
+        }
+        if (row.getAge() != null) {
+            return false;
+        }
+        return StringUtils.isBlank(row.getName())
+            && StringUtils.isBlank(row.getGender())
+            && StringUtils.isBlank(row.getEducation())
+            && StringUtils.isBlank(row.getMajor())
+            && StringUtils.isBlank(row.getTitle())
+            && StringUtils.isBlank(row.getPosition())
+            && StringUtils.isBlank(row.getProjectRole());
+    }
+
+    private List<RpmProjectMemberVo> loadMemberVos(Long projectId) {
+        List<RpmProjectMember> list = projectMemberMapper.selectList(
+            Wrappers.<RpmProjectMember>lambdaQuery()
+                .eq(RpmProjectMember::getProjectId, projectId)
+                .eq(RpmProjectMember::getMemberRole, MEMBER_ROLE_DECL)
+                .orderByAsc(RpmProjectMember::getSortOrder)
+                .orderByAsc(RpmProjectMember::getMemberId));
+        List<RpmProjectMemberVo> vos = new ArrayList<>();
+        for (RpmProjectMember m : list) {
+            RpmProjectMemberVo v = new RpmProjectMemberVo();
+            v.setMemberId(m.getMemberId());
+            v.setName(m.getMemberName());
+            v.setGender(m.getGender());
+            v.setAge(m.getAge());
+            v.setEducation(m.getEducation());
+            v.setMajor(m.getMajor());
+            v.setTitle(m.getMemberTitle());
+            v.setPosition(m.getMemberPosition());
+            v.setProjectRole(m.getProjectRole());
+            vos.add(v);
+        }
+        return vos;
+    }
+
+    /**
+     * 结题申请操作者校验：超管、科研管理员、部门负责人；或项目负责人/创建人（科研专员多为创建人）
+     */
+    private void assertClosureSubmitOperator(RpmProject p) {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw new ServiceException("未登录");
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && (roles.contains("rpm_admin") || roles.contains("rpm_manager"))) {
+            return;
+        }
+        Long uid = loginUser.getUserId();
+        if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
+            return;
+        }
+        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请");
+    }
+
+    /**
+     * 结题申请前必传材料（验收资料清单、科技查新报告）；类型须在租户下已配置且各至少上传 1 个附件。
+     */
+    private void assertClosureRequiredProjectFiles(Long projectId, RpmProject p) {
+        String tenantId = StringUtils.blankToDefault(p.getTenantId(), "000000");
+        List<RpmProjectDocType> types = projectDocTypeMapper.selectList(
+            Wrappers.<RpmProjectDocType>lambdaQuery()
+                .eq(RpmProjectDocType::getTenantId, tenantId)
+                .in(RpmProjectDocType::getTypeCode, CLOSURE_REQUIRED_DOC_TYPE_CODES)
+                .eq(RpmProjectDocType::getStatus, "0"));
+        Map<String, RpmProjectDocType> byCode = new HashMap<>(types.size());
+        for (RpmProjectDocType t : types) {
+            byCode.putIfAbsent(t.getTypeCode(), t);
+        }
+        for (String code : CLOSURE_REQUIRED_DOC_TYPE_CODES) {
+            if (!byCode.containsKey(code)) {
+                throw new ServiceException("结题申请前请先在「项目材料类型」中配置编码 " + code + "（或执行材料类型补数脚本后重试）");
+            }
+        }
+        List<String> missing = new ArrayList<>(CLOSURE_REQUIRED_DOC_TYPE_CODES.size());
+        for (String code : CLOSURE_REQUIRED_DOC_TYPE_CODES) {
+            RpmProjectDocType dt = byCode.get(code);
+            long n = projectFileMapper.selectCount(
+                Wrappers.<RpmProjectFile>lambdaQuery()
+                    .eq(RpmProjectFile::getProjectId, projectId)
+                    .eq(RpmProjectFile::getDocTypeId, dt.getDocTypeId()));
+            if (n == 0) {
+                missing.add(StringUtils.blankToDefault(dt.getTypeName(), code));
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new ServiceException("结题申请前请先在「项目材料」中上传：" + String.join("、", missing));
+        }
+    }
+
+    /** 已完结/结题/归档：禁止申报与在研业务写入 */
+    private static boolean isTerminalForBusinessWrite(String projectStatus) {
+        return "COMPLETED".equals(projectStatus) || "CLOSED".equals(projectStatus) || "ARCHIVED".equals(projectStatus);
+    }
+
+    /**
+     * 允许查询在研模块列表/详情的项目状态（含结题归档后只读，及暂停/待验收）；
+     * 含筹备、立项审批中(待审批)、变更审批中，与各模块项目下拉及「待审批」口径统一。
+     */
+    private static boolean allowsInResearchBusinessRead(String projectStatus) {
+        return "PREPARING".equals(projectStatus) || "APPROVING".equals(projectStatus)
+            || "CHANGING".equals(projectStatus)
+            || "IN_PROGRESS".equals(projectStatus) || "COMPLETED".equals(projectStatus)
+            || "CLOSED".equals(projectStatus) || "ARCHIVED".equals(projectStatus)
+            || "SUSPENDED".equals(projectStatus) || "PENDING_ACCEPTANCE".equals(projectStatus);
+    }
+
+    /**
+     * 正式申报之后不允许随意改关键业务字段（后续可接审批回退）
+     */
+    private void assertEditable(RpmProject exist) {
+        if (isTerminalForBusinessWrite(exist.getProjectStatus())) {
+            throw new ServiceException("项目已完结，禁止修改项目信息");
+        }
+        if (APPLY_FORMAL.equals(exist.getApplyStatus())) {
+            throw new ServiceException("已进入正式申报阶段，请先撤回或走变更流程后再修改");
+        }
+    }
+
+    private void validEntityBeforeSave(RpmProject entity, boolean isInsert) {
+        if (StringUtils.isNotBlank(entity.getProjectCategory())) {
+            String c = entity.getProjectCategory().toUpperCase();
+            if (!c.equals("A") && !c.equals("B") && !c.equals("C") && !c.equals("O")) {
+                throw new ServiceException("项目类别仅支持 A、B、C、O(其他)");
+            }
+            entity.setProjectCategory(c);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
+        if (isValid) {
+            List<RpmProject> list = baseMapper.selectByIds(ids);
+            if (list.size() != ids.size()) {
+                throw new ServiceException("无权删除所选项目或数据已不存在");
+            }
+            for (RpmProject p : list) {
+                if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
+                    throw new ServiceException("仅草稿状态的项目可删除，项目：" + p.getProjectName());
+                }
+            }
+        }
+        boolean removed = baseMapper.deleteByIds(ids) > 0;
+        if (removed) {
+            for (Long id : ids) {
+                projectApplyMapper.delete(Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, id));
+                projectMemberMapper.delete(Wrappers.<RpmProjectMember>lambdaQuery().eq(RpmProjectMember::getProjectId, id));
+            }
+        }
+        return removed;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitPreApply(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw new ServiceException("项目已完结，禁止再次提交预申报");
+        }
+        if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
+            throw new ServiceException("仅草稿可提交预申报");
+        }
+        RpmProjectApply pa = applyValidationService.validatePreApply(p);
+        String before = p.getApplyStatus();
+        p.setApplyStatus(APPLY_PRE);
+        p.setPreApplyTime(new Date());
+        baseMapper.updateById(p);
+        projectStatusLogService.save(
+            p, "APPLY_STATUS", "apply_status", before, APPLY_PRE,
+            "提交预申报", LoginHelper.getUserId(), new Date());
+        touchProjectApply(pa, APPLY_PRE);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitFormalApply(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw new ServiceException("项目已完结，禁止再次提交正式申报");
+        }
+        if (!APPLY_PRE.equals(p.getApplyStatus())) {
+            throw new ServiceException("请先完成预申报后再提交正式申报");
+        }
+        RpmProjectApply pa = applyValidationService.validateFormalApply(p);
+        String beforeApply = p.getApplyStatus();
+        String beforeProjectStatus = p.getProjectStatus();
+        p.setApplyStatus(APPLY_FORMAL);
+        p.setFormalApplyTime(new Date());
+        p.setProjectStatus("APPROVING");
+        startProjectApprovalFlow(p);
+        baseMapper.updateById(p);
+        projectStatusLogService.save(
+            p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_FORMAL,
+            "提交正式申报", LoginHelper.getUserId(), new Date());
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", beforeProjectStatus, "APPROVING",
+            "提交正式申报进入立项审批", LoginHelper.getUserId(), new Date());
+        touchProjectApply(pa, APPLY_FORMAL);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitComplete(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+            throw new ServiceException("仅在研状态项目允许申请完结");
+        }
+        assertClosureSubmitOperator(p);
+
+        long milestoneCount = milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery().eq(RpmProjectMilestone::getProjectId, projectId));
+        if (milestoneCount == 0) {
+            throw new ServiceException("项目尚未设置里程碑，不能申请完结");
+        }
+        long unfinishedMilestoneCount = milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery()
+                .eq(RpmProjectMilestone::getProjectId, projectId)
+                .ne(RpmProjectMilestone::getMilestoneStatus, "2"));
+        if (unfinishedMilestoneCount > 0) {
+            throw new ServiceException("存在未完成里程碑，不能申请完结");
+        }
+        // 结题申请前置：须至少有一条「结题/验收报告」类且已完成的里程碑（与里程碑节点类型字典 FINAL_CLOSURE 对齐）
+        long closureReportDone = milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery()
+                .eq(RpmProjectMilestone::getProjectId, projectId)
+                .eq(RpmProjectMilestone::getMilestoneType, "FINAL_CLOSURE")
+                .eq(RpmProjectMilestone::getMilestoneStatus, "2"));
+        if (closureReportDone == 0) {
+            throw new ServiceException("请先登记并完成「结题/验收报告」类里程碑后，再申请项目完结（结题）");
+        }
+
+        long achievementCount = achievementMapper.selectCount(
+            Wrappers.<RpmAchievement>lambdaQuery().eq(RpmAchievement::getProjectId, projectId));
+        if (achievementCount == 0) {
+            throw new ServiceException("项目成果为空，不能申请完结");
+        }
+
+        List<Object> sumResult = budgetExecutionMapper.selectObjs(
+            Wrappers.<RpmBudgetExecution>query()
+                .select("COALESCE(SUM(amount), 0)")
+                .eq("project_id", projectId));
+        BigDecimal totalExecAmount = BigDecimal.ZERO;
+        if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
+            totalExecAmount = new BigDecimal(String.valueOf(sumResult.get(0)));
+        }
+        BigDecimal projectBudget = p.getTotalBudgetAmount() == null ? BigDecimal.ZERO : p.getTotalBudgetAmount();
+        if (totalExecAmount.compareTo(projectBudget) > 0) {
+            throw new ServiceException("预算执行总额超出项目预算，不能申请完结");
+        }
+
+        assertClosureRequiredProjectFiles(projectId, p);
+
+        String before = p.getProjectStatus();
+        p.setProjectStatus("COMPLETED");
+        if (p.getActualEndDate() == null) {
+            p.setActualEndDate(new Date());
+        }
+        baseMapper.updateById(p);
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", before, "COMPLETED",
+            "在研项目完结", LoginHelper.getUserId(), new Date());
+        return true;
+    }
+
+    @Override
+    public void ensureInProgress(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+            throw new ServiceException("当前项目未进入在研状态，无法执行在研业务操作");
+        }
+    }
+
+    @Override
+    public void ensureInProgressOrCompleted(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!allowsInResearchBusinessRead(p.getProjectStatus())) {
+            throw new ServiceException("当前项目状态不可查询在研业务数据");
+        }
+    }
+
+    @Override
+    public void ensureNotCompleted(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw new ServiceException("项目已完结，禁止新增/修改/删除在研业务数据");
+        }
+    }
+
+    @Override
+    public void ensureEligibleForStatusRequest(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!APPLY_FORMAL.equals(p.getApplyStatus())) {
+            throw new ServiceException("仅正式立项项目可申请状态变更");
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw new ServiceException("项目已结题/归档，不再受理状态变更申请");
+        }
+        if (!allowsStatusRequestChannel(p.getProjectStatus())) {
+            throw new ServiceException("当前项目状态不适用本申请通道（如仍处于筹备/审批中等）");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void applyApprovedProjectStatusChange(Long projectId, String fromStatus, String toStatus, String reason) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!fromStatus.equals(p.getProjectStatus())) {
+            throw new ServiceException("项目状态已变化，无法完成本次变更，请刷新后重审");
+        }
+        if (!isAllowedProjectStatusTransition(fromStatus, toStatus)) {
+            throw new ServiceException("不允许的状态变更路径");
+        }
+        String before = p.getProjectStatus();
+        p.setProjectStatus(toStatus);
+        baseMapper.updateById(p);
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", before, toStatus,
+            StringUtils.blankToDefault(reason, "项目状态变更申请审批通过"),
+            LoginHelper.getUserId(), new Date());
+    }
+
+    private static boolean allowsStatusRequestChannel(String projectStatus) {
+        return "IN_PROGRESS".equals(projectStatus)
+            || "SUSPENDED".equals(projectStatus)
+            || "PENDING_ACCEPTANCE".equals(projectStatus);
+    }
+
+    private static boolean isAllowedProjectStatusTransition(String from, String to) {
+        return ALLOWED_PROJECT_STATUS_TRANSITIONS.contains(from + "|" + to);
+    }
+
+    @Override
+    public RpmDashboardSummaryVo getDashboardSummary() {
+        RpmDashboardSummaryVo vo = new RpmDashboardSummaryVo();
+        vo.setTotalProjectCount(baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery()));
+        vo.setPendingApprovalCount(baseMapper.selectCount(
+            Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectStatus, "APPROVING")));
+        vo.setInProgressCount(baseMapper.selectCount(
+            Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectStatus, "IN_PROGRESS")));
+
+        LocalDate firstDay = LocalDate.now().withDayOfMonth(1);
+        Date firstDayDate = Date.from(firstDay.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        vo.setMonthNewCount(baseMapper.selectCount(
+            Wrappers.<RpmProject>lambdaQuery().ge(RpmProject::getCreateTime, firstDayDate)));
+
+        vo.setAchievementCount(achievementMapper.selectCount(Wrappers.<RpmAchievement>lambdaQuery()));
+        vo.setMilestoneCount(milestoneMapper.selectCount(Wrappers.<RpmProjectMilestone>lambdaQuery()));
+
+        Date now = new Date();
+        vo.setOverdueMilestoneCount(milestoneMapper.selectCount(
+            Wrappers.<RpmProjectMilestone>lambdaQuery()
+                .lt(RpmProjectMilestone::getPlanDate, now)
+                .ne(RpmProjectMilestone::getMilestoneStatus, "2")));
+
+        List<Object> sumResult = budgetExecutionMapper.selectObjs(
+            Wrappers.<RpmBudgetExecution>query()
+                .select("COALESCE(SUM(amount), 0)"));
+        BigDecimal totalExecAmount = BigDecimal.ZERO;
+        if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
+            totalExecAmount = new BigDecimal(String.valueOf(sumResult.get(0)));
+        }
+        vo.setBudgetExecutionTotalAmount(totalExecAmount);
+        return vo;
+    }
+
+    @Override
+    public List<RpmDashboardTodoVo> getDashboardTodos() {
+        List<RpmDashboardTodoVo> list = new ArrayList<>(8);
+        Date now = new Date();
+
+        List<RpmApplyPlan> plans = applyPlanMapper.selectList(
+            Wrappers.<RpmApplyPlan>lambdaQuery()
+                .eq(RpmApplyPlan::getPlanStatus, "1")
+                .isNotNull(RpmApplyPlan::getApplyEndTime)
+                .orderByAsc(RpmApplyPlan::getApplyEndTime));
+        for (RpmApplyPlan plan : plans) {
+            long days = ChronoUnit.DAYS.between(now.toInstant(), plan.getApplyEndTime().toInstant());
+            if (days < 0 || days > 7) {
+                continue;
+            }
+            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
+            vo.setTitle("计划「" + plan.getPlanName() + "」将在 " + days + " 天后截止");
+            vo.setTime("截止日期：" + plan.getApplyEndTime());
+            vo.setType(days <= 2 ? "danger" : "warning");
+            list.add(vo);
+            if (list.size() >= 5) {
+                return list;
+            }
+        }
+
+        List<RpmProject> approving = baseMapper.selectList(
+            Wrappers.<RpmProject>lambdaQuery()
+                .eq(RpmProject::getProjectStatus, "APPROVING")
+                .orderByDesc(RpmProject::getFormalApplyTime)
+                .last("limit 5"));
+        for (RpmProject p : approving) {
+            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
+            vo.setTitle("项目「" + p.getProjectName() + "」待立项审批");
+            vo.setTime("提交时间：" + p.getFormalApplyTime());
+            vo.setType("primary");
+            list.add(vo);
+            if (list.size() >= 8) {
+                break;
+            }
+        }
+        if (list.isEmpty()) {
+            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
+            vo.setTitle("暂无紧急待办，系统运行正常");
+            vo.setTime("当前");
+            vo.setType("success");
+            list.add(vo);
+        }
+        return list;
+    }
+
+    @Override
+    public List<RpmDashboardTrendVo> getDashboardTrends(Integer months) {
+        int range = normalizeTrendMonths(months);
+        List<RpmDashboardTrendVo> list = new ArrayList<>(range);
+        LocalDate now = LocalDate.now().withDayOfMonth(1);
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM");
+        for (int i = range - 1; i >= 0; i--) {
+            LocalDate monthStart = now.minusMonths(i);
+            LocalDate nextMonthStart = monthStart.plusMonths(1);
+
+            Date monthStartDate = Date.from(monthStart.atStartOfDay(ZoneId.systemDefault()).toInstant());
+            Date nextMonthStartDate = Date.from(nextMonthStart.atStartOfDay(ZoneId.systemDefault()).toInstant());
+
+            Long projectCount = baseMapper.selectCount(
+                Wrappers.<RpmProject>lambdaQuery()
+                    .ge(RpmProject::getCreateTime, monthStartDate)
+                    .lt(RpmProject::getCreateTime, nextMonthStartDate));
+
+            List<Object> sumResult = budgetExecutionMapper.selectObjs(
+                Wrappers.<RpmBudgetExecution>query()
+                    .select("COALESCE(SUM(amount), 0)")
+                    .ge("occur_date", monthStartDate)
+                    .lt("occur_date", nextMonthStartDate));
+            BigDecimal execAmount = BigDecimal.ZERO;
+            if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
+                execAmount = new BigDecimal(String.valueOf(sumResult.get(0)));
+            }
+
+            RpmDashboardTrendVo vo = new RpmDashboardTrendVo();
+            vo.setMonth(monthStart.atStartOfDay().format(fmt));
+            vo.setProjectCount(projectCount);
+            vo.setBudgetExecutionAmount(execAmount);
+            list.add(vo);
+        }
+        return list;
+    }
+
+    private int normalizeTrendMonths(Integer months) {
+        if (months == null) {
+            return 12;
+        }
+        // 当前仅支持标准档位，避免过大范围影响查询性能
+        if (months == 6 || months == 12 || months == 24) {
+            return months;
+        }
+        return 12;
+    }
+
+    private void startProjectApprovalFlow(RpmProject project) {
+        StartProcessDTO dto = new StartProcessDTO();
+        dto.setBusinessId(String.valueOf(project.getProjectId()));
+        dto.setFlowCode(FLOW_CODE_PROJECT_APPROVAL);
+        Map<String, Object> vars = new HashMap<>(8);
+        vars.put("ignore", true);
+        vars.put("projectId", project.getProjectId());
+        vars.put("projectName", project.getProjectName());
+        vars.put("projectCategory", project.getProjectCategory());
+        vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
+        dto.setVariables(vars);
+        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        if (ret == null || ret.getProcessInstanceId() == null) {
+            throw new ServiceException("立项审批流程发起失败，请检查流程定义");
+        }
+        project.setFlowInstanceId(ret.getProcessInstanceId());
+    }
+
+    private void saveOrUpdateProjectApply(Long projectId, Long planId) {
+        if (planId == null) {
+            return;
+        }
+        RpmProjectApply exist = projectApplyMapper.selectOne(
+            Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, projectId));
+        if (exist != null) {
+            if (!exist.getPlanId().equals(planId)) {
+                exist.setPlanId(planId);
+                projectApplyMapper.updateById(exist);
+            }
+        } else {
+            RpmProjectApply pa = new RpmProjectApply();
+            pa.setProjectId(projectId);
+            pa.setPlanId(planId);
+            pa.setSubmitCount(0);
+            pa.setLatestSubmitStage(APPLY_DRAFT);
+            projectApplyMapper.insert(pa);
+        }
+    }
+
+    private void touchProjectApply(RpmProjectApply pa, String applyStage) {
+        if (pa == null) {
+            return;
+        }
+        RpmProjectApply fresh = projectApplyMapper.selectById(pa.getApplyId());
+        if (fresh == null) {
+            return;
+        }
+        int cnt = fresh.getSubmitCount() == null ? 0 : fresh.getSubmitCount();
+        fresh.setSubmitCount(cnt + 1);
+        fresh.setLatestSubmitTime(new Date());
+        fresh.setLatestSubmitStage(applyStage);
+        projectApplyMapper.updateById(fresh);
+    }
+
+    @EventListener(condition = "#processEvent.flowCode == '" + FLOW_CODE_PROJECT_APPROVAL + "'")
+    public void handleProjectApprovalEvent(ProcessEvent processEvent) {
+        Long projectId = Long.valueOf(processEvent.getBusinessId());
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            return;
+        }
+        String status = processEvent.getStatus();
+        if ("finish".equals(status)) {
+            String before = p.getProjectStatus();
+            p.setProjectStatus("IN_PROGRESS");
+            p.setApprovePassTime(new Date());
+            if (StringUtils.isBlank(p.getProjectNo())) {
+                p.setProjectNo(generateProjectNo(p.getProjectCategory()));
+            }
+            baseMapper.updateById(p);
+            insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
+            projectStatusLogService.save(
+                p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+                "立项审批通过", LoginHelper.getUserId(), new Date());
+            return;
+        }
+        if ("back".equals(status) || "cancel".equals(status) || "invalid".equals(status) || "termination".equals(status)) {
+            String beforeApply = p.getApplyStatus();
+            String beforeProject = p.getProjectStatus();
+            p.setApplyStatus(APPLY_PRE);
+            p.setProjectStatus("PREPARING");
+            baseMapper.updateById(p);
+            projectStatusLogService.save(
+                p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_PRE,
+                "立项审批未通过，退回预申报", LoginHelper.getUserId(), new Date());
+            projectStatusLogService.save(
+                p, "PROJECT_STATUS", "project_status", beforeProject, "PREPARING",
+                "立项审批未通过，回到筹备状态", LoginHelper.getUserId(), new Date());
+            log.info("项目审批流程结束且未通过，projectId={}, processStatus={}", projectId, status);
+        }
+    }
+
+    @Override
+    public void ensureApplyBudgetReadable(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw new ServiceException("项目已完结，无法查看申报经费预算");
+        }
+        if (!"PREPARING".equals(p.getProjectStatus()) && !"APPROVING".equals(p.getProjectStatus())
+            && !"IN_PROGRESS".equals(p.getProjectStatus())) {
+            throw new ServiceException("仅筹备、立项审批中或在研项目可查看申报经费预算");
+        }
+    }
+
+    @Override
+    public void ensureApplyBudgetWritable(Long projectId) {
+        ensureApplyBudgetReadable(projectId);
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (APPLY_FORMAL.equals(p.getApplyStatus())) {
+            throw new ServiceException("已进入正式申报阶段，申报经费预算不可修改");
+        }
+    }
+
+    @Override
+    public void ensureProjectFileWritable(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw new ServiceException("项目不存在");
+        }
+        String ps = p.getProjectStatus();
+        if ("CLOSED".equals(ps) || "ARCHIVED".equals(ps)) {
+            throw new ServiceException("已结题或归档项目不可上传、修改或删除项目材料");
+        }
+    }
+
+    /**
+     * 生成项目编号：RP + 年份4位 + 类别1位 + 5位流水
+     * 例如 R P2026A00001
+     */
+    /**
+     * 工作流办结通过时同步写入「正式申报」审批通过留痕，与审批管理模块、手工审批页口径一致。
+     */
+    private void insertFormalWorkflowApprovalPassIfAbsent(RpmProject p, ProcessEvent processEvent) {
+        if (p == null || p.getProjectId() == null) {
+            return;
+        }
+        long exists = projectApprovalMapper.selectCount(
+            Wrappers.<RpmProjectApproval>lambdaQuery()
+                .eq(RpmProjectApproval::getProjectId, p.getProjectId())
+                .eq(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_FORMAL)
+                .eq(RpmProjectApproval::getApprovalResult, APPROVAL_RESULT_PASS));
+        if (exists > 0) {
+            return;
+        }
+        RpmProjectApproval a = new RpmProjectApproval();
+        a.setProjectId(p.getProjectId());
+        a.setTenantId(p.getTenantId());
+        a.setApprovalStage(APPROVAL_STAGE_FORMAL);
+        a.setApprovalTitle("立项工作流审批通过：" + StringUtils.blankToDefault(p.getProjectName(), ""));
+        if (processEvent != null && processEvent.getInstanceId() != null) {
+            a.setFlowInstanceId(processEvent.getInstanceId());
+        }
+        if (LoginHelper.isLogin()) {
+            a.setApproverUserId(LoginHelper.getUserId());
+        }
+        a.setApprovalResult(APPROVAL_RESULT_PASS);
+        a.setApprovalOpinion("系统自动记录：立项工作流（" + FLOW_CODE_PROJECT_APPROVAL + "）办结通过");
+        a.setApprovalTime(new Date());
+        projectApprovalMapper.insert(a);
+    }
+
+    private String generateProjectNo(String projectCategory) {
+        String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
+        if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat)) {
+            cat = "X";
+        }
+        String prefix = "RP" + Year.now().getValue() + cat;
+        long cnt = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().likeRight(RpmProject::getProjectNo, prefix));
+        String candidate = prefix + String.format("%05d", cnt + 1);
+        int retry = 0;
+        while (retry < 5) {
+            long exists = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectNo, candidate));
+            if (exists == 0) {
+                return candidate;
+            }
+            retry++;
+            candidate = prefix + String.format("%05d", cnt + retry + 1);
+        }
+        throw new ServiceException("项目编号生成失败，请稍后重试");
+    }
+}

@@ -1,0 +1,31 @@
+package org.dromara.rpm.service.support;
+
+import org.dromara.common.core.domain.model.LoginUser;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.satoken.utils.LoginHelper;
+
+import java.util.Set;
+
+/**
+ * 审批角色校验公共支持
+ */
+public final class RpmApprovalRoleSupport {
+
+    private RpmApprovalRoleSupport() {
+    }
+
+    public static void assertRpmAdminApprover(String failMessage) {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw new ServiceException("未登录");
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles == null || !roles.contains("rpm_admin")) {
+            throw new ServiceException(failMessage);
+        }
+    }
+}
+

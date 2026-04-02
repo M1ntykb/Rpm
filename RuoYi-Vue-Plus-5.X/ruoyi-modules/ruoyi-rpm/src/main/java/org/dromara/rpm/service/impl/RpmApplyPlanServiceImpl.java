@@ -1,0 +1,212 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmApplyPlan;
+import org.dromara.rpm.domain.RpmProjectApply;
+import org.dromara.rpm.domain.bo.RpmApplyPlanBo;
+import org.dromara.rpm.domain.vo.RpmApplyPlanVo;
+import org.dromara.rpm.mapper.RpmApplyPlanMapper;
+import org.dromara.rpm.mapper.RpmProjectApplyMapper;
+import org.dromara.rpm.service.IRpmApplyPlanService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collection;
+import java.util.Date;
+import java.util.List;
+
+/**
+ * 申报计划
+ */
+@RequiredArgsConstructor
+@Service
+@DS("slave")
+public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
+
+    private static final String PLAN_DRAFT = "0";
+    private static final String PLAN_PUBLISHED = "1";
+    private static final String PLAN_CLOSED = "2";
+    private static final String PLAN_DISABLED = "3";
+
+    private final RpmApplyPlanMapper applyPlanMapper;
+    private final RpmProjectApplyMapper projectApplyMapper;
+
+    @Override
+    public List<RpmApplyPlanVo> listPublishedOptions() {
+        List<RpmApplyPlan> list = applyPlanMapper.selectList(
+            Wrappers.<RpmApplyPlan>lambdaQuery()
+                .eq(RpmApplyPlan::getPlanStatus, "1")
+                .orderByDesc(RpmApplyPlan::getPlanYear)
+                .orderByDesc(RpmApplyPlan::getPlanId));
+        return MapstructUtils.convert(list, RpmApplyPlanVo.class);
+    }
+
+    @Override
+    public TableDataInfo<RpmApplyPlanVo> queryPageList(RpmApplyPlanBo bo, PageQuery pageQuery) {
+        LambdaQueryWrapper<RpmApplyPlan> lqw = buildQueryWrapper(bo);
+        Page<RpmApplyPlanVo> page = applyPlanMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public RpmApplyPlanVo queryById(Long planId) {
+        return applyPlanMapper.selectVoById(planId);
+    }
+
+    @Override
+    public Boolean insertByBo(RpmApplyPlanBo bo) {
+        RpmApplyPlan add = MapstructUtils.convert(bo, RpmApplyPlan.class);
+        validEntityBeforeSave(add, null, true);
+        if (StringUtils.isBlank(add.getPlanStatus())) {
+            add.setPlanStatus("0");
+        }
+        if (StringUtils.isBlank(add.getCanPreApply())) {
+            add.setCanPreApply("Y");
+        }
+        if (StringUtils.isBlank(add.getCanFormalApply())) {
+            add.setCanFormalApply("Y");
+        }
+        touchPublishTimeOnRelease(null, add);
+        return applyPlanMapper.insert(add) > 0;
+    }
+
+    @Override
+    public Boolean updateByBo(RpmApplyPlanBo bo) {
+        RpmApplyPlan exist = applyPlanMapper.selectById(bo.getPlanId());
+        if (exist == null) {
+            throw new ServiceException("申报计划不存在");
+        }
+        RpmApplyPlan update = MapstructUtils.convert(bo, RpmApplyPlan.class);
+        if (update.getPublishTime() == null) {
+            update.setPublishTime(exist.getPublishTime());
+        }
+        validEntityBeforeSave(update, exist.getPlanId(), false);
+        touchPublishTimeOnRelease(exist, update);
+        return applyPlanMapper.updateById(update) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
+        if (isValid) {
+            for (Long planId : ids) {
+                long cnt = projectApplyMapper.selectCount(
+                    Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getPlanId, planId));
+                if (cnt > 0) {
+                    throw new ServiceException("计划已被项目引用，无法删除，计划ID：" + planId);
+                }
+            }
+        }
+        return applyPlanMapper.deleteByIds(ids) > 0;
+    }
+
+    @Override
+    public Boolean publishPlan(Long planId) {
+        RpmApplyPlan plan = mustGet(planId);
+        if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_DISABLED.equals(plan.getPlanStatus()))) {
+            throw new ServiceException("仅草稿/停用状态可发布");
+        }
+        if (plan.getApplyStartTime() == null || plan.getApplyEndTime() == null) {
+            throw new ServiceException("请先维护申报时间窗口后再发布");
+        }
+        plan.setPlanStatus(PLAN_PUBLISHED);
+        if (plan.getPublishTime() == null) {
+            plan.setPublishTime(new Date());
+        }
+        return applyPlanMapper.updateById(plan) > 0;
+    }
+
+    @Override
+    public Boolean closePlan(Long planId) {
+        RpmApplyPlan plan = mustGet(planId);
+        if (!PLAN_PUBLISHED.equals(plan.getPlanStatus())) {
+            throw new ServiceException("仅已发布状态可截止");
+        }
+        plan.setPlanStatus(PLAN_CLOSED);
+        return applyPlanMapper.updateById(plan) > 0;
+    }
+
+    @Override
+    public Boolean disablePlan(Long planId) {
+        RpmApplyPlan plan = mustGet(planId);
+        if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_PUBLISHED.equals(plan.getPlanStatus()))) {
+            throw new ServiceException("仅草稿/已发布状态可停用");
+        }
+        plan.setPlanStatus(PLAN_DISABLED);
+        return applyPlanMapper.updateById(plan) > 0;
+    }
+
+    @Override
+    public Boolean reopenDraft(Long planId) {
+        RpmApplyPlan plan = mustGet(planId);
+        if (!PLAN_DISABLED.equals(plan.getPlanStatus())) {
+            throw new ServiceException("仅停用状态可恢复为草稿");
+        }
+        plan.setPlanStatus(PLAN_DRAFT);
+        return applyPlanMapper.updateById(plan) > 0;
+    }
+
+    private LambdaQueryWrapper<RpmApplyPlan> buildQueryWrapper(RpmApplyPlanBo bo) {
+        LambdaQueryWrapper<RpmApplyPlan> lqw = Wrappers.lambdaQuery();
+        lqw.like(StringUtils.isNotBlank(bo.getPlanName()), RpmApplyPlan::getPlanName, bo.getPlanName());
+        lqw.eq(bo.getPlanYear() != null, RpmApplyPlan::getPlanYear, bo.getPlanYear());
+        lqw.eq(StringUtils.isNotBlank(bo.getPlanStatusEq()), RpmApplyPlan::getPlanStatus, bo.getPlanStatusEq());
+        lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmApplyPlan::getProjectCategory, bo.getProjectCategory());
+        lqw.orderByDesc(RpmApplyPlan::getPlanYear).orderByDesc(RpmApplyPlan::getPlanId);
+        return lqw;
+    }
+
+    private RpmApplyPlan mustGet(Long planId) {
+        RpmApplyPlan plan = applyPlanMapper.selectById(planId);
+        if (plan == null) {
+            throw new ServiceException("申报计划不存在");
+        }
+        return plan;
+    }
+
+    private void validEntityBeforeSave(RpmApplyPlan entity, Long excludePlanId, boolean isInsert) {
+        if (StringUtils.isNotBlank(entity.getProjectCategory())) {
+            String c = entity.getProjectCategory().toUpperCase();
+            if (!c.equals("A") && !c.equals("B") && !c.equals("C") && !c.equals("O")) {
+                throw new ServiceException("项目类别仅支持 A、B、C、O(其他)");
+            }
+            entity.setProjectCategory(c);
+        }
+        if (entity.getApplyStartTime() != null && entity.getApplyEndTime() != null
+            && entity.getApplyEndTime().before(entity.getApplyStartTime())) {
+            throw new ServiceException("申报截止时间不能早于开始时间");
+        }
+        if (StringUtils.isNotBlank(entity.getPlanCode())) {
+            long cnt = applyPlanMapper.selectCount(Wrappers.<RpmApplyPlan>lambdaQuery()
+                .eq(RpmApplyPlan::getPlanCode, entity.getPlanCode())
+                .ne(excludePlanId != null, RpmApplyPlan::getPlanId, excludePlanId));
+            if (cnt > 0) {
+                throw new ServiceException("计划编号已存在：" + entity.getPlanCode());
+            }
+        }
+    }
+
+    /**
+     * 首次发布为「已发布」时自动写入发布时间
+     */
+    private void touchPublishTimeOnRelease(RpmApplyPlan before, RpmApplyPlan after) {
+        if (!"1".equals(after.getPlanStatus())) {
+            return;
+        }
+        if (before != null && "1".equals(before.getPlanStatus())) {
+            return;
+        }
+        if (after.getPublishTime() == null) {
+            after.setPublishTime(new Date());
+        }
+    }
+}

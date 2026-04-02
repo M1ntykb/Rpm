@@ -1,0 +1,86 @@
+# 科研项目角色权限矩阵（建议）
+
+## 角色定义
+
+- **科研专员**：填报与跟进本人/本部门项目
+- **部门负责人**：审批办理、查看部门任务
+- **科研管理员**：全局维护计划规则、流程监控与转派
+
+## 建议权限分配
+
+### 科研专员
+
+- `rpm:project:list`
+- `rpm:project:query`
+- `rpm:project:add`
+- `rpm:project:edit`
+- `rpm:project:submitPre`
+- `rpm:project:submitFormal`
+- `rpm:milestone:list`
+- `rpm:milestone:query`
+- `rpm:milestone:add`
+- `rpm:milestone:edit`
+- `rpm:milestone:remove`
+- `rpm:budgetExec:list`
+- `rpm:budgetExec:query`
+- `rpm:budgetExec:add`
+- `rpm:budgetExec:edit`
+- `rpm:budgetExec:remove`
+- `rpm:achievement:list`
+- `rpm:achievement:query`
+- `rpm:achievement:add`
+- `rpm:achievement:edit`
+- `rpm:achievement:remove`
+- `rpm:budget:list`
+- `rpm:budget:query`
+- `rpm:budget:add`
+- `rpm:budget:edit`
+- `rpm:budget:remove`
+- `rpm:budgetItem:list`
+- `rpm:budgetItem:query`
+- `rpm:budgetItem:add`
+- `rpm:budgetItem:edit`
+- `rpm:budgetItem:remove`
+- `workflow:task:list`
+
+### 部门负责人
+
+- 科研专员全部权限
+- `workflow:task:approve`
+
+### 科研管理员
+
+- 部门负责人全部权限
+- `rpm:plan:list`
+- `rpm:plan:query`
+- `rpm:plan:add`
+- `rpm:plan:edit`
+- `rpm:plan:remove`
+- `rpm:rule:list`
+- `rpm:rule:query`
+- `rpm:rule:add`
+- `rpm:rule:edit`
+- `rpm:rule:remove`
+- `workflow:task:monitor`
+- `workflow:task:start`（仅需要后台直接发起流程时授予）
+
+## 高权限控制原则
+
+- 仅“负责人/管理员”具备 `workflow:task:approve`
+- 仅“管理员”具备 `workflow:task:monitor`
+- 计划/规则维护权限（`rpm:plan:*`、`rpm:rule:*`）仅管理员保留
+
+## 上线前核对
+
+1. 先执行：`script/sql/rpm_workflow_task_permission_patch.sql`（补齐 workflow 菜单 perms 与按钮）
+2. 再执行角色绑定：
+   - 首次初始化角色建议：`script/sql/rpm_role_permission_seed.sql`
+   - 存量环境补丁建议：`script/sql/rpm_role_permission_bind_patch.sql`
+   - 注意：若仅执行 bind_patch，需确认脚本版本已包含 `workflow:task:approve/monitor/start` 的显式幂等绑定
+3. 执行核验：`script/sql/rpm_permission_consistency_check.sql`
+4. 在角色管理中按本矩阵配置/复核权限
+5. 用三个测试账号分别验证：
+   - 专员：只能提交，不能审批
+   - 负责人：可审批，不能全局监控转派
+   - 管理员：可全功能
+

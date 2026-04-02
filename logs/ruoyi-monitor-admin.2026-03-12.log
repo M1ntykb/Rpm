@@ -1,0 +1,21 @@
+2026-03-12 15:41:20 [main] INFO  o.d.m.admin.MonitorAdminApplication - Starting MonitorAdminApplication using Java 21.0.8 with PID 19024 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-monitor-admin\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-03-12 15:41:20 [main] INFO  o.d.m.admin.MonitorAdminApplication - The following 1 profile is active: "dev"
+2026-03-12 15:41:22 [main] WARN  io.undertow.websockets.jsr - UT026010: Buffer pool was not set on WebSocketDeploymentInfo, the default pool will be used
+2026-03-12 15:41:22 [main] INFO  io.undertow.servlet - Initializing Spring embedded WebApplicationContext
+2026-03-12 15:41:22 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1674 ms
+2026-03-12 15:41:23 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-03-12 15:41:23 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-03-12 15:41:24 [main] INFO  io.undertow - starting server: Undertow - 2.3.20.Final
+2026-03-12 15:41:24 [main] INFO  org.xnio - XNIO version 3.8.16.Final
+2026-03-12 15:41:24 [main] INFO  org.xnio.nio - XNIO NIO Implementation Version 3.8.16.Final
+2026-03-12 15:41:24 [main] INFO  org.jboss.threads - JBoss Threads version 3.7.0.Final
+2026-03-12 15:41:24 [main] INFO  o.s.b.w.e.undertow.UndertowWebServer - Undertow started on port 9090 (http) with context path '/'
+2026-03-12 15:41:24 [main] INFO  o.d.m.admin.MonitorAdminApplication - Started MonitorAdminApplication in 4.667 seconds (process running for 5.629)
+2026-03-12 15:41:24 [XNIO-1 task-2] INFO  io.undertow.servlet - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-03-12 15:41:24 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-03-12 15:41:24 [XNIO-1 task-2] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-03-12 15:41:25 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 7c792ae6033c
+2026-03-12 15:41:25 [reactor-http-nio-3] INFO  o.d.m.admin.notifier.CustomNotifier - Instance Status Change: 状态名称【服务上线】, 注册名称【ruoyi-monitor-admin】, 实例ID【7c792ae6033c】, 状态【UP】, 服务URL【http://192.168.31.87:9090/】
+2026-03-12 15:41:32 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Commencing graceful shutdown. Waiting for active requests to complete
+2026-03-12 15:41:32 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.undertow.UndertowWebServer - Graceful shutdown complete
+2026-03-12 15:41:32 [SpringApplicationShutdownHook] INFO  io.undertow - stopping server: Undertow - 2.3.20.Final

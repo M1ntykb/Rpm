@@ -1,0 +1,370 @@
+2026-03-17 08:59:07 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2026-03-17 08:59:08 [main] INFO  o.d.s.SnailJobServerApplication - Starting SnailJobServerApplication using Java 21.0.10 with PID 29372 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-snailjob-server\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-03-17 08:59:08 [main] INFO  o.d.s.SnailJobServerApplication - The following 1 profile is active: "dev"
+2026-03-17 08:59:09 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8800 (http)
+2026-03-17 08:59:09 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8800"]
+2026-03-17 08:59:09 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-03-17 08:59:09 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.50]
+2026-03-17 08:59:09 [main] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring embedded WebApplicationContext
+2026-03-17 08:59:09 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1594 ms
+2026-03-17 08:59:10 [main] INFO  o.s.b.a.w.s.WelcomePageHandlerMapping - Adding welcome page: class path resource [admin/index.html]
+2026-03-17 08:59:11 [COMMON_ACTOR_SYSTEM-pekko.actor.default-dispatcher-5] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 08:59:11 [NETTY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-6] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 08:59:11 [RETRY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-5] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 08:59:11 [JOB_ACTOR_SYSTEM-pekko.actor.default-dispatcher-4] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 08:59:11 [main] INFO  c.b.m.e.s.MybatisPlusApplicationContextAware - Register ApplicationContext instances org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext@35e52059
+2026-03-17 08:59:12 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-03-17 08:59:12 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8800"]
+2026-03-17 08:59:12 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8800 (http) with context path '/snail-job'
+2026-03-17 08:59:12 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server is preparing to start... v1.9.0
+2026-03-17 08:59:12 [main] INFO  c.a.s.s.common.cache.CacheLockRecord - CacheLockRecord start
+2026-03-17 08:59:12 [main] INFO  c.a.s.s.c.rpc.server.grpc.GrpcServer - ------> snail-job remoting server start success, grpc = com.aizuda.snailjob.server.common.rpc.server.grpc.GrpcServer, port = 17888
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.c.register.ServerRegister - ServerRegister start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.c.cache.CacheConsumerGroup - CacheRegisterTable start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.c.cache.CacheGroupScanActor - CacheGroupScanActor start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.c.c.CacheNotifyRateLimiter - CacheNotifyRateLimiter start
+2026-03-17 08:59:13 [main] INFO  c.a.s.server.common.cache.CacheToken - CacheToken start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.j.t.s.a.l.JobTaskFailAlarmListener - JobTaskFailAlarmListener started
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.j.t.s.a.l.WorkflowTaskFailAlarmListener - WorkflowTaskFailAlarmListener started
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.r.t.s.c.CacheGroupRateLimiter - CacheGroupRateLimiter start
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailAlarmListener - RetryTaskFailAlarmListener started
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailDeadLetterAlarmListener - RetryTaskFailDeadLetterAlarmListener started
+2026-03-17 08:59:13 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server started successfully v1.9.0
+2026-03-17 08:59:13 [main] INFO  o.d.s.SnailJobServerApplication - Started SnailJobServerApplication in 5.676 seconds (process running for 6.543)
+2026-03-17 08:59:13 [snail-job-scheduled-thread-3] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 08:59:13 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 2ee388a9029f
+2026-03-17 08:59:13 [http-nio-8800-exec-1] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-03-17 08:59:13 [http-nio-8800-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-03-17 08:59:13 [http-nio-8800-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 4 ms
+2026-03-17 08:59:13 [snail-job-scheduled-thread-3] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@dfe16cf
+2026-03-17 08:59:13 [snail-job-scheduled-thread-3] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-03-17 08:59:23 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - Node change detected, starting load balancing. localHostIds:["2033709694659223552"] remoteHostIds:["2033709694659223552"]
+2026-03-17 08:59:23 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance start remoteHostIds:["2033709694659223552"]
+2026-03-17 08:59:23 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance complete. allocate:[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]]
+2026-03-17 09:00:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-9] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[513] Task scheduled successfully.
+2026-03-17 09:01:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-13] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[514] Task scheduled successfully.
+2026-03-17 09:02:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-17] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[515] Task scheduled successfully.
+2026-03-17 09:03:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-21] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[516] Task scheduled successfully.
+2026-03-17 09:04:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-25] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[517] Task scheduled successfully.
+2026-03-17 09:05:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-29] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[518] Task scheduled successfully.
+2026-03-17 09:06:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-33] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[519] Task scheduled successfully.
+2026-03-17 09:07:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-37] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[520] Task scheduled successfully.
+2026-03-17 09:08:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-41] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[521] Task scheduled successfully.
+2026-03-17 09:09:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-45] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[522] Task scheduled successfully.
+2026-03-17 09:10:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-49] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[523] Task scheduled successfully.
+2026-03-17 09:11:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-53] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[524] Task scheduled successfully.
+2026-03-17 09:12:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-57] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[525] Task scheduled successfully.
+2026-03-17 09:13:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-61] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[526] Task scheduled successfully.
+2026-03-17 09:14:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-65] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[527] Task scheduled successfully.
+2026-03-17 09:15:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-69] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[528] Task scheduled successfully.
+2026-03-17 09:16:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-73] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[529] Task scheduled successfully.
+2026-03-17 09:17:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-77] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[530] Task scheduled successfully.
+2026-03-17 09:18:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-81] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[531] Task scheduled successfully.
+2026-03-17 09:19:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-85] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[532] Task scheduled successfully.
+2026-03-17 09:20:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-89] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[533] Task scheduled successfully.
+2026-03-17 09:21:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-93] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[534] Task scheduled successfully.
+2026-03-17 09:22:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-97] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[535] Task scheduled successfully.
+2026-03-17 09:23:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-101] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[536] Task scheduled successfully.
+2026-03-17 09:24:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-105] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[537] Task scheduled successfully.
+2026-03-17 09:25:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-109] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[538] Task scheduled successfully.
+2026-03-17 09:26:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-113] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[539] Task scheduled successfully.
+2026-03-17 09:27:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-117] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[540] Task scheduled successfully.
+2026-03-17 09:28:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-121] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[541] Task scheduled successfully.
+2026-03-17 09:29:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-125] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[542] Task scheduled successfully.
+2026-03-17 09:30:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-129] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[543] Task scheduled successfully.
+2026-03-17 09:31:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-133] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[544] Task scheduled successfully.
+2026-03-17 09:32:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-137] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[545] Task scheduled successfully.
+2026-03-17 09:33:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-141] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[546] Task scheduled successfully.
+2026-03-17 09:34:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-145] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[547] Task scheduled successfully.
+2026-03-17 09:35:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-149] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[548] Task scheduled successfully.
+2026-03-17 09:36:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-153] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[549] Task scheduled successfully.
+2026-03-17 09:37:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-157] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[550] Task scheduled successfully.
+2026-03-17 09:38:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-161] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[551] Task scheduled successfully.
+2026-03-17 09:39:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-165] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[552] Task scheduled successfully.
+2026-03-17 09:40:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-169] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[553] Task scheduled successfully.
+2026-03-17 09:41:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-173] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[554] Task scheduled successfully.
+2026-03-17 09:42:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-177] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[555] Task scheduled successfully.
+2026-03-17 09:43:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-181] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[556] Task scheduled successfully.
+2026-03-17 09:44:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-185] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[557] Task scheduled successfully.
+2026-03-17 09:45:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-189] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[558] Task scheduled successfully.
+2026-03-17 09:46:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-193] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[559] Task scheduled successfully.
+2026-03-17 09:47:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-197] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[560] Task scheduled successfully.
+2026-03-17 09:48:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-201] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[561] Task scheduled successfully.
+2026-03-17 09:49:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-205] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[562] Task scheduled successfully.
+2026-03-17 09:50:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-209] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[563] Task scheduled successfully.
+2026-03-17 09:51:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-213] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[564] Task scheduled successfully.
+2026-03-17 09:52:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-217] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[565] Task scheduled successfully.
+2026-03-17 09:53:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-221] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[566] Task scheduled successfully.
+2026-03-17 09:54:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-225] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[567] Task scheduled successfully.
+2026-03-17 09:55:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-229] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[568] Task scheduled successfully.
+2026-03-17 09:56:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-233] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[569] Task scheduled successfully.
+2026-03-17 09:57:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-237] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[570] Task scheduled successfully.
+2026-03-17 09:58:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-241] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[571] Task scheduled successfully.
+2026-03-17 09:59:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-245] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[572] Task scheduled successfully.
+2026-03-17 10:00:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-249] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[573] Task scheduled successfully.
+2026-03-17 10:01:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-253] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[574] Task scheduled successfully.
+2026-03-17 10:02:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-257] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[575] Task scheduled successfully.
+2026-03-17 10:03:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-261] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[576] Task scheduled successfully.
+2026-03-17 10:04:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-265] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[577] Task scheduled successfully.
+2026-03-17 10:05:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-269] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[578] Task scheduled successfully.
+2026-03-17 10:06:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-273] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[579] Task scheduled successfully.
+2026-03-17 10:07:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-277] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[580] Task scheduled successfully.
+2026-03-17 10:08:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-281] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[581] Task scheduled successfully.
+2026-03-17 10:09:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-285] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[582] Task scheduled successfully.
+2026-03-17 10:10:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-289] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[583] Task scheduled successfully.
+2026-03-17 10:11:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-293] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[584] Task scheduled successfully.
+2026-03-17 10:12:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-297] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[585] Task scheduled successfully.
+2026-03-17 10:13:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-301] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[586] Task scheduled successfully.
+2026-03-17 10:14:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-305] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[587] Task scheduled successfully.
+2026-03-17 10:15:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-309] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[588] Task scheduled successfully.
+2026-03-17 10:16:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-313] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[589] Task scheduled successfully.
+2026-03-17 10:17:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-317] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[590] Task scheduled successfully.
+2026-03-17 10:18:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-321] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[591] Task scheduled successfully.
+2026-03-17 10:19:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-325] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[592] Task scheduled successfully.
+2026-03-17 10:20:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-329] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[593] Task scheduled successfully.
+2026-03-17 10:21:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-333] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[594] Task scheduled successfully.
+2026-03-17 10:22:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-337] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[595] Task scheduled successfully.
+2026-03-17 10:23:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-341] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[596] Task scheduled successfully.
+2026-03-17 10:24:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-345] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[597] Task scheduled successfully.
+2026-03-17 10:25:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-349] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[598] Task scheduled successfully.
+2026-03-17 10:26:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-353] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[599] Task scheduled successfully.
+2026-03-17 10:27:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-357] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[600] Task scheduled successfully.
+2026-03-17 10:28:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-361] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[601] Task scheduled successfully.
+2026-03-17 10:29:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-365] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[602] Task scheduled successfully.
+2026-03-17 10:30:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-369] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[603] Task scheduled successfully.
+2026-03-17 10:31:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-373] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[604] Task scheduled successfully.
+2026-03-17 10:32:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-377] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[605] Task scheduled successfully.
+2026-03-17 10:33:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-381] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[606] Task scheduled successfully.
+2026-03-17 10:34:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-385] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[607] Task scheduled successfully.
+2026-03-17 10:35:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-389] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[608] Task scheduled successfully.
+2026-03-17 10:36:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-393] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[609] Task scheduled successfully.
+2026-03-17 10:37:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-397] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[610] Task scheduled successfully.
+2026-03-17 10:38:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-401] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[611] Task scheduled successfully.
+2026-03-17 10:39:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-405] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[612] Task scheduled successfully.
+2026-03-17 10:40:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-409] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[613] Task scheduled successfully.
+2026-03-17 10:41:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-413] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[614] Task scheduled successfully.
+2026-03-17 10:42:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-417] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[615] Task scheduled successfully.
+2026-03-17 10:43:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-421] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[616] Task scheduled successfully.
+2026-03-17 10:44:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-425] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[617] Task scheduled successfully.
+2026-03-17 10:45:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-429] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[618] Task scheduled successfully.
+2026-03-17 10:46:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-433] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[619] Task scheduled successfully.
+2026-03-17 10:47:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-437] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[620] Task scheduled successfully.
+2026-03-17 10:48:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-441] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[621] Task scheduled successfully.
+2026-03-17 10:49:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-445] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[622] Task scheduled successfully.
+2026-03-17 10:50:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-449] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[623] Task scheduled successfully.
+2026-03-17 10:51:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-453] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[624] Task scheduled successfully.
+2026-03-17 10:52:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-457] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[625] Task scheduled successfully.
+2026-03-17 10:53:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-461] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[626] Task scheduled successfully.
+2026-03-17 10:54:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-465] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[627] Task scheduled successfully.
+2026-03-17 10:55:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-469] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[628] Task scheduled successfully.
+2026-03-17 10:56:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-473] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[629] Task scheduled successfully.
+2026-03-17 10:57:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-477] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[630] Task scheduled successfully.
+2026-03-17 10:58:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-481] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[631] Task scheduled successfully.
+2026-03-17 10:59:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-485] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[632] Task scheduled successfully.
+2026-03-17 11:00:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-489] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[633] Task scheduled successfully.
+2026-03-17 11:01:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-493] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[634] Task scheduled successfully.
+2026-03-17 11:02:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-497] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[635] Task scheduled successfully.
+2026-03-17 11:03:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-501] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[636] Task scheduled successfully.
+2026-03-17 11:04:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-505] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[637] Task scheduled successfully.
+2026-03-17 11:05:44 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-509] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[638] Task scheduled successfully.
+2026-03-17 11:06:44 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-513] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[639] Task scheduled successfully.
+2026-03-17 11:07:44 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-517] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[640] Task scheduled successfully.
+2026-03-17 11:08:44 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-521] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[641] Task scheduled successfully.
+2026-03-17 11:09:44 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-525] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[642] Task scheduled successfully.
+2026-03-17 11:10:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-529] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[643] Task scheduled successfully.
+2026-03-17 11:11:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-533] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[644] Task scheduled successfully.
+2026-03-17 11:12:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-537] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[645] Task scheduled successfully.
+2026-03-17 11:13:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-541] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[646] Task scheduled successfully.
+2026-03-17 11:14:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-545] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[647] Task scheduled successfully.
+2026-03-17 11:15:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-549] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[648] Task scheduled successfully.
+2026-03-17 11:16:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-553] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[649] Task scheduled successfully.
+2026-03-17 11:17:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-557] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[650] Task scheduled successfully.
+2026-03-17 11:18:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-561] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[651] Task scheduled successfully.
+2026-03-17 11:19:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-565] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[652] Task scheduled successfully.
+2026-03-17 11:20:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-569] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[653] Task scheduled successfully.
+2026-03-17 11:21:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-573] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[654] Task scheduled successfully.
+2026-03-17 11:22:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-577] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[655] Task scheduled successfully.
+2026-03-17 11:23:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-581] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[656] Task scheduled successfully.
+2026-03-17 11:24:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-585] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[657] Task scheduled successfully.
+2026-03-17 11:25:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-589] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[658] Task scheduled successfully.
+2026-03-17 11:26:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-593] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[659] Task scheduled successfully.
+2026-03-17 11:27:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-597] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[660] Task scheduled successfully.
+2026-03-17 11:28:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-601] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[661] Task scheduled successfully.
+2026-03-17 11:29:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-605] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[662] Task scheduled successfully.
+2026-03-17 11:30:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-609] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[663] Task scheduled successfully.
+2026-03-17 11:31:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-613] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[664] Task scheduled successfully.
+2026-03-17 11:32:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-617] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[665] Task scheduled successfully.
+2026-03-17 11:33:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-621] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[666] Task scheduled successfully.
+2026-03-17 11:34:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-625] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[667] Task scheduled successfully.
+2026-03-17 11:35:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-629] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[668] Task scheduled successfully.
+2026-03-17 11:36:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-633] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[669] Task scheduled successfully.
+2026-03-17 11:37:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-637] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[670] Task scheduled successfully.
+2026-03-17 11:38:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-641] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[671] Task scheduled successfully.
+2026-03-17 11:39:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-645] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[672] Task scheduled successfully.
+2026-03-17 11:40:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-649] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[673] Task scheduled successfully.
+2026-03-17 11:41:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-653] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[674] Task scheduled successfully.
+2026-03-17 11:42:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-657] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[675] Task scheduled successfully.
+2026-03-17 11:43:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-661] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[676] Task scheduled successfully.
+2026-03-17 11:44:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-665] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[677] Task scheduled successfully.
+2026-03-17 11:45:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-669] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[678] Task scheduled successfully.
+2026-03-17 11:46:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-673] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[679] Task scheduled successfully.
+2026-03-17 11:47:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-677] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[680] Task scheduled successfully.
+2026-03-17 11:48:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-681] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[681] Task scheduled successfully.
+2026-03-17 11:49:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-685] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[682] Task scheduled successfully.
+2026-03-17 11:50:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-689] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[683] Task scheduled successfully.
+2026-03-17 11:51:43 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-693] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[684] Task scheduled successfully.
+2026-03-17 11:52:15 [SpringApplicationShutdownHook] INFO  c.a.s.s.starter.listener.EndListener - snail-job client about to shutdown v1.9.0
+2026-03-17 16:12:22 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2026-03-17 16:12:22 [main] INFO  o.d.s.SnailJobServerApplication - Starting SnailJobServerApplication using Java 21.0.10 with PID 1532 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-snailjob-server\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-03-17 16:12:22 [main] INFO  o.d.s.SnailJobServerApplication - The following 1 profile is active: "dev"
+2026-03-17 16:12:24 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8800 (http)
+2026-03-17 16:12:24 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8800"]
+2026-03-17 16:12:24 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-03-17 16:12:24 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.50]
+2026-03-17 16:12:24 [main] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring embedded WebApplicationContext
+2026-03-17 16:12:24 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2138 ms
+2026-03-17 16:12:26 [main] INFO  o.s.b.a.w.s.WelcomePageHandlerMapping - Adding welcome page: class path resource [admin/index.html]
+2026-03-17 16:12:27 [COMMON_ACTOR_SYSTEM-pekko.actor.default-dispatcher-5] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:12:27 [NETTY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-6] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:12:27 [RETRY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-5] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:12:27 [JOB_ACTOR_SYSTEM-pekko.actor.default-dispatcher-6] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:12:27 [main] INFO  c.b.m.e.s.MybatisPlusApplicationContextAware - Register ApplicationContext instances org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext@1c65121
+2026-03-17 16:12:28 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-03-17 16:12:28 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8800"]
+2026-03-17 16:12:28 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8800 (http) with context path '/snail-job'
+2026-03-17 16:12:28 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server is preparing to start... v1.9.0
+2026-03-17 16:12:28 [main] INFO  c.a.s.s.common.cache.CacheLockRecord - CacheLockRecord start
+2026-03-17 16:12:28 [main] INFO  c.a.s.s.c.rpc.server.grpc.GrpcServer - ------> snail-job remoting server start success, grpc = com.aizuda.snailjob.server.common.rpc.server.grpc.GrpcServer, port = 17888
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.c.register.ServerRegister - ServerRegister start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.c.cache.CacheConsumerGroup - CacheRegisterTable start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.c.cache.CacheGroupScanActor - CacheGroupScanActor start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.c.c.CacheNotifyRateLimiter - CacheNotifyRateLimiter start
+2026-03-17 16:12:29 [main] INFO  c.a.s.server.common.cache.CacheToken - CacheToken start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.j.t.s.a.l.JobTaskFailAlarmListener - JobTaskFailAlarmListener started
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.j.t.s.a.l.WorkflowTaskFailAlarmListener - WorkflowTaskFailAlarmListener started
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.r.t.s.c.CacheGroupRateLimiter - CacheGroupRateLimiter start
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailAlarmListener - RetryTaskFailAlarmListener started
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailDeadLetterAlarmListener - RetryTaskFailDeadLetterAlarmListener started
+2026-03-17 16:12:29 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server started successfully v1.9.0
+2026-03-17 16:12:29 [main] INFO  o.d.s.SnailJobServerApplication - Started SnailJobServerApplication in 7.318 seconds (process running for 8.159)
+2026-03-17 16:12:29 [snail-job-scheduled-thread-1] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 16:12:29 [RMI TCP Connection(8)-192.168.31.87] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-03-17 16:12:29 [RMI TCP Connection(8)-192.168.31.87] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-03-17 16:12:29 [RMI TCP Connection(8)-192.168.31.87] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 4 ms
+2026-03-17 16:12:29 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as cee4dbc8e7bd
+2026-03-17 16:12:51 [server-node-balance] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 16:13:13 [http-nio-8800-exec-1] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 16:13:35 [RMI TCP Connection(6)-192.168.31.87] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 16:13:36 [RMI TCP Connection(6)-192.168.31.87] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@599dd414
+2026-03-17 16:13:36 [RMI TCP Connection(6)-192.168.31.87] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-03-17 16:13:36 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - Node change detected, starting load balancing. localHostIds:[] remoteHostIds:[]
+2026-03-17 16:13:36 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance start remoteHostIds:[]
+2026-03-17 16:13:56 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - Node change detected, starting load balancing. localHostIds:["2033818726977056768"] remoteHostIds:["2033818726977056768"]
+2026-03-17 16:13:56 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance start remoteHostIds:["2033818726977056768"]
+2026-03-17 16:13:56 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance complete. allocate:[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]]
+2026-03-17 16:13:59 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-10] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[685] Task scheduled successfully.
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.starter.listener.EndListener - snail-job client about to shutdown v1.9.0
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.register.ServerRegister - ServerRegister close
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.cache.CacheConsumerGroup - CacheRegisterTable stop
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.cache.CacheGroupScanActor - CacheGroupScanActor stop
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.c.CacheNotifyRateLimiter - CacheNotifyRateLimiter stop
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.server.common.cache.CacheToken - CacheToken stop
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance start. 
+2026-03-17 16:14:36 [config-version-sync] INFO  c.a.s.s.c.h.ConfigVersionSyncHandler - [config-version-sync] thread stop.
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - delete node success. [2033818726977056768]
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance close complete
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.r.t.s.c.CacheGroupRateLimiter - CacheGroupRateLimiter stop
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  c.a.s.s.starter.listener.EndListener - snail-job client closed successfully v1.9.0
+2026-03-17 16:14:36 [config-version-sync] INFO  c.a.s.s.w.s.h.SyncConfigHandler - [config-version-sync] thread stop.
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2026-03-17 16:14:36 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-03-17 16:14:36 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
+2026-03-17 16:15:17 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2026-03-17 16:15:17 [main] INFO  o.d.s.SnailJobServerApplication - Starting SnailJobServerApplication using Java 21.0.10 with PID 25752 (F:\Code\RuoYi-Vue-Plus-5.X\RuoYi-Vue-Plus-5.X\ruoyi-extend\ruoyi-snailjob-server\target\classes started by Mint、 in F:\Code\RuoYi-Vue-Plus-5.X)
+2026-03-17 16:15:17 [main] INFO  o.d.s.SnailJobServerApplication - The following 1 profile is active: "dev"
+2026-03-17 16:15:20 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8800 (http)
+2026-03-17 16:15:20 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8800"]
+2026-03-17 16:15:20 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-03-17 16:15:20 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.50]
+2026-03-17 16:15:21 [main] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring embedded WebApplicationContext
+2026-03-17 16:15:21 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2935 ms
+2026-03-17 16:15:23 [main] INFO  o.s.b.a.w.s.WelcomePageHandlerMapping - Adding welcome page: class path resource [admin/index.html]
+2026-03-17 16:15:24 [COMMON_ACTOR_SYSTEM-pekko.actor.default-dispatcher-5] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:15:24 [NETTY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-4] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:15:24 [RETRY_ACTOR_SYSTEM-pekko.actor.default-dispatcher-6] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:15:24 [JOB_ACTOR_SYSTEM-pekko.actor.default-dispatcher-6] INFO  o.a.pekko.event.slf4j.Slf4jLogger - Slf4jLogger started
+2026-03-17 16:15:24 [main] INFO  c.b.m.e.s.MybatisPlusApplicationContextAware - Register ApplicationContext instances org.springframework.boot.web.servlet.context.AnnotationConfigServletWebServerApplicationContext@1e287667
+2026-03-17 16:15:25 [main] INFO  o.s.b.a.e.web.EndpointLinksResolver - Exposing 14 endpoints beneath base path '/actuator'
+2026-03-17 16:15:25 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8800"]
+2026-03-17 16:15:25 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8800 (http) with context path '/snail-job'
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server is preparing to start... v1.9.0
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.common.cache.CacheLockRecord - CacheLockRecord start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.rpc.server.grpc.GrpcServer - ------> snail-job remoting server start success, grpc = com.aizuda.snailjob.server.common.rpc.server.grpc.GrpcServer, port = 17888
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.register.ServerRegister - ServerRegister start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.cache.CacheConsumerGroup - CacheRegisterTable start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.cache.CacheGroupScanActor - CacheGroupScanActor start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.c.CacheNotifyRateLimiter - CacheNotifyRateLimiter start
+2026-03-17 16:15:25 [main] INFO  c.a.s.server.common.cache.CacheToken - CacheToken start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.j.t.s.a.l.JobTaskFailAlarmListener - JobTaskFailAlarmListener started
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.j.t.s.a.l.WorkflowTaskFailAlarmListener - WorkflowTaskFailAlarmListener started
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.r.t.s.c.CacheGroupRateLimiter - CacheGroupRateLimiter start
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailAlarmListener - RetryTaskFailAlarmListener started
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.r.t.s.l.RetryTaskFailDeadLetterAlarmListener - RetryTaskFailDeadLetterAlarmListener started
+2026-03-17 16:15:25 [main] INFO  c.a.s.s.s.listener.StartListener - snail-job server started successfully v1.9.0
+2026-03-17 16:15:25 [main] INFO  o.d.s.SnailJobServerApplication - Started SnailJobServerApplication in 8.53 seconds (process running for 9.492)
+2026-03-17 16:15:25 [snail-job-scheduled-thread-1] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-03-17 16:15:26 [RMI TCP Connection(3)-3.3.3.13] INFO  o.a.c.c.C.[.[localhost].[/snail-job] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-03-17 16:15:26 [RMI TCP Connection(3)-3.3.3.13] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-03-17 16:15:26 [RMI TCP Connection(3)-3.3.3.13] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-03-17 16:15:26 [snail-job-scheduled-thread-1] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@5a9fb1f1
+2026-03-17 16:15:26 [snail-job-scheduled-thread-1] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-03-17 16:15:35 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - Node change detected, starting load balancing. localHostIds:["2033819467534761984"] remoteHostIds:["2033819467534761984"]
+2026-03-17 16:15:35 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance start remoteHostIds:["2033819467534761984"]
+2026-03-17 16:15:35 [server-node-balance] INFO  c.a.s.s.c.handler.ServerNodeBalance - rebalance complete. allocate:[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]]
+2026-03-17 16:15:35 [registrationTask1] INFO  d.c.b.a.c.r.DefaultApplicationRegistrator - Application registered itself as 4f30526a92cd
+2026-03-17 16:16:56 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-12] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[686] Task scheduled successfully.
+2026-03-17 16:17:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-16] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[687] Task scheduled successfully.
+2026-03-17 16:19:03 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-20] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[688] Task scheduled successfully.
+2026-03-17 16:19:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-24] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[689] Task scheduled successfully.
+2026-03-17 16:20:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-28] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[690] Task scheduled successfully.
+2026-03-17 16:21:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-32] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[691] Task scheduled successfully.
+2026-03-17 16:22:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-36] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[692] Task scheduled successfully.
+2026-03-17 16:23:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-40] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[693] Task scheduled successfully.
+2026-03-17 16:24:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-44] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[694] Task scheduled successfully.
+2026-03-17 16:25:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-48] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[695] Task scheduled successfully.
+2026-03-17 16:26:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-52] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[696] Task scheduled successfully.
+2026-03-17 16:27:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-56] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[697] Task scheduled successfully.
+2026-03-17 16:28:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-60] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[698] Task scheduled successfully.
+2026-03-17 16:29:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-64] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[699] Task scheduled successfully.
+2026-03-17 16:30:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-68] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[700] Task scheduled successfully.
+2026-03-17 16:31:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-72] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[701] Task scheduled successfully.
+2026-03-17 16:32:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-76] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[702] Task scheduled successfully.
+2026-03-17 16:33:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-80] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[703] Task scheduled successfully.
+2026-03-17 16:34:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-84] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[704] Task scheduled successfully.
+2026-03-17 16:35:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-88] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[705] Task scheduled successfully.
+2026-03-17 16:36:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-92] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[706] Task scheduled successfully.
+2026-03-17 16:37:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-96] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[707] Task scheduled successfully.
+2026-03-17 16:38:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-100] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[708] Task scheduled successfully.
+2026-03-17 16:39:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-104] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[709] Task scheduled successfully.
+2026-03-17 16:40:55 [JOB_ACTOR_SYSTEM-pekko.actor.job-task-executor-call-client-dispatcher-108] INFO  c.a.s.s.j.t.s.e.j.RequestClientActor - Task ID:[710] Task scheduled successfully.
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.starter.listener.EndListener - snail-job client about to shutdown v1.9.0
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.register.ServerRegister - ServerRegister close
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.cache.CacheConsumerGroup - CacheRegisterTable stop
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.cache.CacheGroupScanActor - CacheGroupScanActor stop
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.c.CacheNotifyRateLimiter - CacheNotifyRateLimiter stop
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.server.common.cache.CacheToken - CacheToken stop
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance start. 
+2026-03-17 16:41:17 [config-version-sync] INFO  c.a.s.s.c.h.ConfigVersionSyncHandler - [config-version-sync] thread stop.
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - delete node success. [2033819467534761984]
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.c.handler.ServerNodeBalance - ServerNodeBalance close complete
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.r.t.s.c.CacheGroupRateLimiter - CacheGroupRateLimiter stop
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  c.a.s.s.starter.listener.EndListener - snail-job client closed successfully v1.9.0
+2026-03-17 16:41:17 [config-version-sync] INFO  c.a.s.s.w.s.h.SyncConfigHandler - [config-version-sync] thread stop.
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2026-03-17 16:41:17 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2026-03-17 16:41:17 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.

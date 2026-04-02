@@ -1,0 +1,211 @@
+package org.dromara.rpm.service.impl;
+
+import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
+import org.dromara.common.core.domain.model.LoginUser;
+import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.service.WorkflowService;
+import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.mybatis.core.page.PageQuery;
+import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.RpmProjectStatusRequest;
+import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
+import org.dromara.rpm.domain.bo.RpmProjectStatusRequestApproveBo;
+import org.dromara.rpm.domain.bo.RpmProjectStatusRequestBo;
+import org.dromara.rpm.domain.vo.RpmProjectStatusRequestVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmProjectMapper;
+import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
+import org.dromara.rpm.handler.RpmProjectStatusRequestWorkflowHandler;
+import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.IRpmProjectStatusRequestService;
+import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 项目状态变更申请
+ */
+@RequiredArgsConstructor
+@Service
+@DS("slave")
+public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequestService {
+
+    private static final String ROLE_RPM_ADMIN = "rpm_admin";
+
+    private static final Set<String> ALLOWED_PROJECT_STATUS_TRANSITIONS = Set.of(
+        "IN_PROGRESS|SUSPENDED",
+        "SUSPENDED|IN_PROGRESS",
+        "IN_PROGRESS|PENDING_ACCEPTANCE",
+        "PENDING_ACCEPTANCE|IN_PROGRESS");
+
+    private final RpmProjectStatusRequestMapper requestMapper;
+    private final RpmProjectMapper projectMapper;
+    private final RpmProjectStatusRequestWorkflowSupport workflowSupport;
+    private final IRpmProjectService projectService;
+    private final WorkflowService workflowService;
+
+    @Override
+    public TableDataInfo<RpmProjectStatusRequestVo> queryPageList(RpmProjectStatusRequestBo bo, PageQuery pageQuery) {
+        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        LambdaQueryWrapper<RpmProjectStatusRequest> lqw = Wrappers.lambdaQuery();
+        lqw.eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId());
+        lqw.orderByDesc(RpmProjectStatusRequest::getSubmitTime).orderByDesc(RpmProjectStatusRequest::getRequestId);
+        Page<RpmProjectStatusRequestVo> page = requestMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
+        return TableDataInfo.build(page);
+    }
+
+    @Override
+    public RpmProjectStatusRequestVo queryById(Long requestId) {
+        RpmProjectStatusRequest row = mustGet(requestId);
+        projectService.ensureInProgressOrCompleted(row.getProjectId());
+        RpmProjectStatusRequestVo vo = MapstructUtils.convert(row, RpmProjectStatusRequestVo.class);
+        fillProjectInfo(List.of(vo));
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitByBo(RpmProjectStatusRequestBo bo) {
+        projectService.ensureEligibleForStatusRequest(bo.getProjectId());
+        projectService.ensureNotCompleted(bo.getProjectId());
+        RpmProject project = projectMapper.selectById(bo.getProjectId());
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        assertStatusRequestSubmitter(project);
+        String from = project.getProjectStatus();
+        String to = bo.getToProjectStatus();
+        if (!isAllowedTransition(from, to)) {
+            throw new ServiceException("当前状态与目标状态的组合不在允许的变更范围内");
+        }
+        long pending = requestMapper.selectCount(Wrappers.<RpmProjectStatusRequest>lambdaQuery()
+            .eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId())
+            .eq(RpmProjectStatusRequest::getRequestStatus, RpmProjectStatusRequestStatus.SUBMITTED));
+        if (pending > 0) {
+            throw new ServiceException("该项目已有待审批的状态变更申请");
+        }
+        RpmProjectStatusRequest add = MapstructUtils.convert(bo, RpmProjectStatusRequest.class);
+        add.setFromProjectStatus(from);
+        add.setToProjectStatus(to);
+        add.setRequestStatus(RpmProjectStatusRequestStatus.SUBMITTED);
+        add.setSubmitUserId(LoginHelper.getUserId());
+        add.setSubmitTime(new Date());
+        boolean inserted = requestMapper.insert(add) > 0;
+        if (!inserted) {
+            return false;
+        }
+        boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
+        if (startFlow) {
+            startStatusRequestFlow(add, project);
+        }
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean approveByBo(RpmProjectStatusRequestApproveBo bo) {
+        RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批状态变更申请");
+        RpmProjectStatusRequest req = mustGet(bo.getRequestId());
+        RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
+        if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {
+            throw new ServiceException("仅待审批的申请可办理");
+        }
+        projectService.ensureEligibleForStatusRequest(req.getProjectId());
+        RpmProject project = projectMapper.selectById(req.getProjectId());
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        if (!req.getFromProjectStatus().equals(project.getProjectStatus())) {
+            throw new ServiceException("项目当前状态与申请快照不一致，无法审批，请先撤销或等待业务处理完成");
+        }
+        Date now = new Date();
+        if (Boolean.TRUE.equals(bo.getApproved())) {
+            projectService.applyApprovedProjectStatusChange(
+                req.getProjectId(), req.getFromProjectStatus(), req.getToProjectStatus(),
+                "状态变更申请通过：" + (bo.getApproveRemark() == null ? "" : bo.getApproveRemark()));
+            req.setRequestStatus(RpmProjectStatusRequestStatus.APPROVED);
+        } else {
+            req.setRequestStatus(RpmProjectStatusRequestStatus.REJECTED);
+        }
+        req.setApproveRemark(RpmApprovalCommonSupport.clipRemark(bo.getApproveRemark()));
+        req.setApproveUserId(LoginHelper.getUserId());
+        req.setFinishTime(now);
+        return requestMapper.updateById(req) > 0;
+    }
+
+    private void fillProjectInfo(List<RpmProjectStatusRequestVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectStatusRequestVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmProjectStatusRequestVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
+    }
+
+    private RpmProjectStatusRequest mustGet(Long requestId) {
+        RpmProjectStatusRequest row = requestMapper.selectById(requestId);
+        if (row == null) {
+            throw new ServiceException("申请不存在");
+        }
+        return row;
+    }
+
+    private static boolean isAllowedTransition(String from, String to) {
+        return ALLOWED_PROJECT_STATUS_TRANSITIONS.contains(from + "|" + to);
+    }
+
+    private void assertStatusRequestSubmitter(RpmProject p) {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw new ServiceException("未登录");
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && (roles.contains(ROLE_RPM_ADMIN) || roles.contains("rpm_manager"))) {
+            return;
+        }
+        Long uid = loginUser.getUserId();
+        if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
+            return;
+        }
+        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交状态变更申请");
+    }
+
+    private void startStatusRequestFlow(RpmProjectStatusRequest row, RpmProject project) {
+        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        if (ret == null || ret.getProcessInstanceId() == null) {
+            throw new ServiceException("状态变更审批流程发起失败，请在主库部署流程定义编码 "
+                + RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
+        }
+        row.setFlowInstanceId(ret.getProcessInstanceId());
+        requestMapper.updateById(row);
+    }
+}
