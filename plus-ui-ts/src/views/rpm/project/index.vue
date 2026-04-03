@@ -5,7 +5,12 @@
         <el-card shadow="hover">
           <el-form ref="queryFormRef" :model="queryParams" :inline="true">
             <el-form-item :label="t('projectApply.labels.projectName')" prop="projectName">
-              <el-input v-model="queryParams.projectName" :placeholder="t('projectApply.placeholders.fuzzyQuery')" clearable @keyup.enter="handleQuery" />
+              <el-input
+                v-model="queryParams.projectName"
+                :placeholder="t('projectApply.placeholders.fuzzyQuery')"
+                clearable
+                @keyup.enter="handleQuery"
+              />
             </el-form-item>
             <el-form-item :label="t('projectApply.labels.projectNo')" prop="projectNo">
               <el-input
@@ -17,7 +22,7 @@
             </el-form-item>
             <el-form-item :label="t('projectApply.labels.projectCategory')" prop="projectCategory">
               <el-select v-model="queryParams.projectCategory" :placeholder="t('projectApply.placeholders.all')" clearable>
-                <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+                <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
             <el-form-item :label="t('projectApply.labels.applyStatus')" prop="applyStatusEq">
@@ -54,10 +59,14 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:project:export']" type="warning" plain icon="Download" @click="handleExport">{{ t('projectApply.actions.export') }}</el-button>
+            <el-button v-hasPermi="['rpm:project:export']" type="warning" plain icon="Download" @click="handleExport">{{
+              t('projectApply.actions.export')
+            }}</el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:project:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('projectApply.actions.addDraft') }}</el-button>
+            <el-button v-hasPermi="['rpm:project:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+              t('projectApply.actions.addDraft')
+            }}</el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button v-hasPermi="['rpm:project:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">
@@ -65,8 +74,9 @@
             </el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:project:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()"
-              >{{ t('projectApply.actions.delete') }}</el-button>
+            <el-button v-hasPermi="['rpm:project:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+              t('projectApply.actions.delete')
+            }}</el-button>
           </el-col>
           <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
         </el-row>
@@ -74,48 +84,69 @@
 
       <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectApply.tableColumns.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip>
+        <el-table-column :label="t('projectApply.tableColumns.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip>
           <template #default="scope">
             <span>{{ scope.row.projectNo || '—' }}</span>
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.projectName')" align="center" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('projectApply.tableColumns.category')" align="center" prop="projectCategory" width="72">
+        <el-table-column
+          :label="t('projectApply.tableColumns.projectName')"
+          align="center"
+          prop="projectName"
+          min-width="160"
+          show-overflow-tooltip
+        />
+        <el-table-column :label="t('projectApply.tableColumns.category')" align="center" prop="projectCategory" width="88">
           <template #default="scope">
-            <dict-tag :options="rpm_project_category" :value="scope.row.projectCategory" />
+            <span v-if="scope.row.projectCategory === RPM_PROJECT_CATEGORY_OTHER">{{ t('projectApply.form.projectCategory.otherOption') }}</span>
+            <dict-tag v-else :options="rpm_project_category" :value="scope.row.projectCategory" />
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.applyStatus')" align="center" prop="applyStatus" width="100">
+        <el-table-column :label="t('projectApply.tableColumns.applyStatus')" align="center" prop="applyStatus" width="100">
           <template #default="scope">
             <el-tag :type="getApplyStatusTagType(scope.row.applyStatus)" effect="light">
               <dict-tag :options="rpm_apply_status" :value="scope.row.applyStatus" />
             </el-tag>
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.projectStatus')" align="center" prop="projectStatus" width="120">
+        <el-table-column :label="t('projectApply.tableColumns.projectStatus')" align="center" prop="projectStatus" width="120">
           <template #default="scope">
             <el-tag :type="getProjectStatusTagType(scope.row.projectStatus)" effect="light">
               <dict-tag :options="rpm_project_status" :value="scope.row.projectStatus" />
             </el-tag>
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.leader')" align="center" prop="leaderNickName" width="100" />
-          <el-table-column :label="t('projectApply.tableColumns.applicantName')" align="center" prop="applicantName" width="100" show-overflow-tooltip>
+        <el-table-column :label="t('projectApply.tableColumns.leader')" align="center" prop="leaderNickName" width="100" />
+        <el-table-column :label="t('projectApply.tableColumns.applicantName')" align="center" prop="applicantName" width="100" show-overflow-tooltip>
           <template #default="scope">
             <span>{{ scope.row.applicantName || '—' }}</span>
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.undertakingDept')" align="center" prop="undertakingDeptName" width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectApply.tableColumns.totalBudget')" align="right" prop="totalBudgetAmount" width="150">
+        <el-table-column
+          :label="t('projectApply.tableColumns.undertakingDept')"
+          align="center"
+          prop="undertakingDeptName"
+          width="120"
+          show-overflow-tooltip
+        />
+        <el-table-column :label="t('projectApply.tableColumns.totalBudget')" align="right" prop="totalBudgetAmount" width="150">
           <template #default="scope">
             <span>{{ formatAmount(scope.row.totalBudgetAmount) }}</span>
           </template>
         </el-table-column>
-          <el-table-column :label="t('projectApply.tableColumns.createTime')" align="center" prop="createTime" width="165" />
-          <el-table-column :label="t('projectApply.tableColumns.actions')" align="center" width="220" fixed="right" class-name="small-padding fixed-width">
+        <el-table-column :label="t('projectApply.tableColumns.createTime')" align="center" prop="createTime" width="165" />
+        <el-table-column
+          :label="t('projectApply.tableColumns.actions')"
+          align="center"
+          width="220"
+          fixed="right"
+          class-name="small-padding fixed-width"
+        >
           <template #default="scope">
             <el-space :size="8" wrap>
-                <el-button v-hasPermi="['rpm:project:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">{{ t('projectApply.actions.edit') }}</el-button>
+              <el-button v-hasPermi="['rpm:project:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">{{
+                t('projectApply.actions.edit')
+              }}</el-button>
               <el-button
                 v-if="scope.row.applyStatus === '0'"
                 v-hasPermi="['rpm:project:remove']"
@@ -124,7 +155,7 @@
                 icon="Delete"
                 @click="handleDelete(scope.row)"
               >
-                  {{ t('projectApply.actions.delete') }}
+                {{ t('projectApply.actions.delete') }}
               </el-button>
               <el-button
                 v-if="scope.row.applyStatus === '0'"
@@ -133,7 +164,7 @@
                 type="warning"
                 @click="handleSubmitPre(scope.row)"
               >
-                  {{ t('projectApply.actions.submitPre') }}
+                {{ t('projectApply.actions.submitPre') }}
               </el-button>
               <el-button
                 v-if="scope.row.applyStatus === '1'"
@@ -142,7 +173,7 @@
                 type="danger"
                 @click="handleSubmitFormal(scope.row)"
               >
-                  {{ t('projectApply.actions.submitFormal') }}
+                {{ t('projectApply.actions.submitFormal') }}
               </el-button>
             </el-space>
           </template>
@@ -163,23 +194,42 @@
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
               <el-select v-model="form.projectCategory" :placeholder="t('projectApply.form.projectCategory.placeholder')" @change="onCategoryChange">
-                <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+                <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
+              <div v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER" class="text-gray-400 text-xs mt-1">
+                {{ t('projectApply.form.projectCategory.otherHelp') }}
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.reportingUnit.label')" prop="reportingUnit">
-              <el-input v-model="form.reportingUnit" :placeholder="t('projectApply.form.reportingUnit.placeholder')" maxlength="200" show-word-limit />
+              <el-input
+                v-model="form.reportingUnit"
+                :placeholder="t('projectApply.form.reportingUnit.placeholder')"
+                maxlength="200"
+                show-word-limit
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.applyFillDate.label')" prop="applyFillDate">
-              <el-date-picker v-model="form.applyFillDate" type="date" value-format="YYYY-MM-DD" :placeholder="t('projectApply.form.applyFillDate.placeholder')" style="width: 100%" />
+              <el-date-picker
+                v-model="form.applyFillDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                :placeholder="t('projectApply.form.applyFillDate.placeholder')"
+                style="width: 100%"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.applicantName.label')" prop="applicantName">
-              <el-input v-model="form.applicantName" :placeholder="t('projectApply.form.applicantName.placeholder')" maxlength="100" show-word-limit />
+              <el-input
+                v-model="form.applicantName"
+                :placeholder="t('projectApply.form.applicantName.placeholder')"
+                maxlength="100"
+                show-word-limit
+              />
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -190,13 +240,7 @@
           </el-col>
           <el-col :span="24">
             <el-form-item :label="t('projectApply.form.plan.label')" prop="planId">
-              <el-select
-                v-model="form.planId"
-                :placeholder="t('projectApply.form.plan.placeholder')"
-                filterable
-                clearable
-                style="width: 100%"
-              >
+              <el-select v-model="form.planId" :placeholder="t('projectApply.form.plan.placeholder')" filterable clearable style="width: 100%">
                 <el-option
                   v-for="p in filteredPlanOptions"
                   :key="p.planId"
@@ -228,12 +272,24 @@
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.planStartDate.label')" prop="planStartDate">
-              <el-date-picker v-model="form.planStartDate" type="date" value-format="YYYY-MM-DD" :placeholder="t('projectApply.form.planStartDate.placeholder')" style="width: 100%" />
+              <el-date-picker
+                v-model="form.planStartDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                :placeholder="t('projectApply.form.planStartDate.placeholder')"
+                style="width: 100%"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.planEndDate.label')" prop="planEndDate">
-              <el-date-picker v-model="form.planEndDate" type="date" value-format="YYYY-MM-DD" :placeholder="t('projectApply.form.planEndDate.placeholder')" style="width: 100%" />
+              <el-date-picker
+                v-model="form.planEndDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                :placeholder="t('projectApply.form.planEndDate.placeholder')"
+                style="width: 100%"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -385,9 +441,18 @@
                   <el-input-number v-model="scope.row.age" :min="0" :max="99" controls-position="right" />
                 </template>
               </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.education')" min-width="120">
+              <el-table-column :label="t('projectApply.form.members.columns.education')" min-width="140">
                 <template #default="scope">
-                  <el-input v-model="scope.row.education" :placeholder="t('projectApply.form.members.placeholders.education')" />
+                  <el-select
+                    v-model="scope.row.education"
+                    filterable
+                    allow-create
+                    default-first-option
+                    :placeholder="t('projectApply.form.members.placeholders.education')"
+                    style="width: 100%"
+                  >
+                    <el-option v-for="opt in memberEducationOptions" :key="opt" :label="opt" :value="opt" />
+                  </el-select>
                 </template>
               </el-table-column>
               <el-table-column :label="t('projectApply.form.members.columns.major')" min-width="150">
@@ -412,7 +477,9 @@
               </el-table-column>
               <el-table-column :label="t('projectApply.form.members.columns.actions')" width="90" fixed="right">
                 <template #default="scope">
-                  <el-button link type="danger" icon="Delete" @click="handleRemoveMember(scope.$index)">{{ t('projectApply.actions.delete') }}</el-button>
+                  <el-button link type="danger" icon="Delete" @click="handleRemoveMember(scope.$index)">{{
+                    t('projectApply.actions.delete')
+                  }}</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -447,22 +514,32 @@
                 />
                 <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
                 <el-select
-                  v-if="block.childCodes.length"
-                  v-model="blockChildFilter[block.key]"
+                  v-if="getApplyBudgetBlockFilterOptionCodes(block).length >= 2"
+                  v-model="blockChildFilterMulti[block.key]"
+                  multiple
+                  collapse-tags
+                  collapse-tags-tooltip
                   clearable
                   filterable
                   :placeholder="t('projectApply.budget.childSelect.placeholder')"
-                  style="width: 320px"
+                  style="width: min(100%, 420px)"
                   size="small"
                 >
-                  <el-option v-for="c in block.childCodes" :key="c" :label="applyLineLabel(c)" :value="c" />
+                  <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block)" :key="c" :label="applyLineLabel(c)" :value="c" />
                 </el-select>
               </div>
               <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
                 <el-table-column :label="t('projectApply.budget.tableColumns.index')" type="index" width="50" align="center" />
                 <el-table-column :label="t('projectApply.budget.tableColumns.subject')" min-width="260">
                   <template #default="scope">
-                    <span :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+                    <el-input
+                      v-if="applyBudgetEditable && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
+                      v-model="scope.row.subjectName"
+                      maxlength="200"
+                      size="small"
+                      show-word-limit
+                    />
+                    <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
                   </template>
                 </el-table-column>
                 <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="130" align="right">
@@ -481,22 +558,29 @@
                 </el-table-column>
                 <el-table-column :label="t('projectApply.budget.tableColumns.remark')" min-width="140">
                   <template #default="scope">
-                    <el-input v-model="scope.row.remark" :placeholder="t('projectApply.budget.placeholders.optional')" maxlength="500" :disabled="!applyBudgetEditable" />
+                    <el-input
+                      v-model="scope.row.remark"
+                      :placeholder="t('projectApply.budget.placeholders.optional')"
+                      maxlength="500"
+                      :disabled="!applyBudgetEditable"
+                    />
                   </template>
                 </el-table-column>
               </el-table>
             </div>
             <div class="flex flex-wrap gap-6 text-sm mb-2">
               <span>
-                {{ t('projectApply.budget.summary.expenseTotalPrefix') }}<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b> {{ t('projectApply.budget.summary.correspondsTo') }}
-                <b>{{ formatAmount(form.totalBudgetAmount ?? 0) }}</b>{{ t('projectApply.budget.summary.yuanSuffix') }}
+                {{ t('projectApply.budget.summary.expenseTotalPrefix') }}<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b>
+                {{ t('projectApply.budget.summary.correspondsTo') }} <b>{{ formatAmount(form.totalBudgetAmount ?? 0) }}</b
+                >{{ t('projectApply.budget.summary.yuanSuffix') }}
               </span>
               <span>
                 {{ t('projectApply.budget.summary.specialGrantTotalPrefix') }}<b>{{ formatBudgetWan(incomeGrantWan) }}</b>
               </span>
               <span>
-                {{ t('projectApply.budget.summary.appliedBudgetTotalPrefix') }}<b>{{ formatBudgetWan(appliedBudgetWan) }}</b> {{ t('projectApply.budget.summary.correspondsTo') }}
-                <b>{{ formatAmount(form.appliedBudgetAmount ?? 0) }}</b>{{ t('projectApply.budget.summary.yuanSuffix') }}
+                {{ t('projectApply.budget.summary.appliedBudgetTotalPrefix') }}<b>{{ formatBudgetWan(appliedBudgetWan) }}</b>
+                {{ t('projectApply.budget.summary.correspondsTo') }} <b>{{ formatAmount(form.appliedBudgetAmount ?? 0) }}</b
+                >{{ t('projectApply.budget.summary.yuanSuffix') }}
               </span>
             </div>
           </el-col>
@@ -519,6 +603,9 @@ import {
   APPLY_BUDGET_EXPENSE_PARENT_CODES,
   BUDGET_YUAN_PER_WAN,
   DEFAULT_APPLY_BUDGET_TEMPLATE,
+  RPM_PROJECT_CATEGORY_OTHER,
+  getApplyBudgetBlockFilterOptionCodes,
+  isApplyBudgetCustomSubjectRow,
   recomputeApplyBudgetParentAmountsWan,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
@@ -538,6 +625,16 @@ const { t, locale } = useI18n();
 const { rpm_apply_status, rpm_project_category, rpm_project_status } = toRefs<any>(
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status')
 );
+
+const memberEducationOptions = ['高中', '职高/中专', '专科', '本科', '硕士', '博士', '其他'];
+
+const projectCategorySelectOptions = computed(() => {
+  const base = (rpm_project_category.value || []) as { label: string; value: string }[];
+  if (base.some((x) => String(x.value) === RPM_PROJECT_CATEGORY_OTHER)) {
+    return base;
+  }
+  return [...base, { label: t('projectApply.form.projectCategory.otherOption'), value: RPM_PROJECT_CATEGORY_OTHER }];
+});
 
 const dataList = ref<ProjectVO[]>([]);
 const buttonLoading = ref(false);
@@ -733,7 +830,7 @@ const syncTotalFromLines = () => {
 const {
   APPLY_BUDGET_MAJOR_BLOCKS,
   majorEnabled,
-  blockChildFilter,
+  blockChildFilterMulti,
   resetMajorAndFilters,
   majorBlockTitle,
   applyLineLabel,
@@ -750,19 +847,30 @@ const cloneDefaultBudgetLines = (): ApplyBudgetLine[] =>
     remark: r.remark
   }));
 
+const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[]): ApplyBudgetLine[] => {
+  const byCode = new Map<string, ApplyBudgetLine & { amount?: number }>();
+  for (const r of items) {
+    if (r.subjectCode) byCode.set(String(r.subjectCode), r);
+  }
+  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+    const db = byCode.get(t.subjectCode!);
+    return {
+      itemId: db?.itemId,
+      subjectCode: t.subjectCode,
+      subjectName: db?.subjectName ?? t.subjectName,
+      amountWan: db?.amount != null ? Math.round((Number(db.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : (t.amountWan ?? 0),
+      sortOrder: db?.sortOrder ?? t.sortOrder,
+      remark: db?.remark
+    };
+  });
+};
+
 const loadApplyBudgetForForm = async (projectId: string | number) => {
   try {
     const res: any = await getApplyBudget(projectId);
     const vo = res.data;
     if (vo?.items?.length) {
-      applyBudgetLines.value = vo.items.map((it: ApplyBudgetLine & { amount?: number }) => ({
-        itemId: it.itemId,
-        subjectCode: it.subjectCode,
-        subjectName: it.subjectName,
-        amountWan: Math.round((Number(it.amount ?? 0) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6,
-        sortOrder: it.sortOrder,
-        remark: it.remark
-      }));
+      applyBudgetLines.value = mergeApplyBudgetFromApi(vo.items);
     } else {
       applyBudgetLines.value = cloneDefaultBudgetLines();
     }
@@ -778,6 +886,9 @@ const loadApplyBudgetForForm = async (projectId: string | number) => {
 const filteredPlanOptions = computed(() => {
   const cat = form.value.projectCategory;
   if (!cat) {
+    return planOptions.value;
+  }
+  if (cat === RPM_PROJECT_CATEGORY_OTHER) {
     return planOptions.value;
   }
   return planOptions.value.filter((p) => p.projectCategory === cat);

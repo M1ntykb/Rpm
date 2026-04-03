@@ -158,8 +158,7 @@ export default {
       axisInitiated: '立项数',
       axisBudgetExecution: '预算执行额'
     }
-  }
-  ,
+  },
   projectManage: {
     hero: {
       title: '项目组合管理 Project Portfolio',
@@ -333,7 +332,7 @@ export default {
     },
     form: {
       projectName: { label: '项目名称', placeholder: '项目名称' },
-      projectCategory: { label: '项目类别', placeholder: '请选择' },
+      projectCategory: { label: '项目类别', placeholder: '请选择', otherOption: '其他', otherHelp: '选择「其他」时，可查看全部已发布申报计划' },
       reportingUnit: { label: '填报单位', placeholder: '如：技术创新中心（可与承担部门名称不同）' },
       applyFillDate: { label: '填报日期', placeholder: '申报表落款日期' },
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
@@ -366,7 +365,8 @@ export default {
           major: '专业',
           title: '职称',
           position: '职务',
-          projectRole: '在项目中作用'
+          projectRole: '在项目中作用',
+          actions: '操作'
         },
         placeholders: {
           name: '姓名',
@@ -382,10 +382,11 @@ export default {
     },
     budget: {
       divider: '科研项目费用预算表',
-      descriptionHtml: '按<strong>大类</strong>分区：开关可关闭整类（金额清零）；下拉框可选择<strong>具体小项</strong>以缩小表格展示范围。',
+      descriptionHtml:
+        '按<strong>大类</strong>分区：开关可关闭整类（金额清零）；多选下拉勾选<strong>要填报的预算小项</strong>（含「其他」行），未选时展示该块全部行；「其他」行可修改费用项目名称。',
       exportButton: '导出预算表（Excel）',
       switch: { activeText: '填报本类', inactiveText: '不填报' },
-      childSelect: { placeholder: '下拉选择预算小项（筛选表格行）' },
+      childSelect: { placeholder: '多选预算小项（不选则展示本类全部）' },
       tableColumns: {
         index: '序号',
         subject: '费用项目',

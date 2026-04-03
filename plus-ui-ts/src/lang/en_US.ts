@@ -126,7 +126,8 @@ export default {
   // 首页国际化
   dashboard: {
     bannerTitle: 'Research Project Management System',
-    bannerDesc: 'Focus on project application, approval workflows, and in-progress management, offering a clear and lightweight operations workspace.',
+    bannerDesc:
+      'Focus on project application, approval workflows, and in-progress management, offering a clear and lightweight operations workspace.',
     quickAccessHeader: 'Quick Access',
     recentItemsHeader: 'Recent Items',
     trendTitle: 'Trend (Initiated Projects / Budget Execution Amount)',
@@ -312,27 +313,62 @@ export default {
     },
     form: {
       projectName: { label: 'Project Name', placeholder: 'Project Name' },
-      projectCategory: { label: 'Project Category', placeholder: 'Please select' },
+      projectCategory: {
+        label: 'Project Category',
+        placeholder: 'Please select',
+        otherOption: 'Other',
+        otherHelp: 'When "Other" is selected, all published application plans are listed'
+      },
       reportingUnit: { label: 'Reporting Unit', placeholder: 'e.g., Technology Innovation Center (may differ from Undertaking Dept.)' },
       applyFillDate: { label: 'Reporting Date', placeholder: 'Application form closing date' },
       applicantName: { label: 'Applicant', placeholder: 'Default current login user, can be edited' },
-      applyAttachment: { label: 'Application Attachments', help: 'You can upload supporting materials, additional notes, etc. (stored independently from the project materials module)' },
-      plan: { label: 'Application Plan', placeholder: 'Please select a published application plan (required before submitting pre/formal applications)' },
+      applyAttachment: {
+        label: 'Application Attachments',
+        help: 'You can upload supporting materials, additional notes, etc. (stored independently from the project materials module)'
+      },
+      plan: {
+        label: 'Application Plan',
+        placeholder: 'Please select a published application plan (required before submitting pre/formal applications)'
+      },
       undertakingDept: { label: 'Undertaking Department', placeholder: 'Select Undertaking Department' },
       leaderUserId: { label: 'Project Leader', placeholder: 'Select department first, then select leader' },
       planStartDate: { label: 'Planned Start Date', placeholder: 'Planned Start' },
       planEndDate: { label: 'Planned End Date', placeholder: 'Planned End' },
-      totalBudgetAmount: { label: 'Total Project Funding (10k yuan)', help: 'Aggregated expenditure categories from the budget table below (excluding special grants)' },
-      appliedBudgetAmount: { label: 'Requested Funding (10k yuan)', help: '= Total project funding (10k yuan) + total special grants (10k yuan), consistent with the cover "Requested Funding"' },
+      totalBudgetAmount: {
+        label: 'Total Project Funding (10k yuan)',
+        help: 'Aggregated expenditure categories from the budget table below (excluding special grants)'
+      },
+      appliedBudgetAmount: {
+        label: 'Requested Funding (10k yuan)',
+        help: '= Total project funding (10k yuan) + total special grants (10k yuan), consistent with the cover "Requested Funding"'
+      },
       keywords: { label: 'Keywords', placeholder: 'Technical keywords, business modules, etc. (comma-separated, optional)' },
-      backgroundNecessity: { label: 'Main Purpose, Significance, and Necessity', placeholder: 'Project background & necessity, market demand, conversion prospects, and industrial impact, etc.' },
-      researchFoundation: { label: 'Research Work Foundation and Conditions', placeholder: 'Existing technology and work foundation, available conditions, existing achievements, whether there is a carrier, etc.' },
-      progressPlan: { label: 'Project Progress Plan', placeholder: 'Describe time nodes and main tasks by stage (can align with planned start/end dates)' },
+      backgroundNecessity: {
+        label: 'Main Purpose, Significance, and Necessity',
+        placeholder: 'Project background & necessity, market demand, conversion prospects, and industrial impact, etc.'
+      },
+      researchFoundation: {
+        label: 'Research Work Foundation and Conditions',
+        placeholder: 'Existing technology and work foundation, available conditions, existing achievements, whether there is a carrier, etc.'
+      },
+      progressPlan: {
+        label: 'Project Progress Plan',
+        placeholder: 'Describe time nodes and main tasks by stage (can align with planned start/end dates)'
+      },
       expectedTarget: { label: 'Research Objectives', placeholder: 'Overall goals, specific achievement forms, intellectual property, etc.' },
-      researchSummary: { label: 'Main Research & Development Contents', placeholder: 'Specific R&D contents and key points; can be described in bullet points' },
-      innovationPoints: { label: 'Innovation Points and Key Technical Problems to Solve', placeholder: 'Main technical characteristics, innovation points, key technical problems to solve' },
+      researchSummary: {
+        label: 'Main Research & Development Contents',
+        placeholder: 'Specific R&D contents and key points; can be described in bullet points'
+      },
+      innovationPoints: {
+        label: 'Innovation Points and Key Technical Problems to Solve',
+        placeholder: 'Main technical characteristics, innovation points, key technical problems to solve'
+      },
       technicalRoute: { label: 'Methods & Technical Route', placeholder: 'Research methods, process technical route, implementation plan, etc.' },
-      expectedBenefits: { label: 'Expected Benefits & Applications', placeholder: 'Economic and social benefit analysis and achievement applications, industrialization alignment' },
+      expectedBenefits: {
+        label: 'Expected Benefits & Applications',
+        placeholder: 'Economic and social benefit analysis and achievement applications, industrialization alignment'
+      },
       remark: { label: 'Other Notes', placeholder: 'Optional' },
       members: {
         divider: 'Main Project Members (typically <=5 people; hard projects 5~10 people)',
@@ -345,7 +381,8 @@ export default {
           major: 'Major',
           title: 'Title',
           position: 'Position',
-          projectRole: 'Role in Project'
+          projectRole: 'Role in Project',
+          actions: 'Actions'
         },
         placeholders: {
           name: 'Name',
@@ -358,63 +395,69 @@ export default {
         },
         gender: { male: 'Male', female: 'Female' }
       }
+    },
+    budget: {
+      divider: 'Budget Table for Research Projects',
+      descriptionHtml:
+        'Partition by <strong>major categories</strong>: switches can disable entire category (amounts cleared); use <strong>multi-select</strong> to choose which budget lines to fill (including “Other” lines); leave empty to show all lines in the block. “Other” lines allow editing the expense item name.',
+      exportButton: 'Export Budget Table (Excel)',
+      switch: { activeText: 'Fill In This Category', inactiveText: 'Do Not Fill' },
+      childSelect: { placeholder: 'Multi-select budget lines (empty = show all in this block)' },
+      tableColumns: {
+        index: 'No.',
+        subject: 'Expense Item',
+        amountWan: 'Amount (10k yuan)',
+        remark: 'Budget Basis'
       },
-      budget: {
-        divider: 'Budget Table for Research Projects',
-        descriptionHtml: 'Partition by <strong>major categories</strong>: switches can disable entire category (amounts cleared); the dropdown can select <strong>specific items</strong> to narrow the table display range.',
-        exportButton: 'Export Budget Table (Excel)',
-        switch: { activeText: 'Fill In This Category', inactiveText: 'Do Not Fill' },
-        childSelect: { placeholder: 'Select budget sub-item (filters table rows)' },
-        tableColumns: {
-          index: 'No.',
-          subject: 'Expense Item',
-          amountWan: 'Amount (10k yuan)',
-          remark: 'Budget Basis'
-        },
-        placeholders: { optional: 'Optional' },
-        summary: {
-          expenseTotalPrefix: 'Expense Total (10k yuan, excluding special grants): ',
-          correspondsTo: '; corresponds to ',
-          yuanSuffix: ' yuan',
-          specialGrantTotalPrefix: 'Special Grant Total (10k yuan): ',
-          appliedBudgetTotalPrefix: 'Requested Funding Total (10k yuan): '
-        }
+      placeholders: { optional: 'Optional' },
+      summary: {
+        expenseTotalPrefix: 'Expense Total (10k yuan, excluding special grants): ',
+        correspondsTo: '; corresponds to ',
+        yuanSuffix: ' yuan',
+        specialGrantTotalPrefix: 'Special Grant Total (10k yuan): ',
+        appliedBudgetTotalPrefix: 'Requested Funding Total (10k yuan): '
+      }
+    },
+    dialog: {
+      confirm: 'Confirm',
+      cancel: 'Cancel',
+      titleDraft: 'Technology Research Project Application (Draft)',
+      titleFormal: 'Technology Research Project Application'
+    },
+    validation: {
+      budgetTotalRequired: 'Budget total is required',
+      budgetTotalPositive: 'Budget total must be greater than 0',
+      planEndAfterStart: 'The plan end date cannot be earlier than the plan start date',
+      projectNameRequired: 'Project name cannot be empty',
+      projectCategoryRequired: 'Project category cannot be empty',
+      reportingUnitRequired: 'Please enter the approval unit / reporting unit',
+      undertakingDeptRequired: 'Undertaking department cannot be empty',
+      leaderRequired: 'Responsible person cannot be empty',
+      planStartDateRequired: 'Plan start date cannot be empty',
+      planEndDateRequired: 'Plan end date cannot be empty',
+      backgroundNecessityRequired: 'Please enter the main purpose, significance, and necessity',
+      researchFoundationRequired: 'Please enter the research work foundation and conditions',
+      progressPlanRequired: 'Please enter the project progress plan',
+      expectedTargetRequired: 'Please enter the research objectives',
+      researchSummaryRequired: 'Please enter the main research & development contents',
+      innovationPointsRequired: 'Please enter the innovation points and key technical problems to solve',
+      technicalRouteRequired: 'Please enter the research methods and technical route',
+      expectedBenefitsRequired: 'Please enter the expected benefits and applications'
+    },
+    modal: {
+      exportBudgetWarning: 'Please save the project before exporting the budget table',
+      success: {
+        modify: 'Update successful',
+        add: 'Add successful',
+        delete: 'Delete successful',
+        submitPre: 'Pre-submission submitted successfully',
+        submitFormal: 'Formal submission submitted successfully'
       },
-      dialog: { confirm: 'Confirm', cancel: 'Cancel', titleDraft: 'Technology Research Project Application (Draft)', titleFormal: 'Technology Research Project Application' },
-      validation: {
-        budgetTotalRequired: 'Budget total is required',
-        budgetTotalPositive: 'Budget total must be greater than 0',
-        planEndAfterStart: 'The plan end date cannot be earlier than the plan start date',
-        projectNameRequired: 'Project name cannot be empty',
-        projectCategoryRequired: 'Project category cannot be empty',
-        reportingUnitRequired: 'Please enter the approval unit / reporting unit',
-        undertakingDeptRequired: 'Undertaking department cannot be empty',
-        leaderRequired: 'Responsible person cannot be empty',
-        planStartDateRequired: 'Plan start date cannot be empty',
-        planEndDateRequired: 'Plan end date cannot be empty',
-        backgroundNecessityRequired: 'Please enter the main purpose, significance, and necessity',
-        researchFoundationRequired: 'Please enter the research work foundation and conditions',
-        progressPlanRequired: 'Please enter the project progress plan',
-        expectedTargetRequired: 'Please enter the research objectives',
-        researchSummaryRequired: 'Please enter the main research & development contents',
-        innovationPointsRequired: 'Please enter the innovation points and key technical problems to solve',
-        technicalRouteRequired: 'Please enter the research methods and technical route',
-        expectedBenefitsRequired: 'Please enter the expected benefits and applications'
-      },
-      modal: {
-        exportBudgetWarning: 'Please save the project before exporting the budget table',
-        success: {
-          modify: 'Update successful',
-          add: 'Add successful',
-          delete: 'Delete successful',
-          submitPre: 'Pre-submission submitted successfully',
-          submitFormal: 'Formal submission submitted successfully'
-        },
-        confirm: {
-          deleteSelected: 'Are you sure you want to delete the selected projects?',
-          submitPre: 'Confirm to submit "{projectName}" from draft to pre-submission?',
-          submitFormal: 'Confirm to submit "{projectName}" for formal submission? After submission, it will enter the project approval phase.'
-        }
+      confirm: {
+        deleteSelected: 'Are you sure you want to delete the selected projects?',
+        submitPre: 'Confirm to submit "{projectName}" from draft to pre-submission?',
+        submitFormal: 'Confirm to submit "{projectName}" for formal submission? After submission, it will enter the project approval phase.'
       }
     }
+  }
 };

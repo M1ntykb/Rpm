@@ -51,13 +51,13 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
 
     static {
         Map<String, List<String>> m = new LinkedHashMap<>();
-        m.put("D01", List.of("D02", "D03", "D04"));
-        m.put("D05", List.of("D06", "D07", "D08", "D09"));
-        m.put("D10", List.of("D11", "D12"));
-        m.put("D13", List.of("D14", "D15"));
-        m.put("D16", List.of("D17", "D18", "D19"));
-        m.put("D21", List.of("D22", "D23", "D24"));
-        m.put("D25", List.of("D26", "D27", "D28", "D29"));
+        m.put("D01", List.of("D02", "D03", "D04", "D01_OTHER"));
+        m.put("D05", List.of("D06", "D07", "D08", "D09", "D05_OTHER"));
+        m.put("D10", List.of("D11", "D12", "D10_OTHER"));
+        m.put("D13", List.of("D14", "D15", "D13_OTHER"));
+        m.put("D16", List.of("D17", "D18", "D19", "D16_OTHER"));
+        m.put("D21", List.of("D22", "D23", "D24", "D21_OTHER"));
+        m.put("D25", List.of("D26", "D27", "D28", "D29", "D25_OTHER"));
         EXPENSE_PARENT_TO_CHILDREN = Collections.unmodifiableMap(m);
     }
 
@@ -106,7 +106,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
                 .eq(RpmProjectBudgetItem::getBudgetId, budget.getBudgetId())
                 .orderByAsc(RpmProjectBudgetItem::getSortOrder)
                 .orderByDesc(RpmProjectBudgetItem::getItemId));
-        List<RpmProjectApplyBudgetLineVo> lines = new ArrayList<>(dbItems.size());
+        List<RpmProjectApplyBudgetLineVo> dbLines = new ArrayList<>(dbItems.size());
         for (RpmProjectBudgetItem it : dbItems) {
             RpmProjectApplyBudgetLineVo line = new RpmProjectApplyBudgetLineVo();
             line.setItemId(it.getItemId());
@@ -115,8 +115,9 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             line.setAmount(it.getAmount() == null ? BigDecimal.ZERO : it.getAmount());
             line.setSortOrder(it.getSortOrder());
             line.setRemark(it.getRemark());
-            lines.add(line);
+            dbLines.add(line);
         }
+        List<RpmProjectApplyBudgetLineVo> lines = mergeApplyLinesWithTemplate(dbLines);
         recomputeParentAmountsForVos(lines);
         vo.setItems(lines);
         vo.setTotalAmount(sumExpenseLines(lines));
@@ -278,6 +279,34 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
         }
     }
 
+    /**
+     * 与当前默认模板对齐行集：库中缺省的新增科目（如 *_OTHER）补零行，避免旧数据仅 33 行时前后端口径不一致。
+     */
+    private static List<RpmProjectApplyBudgetLineVo> mergeApplyLinesWithTemplate(List<RpmProjectApplyBudgetLineVo> dbLines) {
+        Map<String, RpmProjectApplyBudgetLineVo> by = new LinkedHashMap<>();
+        for (RpmProjectApplyBudgetLineVo x : dbLines) {
+            if (x.getSubjectCode() != null && !by.containsKey(x.getSubjectCode())) {
+                by.put(x.getSubjectCode(), x);
+            }
+        }
+        List<RpmProjectApplyBudgetLineVo> out = new ArrayList<>();
+        for (RpmProjectApplyBudgetLineVo tmpl : defaultTemplateLines()) {
+            RpmProjectApplyBudgetLineVo cur = by.get(tmpl.getSubjectCode());
+            if (cur != null) {
+                out.add(cur);
+            } else {
+                RpmProjectApplyBudgetLineVo row = new RpmProjectApplyBudgetLineVo();
+                row.setSubjectCode(tmpl.getSubjectCode());
+                row.setSubjectName(tmpl.getSubjectName());
+                row.setAmount(BigDecimal.ZERO);
+                row.setSortOrder(tmpl.getSortOrder());
+                row.setRemark(null);
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
     private static List<RpmProjectApplyBudgetLineVo> defaultTemplateLines() {
         List<RpmProjectApplyBudgetLineVo> list = new ArrayList<>();
         int s = 1;
@@ -285,35 +314,46 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
         addLine(list, "D02", "　1.材料", s++);
         addLine(list, "D03", "　2.燃料", s++);
         addLine(list, "D04", "　3.动力费用", s++);
+        addLine(list, "D01_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D05", "二、直接从事研发活动的本企业在职人员费用", s++);
         addLine(list, "D06", "　1.工资、薪金", s++);
         addLine(list, "D07", "　2.津贴、补贴", s++);
         addLine(list, "D08", "　3.奖金", s++);
         addLine(list, "D09", "　4.差旅", s++);
+        addLine(list, "D05_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D10", "三、专门用于研发活动的有关折旧费（按规定一次或分次摊入管理费的仪器和设备除外）", s++);
         addLine(list, "D11", "　1.仪器", s++);
         addLine(list, "D12", "　2.设备", s++);
+        addLine(list, "D10_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D13", "四、专门用于研发活动的有关租赁费", s++);
         addLine(list, "D14", "　1.仪器", s++);
         addLine(list, "D15", "　2.设备", s++);
+        addLine(list, "D13_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D16", "五、专门用于研发活动的有关无形资产摊销费", s++);
         addLine(list, "D17", "　1.软件", s++);
         addLine(list, "D18", "　2.专利权", s++);
         addLine(list, "D19", "　3.非专利技术", s++);
+        addLine(list, "D16_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D20", "六、专门用于中间试验和产品试制的模具、工艺装备开发及制造费", s++);
+        addLine(list, "D20_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D21", "七、研发成果论证、鉴定、评审、验收费用", s++);
         addLine(list, "D22", "　1.论文版面费", s++);
         addLine(list, "D23", "　2.查新费", s++);
         addLine(list, "D24", "　3.评审费", s++);
+        addLine(list, "D21_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D25", "八、与研发活动直接相关的其它费用", s++);
         addLine(list, "D26", "　1.新产品设计费", s++);
         addLine(list, "D27", "　2.新工艺规程制定费", s++);
         addLine(list, "D28", "　3.技术图书资料费", s++);
         addLine(list, "D29", "　4.资料翻译费", s++);
+        addLine(list, "D25_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D30", "九、外委费用", s++);
+        addLine(list, "D30_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "D31", "十、劳务费用", s++);
+        addLine(list, "D31_OTHER", "　·其他（可修改费用项目名称）", s++);
         addLine(list, "I01", "从有关部门（市场资金）取得的研究开发费专项拨款", s++);
         addLine(list, "I02", "院取得的研究开发费专项拨款", s++);
+        addLine(list, "I03_OTHER", "其他专项拨款（可修改费用项目名称）", s++);
         return list;
     }
 

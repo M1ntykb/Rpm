@@ -34,7 +34,7 @@
       <el-empty v-if="!queryParams.budgetId" description="请先选择项目与预算主表" />
       <template v-else>
         <p class="text-gray-600 text-sm mb-2">
-          预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零）或通过下拉筛选小项。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款
+          预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零），或通过<strong>多选</strong>勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款
           I 行、不含大类汇总行）。
         </p>
         <div v-loading="loading" class="min-h-[120px]">
@@ -50,22 +50,32 @@
               />
               <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
               <el-select
-                v-if="block.childCodes.length"
-                v-model="blockChildFilter[block.key]"
+                v-if="getApplyBudgetBlockFilterOptionCodes(block).length >= 2"
+                v-model="blockChildFilterMulti[block.key]"
+                multiple
+                collapse-tags
+                collapse-tags-tooltip
                 clearable
                 filterable
-                placeholder="下拉选择预算小项（筛选表格行）"
-                style="width: 320px"
+                placeholder="多选预算小项（不选则展示本类全部）"
+                style="width: min(100%, 420px)"
                 size="small"
               >
-                <el-option v-for="c in block.childCodes" :key="c" :label="applyLineLabel(c)" :value="c" />
+                <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block)" :key="c" :label="applyLineLabel(c)" :value="c" />
               </el-select>
             </div>
             <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
               <el-table-column label="序号" type="index" width="50" align="center" />
               <el-table-column label="费用项目" min-width="260">
                 <template #default="scope">
-                  <span :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+                  <el-input
+                    v-if="budgetSaveEnabled && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
+                    v-model="scope.row.subjectName"
+                    maxlength="200"
+                    size="small"
+                    show-word-limit
+                  />
+                  <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
                 </template>
               </el-table-column>
               <el-table-column label="预算额(万元)" width="130" align="right">
@@ -114,6 +124,8 @@ import {
   APPLY_BUDGET_EXPENSE_PARENT_CODES,
   BUDGET_YUAN_PER_WAN,
   DEFAULT_APPLY_BUDGET_TEMPLATE,
+  getApplyBudgetBlockFilterOptionCodes,
+  isApplyBudgetCustomSubjectRow,
   recomputeApplyBudgetParentAmountsWan,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
@@ -181,7 +193,7 @@ const onLineAmountChange = () => {
 const {
   APPLY_BUDGET_MAJOR_BLOCKS,
   majorEnabled,
-  blockChildFilter,
+  blockChildFilterMulti,
   resetMajorAndFilters,
   majorBlockTitle,
   applyLineLabel,
@@ -210,7 +222,7 @@ const mergeTemplateWithApiRows = (rows: ProjectBudgetItemVO[]): ApplyBudgetLine[
     const base: ApplyBudgetLine = {
       itemId: db?.itemId,
       subjectCode: t.subjectCode,
-      subjectName: t.subjectName,
+      subjectName: (db?.subjectName && String(db.subjectName).trim()) || t.subjectName,
       amountWan: t.amountWan ?? 0,
       sortOrder: t.sortOrder,
       remark: db?.remark

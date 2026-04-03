@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -157,7 +158,11 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
             }
             row.setBudgetId(bo.getBudgetId());
             row.setSubjectCode(code);
-            row.setSubjectName(tr.name());
+            String displayName = tr.name();
+            if (inc != null && StringUtils.isNotBlank(inc.getSubjectName())) {
+                displayName = inc.getSubjectName().trim();
+            }
+            row.setSubjectName(displayName);
             BigDecimal amt = inc != null && inc.getAmount() != null ? inc.getAmount() : BigDecimal.ZERO;
             if (amt.compareTo(BigDecimal.ZERO) < 0) {
                 throw new ServiceException("预算金额不能为负数：" + tr.name());

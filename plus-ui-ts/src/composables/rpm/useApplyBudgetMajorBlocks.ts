@@ -9,16 +9,17 @@ import {
 } from '@/api/rpm/project/applyBudget/types';
 
 /**
- * 科研项目费用预算表：大类开关 + 小项筛选，与申报弹窗 / 预算明细页共用。
+ * 科研项目费用预算表：大类开关 + 小项多选筛选，与申报弹窗 / 预算明细页共用。
  */
 export function useApplyBudgetMajorBlocks(lines: Ref<ApplyBudgetLine[]>, options?: { onBlockCleared?: () => void }) {
   const majorEnabled = reactive<Record<string, boolean>>({});
-  const blockChildFilter = reactive<Record<string, string>>({});
+  /** 各大类选中的预算小项 subjectCode；空数组表示不筛选（展示该块全部行） */
+  const blockChildFilterMulti = reactive<Record<string, string[]>>({});
 
   const resetMajorAndFilters = () => {
     for (const b of APPLY_BUDGET_MAJOR_BLOCKS) {
       majorEnabled[b.key] = true;
-      blockChildFilter[b.key] = '';
+      blockChildFilterMulti[b.key] = [];
     }
   };
 
@@ -33,8 +34,7 @@ export function useApplyBudgetMajorBlocks(lines: Ref<ApplyBudgetLine[]>, options
     return (r?.subjectName ?? code).trim() || code;
   };
 
-  const budgetRowsForBlock = (block: ApplyBudgetMajorBlock) =>
-    getApplyBudgetRowsForBlock(lines.value, block, blockChildFilter[block.key]?.trim() || undefined);
+  const budgetRowsForBlock = (block: ApplyBudgetMajorBlock) => getApplyBudgetRowsForBlock(lines.value, block, blockChildFilterMulti[block.key]);
 
   const onMajorEnabledChange = (block: ApplyBudgetMajorBlock, enabled: boolean) => {
     if (!enabled) {
@@ -50,7 +50,7 @@ export function useApplyBudgetMajorBlocks(lines: Ref<ApplyBudgetLine[]>, options
   return {
     APPLY_BUDGET_MAJOR_BLOCKS,
     majorEnabled,
-    blockChildFilter,
+    blockChildFilterMulti,
     resetMajorAndFilters,
     majorBlockTitle,
     applyLineLabel,
