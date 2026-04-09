@@ -28,6 +28,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectStatusRequestService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,12 +49,6 @@ import java.util.stream.Collectors;
 public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequestService {
 
     private static final String ROLE_RPM_ADMIN = "rpm_admin";
-
-    private static final Set<String> ALLOWED_PROJECT_STATUS_TRANSITIONS = Set.of(
-        "IN_PROGRESS|SUSPENDED",
-        "SUSPENDED|IN_PROGRESS",
-        "IN_PROGRESS|PENDING_ACCEPTANCE",
-        "PENDING_ACCEPTANCE|IN_PROGRESS");
 
     private final RpmProjectStatusRequestMapper requestMapper;
     private final RpmProjectMapper projectMapper;
@@ -93,6 +88,9 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         assertStatusRequestSubmitter(project);
         String from = project.getProjectStatus();
         String to = bo.getToProjectStatus();
+        if (RpmProjectStatusRequestTransitionRules.isForbiddenTargetStatus(to)) {
+            throw new ServiceException("不允许申请变更为「筹备」或「立项审批中」状态");
+        }
         if (!isAllowedTransition(from, to)) {
             throw new ServiceException("当前状态与目标状态的组合不在允许的变更范围内");
         }
@@ -176,7 +174,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     }
 
     private static boolean isAllowedTransition(String from, String to) {
-        return ALLOWED_PROJECT_STATUS_TRANSITIONS.contains(from + "|" + to);
+        return RpmProjectStatusRequestTransitionRules.isAllowedTransition(from, to);
     }
 
     private void assertStatusRequestSubmitter(RpmProject p) {

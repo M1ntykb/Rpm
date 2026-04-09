@@ -52,6 +52,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
+import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
@@ -109,13 +110,6 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         "ACCEPT_MATERIAL_LIST",
         "TECH_NOVELTY_SEARCH"
     );
-
-    /** 状态变更申请允许的 from|to，与字典 rpm_project_status 取值对齐 */
-    private static final Set<String> ALLOWED_PROJECT_STATUS_TRANSITIONS = Set.of(
-        "IN_PROGRESS|SUSPENDED",
-        "SUSPENDED|IN_PROGRESS",
-        "IN_PROGRESS|PENDING_ACCEPTANCE",
-        "PENDING_ACCEPTANCE|IN_PROGRESS");
 
     private final RpmProjectMapper baseMapper;
     private final RpmApplyPlanMapper applyPlanMapper;
@@ -363,6 +357,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         lqw.like(StringUtils.isNotBlank(bo.getProjectNo()), RpmProject::getProjectNo, bo.getProjectNo());
         lqw.like(StringUtils.isNotBlank(bo.getProjectName()), RpmProject::getProjectName, bo.getProjectName());
         lqw.eq(StringUtils.isNotBlank(bo.getApplyStatusEq()), RpmProject::getApplyStatus, bo.getApplyStatusEq());
+        lqw.ne(StringUtils.isNotBlank(bo.getApplyStatusNe()), RpmProject::getApplyStatus, bo.getApplyStatusNe());
         lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmProject::getProjectCategory, bo.getProjectCategory());
         lqw.eq(bo.getUndertakingDeptId() != null, RpmProject::getUndertakingDeptId, bo.getUndertakingDeptId());
         lqw.eq(bo.getLeaderUserId() != null, RpmProject::getLeaderUserId, bo.getLeaderUserId());
@@ -784,14 +779,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw new ServiceException("项目不存在");
         }
-        if (!APPLY_FORMAL.equals(p.getApplyStatus())) {
-            throw new ServiceException("仅正式立项项目可申请状态变更");
+        if (APPLY_DRAFT.equals(p.getApplyStatus())) {
+            throw new ServiceException("草稿项目不可发起状态变更申请");
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw new ServiceException("项目已结题/归档，不再受理状态变更申请");
-        }
-        if (!allowsStatusRequestChannel(p.getProjectStatus())) {
-            throw new ServiceException("当前项目状态不适用本申请通道（如仍处于筹备/审批中等）");
         }
     }
 
@@ -817,14 +809,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             LoginHelper.getUserId(), new Date());
     }
 
-    private static boolean allowsStatusRequestChannel(String projectStatus) {
-        return "IN_PROGRESS".equals(projectStatus)
-            || "SUSPENDED".equals(projectStatus)
-            || "PENDING_ACCEPTANCE".equals(projectStatus);
-    }
-
     private static boolean isAllowedProjectStatusTransition(String from, String to) {
-        return ALLOWED_PROJECT_STATUS_TRANSITIONS.contains(from + "|" + to);
+        return RpmProjectStatusRequestTransitionRules.isAllowedTransition(from, to);
     }
 
     @Override

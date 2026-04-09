@@ -127,7 +127,8 @@ const handleView = (row) => {
     taskId: row.id,
     type: 'view',
     formCustom: row.formCustom,
-    formPath: row.formPath
+    formPath: row.formPath,
+    flowCode: row.flowCode
   });
   workflowCommon.routerJump(routerJumpVo, proxy);
 };

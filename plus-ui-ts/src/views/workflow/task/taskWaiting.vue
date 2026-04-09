@@ -162,7 +162,8 @@ const handleOpen = async (row: FlowTaskVO) => {
     taskId: row.id,
     type: 'approval',
     formCustom: row.formCustom,
-    formPath: row.formPath
+    formPath: row.formPath,
+    flowCode: row.flowCode
   });
   workflowCommon.routerJump(routerJumpVo, proxy);
 };

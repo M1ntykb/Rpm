@@ -1,5 +1,7 @@
 # RPM 会话交接摘要（用于新会话快速续接）
 
+**交接文档最近整理**：2026-04-09（状态变更申请资格/目标规则与文末专节已对齐；历史小节标题日期保留为当时迭代记录）。
+
 ## 当前环境与数据源
 
 - 后端配置文件：`ruoyi-admin/src/main/resources/application-dev.yml`、`application-prod.yml`
@@ -59,10 +61,28 @@
   - `workflow:task:approve`
   - `workflow:task:monitor`
 
+## 工作流与科研联调：统一办理页（2026-04-09）
+
+- **问题**：流程节点未配置 `form_path` 时，从「我的待办」点击办理会跳到空路径，科研类流程（`rpm_*`）无法打开表单。
+- **前端**：
+  - 隐藏路由（`dynamicRoutes`，需 **`workflow:task:list`**）：`/workflow/rpmFlow/handle/index` → `views/workflow/rpm/handle/index.vue`。
+  - `workflowCommon.routerJump`：当 **`formPath` 为空** 且 **`flowCode` 以 `rpm_` 开头** 时，回退到上述路径；并在 query 中附带 **`flowCode`**（各任务列表跳转已传 `row.flowCode`）。
+  - 办理页按 `flowCode` 加载业务：`rpm_project_approval`（`id`=项目）、`rpm_project_status_request`（`id`=申请单）、`rpm_project_change`（`id`=变更单）；审批动作仍走通用 **`submitVerify`**（与请假等一致）。
+- **说明脚本**：`script/sql/rpm_workflow_rpm_handle_notes.sql`（注释）；**可选 DML**：`script/sql/rpm_workflow_rpm_form_path_patch.sql` — 为上述三种 `flow_code` 下空的中间节点批量写入统一 `form_path`。
+- **我发起的**：`flowCode` 以 `rpm_` 开头时跳转不再把**流程实例 id**当作 `taskId` 传入（避免误调 `getTask`）；查看/概要仍凭 `flowCode` + `businessId` 加载。
+
+### 本机已代为执行（主库 `ry_vue_5.x`，root/123456，2026-04-09）
+
+- **`rpm_workflow_rpm_form_path_patch.sql`**：`rpm_project_approval`、`rpm_project_status_request` 下中间节点已按需写入 `/workflow/rpmFlow/handle/index`（库中暂无 `rpm_project_change` 定义时该编码无行，属正常）。
+- **`rpm_workflow_task_permission_patch.sql`**：待办/已办/抄送 `workflow:task:list`，监控 `workflow:task:monitor`，我发起的 `workflow:task:start`，并插入按钮 `11820~11822`（approve/start/monitor）。
+- **`rpm_role_permission_bind_patch.sql`**（幂等）：`rpm_manager` / `rpm_admin` 已绑定 `workflow:task:approve` 等（`11820` 对 2002/2003 校验通过）；专员 `2001` 仍仅 `list`，符合补丁设计。
+- **注意**：含中文的 SQL 请勿用 PowerShell `Get-Content | mysql`（易乱码）；可用  
+  `cmd /c "chcp 65001>nul && mysql ... ry_vue_5.x < script\sql\xxx.sql"` 或 `mysql --default-character-set=utf8mb4`。
+
 ## 待你执行（数据库权限补丁）
 
-- 执行脚本：`script/sql/rpm_workflow_task_permission_patch.sql`
-- 作用：补齐 workflow 菜单 perms，并新增审批/监控功能按钮权限
+- **本机若已按上文「代为执行」跑过，可跳过。** 其他环境请执行：`script/sql/rpm_workflow_task_permission_patch.sql`（及按需 `rpm_role_permission_bind_patch.sql`、`rpm_workflow_rpm_form_path_patch.sql`）。
+- 作用：补齐 workflow 菜单 perms、审批按钮权限、科研流程节点 `form_path`、科研角色菜单绑定。
 
 ## 运行验证结论
 
@@ -568,7 +588,7 @@
   - `POST /rpm/project/achievement/export/{projectId}`，权限 `rpm:achievement:export`；工作表名「成果归集」，首行「合计」+ 各 `achv_type` 行。
   - 菜单/SQL 草稿：`script/sql/rpm_collection_export_menu_patch.sql`（`menu_id` 1755、1745）；角色绑定见 `rpm_role_permission_seed.sql` / `rpm_role_permission_bind_patch.sql` 已追加两权限。
   - **归集报批（二期）**：库内已有通用表 `rpm_project_change`（重大变更 + 工作流实例字段），本期未接审批流；二期可将业务类型写入 `change_title`/`change_content`（如标识 `COLLECTION_SUBMIT`），快照字段承载归集摘要或导出文件 OSS，再挂钩 Warm-Flow；若坚持独立表再拆 `rpm_collection_submit` 亦可，当前 handoff 不建额外表。
-- **项目状态变更申请**：从库表 `rpm_project_status_request`（含 `flow_instance_id` 补丁 `rpm_project_status_request_flow_instance_patch.sql`）；接口 `/rpm/project/statusRequest`（`list`、`/{id}`、`POST` 提交、`PUT /approve` 审批）；提交默认可走工作流 **`rpm_project_status_request`**（`ProcessEvent` → `RpmProjectStatusRequestWorkflowHandler`），与手工 `PUT /approve` 并存规则见文末小节「状态变更工作流」。允许的 `project_status` 迁移：`IN_PROGRESS↔SUSPENDED`、`IN_PROGRESS↔PENDING_ACCEPTANCE`；通过后调用 `IRpmProjectService#applyApprovedProjectStatusChange` 并写入 `rpm_project_status_log`。菜单 `1820~1823`，权限 `rpm:statusReq:*`。前端：`plus-ui-ts/src/views/rpm/project/statusRequest/index.vue`。
+- **项目状态变更申请**：从库表 `rpm_project_status_request`（含 `flow_instance_id` 补丁 `rpm_project_status_request_flow_instance_patch.sql`）；接口 `/rpm/project/statusRequest`（`list`、`/{id}`、`POST` 提交、`PUT /approve` 审批）；提交默认可走工作流 **`rpm_project_status_request`**（`ProcessEvent` → `RpmProjectStatusRequestWorkflowHandler`），与手工 `PUT /approve` 并存规则见下文「状态变更工作流」。**允许的 `project_status` 迁移（2026-04-09 起）**：`IN_PROGRESS↔SUSPENDED`、`IN_PROGRESS↔PENDING_ACCEPTANCE`，以及 **PREPARING / APPROVING / CHANGING → IN_PROGRESS | SUSPENDED | PENDING_ACCEPTANCE**；**目标不可为** `PREPARING`、`APPROVING`（`RpmProjectStatusRequestTransitionRules`）。完整资格与前后端字段见文末 **「迭代：项目状态变更申请 — 资格与目标状态（2026-04-09）」**。通过后调用 `IRpmProjectService#applyApprovedProjectStatusChange` 并写入 `rpm_project_status_log`。菜单 `1820~1823`，权限 `rpm:statusReq:*`。前端：`plus-ui-ts/src/views/rpm/project/statusRequest/index.vue`。
 
 ### SQL 代为执行记录（2026-03-24，本机 MySQL）
 
@@ -650,6 +670,8 @@
 ---
 
 ### 状态变更工作流（`rpm_project_status_request`，2026-03-25）
+
+- **规则补充（2026-04-09）**：哪些项目可发起、目标状态禁止项、`from→to` 白名单以 **`RpmProjectStatusRequestTransitionRules`** 为准；交接说明见文末 **「迭代：项目状态变更申请 — 资格与目标状态（2026-04-09）」**（本节侧重流程联调步骤，不重复业务边列表）。
 
 **执行顺序（联调）**
 
@@ -986,7 +1008,7 @@
 ## 迭代：预算明细页与申报表预算 UI 对齐（2026-03-30）
 
 - **页面**：`plus-ui-ts/src/views/rpm/project/budget/item/index.vue`（科研经费 · 预算明细）。
-- **行为**：与项目申报弹窗中的「科研项目费用预算表」一致，采用 `APPLY_BUDGET_MAJOR_BLOCKS`：**大类开关**（不填报则该块金额与依据清零）、**小项下拉**（筛选当前块表格行）；万元录入、大类汇总规则不变。
+- **行为**：与项目申报弹窗中的「科研项目费用预算表」一致，采用 `APPLY_BUDGET_MAJOR_BLOCKS`：**大类开关**（不填报则该块金额与依据清零）、小项筛选（曾为单选下拉，**2026-04-03** 起与申报弹窗均为 **多选**，见下文「项目申报表单体验 + 预算模板」）；万元录入、大类汇总规则不变。
 - **说明**：仅前端交互对齐；保存仍走 `saveProjectBudgetApplyTable`，服务端明细全量保存逻辑不变。在研项目可编辑（`budgetSaveEnabled`）时开关可用；非在研只读时开关禁用。
 
 ## 迭代：预算大类交互 composable + 列表展示申报人（2026-03-30）
@@ -996,7 +1018,7 @@
 - **列表**：项目申报列表增加 **申报人** 列（`applicantName`，空显示「—」），与表单字段一致。
 
 ## 迭代：项目申报列表 Excel 导出（2026-03-30）
-                                                                                                             
+
 - **接口**：`POST /rpm/project/export`（权限 `rpm:project:export`），请求体/表单参数与列表查询一致（`projectName`、`projectNo`、`applyStatusEq`、`projectStatusEq`、`undertakingDeptId`、`projectCategory` 等），**不分页**，导出当前数据权限下全部匹配行。
 - **导出 VO**：`RpmProjectExportVo` — 含项目编号/名称、类别与申报阶段/生命周期状态（字典转中文）、负责人、**申报人**、承担部门、填报单位、计划与填报日期、总经费与申请经费(元)、预/正式申报时间、立项通过时间、创建时间。
 - **实现**：`IRpmProjectService#exportProjectList` → `ExcelUtil.exportExcel`；与 `queryList` 共用 `buildQueryWrapper`。
@@ -1009,4 +1031,58 @@
 - **导出 VO**：`RpmApplyBudgetExportVo` — 项目编号/名称、行号、科目编码、费用项目、预算额(元)、预算额(万元，元÷10000 四位四舍五入)、预算依据；行集与接口返回的 `items` 顺序一致（含模板/父子汇总口径）。
 - **实现**：`IRpmProjectApplyBudgetService#exportApplyBudget` → `ExcelUtil.exportExcel`；`RpmProjectApplyBudgetController` 增加导出方法（`@Log` EXPORT）。
 - **前端**：项目申报弹窗「科研项目费用预算表」说明行旁 **导出预算表（Excel）**，需已保存出 `projectId`；`proxy.download('rpm/project/applyBudget/export/' + pid, {}, filename)`。
-- **菜单**：无需新增按钮；沿用已有 `rpm:project:export`。            
+- **菜单**：无需新增按钮；沿用已有 `rpm:project:export`。
+
+## 迭代：项目申报表单体验 + 预算模板「其他」与小项多选（2026-04-03）
+
+### 申报表单（`plus-ui-ts/src/views/rpm/project/index.vue`）
+
+- **成员表**：补全 i18n `projectApply.form.members.columns.actions`（中/英），避免表头显示英文 key；**学历**改为 `el-select`（预设：高中、职高/中专、专科、本科、硕士、博士、其他）+ `filterable` / `allow-create` 支持手写。
+- **项目类别「其他」**：常量 `RPM_PROJECT_CATEGORY_OTHER = 'OTHER'`（`applyBudget/types.ts`）；字典选项后追加「其他」；选「其他」时 **申报计划** 下拉为全部已发布计划；列表「类别」列对 `OTHER` 单独显示「其他」。
+- **科研项目费用预算表**：各大类增加可自定义名称的 **`*_OTHER`** 科目行（及专项 **`I03_OTHER`**）；**小项筛选**由单选改为 **多选**（`blockChildFilterMulti`）；不选则展示该块全部行，勾选则仅展示大类汇总行 + 选中明细行；「其他」行在可编辑时 **费用项目名称** 用输入框改字。
+- **i18n**：`zh_CN.ts` / `en_US.ts` 更新 `projectApply.form.projectCategory.otherOption/otherHelp`、`budget.descriptionHtml`、`budget.childSelect`；修正 `en_US` 中 `projectApply` 下 `form` / `budget` / `validation` / `modal` 结构，避免文案键错乱。
+
+### 预算明细页（`plus-ui-ts/src/views/rpm/project/budget/item/index.vue`）
+
+- 与申报弹窗一致：**多选小项**、**`*_OTHER` 行名称可编辑**；`mergeTemplateWithApiRows` 合并 DB 行时优先使用库里的 **`subjectName`**（保证自定义名称回显）。
+
+### 前端公共类型与 composable（`applyBudget/types.ts`、`useApplyBudgetMajorBlocks.ts`）
+
+- **`DEFAULT_APPLY_BUDGET_TEMPLATE` / `APPLY_BUDGET_PARENT_CHILDREN` / `APPLY_BUDGET_MAJOR_BLOCKS`**：扩展上述 OTHER 行；`standaloneLeaf` 块增加 `extraLeafCodes`（如 `D20_OTHER`）；新增 **`getApplyBudgetBlockFilterOptionCodes`**、**`getApplyBudgetRowsForBlockFull`**、**`getApplyBudgetRowsForBlock(lines, block, childFilterCodes?: string[])`**（多选过滤）；**`isApplyBudgetCustomSubjectRow`**（`*_OTHER` 可改名）。
+- **composable**：`blockChildFilter`（单值）改为 **`blockChildFilterMulti`**（`Record<string, string[]>`）；`resetMajorAndFilters` 对每块初始化为 `[]`。
+
+### 后端（与前端协议、导出、在研保存一致）
+
+- **`RpmProjectApplyBudgetServiceImpl`**：`EXPENSE_PARENT_TO_CHILDREN` 与各 `*_OTHER` 行纳入 **`defaultTemplateLines()`**；库内已有预算读入后 **`mergeApplyLinesWithTemplate`**，缺省新科目补零行，避免旧 33 行数据与前端/导出口径不一致。
+- **`RpmApplyBudgetSubjectRules`**：父子映射、`TEMPLATE_SUBJECT_CODES`、`defaultTemplateRows()` 与申报模板对齐（含 OTHER、I03_OTHER）。
+- **`RpmProjectBudgetItemServiceImpl#saveApplyBudgetTable`**：合并行时若请求带非空 **`subjectName`** 则采用前端名称（支持「其他」自定义费用项目名）。
+
+
+## 修复：项目申报页白屏 / 模块不可用（2026-04-03）
+
+- **现象**：进入项目申报相关页时脚本中断，功能不可用。
+- **原因**：`index.vue` 中 `watch(locale, () => { data.rules = buildRules(); })` 仍依赖 **`locale`**，但 `useI18n()` 一度只解构了 `t`，导致 **`ReferenceError: locale is not defined`**。
+- **修复**：恢复 `const { t, locale } = useI18n();`。
+- **自检**：`npm run lint:files -- src/views/rpm/project/index.vue`；`npm run build:prod`。
+**后续接手可优先核对**：旧项目首次打开申报预算后保存一次，确保库中落齐新科目行；字典中是否要增加 `OTHER` 展示项（当前列表已对 `OTHER` 走自定义文案）。
+
+## 迭代：项目状态变更申请 — 资格与目标状态（2026-04-09）
+
+### 业务口径
+
+- **谁可以发起**：申报阶段**非草稿**（`apply_status != '0'`，后端 `APPLY_DRAFT` 拒绝），且项目生命周期**非业务终态**（`isTerminalForBusinessWrite`：已结题 / 已关闭 / 已归档等，不可再受理状态变更）。**不再**要求「仅正式申报」或「仅在研/暂停/待验收」；筹备、立项审批中、变更中等只要未终态均可选入申请页项目列表。
+- **目标状态不可选**：**筹备（`PREPARING`）**、**立项审批中（`APPROVING`）** 不得作为变更目标（前端下拉剔除 + 后端提交校验）。
+
+### 后端
+
+- **资格校验**：`IRpmProjectService#ensureEligibleForStatusRequest` → `RpmProjectServiceImpl`（草稿 / 终态拦截）。
+- **边与禁止目标**：`org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules` — `isForbiddenTargetStatus(to)`；`isAllowedTransition(from, to)` 允许的 from→to 包括：在研↔暂停、在研↔待验收，以及 **PREPARING / APPROVING / CHANGING → IN_PROGRESS | SUSPENDED | PENDING_ACCEPTANCE**。
+- **调用点**：`RpmProjectStatusRequestServiceImpl`（提交/审批前目标校验）、`applyApprovedProjectStatusChange` 经 `isAllowedProjectStatusTransition` 复用同一规则；变更决策等路径仍会 `ensureEligibleForStatusRequest`。
+- **列表查询扩展**：`RpmProjectBo#applyStatusNe` + `buildQueryWrapper` 支持 `ne(apply_status, …)`，供前端排除草稿。
+
+### 前端
+
+- **页面**：`plus-ui-ts/src/views/rpm/project/statusRequest/index.vue`。
+- **项目列表查询**：`applyStatusNe: '0'` 排除草稿；`projectStatusIn` 使用 **`RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN`**（与资格一致的生命周期子集，不含终态）。
+- **目标状态下拉**：字典选项中过滤 **`RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET`**（`PREPARING`、`APPROVING`）。
+- **常量**：`plus-ui-ts/src/api/rpm/project/projectStatusFilters.ts`；查询类型 `ProjectQuery.applyStatusNe` 见 `types.ts`。

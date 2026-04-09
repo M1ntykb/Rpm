@@ -89,7 +89,7 @@ public interface IRpmProjectService {
     void ensureNotCompleted(Long projectId);
 
     /**
-     * 正式申报且处于可协商变更的生命周期状态时，允许发起「项目状态变更申请」
+     * 非草稿申报阶段且未处于结题/归档等终态时，允许发起「项目状态变更申请」（覆盖筹备/立项审批中/变更审批中/在研/暂停/待验收等，具体 from→to 以后端迁移规则为准）。
      */
     void ensureEligibleForStatusRequest(Long projectId);
 

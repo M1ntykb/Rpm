@@ -88,7 +88,20 @@ export const constantRoutes: RouteRecordRaw[] = [
 
 // 动态路由，基于用户权限动态去加载
 export const dynamicRoutes: RouteRecordRaw[] = [
-
+  {
+    path: '/workflow/rpmFlow',
+    component: Layout,
+    hidden: true,
+    permissions: ['workflow:task:list', 'workflow:task:approve'],
+    children: [
+      {
+        path: 'handle/index',
+        component: () => import('@/views/workflow/rpm/handle/index.vue'),
+        name: 'RpmWorkflowHandle',
+        meta: { title: '科研流程办理', activeMenu: '/task/taskWaiting', noCache: true }
+      }
+    ]
+  }
 ];
 
 /**

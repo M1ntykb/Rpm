@@ -232,14 +232,17 @@ const handleCancelProcessApply = async (businessId: string) => {
   proxy?.$modal.msgSuccess('撤销成功');
 };
 
-//办理
+//办理（我发起的列表行 id 为流程实例 ID，不是 flow_task.id；科研流程仅查看/编辑时不必传 taskId，避免误调 getTask）
 const handleOpen = async (row, type) => {
+  const fc = row.flowCode != null ? String(row.flowCode) : '';
+  const isRpm = fc.startsWith('rpm_');
   const routerJumpVo = reactive<RouterJumpVo>({
     businessId: row.businessId,
-    taskId: row.id,
+    taskId: isRpm ? '' : row.id,
     type: type,
     formCustom: row.formCustom,
-    formPath: row.formPath
+    formPath: row.formPath,
+    flowCode: row.flowCode
   });
   workflowCommon.routerJump(routerJumpVo, proxy);
 };

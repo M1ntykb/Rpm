@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            placeholder="选择项目（含待审批；提交仍须满足在研/暂停/待验收通道）"
+            placeholder="选择项目（非草稿、非结题/归档；目标状态不可选筹备/立项审批中）"
             style="width: 360px"
             @change="handleProjectChange"
           >
@@ -22,7 +22,7 @@
         :closable="false"
         show-icon
         class="mb-3"
-        title="用于在研阶段申请调整生命周期状态（如暂停、恢复在研、进入待验收等）。每次仅可有一条待审批申请；审批由科研管理员办理，通过后写入项目状态履历。"
+        title="非草稿且未结题/归档的项目均可发起（含筹备、立项审批中、变更审批中等）。目标状态不可选「筹备」「立项审批中」。每次仅可有一条待审批申请；审批由科研管理员办理，通过后写入项目状态履历。"
       />
 
       <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
@@ -74,8 +74,8 @@
     <el-dialog v-model="submitDialog.visible" title="提交状态变更申请" width="520px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
         <el-form-item label="目标状态" prop="toProjectStatus">
-          <el-select v-model="submitForm.toProjectStatus" placeholder="选择与当前状态匹配的目标" style="width: 100%">
-            <el-option v-for="d in rpm_project_status" :key="d.value" :label="d.label" :value="d.value" />
+          <el-select v-model="submitForm.toProjectStatus" placeholder="选择与当前状态匹配的目标（不含筹备/立项审批中）" style="width: 100%">
+            <el-option v-for="d in targetProjectStatusOptions" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="申请说明" prop="applyReason">
@@ -110,12 +110,22 @@
 
 <script setup name="RpmProjectStatusRequest" lang="ts">
 import { listProject } from '@/api/rpm/project';
-import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
+import {
+  RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET,
+  RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN
+} from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusRequestVO, submitStatusRequest } from '@/api/rpm/project/statusRequest';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status'));
+
+const forbiddenTargetSet = new Set<string>(RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET);
+
+const targetProjectStatusOptions = computed(() => {
+  const opts = (rpm_project_status.value || []) as { label: string; value: string }[];
+  return opts.filter((d) => d.value && !forbiddenTargetSet.has(String(d.value)));
+});
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dataList = ref<StatusRequestVO[]>([]);
@@ -155,8 +165,8 @@ const loadProjectOptions = async () => {
   const res = await listProject({
     pageNum: 1,
     pageSize: 200,
-    applyStatusEq: '2',
-    projectStatusIn: RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL
+    applyStatusNe: '0',
+    projectStatusIn: RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN
   } as ProjectQuery);
   projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
     label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),

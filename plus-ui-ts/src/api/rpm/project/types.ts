@@ -94,6 +94,8 @@ export interface ProjectQuery extends PageQuery {
   projectStatusEq?: string;
   /** 逗号分隔多状态，如 CLOSED,ARCHIVED（项目管理-结题归档分页） */
   projectStatusIn?: string;
+  /** 排除指定申报阶段，如 "0" 排除草稿（与 applyStatusEq 可同时用于列表筛选） */
+  applyStatusNe?: string;
   undertakingDeptId?: string | number;
   leaderUserId?: string | number;
   approvePassTimeBegin?: string;

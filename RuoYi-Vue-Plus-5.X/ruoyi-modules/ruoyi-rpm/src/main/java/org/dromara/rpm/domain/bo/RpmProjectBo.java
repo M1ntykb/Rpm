@@ -103,6 +103,9 @@ public class RpmProjectBo extends BaseEntity {
     /** 查询：申报阶段 */
     private String applyStatusEq;
 
+    /** 查询：排除指定申报阶段（如传 "0" 排除草稿） */
+    private String applyStatusNe;
+
     /** 查询：项目状态 */
     private String projectStatusEq;
 
