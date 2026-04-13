@@ -1,28 +1,30 @@
 <template>
-  <div>
-    <el-upload
-      v-if="type === 'url'"
-      :action="upload.url"
-      :before-upload="handleBeforeUpload"
-      :on-success="handleUploadSuccess"
-      :on-error="handleUploadError"
-      class="editor-img-uploader"
-      name="file"
-      :show-file-list="false"
-      :headers="upload.headers"
-    >
-      <i ref="uploadRef"></i>
-    </el-upload>
-  </div>
-  <div class="editor">
-    <quill-editor
-      ref="quillEditorRef"
-      v-model:content="content"
-      content-type="html"
-      :options="options"
-      :style="styles"
-      @text-change="(e: any) => $emit('update:modelValue', content)"
-    />
+  <div :class="['editor-i18n', isEnLocale ? 'editor-i18n--en' : 'editor-i18n--zh']">
+    <div>
+      <el-upload
+        v-if="type === 'url'"
+        :action="upload.url"
+        :before-upload="handleBeforeUpload"
+        :on-success="handleUploadSuccess"
+        :on-error="handleUploadError"
+        class="editor-img-uploader"
+        name="file"
+        :show-file-list="false"
+        :headers="upload.headers"
+      >
+        <i ref="uploadRef"></i>
+      </el-upload>
+    </div>
+    <div class="editor">
+      <quill-editor
+        ref="quillEditorRef"
+        v-model:content="content"
+        content-type="html"
+        :options="quillOptions"
+        :style="styles"
+        @text-change="(e: any) => $emit('update:modelValue', content)"
+      />
+    </div>
   </div>
 </template>
 
@@ -30,6 +32,8 @@
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
 import { QuillEditor, Quill } from '@vueup/vue-quill';
+import { computed, toRaw } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
 import { globalHeaders } from '@/utils/request';
 
@@ -51,6 +55,8 @@ const props = defineProps({
 });
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t, locale } = useI18n();
+const isEnLocale = computed(() => locale.value === 'en_US');
 
 const upload = reactive<UploadOption>({
   headers: globalHeaders(),
@@ -59,30 +65,28 @@ const upload = reactive<UploadOption>({
 const quillEditorRef = ref();
 const uploadRef = ref<HTMLDivElement>();
 
-const options = ref<any>({
+const quillOptions = computed(() => ({
   theme: 'snow',
   bounds: document.body,
   debug: 'warn',
   modules: {
-    // 工具栏配置
     toolbar: {
       container: [
-        ['bold', 'italic', 'underline', 'strike'], // 加粗 斜体 下划线 删除线
-        ['blockquote', 'code-block'], // 引用  代码块
-        [{ list: 'ordered' }, { list: 'bullet' }], // 有序、无序列表
-        [{ indent: '-1' }, { indent: '+1' }], // 缩进
-        [{ size: ['small', false, 'large', 'huge'] }], // 字体大小
-        [{ header: [1, 2, 3, 4, 5, 6, false] }], // 标题
-        [{ color: [] }, { background: [] }], // 字体颜色、字体背景颜色
-        [{ align: [] }], // 对齐方式
-        ['clean'], // 清除文本格式
-        ['link', 'image', 'video'] // 链接、图片、视频
+        ['bold', 'italic', 'underline', 'strike'],
+        ['blockquote', 'code-block'],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ indent: '-1' }, { indent: '+1' }],
+        [{ size: ['small', false, 'large', 'huge'] }],
+        [{ header: [1, 2, 3, 4, 5, 6, false] }],
+        [{ color: [] }, { background: [] }],
+        [{ align: [] }],
+        ['clean'],
+        ['link', 'image', 'video']
       ],
       handlers: {
         image: (value: boolean) => {
           if (value) {
-            // 调用element图片上传
-            uploadRef.value.click();
+            uploadRef.value?.click();
           } else {
             Quill.format('image', true);
           }
@@ -90,9 +94,9 @@ const options = ref<any>({
       }
     }
   },
-  placeholder: '请输入内容',
+  placeholder: t('editor.placeholder'),
   readOnly: props.readOnly
-});
+}));
 
 const styles = computed(() => {
   const style: any = {};
@@ -130,7 +134,7 @@ const handleUploadSuccess = (res: any) => {
     quill.setSelection(length + 1);
     proxy?.$modal.closeLoading();
   } else {
-    proxy?.$modal.msgError('图片插入失败');
+    proxy?.$modal.msgError(t('editor.imageInsertFail'));
     proxy?.$modal.closeLoading();
   }
 };
@@ -141,24 +145,24 @@ const handleBeforeUpload = (file: any) => {
   const isJPG = type.includes(file.type);
   //检验文件格式
   if (!isJPG) {
-    proxy?.$modal.msgError(`图片格式错误!`);
+    proxy?.$modal.msgError(t('editor.imageTypeInvalid'));
     return false;
   }
   // 校检文件大小
   if (props.fileSize) {
     const isLt = file.size / 1024 / 1024 < props.fileSize;
     if (!isLt) {
-      proxy?.$modal.msgError(`上传文件大小不能超过 ${props.fileSize} MB!`);
+      proxy?.$modal.msgError(t('editor.errMaxSize', { size: props.fileSize }));
       return false;
     }
   }
-  proxy?.$modal.loading('正在上传文件，请稍候...');
+  proxy?.$modal.loading(t('editor.uploading'));
   return true;
 };
 
 // 图片失败拦截
 const handleUploadError = (err: any) => {
-  proxy?.$modal.msgError('上传文件失败');
+  proxy?.$modal.msgError(t('editor.uploadFail'));
 };
 </script>
 
@@ -173,17 +177,6 @@ const handleUploadError = (err: any) => {
 }
 .quill-img {
   display: none;
-}
-.ql-snow .ql-tooltip[data-mode='link']::before {
-  content: '请输入链接地址:';
-}
-.ql-snow .ql-tooltip.ql-editing a.ql-action::after {
-  border-right: 0;
-  content: '保存';
-  padding-right: 0;
-}
-.ql-snow .ql-tooltip[data-mode='video']::before {
-  content: '请输入视频地址:';
 }
 .ql-snow .ql-picker.ql-size .ql-picker-label::before,
 .ql-snow .ql-picker.ql-size .ql-picker-item::before {
@@ -201,44 +194,106 @@ const handleUploadError = (err: any) => {
 .ql-snow .ql-picker.ql-size .ql-picker-item[data-value='huge']::before {
   content: '32px';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item::before {
+.editor-i18n--zh .ql-snow .ql-tooltip[data-mode='link']::before {
+  content: '请输入链接地址:';
+}
+.editor-i18n--zh .ql-snow .ql-tooltip.ql-editing a.ql-action::after {
+  border-right: 0;
+  content: '保存';
+  padding-right: 0;
+}
+.editor-i18n--zh .ql-snow .ql-tooltip[data-mode='video']::before {
+  content: '请输入视频地址:';
+}
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item::before {
   content: '文本';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='1']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='1']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='1']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='1']::before {
   content: '标题1';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='2']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='2']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='2']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='2']::before {
   content: '标题2';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='3']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='3']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='3']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='3']::before {
   content: '标题3';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='4']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='4']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='4']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='4']::before {
   content: '标题4';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='5']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='5']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='5']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='5']::before {
   content: '标题5';
 }
-.ql-snow .ql-picker.ql-header .ql-picker-label[data-value='6']::before,
-.ql-snow .ql-picker.ql-header .ql-picker-item[data-value='6']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='6']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='6']::before {
   content: '标题6';
 }
-.ql-snow .ql-picker.ql-font .ql-picker-label::before,
-.ql-snow .ql-picker.ql-font .ql-picker-item::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-label::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-item::before {
   content: '标准字体';
 }
-.ql-snow .ql-picker.ql-font .ql-picker-label[data-value='serif']::before,
-.ql-snow .ql-picker.ql-font .ql-picker-item[data-value='serif']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-label[data-value='serif']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-item[data-value='serif']::before {
   content: '衬线字体';
 }
-.ql-snow .ql-picker.ql-font .ql-picker-label[data-value='monospace']::before,
-.ql-snow .ql-picker.ql-font .ql-picker-item[data-value='monospace']::before {
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-label[data-value='monospace']::before,
+.editor-i18n--zh .ql-snow .ql-picker.ql-font .ql-picker-item[data-value='monospace']::before {
   content: '等宽字体';
+}
+.editor-i18n--en .ql-snow .ql-tooltip[data-mode='link']::before {
+  content: 'Enter link URL:';
+}
+.editor-i18n--en .ql-snow .ql-tooltip.ql-editing a.ql-action::after {
+  border-right: 0;
+  content: 'Save';
+  padding-right: 0;
+}
+.editor-i18n--en .ql-snow .ql-tooltip[data-mode='video']::before {
+  content: 'Enter video URL:';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item::before {
+  content: 'Normal';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='1']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='1']::before {
+  content: 'Heading 1';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='2']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='2']::before {
+  content: 'Heading 2';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='3']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='3']::before {
+  content: 'Heading 3';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='4']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='4']::before {
+  content: 'Heading 4';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='5']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='5']::before {
+  content: 'Heading 5';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-label[data-value='6']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-header .ql-picker-item[data-value='6']::before {
+  content: 'Heading 6';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-label::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-item::before {
+  content: 'Sans serif';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-label[data-value='serif']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-item[data-value='serif']::before {
+  content: 'Serif';
+}
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-label[data-value='monospace']::before,
+.editor-i18n--en .ql-snow .ql-picker.ql-font .ql-picker-item[data-value='monospace']::before {
+  content: 'Monospace';
 }
 </style>

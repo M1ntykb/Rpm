@@ -1,6 +1,6 @@
 <template>
   <div class="relative" :style="{ 'width': width }">
-    <el-input v-model="modelValue" readonly placeholder="点击选择图标" @click="visible = !visible">
+    <el-input v-model="modelValue" readonly :placeholder="t('iconSelect.pickPlaceholder')" @click="visible = !visible">
       <template #prepend>
         <svg-icon :icon-class="modelValue" />
       </template>
@@ -14,7 +14,7 @@
         </div>
       </template>
 
-      <el-input v-model="filterValue" class="p-2" placeholder="搜索图标" clearable @input="filterIcons" />
+      <el-input v-model="filterValue" class="p-2" :placeholder="t('iconSelect.searchPlaceholder')" clearable @input="filterIcons" />
 
       <el-scrollbar height="w-[200px]">
         <ul class="icon-list">
@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import icons from '@/components/IconSelect/requireIcons';
 import { propTypes } from '@/utils/propTypes';
 
@@ -38,6 +39,7 @@ const props = defineProps({
   width: propTypes.string.def('400px')
 });
 
+const { t } = useI18n();
 const emit = defineEmits(['update:modelValue']);
 const visible = ref(false);
 const { modelValue, width } = toRefs(props);

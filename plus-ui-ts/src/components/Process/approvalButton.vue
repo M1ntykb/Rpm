@@ -1,19 +1,30 @@
 <template>
   <div style="display: flex; justify-content: space-between">
     <div>
-      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="info" @click="submitForm('draft', mode)">暂存</el-button>
-      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="primary" @click="submitForm('submit', mode)">提 交</el-button>
-      <el-button v-if="approvalButtonShow" :loading="props.buttonLoading" type="primary" @click="approvalVerifyOpen">审批</el-button>
-      <el-button v-if="props.id && props.status !== 'draft'" type="primary" @click="handleApprovalRecord">流程进度</el-button>
+      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="info" @click="submitForm('draft', mode)">{{
+        t('workflowProcessComponents.draft')
+      }}</el-button>
+      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="primary" @click="submitForm('submit', mode)">{{
+        t('workflowProcessComponents.submitForm')
+      }}</el-button>
+      <el-button v-if="approvalButtonShow" :loading="props.buttonLoading" type="primary" @click="approvalVerifyOpen">{{
+        t('workflowProcessComponents.approve')
+      }}</el-button>
+      <el-button v-if="props.id && props.status !== 'draft'" type="primary" @click="handleApprovalRecord">{{
+        t('workflowProcessComponents.flowProgress')
+      }}</el-button>
       <slot />
     </div>
     <div>
-      <el-button style="float: right" @click="goBack()">返回</el-button>
+      <el-button style="float: right" @click="goBack()">{{ t('workflowProcessComponents.backNav') }}</el-button>
     </div>
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
+
+const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const props = defineProps({
   status: propTypes.string.def(''),

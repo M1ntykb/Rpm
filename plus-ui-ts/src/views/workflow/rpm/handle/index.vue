@@ -1,6 +1,11 @@
 <template>
   <div class="p-2">
     <el-card shadow="never">
+      <el-alert v-if="taskBanner" class="mb-3" type="info" show-icon :closable="false" :title="taskBanner.title">
+        <template #default>
+          <span class="task-banner-desc">{{ taskBanner.desc }}</span>
+        </template>
+      </el-alert>
       <approvalButton
         @submitForm="() => {}"
         @approvalVerifyOpen="approvalVerifyOpen"
@@ -16,34 +21,92 @@
       <el-empty v-if="loadError" :description="loadError" />
       <template v-else-if="projectDetail">
         <el-descriptions :title="cardTitle" :column="2" border>
-          <el-descriptions-item label="流程编码">{{ resolvedFlowCode || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="业务主键">{{ workflowBizId || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.flowCode')">{{ resolvedFlowCode || dash }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.businessId')">{{ workflowBizId || dash }}</el-descriptions-item>
           <template v-if="statusRequestSummary">
-            <el-descriptions-item label="状态变更（自）">
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.statusFrom')">
               <dict-tag :options="rpm_project_status" :value="statusRequestSummary.fromProjectStatus" />
             </el-descriptions-item>
-            <el-descriptions-item label="状态变更（至）">
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.statusTo')">
               <dict-tag :options="rpm_project_status" :value="statusRequestSummary.toProjectStatus" />
             </el-descriptions-item>
-            <el-descriptions-item label="申请理由" :span="2">{{ statusRequestSummary.applyReason || '—' }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.applyReason')" :span="2">{{
+              statusRequestSummary.applyReason || dash
+            }}</el-descriptions-item>
           </template>
           <template v-if="changeRequestSummary">
-            <el-descriptions-item label="变更标题" :span="2">{{ changeRequestSummary.changeTitle || '—' }}</el-descriptions-item>
-            <el-descriptions-item label="变更说明" :span="2">{{ changeRequestSummary.changeContent || '—' }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.changeTitle')" :span="2">{{
+              changeRequestSummary.changeTitle || dash
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.changeContent')" :span="2">{{
+              changeRequestSummary.changeContent || dash
+            }}</el-descriptions-item>
           </template>
-          <el-descriptions-item label="项目编号">{{ projectDetail.projectNo || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="项目名称">{{ projectDetail.projectName || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="申报阶段">
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectNo')">{{ projectDetail.projectNo || dash }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectName')">{{ projectDetail.projectName || dash }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.applyStatus')">
             <dict-tag :options="rpm_apply_status" :value="projectDetail.applyStatus" />
           </el-descriptions-item>
-          <el-descriptions-item label="生命周期">
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.lifecycle')">
             <dict-tag :options="rpm_project_status" :value="projectDetail.projectStatus" />
           </el-descriptions-item>
-          <el-descriptions-item label="负责人">{{ projectDetail.leaderNickName || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="承担部门">{{ projectDetail.undertakingDeptName || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="总经费(元)">{{ projectDetail.totalBudgetAmount ?? '—' }}</el-descriptions-item>
-          <el-descriptions-item label="申请经费(元)">{{ projectDetail.appliedBudgetAmount ?? '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.leader')">{{ projectDetail.leaderNickName || dash }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.undertakingDept')">{{
+            projectDetail.undertakingDeptName || dash
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.totalBudgetYuan')">{{
+            projectDetail.totalBudgetAmount ?? dash
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmWorkflowHandle.labels.appliedBudgetYuan')">{{
+            projectDetail.appliedBudgetAmount ?? dash
+          }}</el-descriptions-item>
         </el-descriptions>
+
+        <template v-if="resolvedFlowCode === FLOW_PROJECT_APPROVAL && showProjectExtraCollapse">
+          <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.projectExtra') }}</el-divider>
+          <el-collapse>
+            <el-collapse-item :title="t('rpmWorkflowHandle.sections.projectExtraCollapse')" name="projExtra">
+              <el-descriptions :column="1" border size="small">
+                <el-descriptions-item :label="t('rpmWorkflowHandle.formLabels.researchSummary')">{{
+                  projectDetail.researchSummary || dash
+                }}</el-descriptions-item>
+                <el-descriptions-item :label="t('rpmWorkflowHandle.formLabels.backgroundNecessity')">{{
+                  projectDetail.backgroundNecessity || dash
+                }}</el-descriptions-item>
+                <el-descriptions-item :label="t('rpmWorkflowHandle.formLabels.expectedTarget')">{{
+                  projectDetail.expectedTarget || dash
+                }}</el-descriptions-item>
+              </el-descriptions>
+            </el-collapse-item>
+          </el-collapse>
+        </template>
+
+        <template v-if="statusRequestAttachments.length > 0">
+          <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.statusAttachments') }}</el-divider>
+          <div class="oss-link-row">
+            <el-link
+              v-for="f in statusRequestAttachments"
+              :key="String(f.ossId)"
+              type="primary"
+              class="mr-3 mb-1"
+              @click="proxy?.$download.oss(f.ossId)"
+            >
+              {{ f.originalName || f.fileName || f.ossId }}
+            </el-link>
+          </div>
+        </template>
+
+        <template v-if="changeSnapshotBefore || changeSnapshotAfter">
+          <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.changeSnapshots') }}</el-divider>
+          <el-collapse>
+            <el-collapse-item v-if="changeSnapshotBefore" :title="t('rpmWorkflowHandle.sections.snapshotBefore')" name="before">
+              <pre class="snapshot-pre">{{ changeSnapshotBefore }}</pre>
+            </el-collapse-item>
+            <el-collapse-item v-if="changeSnapshotAfter" :title="t('rpmWorkflowHandle.sections.snapshotAfter')" name="after">
+              <pre class="snapshot-pre">{{ changeSnapshotAfter }}</pre>
+            </el-collapse-item>
+          </el-collapse>
+        </template>
       </template>
     </el-card>
     <submitVerify ref="submitVerifyRef" :task-variables="taskVariables" @submit-callback="submitCallback" />
@@ -52,6 +115,7 @@
 </template>
 
 <script setup lang="ts" name="RpmWorkflowHandle">
+import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { getProject } from '@/api/rpm/project';
 import type { ProjectVO } from '@/api/rpm/project/types';
@@ -59,7 +123,10 @@ import { getProjectChangeRequest } from '@/api/rpm/project/changeRequest';
 import type { ProjectChangeRequestVO } from '@/api/rpm/project/changeRequest';
 import { getStatusRequest } from '@/api/rpm/project/statusRequest';
 import type { StatusRequestVO } from '@/api/rpm/project/statusRequest';
+import { listByIds } from '@/api/system/oss';
+import type { OssVO } from '@/api/system/oss/types';
 import { getTask } from '@/api/workflow/task';
+import type { FlowTaskVO } from '@/api/workflow/task/types';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
@@ -70,7 +137,10 @@ const FLOW_PROJECT_CHANGE = 'rpm_project_change';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
+const { t, locale } = useI18n();
 const { rpm_apply_status, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_apply_status', 'rpm_project_status'));
+
+const dash = computed(() => t('rpmWorkflowHandle.empty'));
 
 const buttonLoading = ref(false);
 const pageLoading = ref(true);
@@ -82,6 +152,8 @@ const projectDetail = ref<ProjectVO | null>(null);
 const statusRequestSummary = ref<StatusRequestVO | null>(null);
 const changeRequestSummary = ref<ProjectChangeRequestVO | null>(null);
 const taskVariables = ref<Record<string, unknown>>({});
+const taskBanner = ref<{ title: string; desc: string } | null>(null);
+const statusRequestAttachments = ref<OssVO[]>([]);
 
 const submitVerifyRef = ref<InstanceType<typeof SubmitVerify>>();
 const approvalRecordRef = ref<InstanceType<typeof ApprovalRecord>>();
@@ -98,17 +170,62 @@ const approvalUiStatus = computed(() => {
 });
 
 const cardTitle = computed(() => {
+  locale.value;
   if (resolvedFlowCode.value === FLOW_PROJECT_APPROVAL) {
-    return '立项审批 · 项目概要';
+    return t('rpmWorkflowHandle.titles.projectApproval');
   }
   if (resolvedFlowCode.value === FLOW_STATUS_REQUEST) {
-    return '项目状态变更申请';
+    return t('rpmWorkflowHandle.titles.statusRequest');
   }
   if (resolvedFlowCode.value === FLOW_PROJECT_CHANGE) {
-    return '项目变更申请';
+    return t('rpmWorkflowHandle.titles.projectChange');
   }
-  return '科研流程办理';
+  return t('rpmWorkflowHandle.titles.generic');
 });
+
+const showProjectExtraCollapse = computed(() => {
+  const p = projectDetail.value;
+  if (!p) {
+    return false;
+  }
+  return !!(p.researchSummary || p.backgroundNecessity || p.expectedTarget);
+});
+
+const changeSnapshotBefore = computed(() => formatMaybeJson(changeRequestSummary.value?.beforeSnapshot));
+const changeSnapshotAfter = computed(() => formatMaybeJson(changeRequestSummary.value?.afterSnapshot));
+
+function formatMaybeJson(raw?: string): string {
+  const txt = raw?.trim();
+  if (!txt) {
+    return '';
+  }
+  try {
+    return JSON.stringify(JSON.parse(txt), null, 2);
+  } catch {
+    return txt;
+  }
+}
+
+async function loadTaskBanner(taskId?: string) {
+  taskBanner.value = null;
+  if (!taskId) {
+    return;
+  }
+  try {
+    const res = await getTask(String(taskId));
+    const d = res.data as FlowTaskVO;
+    const parts = [
+      d.businessTitle && `${t('rpmWorkflowHandle.taskBanner.titlePrefix')}${d.businessTitle}`,
+      d.businessCode && `${t('rpmWorkflowHandle.taskBanner.codePrefix')}${d.businessCode}`
+    ].filter(Boolean) as string[];
+    taskBanner.value = {
+      title: `${d.flowName || t('rpmWorkflowHandle.taskBanner.flowFallback')} · ${d.nodeName || t('rpmWorkflowHandle.taskBanner.nodeFallback')}`,
+      desc: parts.length ? parts.join('\u3000') : t('rpmWorkflowHandle.empty')
+    };
+  } catch {
+    taskBanner.value = null;
+  }
+}
 
 const resolveFlowCode = async (taskId: string | undefined, qFlow: string | undefined): Promise<string> => {
   if (qFlow) {
@@ -135,9 +252,11 @@ const loadPage = async () => {
   const q = proxy.$route.query as Record<string, string>;
   pageTypeStr.value = q.type || '';
   workflowBizId.value = q.id != null && q.id !== '' ? String(q.id) : '';
+  statusRequestAttachments.value = [];
+  void loadTaskBanner(q.taskId);
 
   if (!workflowBizId.value) {
-    loadError.value = '缺少业务主键参数 id';
+    loadError.value = t('rpmWorkflowHandle.errors.missingBusinessId');
     pageLoading.value = false;
     return;
   }
@@ -146,7 +265,7 @@ const loadPage = async () => {
   resolvedFlowCode.value = fc;
 
   if (!fc) {
-    loadError.value = '无法解析流程编码（请从待办进入或确保 URL 含 flowCode）';
+    loadError.value = t('rpmWorkflowHandle.errors.cannotResolveFlow');
     pageLoading.value = false;
     return;
   }
@@ -158,9 +277,18 @@ const loadPage = async () => {
     } else if (fc === FLOW_STATUS_REQUEST) {
       const sr = await getStatusRequest(workflowBizId.value);
       statusRequestSummary.value = sr.data;
+      const ids = sr.data?.attachmentOssIds?.replace(/\s+/g, '').trim();
+      if (ids) {
+        try {
+          const att = await listByIds(ids);
+          statusRequestAttachments.value = att.data || [];
+        } catch {
+          statusRequestAttachments.value = [];
+        }
+      }
       const pid = sr.data?.projectId;
       if (!pid) {
-        loadError.value = '状态变更申请缺少 projectId';
+        loadError.value = t('rpmWorkflowHandle.errors.statusRequestNoProject');
       } else {
         const pr = await getProject(pid);
         projectDetail.value = pr.data;
@@ -170,16 +298,16 @@ const loadPage = async () => {
       changeRequestSummary.value = cr.data;
       const pid = cr.data?.projectId;
       if (!pid) {
-        loadError.value = '变更申请缺少 projectId';
+        loadError.value = t('rpmWorkflowHandle.errors.changeNoProject');
       } else {
         const pr = await getProject(pid);
         projectDetail.value = pr.data;
       }
     } else {
-      loadError.value = `暂不支持的流程类型：${fc}，请在流程设计器中为节点配置专用表单路径`;
+      loadError.value = t('rpmWorkflowHandle.errors.unsupportedFlow', { code: fc });
     }
   } catch (e: unknown) {
-    loadError.value = (e as Error)?.message || '加载业务数据失败';
+    loadError.value = (e as Error)?.message?.trim() || t('rpmWorkflowHandle.errors.loadFailed');
   } finally {
     pageLoading.value = false;
   }
@@ -192,7 +320,7 @@ const handleApprovalRecord = () => {
 const approvalVerifyOpen = () => {
   const taskId = (proxy.$route.query.taskId as string) || '';
   if (!taskId) {
-    proxy?.$modal.msgError('缺少任务 taskId，无法打开审批');
+    proxy?.$modal.msgError(t('rpmWorkflowHandle.errors.missingTaskId'));
     return;
   }
   submitVerifyRef.value?.openDialog(taskId);
@@ -210,11 +338,36 @@ watch(
   },
   { immediate: true }
 );
+
+watch(locale, () => {
+  void loadPage();
+});
 </script>
 
 <style scoped>
 .rpm-flow-card {
   max-height: 78vh;
   overflow-y: auto;
+}
+.task-banner-desc {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+.snapshot-pre {
+  margin: 0;
+  max-height: 42vh;
+  overflow: auto;
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.oss-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
 }
 </style>

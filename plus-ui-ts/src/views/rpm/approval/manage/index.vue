@@ -4,22 +4,24 @@
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item label="项目名称" prop="projectName">
-              <el-input v-model="queryParams.projectName" placeholder="模糊查询" clearable @keyup.enter="handleQuery" />
+            <el-form-item :label="t('rpmApproval.search.projectName')" prop="projectName">
+              <el-input v-model="queryParams.projectName" :placeholder="t('rpmApproval.search.fuzzy')" clearable @keyup.enter="handleQuery" />
             </el-form-item>
-            <el-form-item label="申报阶段" prop="applyStatusEq">
-              <el-select v-model="queryParams.applyStatusEq" placeholder="全部" clearable>
+            <el-form-item :label="t('rpmApproval.search.applyStatus')" prop="applyStatusEq">
+              <el-select v-model="queryParams.applyStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
                 <el-option v-for="d in rpm_apply_status" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
-            <el-form-item label="审批状态" prop="approveStatusEq">
-              <el-select v-model="queryParams.approveStatusEq" placeholder="全部" clearable>
+            <el-form-item :label="t('rpmApproval.search.approveStatus')" prop="approveStatusEq">
+              <el-select v-model="queryParams.approveStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
                 <el-option v-for="d in approveStatusOptions" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
             <el-form-item>
-              <el-button v-hasPermi="['rpm:approval:query']" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-              <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+              <el-button v-hasPermi="['rpm:approval:query']" type="primary" icon="Search" @click="handleQuery">{{
+                t('rpmApproval.search.search')
+              }}</el-button>
+              <el-button icon="Refresh" @click="resetQuery">{{ t('rpmApproval.search.reset') }}</el-button>
             </el-form-item>
           </el-form>
         </el-card>
@@ -34,37 +36,49 @@
       </template>
 
       <el-table v-loading="loading" border :data="dataList">
-        <el-table-column label="项目编号" align="center" prop="projectNo" min-width="140" show-overflow-tooltip />
-        <el-table-column label="项目名称" align="center" prop="projectName" min-width="180" show-overflow-tooltip />
-        <el-table-column label="申报阶段" align="center" prop="applyStatus" width="100">
+        <el-table-column :label="t('rpmApproval.table.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('rpmApproval.table.projectName')" align="center" prop="projectName" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="t('rpmApproval.table.applyStatus')" align="center" prop="applyStatus" width="100">
           <template #default="scope">
             <dict-tag :options="rpm_apply_status" :value="scope.row.applyStatus" />
           </template>
         </el-table-column>
-        <el-table-column label="审批状态" align="center" prop="approveStatus" width="110">
+        <el-table-column :label="t('rpmApproval.table.approveStatus')" align="center" prop="approveStatus" width="110">
           <template #default="scope">
             <el-tag :type="getApproveStatusTagType(scope.row.approveStatus)" effect="light">
               {{ getApproveStatusLabel(scope.row.approveStatus) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="立项流程" align="center" width="100">
+        <el-table-column :label="t('rpmApproval.table.flowStarted')" align="center" width="100">
           <template #default="scope">
-            <el-tag v-if="scope.row.applyStatus === '2' && scope.row.flowInstanceId" type="info" effect="plain">已发起</el-tag>
-            <span v-else>-</span>
+            <el-tag v-if="scope.row.applyStatus === '2' && scope.row.flowInstanceId" type="info" effect="plain">{{
+              t('rpmApproval.table.flowStartedYes')
+            }}</el-tag>
+            <span v-else>{{ dash }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="负责人" align="center" prop="leaderNickName" width="100" />
-        <el-table-column label="承担部门" align="center" prop="undertakingDeptName" width="130" show-overflow-tooltip />
-        <el-table-column label="提交时间" align="center" prop="formalApplyTime" width="170" />
-        <el-table-column label="审批时间" align="center" prop="approvalTime" width="170" />
-        <el-table-column label="操作" align="center" width="210" fixed="right">
+        <el-table-column :label="t('rpmApproval.table.leader')" align="center" prop="leaderNickName" width="100" />
+        <el-table-column
+          :label="t('rpmApproval.table.undertakingDept')"
+          align="center"
+          prop="undertakingDeptName"
+          width="130"
+          show-overflow-tooltip
+        />
+        <el-table-column :label="t('rpmApproval.table.submitTime')" align="center" prop="formalApplyTime" width="170" />
+        <el-table-column :label="t('rpmApproval.table.approvalTime')" align="center" prop="approvalTime" width="170" />
+        <el-table-column :label="t('rpmApproval.table.actions')" align="center" width="210" fixed="right">
           <template #default="scope">
             <el-space :size="8" wrap>
-              <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenDetail(scope.row)">详情</el-button>
-              <el-button v-hasPermi="['rpm:approval:query']" link type="info" @click="handleOpenHistory(scope.row)">审批记录</el-button>
+              <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenDetail(scope.row)">{{
+                t('rpmApproval.table.detail')
+              }}</el-button>
+              <el-button v-hasPermi="['rpm:approval:query']" link type="info" @click="handleOpenHistory(scope.row)">{{
+                t('rpmApproval.table.history')
+              }}</el-button>
               <el-button v-if="canApprove(scope.row)" v-hasPermi="['rpm:approval:approve']" link type="warning" @click="handleOpenApprove(scope.row)">
-                审批
+                {{ t('rpmApproval.table.approve') }}
               </el-button>
             </el-space>
           </template>
@@ -74,14 +88,14 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-drawer v-model="detailVisible" title="审批详情" size="50%" destroy-on-close>
+    <el-drawer v-model="detailVisible" :title="t('rpmApproval.drawer.detailTitle')" size="50%" destroy-on-close>
       <el-alert
         v-if="detailData && detailData.applyStatus === '2' && detailData.flowInstanceId && !isSuperAdmin"
         type="warning"
         show-icon
         :closable="false"
         class="mb-3"
-        title="该项目已发起立项工作流，请到「我的任务 → 我的待办」办理；超级管理员仍可使用本页「审批」兜底。"
+        :title="t('rpmApproval.alerts.gotoTodo')"
       />
       <el-alert
         v-if="detailData && detailData.applyStatus === '2' && detailData.flowInstanceId && isSuperAdmin"
@@ -89,83 +103,93 @@
         show-icon
         :closable="false"
         class="mb-3"
-        title="已关联流程实例，建议优先在流程中心办理；当前账号可使用本页兜底审批。"
+        :title="t('rpmApproval.alerts.adminFallback')"
       />
       <el-descriptions v-if="detailData" :column="2" border>
-        <el-descriptions-item label="项目编号">{{ detailData.projectNo || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="项目名称">{{ detailData.projectName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="申报阶段">
+        <el-descriptions-item :label="t('rpmApproval.detail.projectNo')">{{ detailData.projectNo || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.projectName')">{{ detailData.projectName || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.applyStatus')">
           <dict-tag :options="rpm_apply_status" :value="detailData.applyStatus" />
         </el-descriptions-item>
-        <el-descriptions-item label="项目状态">{{ detailData.projectStatus || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="审批状态">{{ getApproveStatusLabel(detailData.approveStatus) }}</el-descriptions-item>
-        <el-descriptions-item label="流程实例ID">{{ detailData.flowInstanceId || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="负责人">{{ detailData.leaderNickName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="承担部门">{{ detailData.undertakingDeptName || '-' }}</el-descriptions-item>
-        <el-descriptions-item :span="2" label="综合审批意见">{{ detailData.approvalOpinion || '-' }}</el-descriptions-item>
-        <el-descriptions-item :span="2" label="申报单位意见">{{ detailData.unitOpinion || '-' }}</el-descriptions-item>
-        <el-descriptions-item :span="2" label="科技创新委员会（专家组）意见">{{ detailData.committeeOpinion || '-' }}</el-descriptions-item>
-        <el-descriptions-item :span="2" label="科技创新委员会主任意见">{{ detailData.committeeDirectorOpinion || '-' }}</el-descriptions-item>
-        <el-descriptions-item :span="2" label="备注">{{ detailData.remark || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.projectStatus')">{{ detailData.projectStatus || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.approveStatus')">{{
+          getApproveStatusLabel(detailData.approveStatus)
+        }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.flowInstanceId')">{{ detailData.flowInstanceId || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.leader')">{{ detailData.leaderNickName || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.undertakingDept')">{{ detailData.undertakingDeptName || dash }}</el-descriptions-item>
+        <el-descriptions-item :span="2" :label="t('rpmApproval.detail.opinion')">{{ detailData.approvalOpinion || dash }}</el-descriptions-item>
+        <el-descriptions-item :span="2" :label="t('rpmApproval.detail.unitOpinion')">{{ detailData.unitOpinion || dash }}</el-descriptions-item>
+        <el-descriptions-item :span="2" :label="t('rpmApproval.detail.committeeOpinion')">{{
+          detailData.committeeOpinion || dash
+        }}</el-descriptions-item>
+        <el-descriptions-item :span="2" :label="t('rpmApproval.detail.committeeDirectorOpinion')">{{
+          detailData.committeeDirectorOpinion || dash
+        }}</el-descriptions-item>
+        <el-descriptions-item :span="2" :label="t('rpmApproval.detail.remark')">{{ detailData.remark || dash }}</el-descriptions-item>
       </el-descriptions>
     </el-drawer>
 
-    <el-dialog v-model="approveDialog.visible" :title="approveDialog.title" width="760px" append-to-body destroy-on-close>
+    <el-dialog v-model="approveDialog.visible" :title="approveDialogTitle" width="760px" append-to-body destroy-on-close>
       <el-form ref="approveFormRef" :model="approveForm" :rules="approveRules" label-width="220px">
-        <el-form-item label="审批结果" prop="approveResult">
+        <el-form-item :label="t('rpmApproval.form.approveResult')" prop="approveResult">
           <el-radio-group v-model="approveForm.approveResult">
-            <el-radio label="PASS">通过</el-radio>
-            <el-radio label="REJECT">驳回</el-radio>
+            <el-radio label="PASS">{{ t('rpmApproval.form.pass') }}</el-radio>
+            <el-radio label="REJECT">{{ t('rpmApproval.form.reject') }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="申报单位意见" prop="unitOpinion">
+        <el-form-item :label="t('rpmApproval.form.unitOpinion')" prop="unitOpinion">
           <el-input v-model="approveForm.unitOpinion" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="科技创新委员会（专家组）意见" prop="committeeOpinion">
+        <el-form-item :label="t('rpmApproval.form.committeeOpinion')" prop="committeeOpinion">
           <el-input v-model="approveForm.committeeOpinion" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="科技创新委员会主任意见" prop="committeeDirectorOpinion">
+        <el-form-item :label="t('rpmApproval.form.committeeDirectorOpinion')" prop="committeeDirectorOpinion">
           <el-input v-model="approveForm.committeeDirectorOpinion" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="通用备注" prop="remark">
+        <el-form-item :label="t('rpmApproval.form.generalRemark')" prop="remark">
           <el-input v-model="approveForm.remark" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitApprove">确 定</el-button>
-          <el-button @click="approveDialog.visible = false">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitApprove">{{ t('rpmApproval.form.confirm') }}</el-button>
+          <el-button @click="approveDialog.visible = false">{{ t('rpmApproval.form.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
 
-    <el-drawer v-model="historyVisible" title="审批记录" size="55%" destroy-on-close>
+    <el-drawer v-model="historyVisible" :title="t('rpmApproval.drawer.historyTitle')" size="55%" destroy-on-close>
       <el-table v-loading="historyLoading" border :data="historyList" max-height="520">
-        <el-table-column label="时间" prop="approvalTime" width="170" />
-        <el-table-column label="阶段" prop="approvalStage" width="120">
+        <el-table-column :label="t('rpmApproval.table.historyTime')" prop="approvalTime" width="170" />
+        <el-table-column :label="t('rpmApproval.table.historyStage')" prop="approvalStage" width="120">
           <template #default="scope">
             {{ formatApprovalStage(scope.row.approvalStage) }}
           </template>
         </el-table-column>
-        <el-table-column label="结果" prop="approvalResult" width="90">
+        <el-table-column :label="t('rpmApproval.table.historyResult')" prop="approvalResult" width="90">
           <template #default="scope">
             {{ formatApprovalResult(scope.row.approvalResult) }}
           </template>
         </el-table-column>
-        <el-table-column label="办理人" prop="approverNickName" width="100" />
-        <el-table-column label="意见摘要" prop="approvalOpinion" min-width="200" show-overflow-tooltip />
+        <el-table-column :label="t('rpmApproval.table.historyOperator')" prop="approverNickName" width="100" />
+        <el-table-column :label="t('rpmApproval.table.historyOpinion')" prop="approvalOpinion" min-width="200" show-overflow-tooltip />
       </el-table>
     </el-drawer>
   </div>
 </template>
 
 <script setup name="RpmApprovalManage" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { getApprovalManageDetail, listApprovalHistory, listApprovalManage, submitApproval } from '@/api/rpm/approval/manage';
 import type { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
 import { useUserStore } from '@/store/modules/user';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t, locale } = useI18n();
 const { rpm_apply_status } = toRefs<any>(proxy?.useDict('rpm_apply_status'));
+
+const dash = computed(() => t('rpmApproval.dash'));
 
 const loading = ref(false);
 const buttonLoading = ref(false);
@@ -182,15 +206,20 @@ const isSuperAdmin = computed(() => (useUserStore().roles || []).includes('admin
 const queryFormRef = ref<ElFormInstance>();
 const approveFormRef = ref<ElFormInstance>();
 
-const approveStatusOptions = [
-  { label: '待审批', value: 'PENDING' },
-  { label: '已通过', value: 'APPROVED' },
-  { label: '已驳回', value: 'REJECTED' }
-];
+const approveStatusOptions = computed(() => [
+  { label: t('rpmApproval.approveStatus.pending'), value: 'PENDING' },
+  { label: t('rpmApproval.approveStatus.approved'), value: 'APPROVED' },
+  { label: t('rpmApproval.approveStatus.rejected'), value: 'REJECTED' }
+]);
 
 const approveDialog = reactive<DialogOption>({
   visible: false,
-  title: '审批办理'
+  title: ''
+});
+
+const approveDialogTitle = computed(() => {
+  locale.value;
+  return approveDialog.title || t('rpmApproval.dialog.approveTitle');
 });
 
 const initApprovalForm: ApprovalForm = {
@@ -204,9 +233,9 @@ const initApprovalForm: ApprovalForm = {
 
 const approveForm = ref<ApprovalForm>({ ...initApprovalForm });
 
-const approveRules = {
-  approveResult: [{ required: true, message: '请选择审批结果', trigger: 'change' }]
-};
+const approveRules = computed(() => ({
+  approveResult: [{ required: true, message: t('rpmApproval.validation.approveResultRequired'), trigger: 'change' }]
+}));
 
 const getDefaultApplyStatusByRole = (): string | undefined => {
   const roles = useUserStore().roles || [];
@@ -224,9 +253,10 @@ const queryParams = reactive<ApprovalManageQuery>({
 });
 
 const getApproveStatusLabel = (status?: string) => {
-  if (status === 'APPROVED') return '已通过';
-  if (status === 'REJECTED') return '已驳回';
-  return '待审批';
+  locale.value;
+  if (status === 'APPROVED') return t('rpmApproval.approveStatus.approved');
+  if (status === 'REJECTED') return t('rpmApproval.approveStatus.rejected');
+  return t('rpmApproval.approveStatus.pending');
 };
 
 const getApproveStatusTagType = (status?: string) => {
@@ -242,16 +272,18 @@ const canApprove = (row: ApprovalManageVO) => {
 };
 
 const formatApprovalStage = (stage?: string) => {
-  if (stage === 'PRE_APPLY') return '预申报';
-  if (stage === 'FORMAL_APPLY') return '正式申报';
-  return stage || '-';
+  locale.value;
+  if (stage === 'PRE_APPLY') return t('rpmApproval.stage.preApply');
+  if (stage === 'FORMAL_APPLY') return t('rpmApproval.stage.formalApply');
+  return stage || dash.value;
 };
 
 const formatApprovalResult = (r?: string) => {
-  if (r === '1') return '通过';
-  if (r === '2') return '驳回';
-  if (r === '0') return '待处理';
-  return r || '-';
+  locale.value;
+  if (r === '1') return t('rpmApproval.result.pass');
+  if (r === '2') return t('rpmApproval.result.reject');
+  if (r === '0') return t('rpmApproval.result.pending');
+  return r || dash.value;
 };
 
 const getList = async () => {
@@ -300,7 +332,7 @@ const handleOpenApprove = (row: ApprovalManageVO) => {
     projectId: row.projectId
   };
   approveDialog.visible = true;
-  approveDialog.title = `审批办理 - ${row.projectName || ''}`;
+  approveDialog.title = t('rpmApproval.dialog.approveTitleWithProject', { name: row.projectName || dash.value });
 };
 
 const submitApprove = () => {
@@ -309,7 +341,7 @@ const submitApprove = () => {
     buttonLoading.value = true;
     try {
       await submitApproval(approveForm.value);
-      proxy?.$modal.msgSuccess('审批提交成功');
+      proxy?.$modal.msgSuccess(t('rpmApproval.msg.submitSuccess'));
       approveDialog.visible = false;
       await getList();
     } finally {

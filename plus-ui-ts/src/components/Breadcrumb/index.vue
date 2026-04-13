@@ -11,10 +11,12 @@
 
 <script setup lang="ts">
 import { RouteLocationMatched } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { usePermissionStore } from '@/store/modules/permission';
 
 const route = useRoute();
 const router = useRouter();
+const { t, locale } = useI18n();
 const permissionStore = usePermissionStore();
 const levelList = ref<RouteLocationMatched[]>([]);
 
@@ -35,7 +37,7 @@ const getBreadcrumb = () => {
   }
   // 判断是否为首页
   if (!isDashboard(matched[0])) {
-    matched = [{ path: '/index', meta: { title: '首页' } }].concat(matched);
+    matched = [{ path: '/index', meta: { title: t('route.dashboard') } }].concat(matched);
   }
   levelList.value = matched.filter((item) => item.meta && item.meta.title && item.meta.breadcrumb !== false);
 };
@@ -66,6 +68,7 @@ const handleLink = (item) => {
 };
 
 watchEffect(() => {
+  void locale.value;
   // if you go to the redirect page, do not update the breadcrumbs
   if (route.path.startsWith('/redirect/')) return;
   getBreadcrumb();

@@ -1,20 +1,20 @@
 <template>
   <div>
-    <el-dialog v-model="roleDialog.visible.value" :title="roleDialog.title.value" width="80%" append-to-body>
+    <el-dialog v-model="roleDialog.visible.value" :title="dialogTitle" width="80%" append-to-body>
       <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
         <div v-show="showSearch" class="mb-[10px]">
           <el-card shadow="hover">
             <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-              <el-form-item label="角色名称" prop="roleName">
-                <el-input v-model="queryParams.roleName" placeholder="请输入角色名称" clearable @keyup.enter="handleQuery" />
+              <el-form-item :label="t('roleSelect.roleName')" prop="roleName">
+                <el-input v-model="queryParams.roleName" :placeholder="t('roleSelect.roleNamePh')" clearable @keyup.enter="handleQuery" />
               </el-form-item>
-              <el-form-item label="权限字符" prop="roleKey">
-                <el-input v-model="queryParams.roleKey" placeholder="请输入权限字符" clearable @keyup.enter="handleQuery" />
+              <el-form-item :label="t('roleSelect.roleKey')" prop="roleKey">
+                <el-input v-model="queryParams.roleKey" :placeholder="t('roleSelect.roleKeyPh')" clearable @keyup.enter="handleQuery" />
               </el-form-item>
 
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
+                <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
               </el-form-item>
             </el-form>
           </el-card>
@@ -42,16 +42,16 @@
           @checkbox-change="handleCheckboxChange"
         >
           <vxe-column type="checkbox" width="50" align="center" />
-          <vxe-column v-if="false" key="roleId" label="角色编号" />
-          <vxe-column field="roleName" title="角色名称" />
-          <vxe-column field="roleKey" title="权限字符" />
-          <vxe-column field="roleSort" title="显示顺序" width="100" />
-          <vxe-column title="状态" align="center" width="100">
+          <vxe-column v-if="false" key="roleId" :label="t('roleSelect.roleId')" />
+          <vxe-column field="roleName" :title="t('roleSelect.roleName')" />
+          <vxe-column field="roleKey" :title="t('roleSelect.roleKey')" />
+          <vxe-column field="roleSort" :title="t('roleSelect.roleSort')" width="100" />
+          <vxe-column :title="t('roleSelect.status')" align="center" width="100">
             <template #default="scope">
               <dict-tag :options="sys_normal_disable" :value="scope.row.status"></dict-tag>
             </template>
           </vxe-column>
-          <vxe-column field="createTime" title="创建时间" align="center">
+          <vxe-column field="createTime" :title="t('roleSelect.createTime')" align="center">
             <template #default="scope">
               <span>{{ proxy.parseTime(scope.row.createTime) }}</span>
             </template>
@@ -67,14 +67,16 @@
         />
       </el-card>
       <template #footer>
-        <el-button @click="close">取消</el-button>
-        <el-button type="primary" @click="confirm">确定</el-button>
+        <el-button @click="close">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
+        <el-button type="primary" @click="confirm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { RoleVO, RoleQuery } from '@/api/system/role/types';
 import { VxeTableInstance } from 'vxe-table';
 import useDialog from '@/hooks/useDialog';
@@ -91,7 +93,7 @@ const prop = withDefaults(defineProps<PropType>(), {
 });
 const emit = defineEmits(['update:modelValue', 'confirmCallBack']);
 
-const router = useRouter();
+const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
 
@@ -102,9 +104,8 @@ const total = ref(0);
 const dateRange = ref<[DateModelType, DateModelType]>(['', '']);
 const selectRoleList = ref<RoleVO[]>([]);
 
-const roleDialog = useDialog({
-  title: '角色选择'
-});
+const roleDialog = useDialog();
+const dialogTitle = computed(() => t('roleSelect.dialogTitle'));
 
 const queryFormRef = ref<ElFormInstance>();
 const tableRef = ref<VxeTableInstance<RoleVO>>();

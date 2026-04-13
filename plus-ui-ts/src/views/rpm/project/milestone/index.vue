@@ -3,106 +3,138 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>项目进度与里程碑</span>
-          <el-select v-model="queryParams.projectId" filterable clearable placeholder="选择项目" style="width: 320px" @change="handleProjectChange">
+          <span>{{ t('rpmMilestone.title') }}</span>
+          <el-select
+            v-model="queryParams.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmMilestone.projectPlaceholder')"
+            style="width: 320px"
+            @change="handleProjectChange"
+          >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
-          <el-button type="primary" link :disabled="!queryParams.projectId" @click="openProjectProgressDetail">本项目进度详情页</el-button>
+          <el-button type="primary" link :disabled="!queryParams.projectId" @click="openProjectProgressDetail">{{
+            t('rpmMilestone.detailPage')
+          }}</el-button>
         </div>
       </template>
 
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        title="用于过程留痕：在研阶段可登记报告、中期检查、结题材料等节点；项目结题或归档后仍可补充、修正里程碑记录，便于后续补档与检索。"
-      />
+      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.alert')" />
 
-      <el-descriptions v-if="queryParams.projectId && milestoneSummary" title="进度概览" :column="4" border size="small" class="mb-3">
-        <el-descriptions-item label="节点总数">{{ milestoneSummary.totalCount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="已完成">{{ milestoneSummary.completedCount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="逾期(未完成)">{{ milestoneSummary.overdueCount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="结题类节点已完成">
+      <el-descriptions
+        v-if="queryParams.projectId && milestoneSummary"
+        :title="t('rpmMilestone.overviewTitle')"
+        :column="4"
+        border
+        size="small"
+        class="mb-3"
+      >
+        <el-descriptions-item :label="t('rpmMilestone.totalNodes')">{{ milestoneSummary.totalCount ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmMilestone.completed')">{{ milestoneSummary.completedCount ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmMilestone.overdue')">{{ milestoneSummary.overdueCount ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmMilestone.finalClosureCompleted')">
           <el-tag :type="milestoneSummary.finalClosureCompleted ? 'success' : 'info'" size="small">
-            {{ milestoneSummary.finalClosureCompleted ? '是' : '否' }}
+            {{ milestoneSummary.finalClosureCompleted ? t('rpmMilestone.yes') : t('rpmMilestone.no') }}
           </el-tag>
         </el-descriptions-item>
       </el-descriptions>
 
       <el-form v-if="queryParams.projectId" :inline="true" class="mb-2">
-        <el-form-item label="名称">
-          <el-input v-model="filters.milestoneName" placeholder="模糊" clearable style="width: 160px" @keyup.enter="handleSearch" />
+        <el-form-item :label="t('rpmMilestone.name')">
+          <el-input
+            v-model="filters.milestoneName"
+            :placeholder="t('rpmMilestone.namePlaceholder')"
+            clearable
+            style="width: 160px"
+            @keyup.enter="handleSearch"
+          />
         </el-form-item>
-        <el-form-item label="节点类型">
-          <el-select v-model="filters.milestoneType" placeholder="全部" clearable style="width: 150px">
+        <el-form-item :label="t('rpmMilestone.nodeType')">
+          <el-select v-model="filters.milestoneType" :placeholder="t('rpmApproval.search.all')" clearable style="width: 150px">
             <el-option v-for="d in rpm_milestone_type" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="filters.milestoneStatus" placeholder="全部" clearable style="width: 120px">
+        <el-form-item :label="t('rpmMilestone.status')">
+          <el-select v-model="filters.milestoneStatus" :placeholder="t('rpmApproval.search.all')" clearable style="width: 120px">
             <el-option v-for="d in rpm_milestone_status" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="报告周期">
-          <el-input v-model="filters.reportPeriod" placeholder="如 2024-03" clearable style="width: 130px" @keyup.enter="handleSearch" />
+        <el-form-item :label="t('rpmMilestone.reportPeriod')">
+          <el-input
+            v-model="filters.reportPeriod"
+            :placeholder="t('rpmMilestone.reportPeriodPlaceholder')"
+            clearable
+            style="width: 130px"
+            @keyup.enter="handleSearch"
+          />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button icon="Refresh" @click="resetFilters">重置</el-button>
+          <el-button type="primary" icon="Search" @click="handleSearch">{{ t('workflowTaskWait.search') }}</el-button>
+          <el-button icon="Refresh" @click="resetFilters">{{ t('workflowTaskWait.reset') }}</el-button>
         </el-form-item>
       </el-form>
 
       <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:milestone:add']" type="primary" plain icon="Plus" :disabled="!canEdit" @click="handleAdd">新增</el-button>
+          <el-button v-hasPermi="['rpm:milestone:add']" type="primary" plain icon="Plus" :disabled="!canEdit" @click="handleAdd">{{
+            t('workflowProcessDefinition.add')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:milestone:edit']" type="success" plain icon="Edit" :disabled="!canEdit || single" @click="handleUpdate()"
-            >修改</el-button
-          >
+          <el-button v-hasPermi="['rpm:milestone:edit']" type="success" plain icon="Edit" :disabled="!canEdit || single" @click="handleUpdate()">{{
+            t('workflowProcessDefinition.edit')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:milestone:remove']" type="danger" plain icon="Delete" :disabled="!canEdit || multiple" @click="handleDelete()"
-            >删除</el-button
+          <el-button
+            v-hasPermi="['rpm:milestone:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="!canEdit || multiple"
+            @click="handleDelete()"
+            >{{ t('workflowProcessDefinition.delete') }}</el-button
           >
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" description="请先选择项目" />
+      <el-empty v-if="!queryParams.projectId" :description="t('rpmMilestone.emptySelectProject')" />
       <template v-else>
         <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="节点类型" prop="milestoneType" width="130">
+          <el-table-column :label="t('rpmMilestone.nodeType')" prop="milestoneType" width="130">
             <template #default="scope">
               <dict-tag v-if="scope.row.milestoneType" :options="rpm_milestone_type" :value="scope.row.milestoneType" />
-              <span v-else>—</span>
+              <span v-else>{{ t('rpmWorkflowHandle.empty') }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="里程碑/材料名称" prop="milestoneName" min-width="160" show-overflow-tooltip />
-          <el-table-column label="报告周期" prop="reportPeriod" width="120" show-overflow-tooltip />
-          <el-table-column label="状态" prop="milestoneStatus" width="100">
+          <el-table-column :label="t('rpmMilestone.nameColumn')" prop="milestoneName" min-width="160" show-overflow-tooltip />
+          <el-table-column :label="t('rpmMilestone.reportPeriod')" prop="reportPeriod" width="120" show-overflow-tooltip />
+          <el-table-column :label="t('rpmMilestone.status')" prop="milestoneStatus" width="100">
             <template #default="scope">
               <dict-tag :options="rpm_milestone_status" :value="scope.row.milestoneStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="计划日期" prop="planDate" width="110" />
-          <el-table-column label="实际日期" prop="actualDate" width="110" />
-          <el-table-column label="材料" min-width="100">
+          <el-table-column :label="t('rpmMilestone.planDate')" prop="planDate" width="110" />
+          <el-table-column :label="t('rpmMilestone.actualDate')" prop="actualDate" width="110" />
+          <el-table-column :label="t('rpmMilestone.material')" min-width="100">
             <template #default="scope">
-              <el-link v-if="scope.row.documentUrl" :href="scope.row.documentUrl" target="_blank" type="primary">外链</el-link>
-              <el-tag v-if="scope.row.attachmentOssIds" size="small" class="ml-1" type="info">附件</el-tag>
-              <span v-if="!scope.row.documentUrl && !scope.row.attachmentOssIds">—</span>
+              <el-link v-if="scope.row.documentUrl" :href="scope.row.documentUrl" target="_blank" type="primary">{{
+                t('rpmMilestone.externalLink')
+              }}</el-link>
+              <el-tag v-if="scope.row.attachmentOssIds" size="small" class="ml-1" type="info">{{ t('workflowProcessComponents.attachment') }}</el-tag>
+              <span v-if="!scope.row.documentUrl && !scope.row.attachmentOssIds">{{ t('rpmWorkflowHandle.empty') }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:milestone:edit']" link type="primary" :disabled="!canEdit" @click="handleUpdate(scope.row)"
-                >修改</el-button
-              >
-              <el-button v-hasPermi="['rpm:milestone:remove']" link type="danger" :disabled="!canEdit" @click="handleDelete(scope.row)"
-                >删除</el-button
-              >
+              <el-button v-hasPermi="['rpm:milestone:edit']" link type="primary" :disabled="!canEdit" @click="handleUpdate(scope.row)">{{
+                t('workflowProcessDefinition.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['rpm:milestone:remove']" link type="danger" :disabled="!canEdit" @click="handleDelete(scope.row)">{{
+                t('workflowProcessDefinition.delete')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -112,63 +144,76 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
-        <el-form-item label="节点类型" prop="milestoneType">
-          <el-select v-model="form.milestoneType" clearable placeholder="可选，便于归类检索" style="width: 100%">
+        <el-form-item :label="t('rpmMilestone.nodeType')" prop="milestoneType">
+          <el-select v-model="form.milestoneType" clearable :placeholder="t('rpmMilestone.nodeTypePlaceholder')" style="width: 100%">
             <el-option v-for="d in rpm_milestone_type" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="名称" prop="milestoneName">
-          <el-input v-model="form.milestoneName" maxlength="200" show-word-limit placeholder="如：2024年3月月度科研报告、中期验收意见表" />
+        <el-form-item :label="t('rpmMilestone.name')" prop="milestoneName">
+          <el-input v-model="form.milestoneName" maxlength="200" show-word-limit :placeholder="t('rpmMilestone.nameInputPlaceholder')" />
         </el-form-item>
-        <el-form-item label="报告周期/期次" prop="reportPeriod">
-          <el-input v-model="form.reportPeriod" maxlength="64" show-word-limit placeholder="如：2024-03、2024-W12、2024年上半年" />
+        <el-form-item :label="t('rpmMilestone.reportPeriodTerm')" prop="reportPeriod">
+          <el-input v-model="form.reportPeriod" maxlength="64" show-word-limit :placeholder="t('rpmMilestone.reportPeriodInputPlaceholder')" />
         </el-form-item>
-        <el-form-item label="描述" prop="milestoneDesc">
+        <el-form-item :label="t('rpmMilestone.description')" prop="milestoneDesc">
           <el-input
             v-model="form.milestoneDesc"
             type="textarea"
             :rows="2"
             maxlength="1000"
             show-word-limit
-            placeholder="主要内容、提交对象、批复情况等"
+            :placeholder="t('rpmMilestone.descriptionPlaceholder')"
           />
         </el-form-item>
-        <el-form-item label="状态" prop="milestoneStatus">
+        <el-form-item :label="t('rpmMilestone.status')" prop="milestoneStatus">
           <el-select v-model="form.milestoneStatus" style="width: 100%">
             <el-option v-for="d in rpm_milestone_status" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="计划日期" prop="planDate">
-          <el-date-picker v-model="form.planDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" placeholder="计划提交或计划节点日期" />
+        <el-form-item :label="t('rpmMilestone.planDate')" prop="planDate">
+          <el-date-picker
+            v-model="form.planDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+            :placeholder="t('rpmMilestone.planDatePlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="实际日期" prop="actualDate">
-          <el-date-picker v-model="form.actualDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" placeholder="状态为「已完成」时填写" />
+        <el-form-item :label="t('rpmMilestone.actualDate')" prop="actualDate">
+          <el-date-picker
+            v-model="form.actualDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            style="width: 100%"
+            :placeholder="t('rpmMilestone.actualDatePlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="完成说明" prop="completionNote">
+        <el-form-item :label="t('rpmMilestone.completionNote')" prop="completionNote">
           <el-input v-model="form.completionNote" type="textarea" :rows="2" maxlength="2000" show-word-limit />
         </el-form-item>
-        <el-form-item label="文档外链" prop="documentUrl">
-          <el-input v-model="form.documentUrl" maxlength="500" show-word-limit placeholder="可填网盘、/wiki、制度库等链接" />
+        <el-form-item :label="t('rpmMilestone.documentUrl')" prop="documentUrl">
+          <el-input v-model="form.documentUrl" maxlength="500" show-word-limit :placeholder="t('rpmMilestone.documentUrlPlaceholder')" />
         </el-form-item>
-        <el-form-item label="附件" prop="attachmentOssIds">
+        <el-form-item :label="t('workflowProcessComponents.attachment')" prop="attachmentOssIds">
           <FileUpload v-model="form.attachmentOssIds" :limit="5" :file-size="20" />
         </el-form-item>
-        <el-form-item label="排序" prop="sortOrder">
+        <el-form-item :label="t('rpmMilestone.sortOrder')" prop="sortOrder">
           <el-input-number v-model="form.sortOrder" :min="0" :max="9999" controls-position="right" style="width: 160px" />
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
+        <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="dialog.visible = false">取 消</el-button>
+        <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProjectMilestone" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -187,6 +232,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const { rpm_milestone_status, rpm_milestone_type } = toRefs<any>(proxy?.useDict('rpm_milestone_status', 'rpm_milestone_type'));
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -236,10 +282,10 @@ const initForm: ProjectMilestoneForm = {
 
 const form = ref<ProjectMilestoneForm>({ ...initForm });
 
-const rules = {
-  milestoneName: [{ required: true, message: '名称不能为空', trigger: 'blur' }],
-  documentUrl: [{ max: 500, message: '外链长度不能超过 500', trigger: 'blur' }]
-};
+const rules = computed(() => ({
+  milestoneName: [{ required: true, message: t('rpmMilestone.validationNameRequired'), trigger: 'blur' }],
+  documentUrl: [{ max: 500, message: t('rpmMilestone.validationUrlMax'), trigger: 'blur' }]
+}));
 
 const loadProjectOptions = async () => {
   const res = await listProject({
@@ -343,7 +389,7 @@ const resetForm = () => {
 const handleAdd = () => {
   resetForm();
   dialog.visible = true;
-  dialog.title = '新增进度记录';
+  dialog.title = t('rpmMilestone.dialogAdd');
 };
 
 const handleUpdate = async (row?: ProjectMilestoneVO) => {
@@ -355,7 +401,7 @@ const handleUpdate = async (row?: ProjectMilestoneVO) => {
     form.value.sortOrder = 0;
   }
   dialog.visible = true;
-  dialog.title = '修改进度记录';
+  dialog.title = t('rpmMilestone.dialogEdit');
 };
 
 const submitForm = () => {
@@ -366,10 +412,10 @@ const submitForm = () => {
       form.value.projectId = queryParams.projectId;
       if (form.value.milestoneId) {
         await updateProjectMilestone(form.value);
-        proxy?.$modal.msgSuccess('修改成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
         await addProjectMilestone(form.value);
-        proxy?.$modal.msgSuccess('新增成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.addSuccess'));
       }
       dialog.visible = false;
       await getList();
@@ -381,9 +427,9 @@ const submitForm = () => {
 
 const handleDelete = async (row?: ProjectMilestoneVO) => {
   const _ids = row?.milestoneId ?? ids.value;
-  await proxy?.$modal.confirm('是否确认删除？');
+  await proxy?.$modal.confirm(t('rpmMilestone.deleteConfirm'));
   await delProjectMilestone(_ids);
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
 };
 

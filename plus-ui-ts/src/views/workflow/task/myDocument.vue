@@ -4,7 +4,7 @@
       <!-- 流程分类树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="categoryName" placeholder="请输入流程分类名" prefix-icon="Search" clearable />
+          <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
           <el-tree
             ref="categoryTreeRef"
             class="mt-2"
@@ -24,12 +24,12 @@
           <div v-show="showSearch" class="mb-[10px]">
             <el-card shadow="hover">
               <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true" label-width="120px">
-                <el-form-item label="流程定义编码" prop="flowCode">
-                  <el-input v-model="queryParams.flowCode" placeholder="请输入流程定义编码" @keyup.enter="handleQuery" />
+                <el-form-item :label="t('workflowTaskWait.flowCode')" prop="flowCode">
+                  <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
                 </el-form-item>
                 <el-form-item>
-                  <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                  <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                  <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
+                  <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
                 </el-form-item>
               </el-form>
             </el-card>
@@ -44,44 +44,50 @@
 
           <el-table v-loading="loading" border :data="processInstanceList" @selection-change="handleSelectionChange">
             <el-table-column type="selection" width="55" align="center" />
-            <el-table-column align="center" type="index" label="序号" width="60"></el-table-column>
+            <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
             <el-table-column v-if="false" align="center" prop="id" label="id"></el-table-column>
-            <el-table-column :show-overflow-tooltip="true" prop="flowName" align="center" label="流程定义名称"> </el-table-column>
-            <el-table-column align="center" prop="flowCode" label="流程定义编码"></el-table-column>
-            <el-table-column align="center" prop="categoryName" label="流程分类"></el-table-column>
-            <el-table-column align="center" prop="version" label="版本号" width="90">
+            <el-table-column :show-overflow-tooltip="true" prop="flowName" align="center" :label="t('workflowTaskWait.flowName')"> </el-table-column>
+            <el-table-column align="center" prop="flowCode" :label="t('workflowTaskWait.flowCode')"></el-table-column>
+            <el-table-column align="center" prop="categoryName" :label="t('workflowTaskWait.categoryName')"></el-table-column>
+            <el-table-column align="center" prop="version" :label="t('workflowTaskWait.version')" width="90">
               <template #default="scope"> v{{ scope.row.version }}.0</template>
             </el-table-column>
-            <el-table-column v-if="tab === 'running'" align="center" prop="isSuspended" label="状态" min-width="70">
+            <el-table-column v-if="tab === 'running'" align="center" prop="isSuspended" :label="t('workflowMyDocument.instanceState')" min-width="70">
               <template #default="scope">
-                <el-tag v-if="!scope.row.isSuspended" type="success">激活</el-tag>
-                <el-tag v-else type="danger">挂起</el-tag>
+                <el-tag v-if="!scope.row.isSuspended" type="success">{{ t('workflowMyDocument.active') }}</el-tag>
+                <el-tag v-else type="danger">{{ t('workflowMyDocument.suspended') }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column align="center" label="流程状态" min-width="70">
+            <el-table-column align="center" :label="t('workflowMyDocument.flowStatus')" min-width="70">
               <template #default="scope">
                 <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
               </template>
             </el-table-column>
-            <el-table-column align="center" prop="createTime" label="启动时间" width="160"></el-table-column>
-            <el-table-column label="操作" align="center" width="162">
+            <el-table-column align="center" prop="createTime" :label="t('workflowMyDocument.startTime')" width="160"></el-table-column>
+            <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="162">
               <template #default="scope">
                 <el-row :gutter="10" class="mb8">
                   <el-col :span="1.5" v-if="scope.row.flowStatus === 'draft' || scope.row.flowStatus === 'cancel' || scope.row.flowStatus === 'back'">
-                    <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row, 'update')">编辑</el-button>
+                    <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row, 'update')">{{
+                      t('workflowMyDocument.edit')
+                    }}</el-button>
                   </el-col>
                   <el-col :span="1.5" v-if="scope.row.flowStatus === 'draft' || scope.row.flowStatus === 'cancel' || scope.row.flowStatus === 'back'">
-                    <el-button type="primary" size="small" icon="Delete" @click="handleDelete(scope.row)">删除</el-button>
+                    <el-button type="primary" size="small" icon="Delete" @click="handleDelete(scope.row)">{{
+                      t('workflowMyDocument.delete')
+                    }}</el-button>
                   </el-col>
                 </el-row>
                 <el-row :gutter="10" class="mb8">
                   <el-col :span="1.5">
-                    <el-button type="primary" size="small" icon="View" @click="handleOpen(scope.row, 'view')">查看</el-button>
+                    <el-button type="primary" size="small" icon="View" @click="handleOpen(scope.row, 'view')">{{
+                      t('workflowTaskWait.view')
+                    }}</el-button>
                   </el-col>
                   <el-col :span="1.5" v-if="scope.row.flowStatus === 'waiting'">
-                    <el-button type="primary" size="small" icon="Notification" @click="handleCancelProcessApply(scope.row.businessId)"
-                      >撤销</el-button
-                    >
+                    <el-button type="primary" size="small" icon="Notification" @click="handleCancelProcessApply(scope.row.businessId)">{{
+                      t('workflowMyDocument.revoke')
+                    }}</el-button>
                   </el-col>
                 </el-row>
               </template>
@@ -103,13 +109,16 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { pageByCurrent, deleteByInstanceIds, cancelProcessApply } from '@/api/workflow/instance';
 import { categoryTree } from '@/api/workflow/category';
 import { CategoryTreeVO } from '@/api/workflow/category/types';
 import { FlowInstanceQuery, FlowInstanceVO } from '@/api/workflow/instance/types';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status'));
 const queryFormRef = ref<ElFormInstance>();
 const categoryTreeRef = ref<ElTreeInstance>();
@@ -208,28 +217,28 @@ const getList = () => {
 /** 删除按钮操作 */
 const handleDelete = async (row: FlowInstanceVO) => {
   const instanceIdList = row.id || instanceIds.value;
-  await proxy?.$modal.confirm('是否确认删除？');
+  await proxy?.$modal.confirm(t('workflowMyDocument.confirmDelete'));
   loading.value = true;
   if ('running' === tab.value) {
     await deleteByInstanceIds(instanceIdList).finally(() => (loading.value = false));
     getList();
   }
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('workflowMyDocument.deleteSuccess'));
 };
 
 /** 撤销按钮操作 */
 const handleCancelProcessApply = async (businessId: string) => {
-  await proxy?.$modal.confirm('是否确认撤销当前单据？');
+  await proxy?.$modal.confirm(t('workflowMyDocument.confirmRevoke'));
   loading.value = true;
   if ('running' === tab.value) {
     const data = {
       businessId: businessId,
-      message: '申请人撤销流程！'
+      message: t('workflowMyDocument.revokeMessage')
     };
     await cancelProcessApply(data).finally(() => (loading.value = false));
     getList();
   }
-  proxy?.$modal.msgSuccess('撤销成功');
+  proxy?.$modal.msgSuccess(t('workflowMyDocument.revokeSuccess'));
 };
 
 //办理（我发起的列表行 id 为流程实例 ID，不是 flow_task.id；科研流程仅查看/编辑时不必传 taskId，避免误调 getTask）

@@ -1,23 +1,32 @@
 <template>
-  <el-dialog v-model="visible" draggable title="流程干预" :width="props.width" :height="props.height" :close-on-click-modal="false">
+  <el-dialog
+    v-model="visible"
+    draggable
+    :title="t('workflowProcessComponents.processIntervention')"
+    :width="props.width"
+    :height="props.height"
+    :close-on-click-modal="false"
+  >
     <el-descriptions v-loading="loading" class="margin-top" :title="`${task.flowName}(${task.flowCode})`" :column="2" border>
-      <el-descriptions-item label="任务名称">{{ task.nodeName }}</el-descriptions-item>
-      <el-descriptions-item label="节点编码">{{ task.nodeCode }}</el-descriptions-item>
-      <el-descriptions-item label="开始时间">{{ task.createTime }}</el-descriptions-item>
-      <el-descriptions-item label="流程实例ID">{{ task.instanceId }}</el-descriptions-item>
-      <el-descriptions-item label="版本号">{{ task.version }}.0</el-descriptions-item>
-      <el-descriptions-item label="业务ID">{{ task.businessId }}</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowTaskWait.taskName')">{{ task.nodeName }}</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowProcessComponents.descNodeCode')">{{ task.nodeCode }}</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowProcessComponents.descStartTime')">{{ task.createTime }}</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowProcessComponents.descInstanceId')">{{ task.instanceId }}</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowProcessComponents.descVersion')">{{ task.version }}.0</el-descriptions-item>
+      <el-descriptions-item :label="t('workflowProcessComponents.descBusinessId')">{{ task.businessId }}</el-descriptions-item>
     </el-descriptions>
     <template #footer>
       <span class="dialog-footer">
-        <el-button v-if="task.flowStatus === 'waiting'" :disabled="buttonDisabled" type="primary" @click="openTransferTask"> 转办 </el-button>
+        <el-button v-if="task.flowStatus === 'waiting'" :disabled="buttonDisabled" type="primary" @click="openTransferTask">{{
+          t('workflowProcessComponents.transfer')
+        }}</el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0"
           :disabled="buttonDisabled"
           type="primary"
           @click="openMultiInstanceUser"
         >
-          加签
+          {{ t('workflowProcessComponents.addSign') }}
         </el-button>
         <el-button
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0"
@@ -25,23 +34,34 @@
           type="primary"
           @click="handleTaskUser"
         >
-          减签
+          {{ t('workflowProcessComponents.subSign') }}
         </el-button>
-        <el-button v-if="task.flowStatus === 'waiting'" :disabled="buttonDisabled" type="danger" @click="handleTerminationTask"> 终止 </el-button>
+        <el-button v-if="task.flowStatus === 'waiting'" :disabled="buttonDisabled" type="danger" @click="handleTerminationTask">{{
+          t('workflowProcessComponents.terminate')
+        }}</el-button>
       </span>
     </template>
     <!-- 转办 -->
     <UserSelect ref="transferTaskRef" :multiple="false" @confirm-call-back="handleTransferTask"></UserSelect>
     <!-- 加签组件 -->
     <UserSelect ref="multiInstanceUserRef" :multiple="true" @confirm-call-back="addMultiInstanceUser"></UserSelect>
-    <el-dialog v-model="deleteSignatureVisible" draggable title="减签人员" width="700px" height="400px" append-to-body :close-on-click-modal="false"
+    <el-dialog
+      v-model="deleteSignatureVisible"
+      draggable
+      :title="t('workflowProcessComponents.removeSignTitle')"
+      width="700px"
+      height="400px"
+      append-to-body
+      :close-on-click-modal="false"
       ><div>
         <el-table :data="deleteUserList" border>
-          <el-table-column prop="nodeName" label="任务名称" />
-          <el-table-column prop="nickName" label="办理人" />
-          <el-table-column label="操作" align="center" width="160">
+          <el-table-column prop="nodeName" :label="t('workflowTaskWait.taskName')" />
+          <el-table-column prop="nickName" :label="t('workflowTaskWait.assignee')" />
+          <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="160">
             <template #default="scope">
-              <el-button type="danger" size="small" icon="Delete" @click="deleteMultiInstanceUser(scope.row)">删除</el-button>
+              <el-button type="danger" size="small" icon="Delete" @click="deleteMultiInstanceUser(scope.row)">{{
+                t('workflowProcessComponents.deleteRow')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -50,9 +70,12 @@
   </el-dialog>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
 import { FlowTaskVO, TaskOperationBo } from '@/api/workflow/task/types';
 import UserSelect from '@/components/UserSelect';
+
+const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 import { getTask, taskOperation, currentTaskAllUser, terminationTask } from '@/api/workflow/task';
 const props = defineProps({
@@ -115,7 +138,7 @@ const handleTransferTask = async (data) => {
       taskId: task.value.id,
       message: ''
     });
-    await proxy?.$modal.confirm('是否确认提交？');
+    await proxy?.$modal.confirm(t('workflowTaskWait.confirmSubmit'));
     loading.value = true;
     buttonDisabled.value = true;
     await taskOperation(taskOperationBo, 'transferTask').finally(() => {
@@ -124,9 +147,9 @@ const handleTransferTask = async (data) => {
     });
     visible.value = false;
     emits('submitCallback');
-    proxy?.$modal.msgSuccess('操作成功');
+    proxy?.$modal.msgSuccess(t('workflowTaskWait.operationSuccess'));
   } else {
-    proxy?.$modal.msgWarning('请选择用户！');
+    proxy?.$modal.msgWarning(t('workflowProcessComponents.selectUserWarn'));
   }
 };
 //加签
@@ -141,7 +164,7 @@ const addMultiInstanceUser = async (data) => {
       taskId: task.value.id,
       message: ''
     });
-    await proxy?.$modal.confirm('是否确认提交？');
+    await proxy?.$modal.confirm(t('workflowTaskWait.confirmSubmit'));
     loading.value = true;
     buttonDisabled.value = true;
     await taskOperation(taskOperationBo, 'addSignature').finally(() => {
@@ -150,14 +173,14 @@ const addMultiInstanceUser = async (data) => {
     });
     visible.value = false;
     emits('submitCallback');
-    proxy?.$modal.msgSuccess('操作成功');
+    proxy?.$modal.msgSuccess(t('workflowTaskWait.operationSuccess'));
   } else {
-    proxy?.$modal.msgWarning('请选择用户！');
+    proxy?.$modal.msgWarning(t('workflowProcessComponents.selectUserWarn'));
   }
 };
 //减签
 const deleteMultiInstanceUser = async (row) => {
-  await proxy?.$modal.confirm('是否确认提交？');
+  await proxy?.$modal.confirm(t('workflowTaskWait.confirmSubmit'));
   loading.value = true;
   buttonDisabled.value = true;
   const taskOperationBo = reactive<TaskOperationBo>({
@@ -171,7 +194,7 @@ const deleteMultiInstanceUser = async (row) => {
   });
   visible.value = false;
   emits('submitCallback');
-  proxy?.$modal.msgSuccess('操作成功');
+  proxy?.$modal.msgSuccess(t('workflowTaskWait.operationSuccess'));
 };
 //获取办理人
 const handleTaskUser = async () => {
@@ -191,7 +214,7 @@ const handleTerminationTask = async () => {
     taskId: task.value.id,
     comment: ''
   };
-  await proxy?.$modal.confirm('是否确认终止？');
+  await proxy?.$modal.confirm(t('workflowProcessComponents.confirmTerminate'));
   loading.value = true;
   buttonDisabled.value = true;
   await terminationTask(params).finally(() => {
@@ -200,7 +223,7 @@ const handleTerminationTask = async () => {
   });
   visible.value = false;
   emits('submitCallback');
-  proxy?.$modal.msgSuccess('操作成功');
+  proxy?.$modal.msgSuccess(t('workflowTaskWait.operationSuccess'));
 };
 /**
  * 对外暴露子组件方法

@@ -3,12 +3,12 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>项目预算</span>
+          <span>{{ t('rpmBudget.title') }}</span>
           <el-select
             v-model="queryParams.projectId"
             filterable
             clearable
-            placeholder="选择在研项目"
+            :placeholder="t('rpmBudget.projectPlaceholder')"
             style="width: 320px"
             @change="handleProjectChange"
           >
@@ -17,31 +17,44 @@
         </div>
       </template>
 
-      <el-descriptions v-if="queryParams.projectId && budgetOverview" title="经费总览" :column="3" border size="small" class="mb-3">
-        <el-descriptions-item label="选用版本">{{ budgetOverview.versionNo != null ? 'v' + budgetOverview.versionNo : '—' }}</el-descriptions-item>
-        <el-descriptions-item label="预算状态">
+      <el-descriptions
+        v-if="queryParams.projectId && budgetOverview"
+        :title="t('rpmBudget.overviewTitle')"
+        :column="3"
+        border
+        size="small"
+        class="mb-3"
+      >
+        <el-descriptions-item :label="t('rpmBudget.selectedVersion')">{{
+          budgetOverview.versionNo != null ? `${t('rpmBudget.versionPrefix')}${budgetOverview.versionNo}` : t('rpmWorkflowHandle.empty')
+        }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmBudget.budgetStatus')">
           <dict-tag v-if="budgetOverview.budgetStatus != null" :options="rpm_budget_status" :value="budgetOverview.budgetStatus" />
-          <span v-else>—</span>
+          <span v-else>{{ t('rpmWorkflowHandle.empty') }}</span>
         </el-descriptions-item>
-        <el-descriptions-item label="预算总额(元)">{{ budgetOverview.budgetTotalAmount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="明细合计(元)">{{ budgetOverview.itemAmountSum ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="已执行(元)">{{ budgetOverview.executedAmount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="执行率">
-          {{ budgetOverview.executionRatePercent != null ? budgetOverview.executionRatePercent + '%' : '—' }}
+        <el-descriptions-item :label="t('rpmBudget.totalAmountYuan')">{{ budgetOverview.budgetTotalAmount ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmBudget.itemAmountSumYuan')">{{ budgetOverview.itemAmountSum ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmBudget.executedAmountYuan')">{{ budgetOverview.executedAmount ?? 0 }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmBudget.executionRate')">
+          {{ budgetOverview.executionRatePercent != null ? `${budgetOverview.executionRatePercent}%` : t('rpmWorkflowHandle.empty') }}
         </el-descriptions-item>
       </el-descriptions>
 
       <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">新增</el-button>
+          <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+            t('workflowProcessDefinition.add')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">修改</el-button>
+          <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+            t('workflowProcessDefinition.edit')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()"
-            >删除</el-button
-          >
+          <el-button v-hasPermi="['rpm:budget:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+            t('workflowProcessDefinition.delete')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
           <el-button
@@ -51,27 +64,31 @@
             icon="Download"
             :disabled="!queryParams.projectId"
             @click="handleExportCollection"
-            >导出归集</el-button
+            >{{ t('rpmBudget.exportCollection') }}</el-button
           >
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" description="请先选择在研项目" />
+      <el-empty v-if="!queryParams.projectId" :description="t('rpmBudget.emptySelectProject')" />
       <template v-else>
         <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="版本号" prop="versionNo" width="88" />
-          <el-table-column label="预算名称" prop="budgetName" min-width="140" show-overflow-tooltip />
-          <el-table-column label="总额(元)" prop="totalAmount" width="120" />
-          <el-table-column label="状态" prop="budgetStatus" width="100">
+          <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
+          <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="120" />
+          <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
             <template #default="scope">
               <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:budget:edit']" link type="primary" @click="handleUpdate(scope.row)">修改</el-button>
-              <el-button v-hasPermi="['rpm:budget:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+              <el-button v-hasPermi="['rpm:budget:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+                t('workflowProcessDefinition.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['rpm:budget:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+                t('workflowProcessDefinition.delete')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -81,27 +98,28 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="520px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="预算名称" prop="budgetName">
+        <el-form-item :label="t('rpmBudget.budgetName')" prop="budgetName">
           <el-input v-model="form.budgetName" maxlength="100" show-word-limit />
         </el-form-item>
-        <el-form-item label="状态" prop="budgetStatus">
+        <el-form-item :label="t('rpmMilestone.status')" prop="budgetStatus">
           <el-select v-model="form.budgetStatus" style="width: 100%">
             <el-option v-for="d in rpm_budget_status" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
+        <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="dialog.visible = false">取 消</el-button>
+        <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProjectBudget" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -118,6 +136,7 @@ import {
 } from '@/api/rpm/project/budget';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
 const route = useRoute();
 
@@ -149,9 +168,9 @@ const initForm: ProjectBudgetForm = {
 
 const form = ref<ProjectBudgetForm>({ ...initForm });
 
-const rules = {
-  budgetName: [{ required: true, message: '预算名称不能为空', trigger: 'blur' }]
-};
+const rules = computed(() => ({
+  budgetName: [{ required: true, message: t('rpmBudget.validationBudgetNameRequired'), trigger: 'blur' }]
+}));
 
 const loadProjectOptions = async () => {
   const res = await listProject({
@@ -221,7 +240,7 @@ const resetForm = () => {
 const handleAdd = () => {
   resetForm();
   dialog.visible = true;
-  dialog.title = '新增预算';
+  dialog.title = t('rpmBudget.dialogAdd');
 };
 
 const handleUpdate = async (row?: ProjectBudgetVO) => {
@@ -230,7 +249,7 @@ const handleUpdate = async (row?: ProjectBudgetVO) => {
   const res = await getProjectBudget(id);
   Object.assign(form.value, res.data);
   dialog.visible = true;
-  dialog.title = '修改预算';
+  dialog.title = t('rpmBudget.dialogEdit');
 };
 
 const submitForm = () => {
@@ -241,10 +260,10 @@ const submitForm = () => {
       form.value.projectId = queryParams.projectId;
       if (form.value.budgetId) {
         await updateProjectBudget(form.value);
-        proxy?.$modal.msgSuccess('修改成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
         await addProjectBudget(form.value);
-        proxy?.$modal.msgSuccess('新增成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.addSuccess'));
       }
       dialog.visible = false;
       await getList();
@@ -256,9 +275,9 @@ const submitForm = () => {
 
 const handleDelete = async (row?: ProjectBudgetVO) => {
   const _ids = row?.budgetId ?? ids.value;
-  await proxy?.$modal.confirm('是否确认删除？');
+  await proxy?.$modal.confirm(t('rpmMilestone.deleteConfirm'));
   await delProjectBudget(_ids);
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
 };
 

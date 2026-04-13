@@ -1,39 +1,42 @@
 <template>
-  <el-dialog v-model="visible" :title="props.title" width="50%" draggable :before-close="cancel" center :close-on-click-modal="false">
-    <el-form v-loading="loading" ref="ruleFormRef" :model="form" :rules="rules" label-width="120px">
-      <el-form-item label="消息提醒" prop="messageType">
+  <el-dialog v-model="visible" :title="dialogTitle" width="50%" draggable :before-close="cancel" center :close-on-click-modal="false">
+    <el-form v-loading="loading" ref="ruleFormRef" :model="form" :rules="formRules" label-width="120px">
+      <el-form-item :label="t('workflowProcessComponents.messageNotify')" prop="messageType">
         <el-checkbox-group v-model="form.messageType">
-          <el-checkbox value="1" name="type" disabled>站内信</el-checkbox>
-          <el-checkbox value="2" name="type">邮件</el-checkbox>
-          <el-checkbox value="3" name="type">短信</el-checkbox>
+          <el-checkbox value="1" name="type" disabled>{{ t('workflowProcessComponents.siteMail') }}</el-checkbox>
+          <el-checkbox value="2" name="type">{{ t('workflowProcessComponents.email') }}</el-checkbox>
+          <el-checkbox value="3" name="type">{{ t('workflowProcessComponents.sms') }}</el-checkbox>
         </el-checkbox-group>
       </el-form-item>
-      <el-form-item label="消息内容" prop="message">
+      <el-form-item :label="t('workflowProcessComponents.msgContent')" prop="message">
         <el-input v-model="form.message" type="textarea" resize="none" />
       </el-form-item>
     </el-form>
     <template #footer>
       <div class="dialog-footer" style="float: right; padding-bottom: 20px">
-        <el-button :disabled="buttonDisabled" type="primary" @click="submit(ruleFormRef)">确认</el-button>
-        <el-button :disabled="buttonDisabled" @click="cancel">取消</el-button>
+        <el-button :disabled="buttonDisabled" type="primary" @click="submit(ruleFormRef)">{{
+          t('workflowProcessDefinition.msgBoxConfirm')
+        }}</el-button>
+        <el-button :disabled="buttonDisabled" @click="cancel">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </div>
     </template>
   </el-dialog>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue';
-import { ComponentInternalInstance } from 'vue';
-import { ElForm, FormInstance } from 'element-plus';
-const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { FormInstance } from 'element-plus';
+
+const { t } = useI18n();
 const emits = defineEmits(['submitCallback', 'cancelCallback']);
 const props = defineProps({
   title: {
     type: String,
-    default: '提示'
+    default: ''
   }
 });
+const dialogTitle = computed(() => props.title || t('workflowProcessDefinition.hint'));
 const ruleFormRef = ref<FormInstance>();
-//遮罩层
 const loading = ref(true);
 const visible = ref(false);
 const buttonDisabled = ref(true);
@@ -41,22 +44,10 @@ const form = ref<Record<string, any>>({
   message: undefined,
   messageType: ['1']
 });
-const rules = reactive<Record<string, any>>({
-  messageType: [
-    {
-      required: true,
-      message: '请选择消息提醒',
-      trigger: 'change'
-    }
-  ],
-  message: [
-    {
-      required: true,
-      message: '请输入消息内容',
-      trigger: 'blur'
-    }
-  ]
-});
+const formRules = computed(() => ({
+  messageType: [{ required: true, message: t('workflowProcessComponents.msgTypeRequired'), trigger: 'change' }],
+  message: [{ required: true, message: t('workflowProcessComponents.msgContentRequired'), trigger: 'blur' }]
+}));
 //确认
 //打开弹窗
 const open = async () => {

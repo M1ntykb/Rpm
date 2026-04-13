@@ -15,34 +15,41 @@
       />
     </el-card>
     <el-card shadow="never" style="height: 78vh; overflow-y: auto">
-      <el-form ref="leaveFormRef" v-loading="loading" :disabled="routeParams.type === 'view'" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="流程定义" v-if="routeParams.type === 'add'">
-          <el-select v-model="flowCode" placeholder="选择流程定义" style="width: 100%">
-            <el-option v-for="item in flowCodeOptions" :key="item.value" :label="item.label" :value="item.value" />
+      <el-form
+        ref="leaveFormRef"
+        v-loading="loading"
+        :disabled="routeParams.type === 'view'"
+        :model="form"
+        :rules="leaveFormRules"
+        label-width="80px"
+      >
+        <el-form-item :label="t('workflowLeave.formFlowCode')" v-if="routeParams.type === 'add'">
+          <el-select v-model="flowCode" :placeholder="t('workflowLeave.formFlowCodePh')" style="width: 100%">
+            <el-option v-for="item in flowTemplateOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="请假类型" prop="leaveType">
-          <el-select v-model="form.leaveType" placeholder="请选择请假类型" style="width: 100%">
-            <el-option v-for="item in options" :key="item.value" :label="item.label" :value="item.value" />
+        <el-form-item :label="t('workflowLeave.leaveType')" prop="leaveType">
+          <el-select v-model="form.leaveType" :placeholder="t('workflowLeave.leaveTypePh')" style="width: 100%">
+            <el-option v-for="item in leaveTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="请假时间" required>
+        <el-form-item :label="t('workflowLeave.leaveTime')" required>
           <el-date-picker
             v-model="leaveTime"
             value-format="YYYY-MM-DD HH:mm:ss"
             type="daterange"
-            range-separator="To"
-            start-placeholder="开始时间"
-            end-placeholder="结束时间"
+            :range-separator="t('workflowLeave.rangeTo')"
+            :start-placeholder="t('workflowLeave.leaveTimeStartPh')"
+            :end-placeholder="t('workflowLeave.leaveTimeEndPh')"
             :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
             @change="changeLeaveTime()"
           />
         </el-form-item>
-        <el-form-item label="请假天数" prop="leaveDays">
-          <el-input v-model="form.leaveDays" disabled type="number" placeholder="请输入请假天数" />
+        <el-form-item :label="t('workflowLeave.leaveDays')" prop="leaveDays">
+          <el-input v-model="form.leaveDays" disabled type="number" :placeholder="t('workflowLeave.leaveDaysPh')" />
         </el-form-item>
-        <el-form-item label="请假原因" prop="remark">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="请输入请假原因" />
+        <el-form-item :label="t('workflowLeave.leaveReason')" prop="remark">
+          <el-input v-model="form.remark" type="textarea" :rows="3" :placeholder="t('workflowLeave.remarkPh')" />
         </el-form-item>
       </el-form>
     </el-card>
@@ -54,65 +61,39 @@
 </template>
 
 <script setup name="Leave" lang="ts">
+import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { addLeave, getLeave, submitAndFlowStart, updateLeave } from '@/api/workflow/leave';
 import { LeaveForm, LeaveQuery, LeaveVO } from '@/api/workflow/leave/types';
 import { startWorkFlow } from '@/api/workflow/task';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
-import { AxiosResponse } from 'axios';
 import { StartProcessBo } from '@/api/workflow/workflowCommon/types';
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 
 const buttonLoading = ref(false);
 const loading = ref(true);
 const leaveTime = ref<Array<string>>([]);
 //路由参数
 const routeParams = ref<Record<string, any>>({});
-const options = [
-  {
-    value: '1',
-    label: '事假'
-  },
-  {
-    value: '2',
-    label: '调休'
-  },
-  {
-    value: '3',
-    label: '病假'
-  },
-  {
-    value: '4',
-    label: '婚假'
-  }
-];
-const flowCodeOptions = [
-  {
-    value: 'leave1',
-    label: '请假申请-普通'
-  },
-  {
-    value: 'leave2',
-    label: '请假申请-排他网关'
-  },
-  {
-    value: 'leave3',
-    label: '请假申请-并行网关'
-  },
-  {
-    value: 'leave4',
-    label: '请假申请-会签'
-  },
-  {
-    value: 'leave5',
-    label: '请假申请-并行会签网关'
-  },
-  {
-    value: 'leave6',
-    label: '请假申请-排他并行会签'
-  }
-];
+const leaveTypeOptions = computed(() => [
+  { value: '1', label: t('workflowLeave.typePersonal') },
+  { value: '2', label: t('workflowLeave.typeCompensatory') },
+  { value: '3', label: t('workflowLeave.typeSick') },
+  { value: '4', label: t('workflowLeave.typeMarriage') }
+]);
+
+const flowTemplateOptions = computed(() => [
+  { value: 'leave1', label: t('workflowLeave.flowOrdinary') },
+  { value: 'leave2', label: t('workflowLeave.flowExclusive') },
+  { value: 'leave3', label: t('workflowLeave.flowParallel') },
+  { value: 'leave4', label: t('workflowLeave.flowCountersign') },
+  { value: 'leave5', label: t('workflowLeave.flowParallelCountersign') },
+  { value: 'leave6', label: t('workflowLeave.flowMixed') }
+]);
 // 自定义流程可不选择 直接填写flowCode 例如 'leave1'
 const flowCode = ref<string>('leave1');
 
@@ -149,15 +130,17 @@ const data = reactive<PageData<LeaveForm, LeaveQuery>>({
     startLeaveDays: undefined,
     endLeaveDays: undefined
   },
-  rules: {
-    id: [{ required: true, message: '主键不能为空', trigger: 'blur' }],
-    leaveType: [{ required: true, message: '请假类型不能为空', trigger: 'blur' }],
-    leaveTime: [{ required: true, message: '请假时间不能为空', trigger: 'blur' }],
-    leaveDays: [{ required: true, message: '请假天数不能为空', trigger: 'blur' }]
-  }
+  rules: {}
 });
 
-const { form, rules } = toRefs(data);
+const { form } = toRefs(data);
+
+const leaveFormRules = computed(() => ({
+  id: [{ required: true, message: t('workflowLeave.validationId'), trigger: 'blur' }],
+  leaveType: [{ required: true, message: t('workflowLeave.validationLeaveType'), trigger: 'blur' }],
+  leaveTime: [{ required: true, message: t('workflowLeave.validationLeaveTime'), trigger: 'blur' }],
+  leaveDays: [{ required: true, message: t('workflowLeave.validationLeaveDays'), trigger: 'blur' }]
+}));
 
 /** 表单重置 */
 const reset = () => {
@@ -190,7 +173,7 @@ const getInfo = () => {
 /** 提交按钮 */
 const submitForm = (status: string, mode: boolean) => {
   if (leaveTime.value.length === 0) {
-    proxy?.$modal.msgError('请假时间不能为空');
+    proxy?.$modal.msgError(t('workflowLeave.errLeaveTimeRequired'));
     return;
   }
   try {
@@ -204,7 +187,7 @@ const submitForm = (status: string, mode: boolean) => {
           const res = await submitAndFlowStart(form.value).finally(() => (buttonLoading.value = false));
           form.value = res.data;
           buttonLoading.value = false;
-          proxy?.$modal.msgSuccess('操作成功');
+          proxy?.$modal.msgSuccess(t('workflowTaskWait.operationSuccess'));
           proxy.$tab.closePage(proxy.$route);
           proxy.$router.go(-1);
         } else {
@@ -217,7 +200,7 @@ const submitForm = (status: string, mode: boolean) => {
           form.value = res.data;
           if (status === 'draft') {
             buttonLoading.value = false;
-            proxy?.$modal.msgSuccess('暂存成功');
+            proxy?.$modal.msgSuccess(t('workflowLeave.draftSaved'));
             proxy.$tab.closePage(proxy.$route);
             proxy.$router.go(-1);
           } else {
@@ -245,7 +228,7 @@ const handleStartWorkFlow = async (data: LeaveForm) => {
     };
     //流程实例业务扩展字段
     bizExt.value = {
-      businessTitle: '请假申请',
+      businessTitle: t('workflowLeave.businessTitle'),
       businessCode: data.applyCode
     };
     submitFormData.value.variables = taskVariables.value;
