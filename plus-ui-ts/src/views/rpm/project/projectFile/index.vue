@@ -3,8 +3,15 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>项目材料</span>
-          <el-select v-model="queryParams.projectId" filterable clearable placeholder="选择项目" style="width: 360px" @change="handleProjectChange">
+          <span>{{ t('rpmProjectFile.title') }}</span>
+          <el-select
+            v-model="queryParams.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmProjectFile.projectPlaceholder')"
+            style="width: 360px"
+            @change="handleProjectChange"
+          >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </div>
@@ -12,38 +19,46 @@
 
       <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:projectFile:add']" type="primary" plain icon="Plus" @click="handleAdd">上传材料</el-button>
+          <el-button v-hasPermi="['rpm:projectFile:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+            t('rpmProjectFile.uploadMaterial')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:projectFile:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()"
-            >修改</el-button
-          >
+          <el-button v-hasPermi="['rpm:projectFile:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+            t('workflowProcessDefinition.edit')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:projectFile:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()"
-            >删除</el-button
-          >
+          <el-button v-hasPermi="['rpm:projectFile:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+            t('workflowProcessDefinition.delete')
+          }}</el-button>
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" description="请先选择项目" />
+      <el-empty v-if="!queryParams.projectId" :description="t('rpmProjectFile.emptySelectProject')" />
       <template v-else>
         <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="材料类型" prop="docTypeName" min-width="160" show-overflow-tooltip />
-          <el-table-column label="文件名" prop="fileName" min-width="180" show-overflow-tooltip />
-          <el-table-column label="文件" min-width="120">
+          <el-table-column :label="t('rpmProjectFile.docType')" prop="docTypeName" min-width="160" show-overflow-tooltip />
+          <el-table-column :label="t('rpmProjectFile.fileName')" prop="fileName" min-width="180" show-overflow-tooltip />
+          <el-table-column :label="t('rpmProjectFile.file')" min-width="120">
             <template #default="scope">
-              <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank">下载/打开</el-link>
-              <span v-else class="text-gray-400">—</span>
+              <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank">{{
+                t('rpmProjectFile.downloadOpen')
+              }}</el-link>
+              <span v-else class="text-gray-400">{{ t('rpmWorkflowHandle.empty') }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="上传时间" prop="createTime" width="165" />
-          <el-table-column label="备注" prop="remark" min-width="120" show-overflow-tooltip />
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column :label="t('rpmProjectFile.uploadTime')" prop="createTime" width="165" />
+          <el-table-column :label="t('workflowSpel.remark')" prop="remark" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:projectFile:edit']" link type="primary" @click="handleUpdate(scope.row)">修改</el-button>
-              <el-button v-hasPermi="['rpm:projectFile:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+              <el-button v-hasPermi="['rpm:projectFile:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+                t('workflowProcessDefinition.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['rpm:projectFile:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+                t('workflowProcessDefinition.delete')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -53,32 +68,33 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="560px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="材料类型" prop="docTypeId">
-          <el-select v-model="form.docTypeId" placeholder="请选择" filterable style="width: 100%">
+        <el-form-item :label="t('rpmProjectFile.docType')" prop="docTypeId">
+          <el-select v-model="form.docTypeId" :placeholder="t('workflowProcessComponents.selectPh')" filterable style="width: 100%">
             <el-option-group v-for="g in docTypeGroups" :key="g.label" :label="g.label">
               <el-option v-for="t in g.options" :key="t.docTypeId" :label="t.typeName || t.typeCode || String(t.docTypeId)" :value="t.docTypeId!" />
             </el-option-group>
           </el-select>
         </el-form-item>
-        <el-form-item label="文件" required>
+        <el-form-item :label="t('rpmProjectFile.file')" required>
           <FileUpload v-model="ossIdStr" :limit="1" :file-size="50" />
         </el-form-item>
-        <el-form-item label="文件名说明" prop="fileName">
-          <el-input v-model="form.fileName" maxlength="500" show-word-limit placeholder="可选，默认可从上传文件带出" />
+        <el-form-item :label="t('rpmProjectFile.fileNameDesc')" prop="fileName">
+          <el-input v-model="form.fileName" maxlength="500" show-word-limit :placeholder="t('rpmProjectFile.fileNameDescPh')" />
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
+        <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="dialog.visible = false">取 消</el-button>
+        <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProjectFile" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -95,6 +111,7 @@ import {
 } from '@/api/rpm/project/projectFile';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const route = useRoute();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -128,18 +145,12 @@ const initForm: ProjectFileForm = {
 
 const form = ref<ProjectFileForm>({ ...initForm });
 
-const rules = {
-  docTypeId: [{ required: true, message: '请选择材料类型', trigger: 'change' }]
-};
+const rules = computed(() => ({
+  docTypeId: [{ required: true, message: t('rpmProjectFile.validationDocTypeRequired'), trigger: 'change' }]
+}));
 
 /** 与设计图材料阶段一致：立项 / 执行 / 验收结题 / 通用 */
 const BIZ_PHASE_ORDER = ['APPLY', 'EXECUTE', 'ACCEPTANCE', 'COMMON'] as const;
-const BIZ_PHASE_LABEL: Record<string, string> = {
-  APPLY: '立项阶段',
-  EXECUTE: '执行阶段',
-  ACCEPTANCE: '验收与结题',
-  COMMON: '通用'
-};
 
 const sortDocTypes = (a: ProjectDocTypeVO, b: ProjectDocTypeVO) => {
   const sa = a.sortOrder ?? 9999;
@@ -164,7 +175,7 @@ const docTypeGroups = computed(() => {
     const opts = byPhase.get(ph);
     if (opts?.length) {
       groups.push({
-        label: BIZ_PHASE_LABEL[ph] ?? ph,
+        label: t(`rpmProjectFile.phase.${ph}`),
         options: [...opts].sort(sortDocTypes)
       });
       byPhase.delete(ph);
@@ -174,7 +185,7 @@ const docTypeGroups = computed(() => {
   for (const k of rest) {
     const opts = byPhase.get(k)!;
     groups.push({
-      label: k === '_OTHER' ? '未分类' : k,
+      label: k === '_OTHER' ? t('rpmProjectFile.phase.OTHER') : k,
       options: [...opts].sort(sortDocTypes)
     });
   }
@@ -263,7 +274,7 @@ const resetForm = () => {
 const handleAdd = () => {
   resetForm();
   dialog.visible = true;
-  dialog.title = '上传项目材料';
+  dialog.title = t('rpmProjectFile.dialogAdd');
 };
 
 const handleUpdate = async (row?: ProjectFileVO) => {
@@ -273,7 +284,7 @@ const handleUpdate = async (row?: ProjectFileVO) => {
   Object.assign(form.value, res.data || {});
   ossIdStr.value = form.value.ossId != null ? String(form.value.ossId) : '';
   dialog.visible = true;
-  dialog.title = '修改项目材料';
+  dialog.title = t('rpmProjectFile.dialogEdit');
 };
 
 const submitForm = () => {
@@ -281,7 +292,7 @@ const submitForm = () => {
     if (!valid || !queryParams.projectId) return;
     const oid = normalizeOssId(ossIdStr.value);
     if (oid == null) {
-      proxy?.$modal.msgError('请上传文件');
+      proxy?.$modal.msgError(t('rpmProjectFile.validationUploadRequired'));
       return;
     }
     buttonLoading.value = true;
@@ -290,10 +301,10 @@ const submitForm = () => {
       form.value.ossId = oid;
       if (form.value.fileId) {
         await updateProjectFile(form.value);
-        proxy?.$modal.msgSuccess('修改成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
         await addProjectFile(form.value);
-        proxy?.$modal.msgSuccess('上传成功');
+        proxy?.$modal.msgSuccess(t('rpmProjectFile.uploadSuccess'));
       }
       dialog.visible = false;
       await getList();
@@ -305,9 +316,9 @@ const submitForm = () => {
 
 const handleDelete = async (row?: ProjectFileVO) => {
   const _ids = row?.fileId ?? ids.value;
-  await proxy?.$modal.confirm('是否确认删除该材料记录？');
+  await proxy?.$modal.confirm(t('rpmProjectFile.deleteConfirm'));
   await delProjectFile(_ids);
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
 };
 

@@ -3,15 +3,22 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>预算明细 · 科研项目费用预算表</span>
-          <el-select v-model="projectId" filterable clearable placeholder="选择在研项目" style="width: 280px" @change="onProjectChange">
+          <span>{{ t('rpmBudgetItem.title') }}</span>
+          <el-select
+            v-model="projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmBudget.projectPlaceholder')"
+            style="width: 280px"
+            @change="onProjectChange"
+          >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-select
             v-model="queryParams.budgetId"
             filterable
             clearable
-            placeholder="选择预算版本"
+            :placeholder="t('rpmBudgetItem.budgetVersionPlaceholder')"
             style="width: 260px"
             :disabled="!projectId"
             @change="handleBudgetChange"
@@ -26,17 +33,14 @@
             :disabled="!budgetSaveEnabled"
             @click="handleSaveTable"
           >
-            保存预算表
+            {{ t('rpmBudgetItem.saveBudgetTable') }}
           </el-button>
         </div>
       </template>
 
-      <el-empty v-if="!queryParams.budgetId" description="请先选择项目与预算主表" />
+      <el-empty v-if="!queryParams.budgetId" :description="t('rpmBudgetItem.emptySelectProjectAndBudget')" />
       <template v-else>
-        <p class="text-gray-600 text-sm mb-2">
-          预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零），或通过<strong>多选</strong>勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款
-          I 行、不含大类汇总行）。
-        </p>
+        <p class="text-gray-600 text-sm mb-2" v-html="t('rpmBudgetItem.descriptionHtml')"></p>
         <div v-loading="loading" class="min-h-[120px]">
           <div v-for="block in APPLY_BUDGET_MAJOR_BLOCKS" :key="block.key" class="mb-4 rounded border border-[var(--el-border-color-lighter)] p-3">
             <div class="flex flex-wrap items-center gap-3 mb-2">
@@ -44,8 +48,8 @@
                 v-model="majorEnabled[block.key]"
                 :disabled="!budgetSaveEnabled"
                 inline-prompt
-                active-text="填报本类"
-                inactive-text="不填报"
+                :active-text="t('rpmBudgetItem.enableMajor')"
+                :inactive-text="t('rpmBudgetItem.disableMajor')"
                 @change="(v: string | number | boolean) => onMajorEnabledChange(block, !!v)"
               />
               <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
@@ -57,7 +61,7 @@
                 collapse-tags-tooltip
                 clearable
                 filterable
-                placeholder="多选预算小项（不选则展示本类全部）"
+                :placeholder="t('rpmBudgetItem.childSelectPlaceholder')"
                 style="width: min(100%, 420px)"
                 size="small"
               >
@@ -65,8 +69,8 @@
               </el-select>
             </div>
             <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
-              <el-table-column label="序号" type="index" width="50" align="center" />
-              <el-table-column label="费用项目" min-width="260">
+              <el-table-column :label="t('rpmBudgetItem.index')" type="index" width="50" align="center" />
+              <el-table-column :label="t('rpmBudgetItem.subjectName')" min-width="260">
                 <template #default="scope">
                   <el-input
                     v-if="budgetSaveEnabled && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
@@ -78,7 +82,7 @@
                   <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="预算额(万元)" width="130" align="right">
+              <el-table-column :label="t('rpmBudgetItem.amountWan')" width="130" align="right">
                 <template #default="scope">
                   <el-input-number
                     v-model="scope.row.amountWan"
@@ -92,9 +96,9 @@
                   />
                 </template>
               </el-table-column>
-              <el-table-column label="预算依据" min-width="140">
+              <el-table-column :label="t('rpmBudgetItem.budgetBasis')" min-width="140">
                 <template #default="scope">
-                  <el-input v-model="scope.row.remark" placeholder="选填" maxlength="500" :disabled="!budgetSaveEnabled" />
+                  <el-input v-model="scope.row.remark" :placeholder="t('rpmBudgetItem.optional')" maxlength="500" :disabled="!budgetSaveEnabled" />
                 </template>
               </el-table-column>
             </el-table>
@@ -102,11 +106,11 @@
         </div>
         <div class="flex flex-wrap gap-6 text-sm">
           <span
-            >支出费用合计（万元，不含专项拨款）：<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b> ；对应主表预算总额
-            <b>{{ formatAmountYuan(currentBudgetTotalYuan) }}</b> 元</span
+            >{{ t('rpmBudgetItem.expenseTotalPrefix') }}<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b>
+            {{ t('rpmBudgetItem.expenseTotalMiddle') }}<b>{{ formatAmountYuan(currentBudgetTotalYuan) }}</b> {{ t('rpmBudgetItem.yuan') }}</span
           >
           <span
-            >专项拨款合计（万元）：<b>{{ formatBudgetWan(incomeGrantWan) }}</b></span
+            >{{ t('rpmBudgetItem.grantTotalPrefix') }}<b>{{ formatBudgetWan(incomeGrantWan) }}</b></span
           >
         </div>
       </template>
@@ -115,6 +119,7 @@
 </template>
 
 <script setup name="RpmProjectBudgetItem" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject, getProject } from '@/api/rpm/project';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
@@ -132,6 +137,7 @@ import {
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t, locale } = useI18n();
 const route = useRoute();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -151,7 +157,7 @@ const queryParams = reactive({
 
 const budgetLabel = (b: ProjectBudgetVO) => {
   const ta = b.totalAmount ?? 0;
-  return `V${b.versionNo ?? '-'} ${b.budgetName || ''}（支出合计 ${ta} 元）`;
+  return `V${b.versionNo ?? '-'} ${b.budgetName || ''} (${t('rpmBudgetItem.expenseTotalShort')} ${ta} ${t('rpmBudgetItem.yuan')})`;
 };
 
 const isExpenseParentRow = (code?: string) => (code ? APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code) : false);
@@ -178,12 +184,14 @@ const incomeGrantWan = computed(() => {
 
 const formatBudgetWan = (v: number) => {
   if (v == null || Number.isNaN(Number(v))) return '0.00';
-  return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(v));
+  const localeTag = locale.value === 'en_US' ? 'en-US' : 'zh-CN';
+  return new Intl.NumberFormat(localeTag, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(v));
 };
 
 const formatAmountYuan = (v: number) => {
   if (v == null || Number.isNaN(Number(v))) return '0.00';
-  return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v));
+  const localeTag = locale.value === 'en_US' ? 'en-US' : 'zh-CN';
+  return new Intl.NumberFormat(localeTag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v));
 };
 
 const onLineAmountChange = () => {
@@ -331,7 +339,7 @@ const handleSaveTable = async () => {
         remark: r.remark
       }))
     });
-    proxy?.$modal.msgSuccess('保存成功');
+    proxy?.$modal.msgSuccess(t('rpmBudgetItem.saveSuccess'));
     await fetchBudgetOptions();
     const b = budgetOptions.value.find((x) => x.budgetId === queryParams.budgetId);
     currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;

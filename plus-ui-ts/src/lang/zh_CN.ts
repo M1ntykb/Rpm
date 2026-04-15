@@ -337,7 +337,11 @@ export default {
       applyFillDate: { label: '填报日期', placeholder: '申报表落款日期' },
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
       applyAttachment: { label: '申报附件', help: '可上传佐证材料、补充说明等（与项目材料模块独立存储）' },
-      plan: { label: '申报计划', placeholder: '请选择已发布的申报计划（提交预/正式申报前必选）' },
+      plan: {
+        label: '申报计划',
+        placeholder: '请选择已发布的申报计划（提交预/正式申报前必选）',
+        optionLabel: '{planName}（{planYear}年 · {projectCategory}类）'
+      },
       undertakingDept: { label: '承担部门', placeholder: '选择承担部门' },
       leaderUserId: { label: '项目负责人', placeholder: '先选部门再选负责人' },
       planStartDate: { label: '计划开始', placeholder: '计划起止-始' },
@@ -377,7 +381,16 @@ export default {
           position: '职务',
           projectRole: '如：项目总负责/综合研究'
         },
-        gender: { male: '男', female: '女' }
+        gender: { male: '男', female: '女' },
+        educationOptions: {
+          highSchool: '高中',
+          vocational: '职高/中专',
+          associate: '专科',
+          bachelor: '本科',
+          master: '硕士',
+          doctor: '博士',
+          other: '其他'
+        }
       }
     },
     budget: {
@@ -963,6 +976,194 @@ export default {
     dialogAdd: '新增预算',
     dialogEdit: '修改预算',
     validationBudgetNameRequired: '预算名称不能为空'
+  },
+  /** RPM · 项目预算明细 */
+  rpmBudgetItem: {
+    title: '预算明细 · 科研项目费用预算表',
+    budgetVersionPlaceholder: '选择预算版本',
+    saveBudgetTable: '保存预算表',
+    emptySelectProjectAndBudget: '请先选择项目与预算主表',
+    descriptionHtml:
+      '预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零），或通过<strong>多选</strong>勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款 I 行、不含大类汇总行）。',
+    enableMajor: '填报本类',
+    disableMajor: '不填报',
+    childSelectPlaceholder: '多选预算小项（不选则展示本类全部）',
+    index: '序号',
+    subjectName: '费用项目',
+    amountWan: '预算额(万元)',
+    budgetBasis: '预算依据',
+    optional: '选填',
+    expenseTotalPrefix: '支出费用合计（万元，不含专项拨款）：',
+    expenseTotalMiddle: '；对应主表预算总额',
+    expenseTotalShort: '支出合计',
+    yuan: '元',
+    grantTotalPrefix: '专项拨款合计（万元）：',
+    saveSuccess: '保存成功'
+  },
+  /** RPM · 成果登记 */
+  rpmAchievement: {
+    title: '成果登记',
+    summaryTitle: '成果归集',
+    totalCount: '合计',
+    exportCollection: '导出归集',
+    achvTitle: '成果名称',
+    achvType: '类型',
+    achvNo: '登记号/编号',
+    achvNoShort: '登记号',
+    publishDate: '发布日期',
+    achvLevel: '级别',
+    publishOrg: '发表/授予单位',
+    authors: '作者',
+    validationTypeRequired: '类型不能为空',
+    validationTitleRequired: '名称不能为空',
+    dialogAdd: '新增成果',
+    dialogEdit: '修改成果'
+  },
+  /** RPM · 项目材料 */
+  rpmProjectFile: {
+    title: '项目材料',
+    projectPlaceholder: '选择项目',
+    uploadMaterial: '上传材料',
+    emptySelectProject: '请先选择项目',
+    docType: '材料类型',
+    fileName: '文件名',
+    file: '文件',
+    downloadOpen: '下载/打开',
+    uploadTime: '上传时间',
+    fileNameDesc: '文件名说明',
+    fileNameDescPh: '可选，默认可从上传文件带出',
+    validationDocTypeRequired: '请选择材料类型',
+    validationUploadRequired: '请上传文件',
+    dialogAdd: '上传项目材料',
+    dialogEdit: '修改项目材料',
+    uploadSuccess: '上传成功',
+    deleteConfirm: '是否确认删除该材料记录？',
+    phase: {
+      APPLY: '立项阶段',
+      EXECUTE: '执行阶段',
+      ACCEPTANCE: '验收与结题',
+      COMMON: '通用',
+      OTHER: '未分类'
+    }
+  },
+  /** RPM · 月度/阶段填报 */
+  rpmPeriodRecord: {
+    title: '月度 / 阶段填报',
+    alert: '项目下拉包含筹备、待审批、在研、暂停、待验收等未结题项目；已完结、结题或归档的项目不在此列表中。',
+    addRecord: '新增填报',
+    type: '类型',
+    recordMode: '填报类型',
+    bizYearMonth: '归属年月',
+    bizYearMonthPlaceholder: '选择自然月',
+    phaseName: '阶段名称',
+    phaseNamePlaceholder: '如：中期检查、年度总结',
+    reportDate: '填报日期',
+    optional: '可选',
+    progressSummary: '进展摘要',
+    createTime: '填写时间',
+    progressAndIssues: '进展与问题',
+    progressPlaceholder: '阶段性成果、问题与下步计划',
+    equipmentUsage: '设备使用情况',
+    personnelNote: '人员投入说明',
+    validationRecordModeRequired: '请选择填报类型',
+    validationBizYearMonthRequired: '请选择归属年月',
+    validationPhaseNameRequired: '请填写阶段名称',
+    dialogAdd: '新增填报',
+    dialogEdit: '修改填报',
+    deleteConfirm: '是否确认删除该填报记录？',
+    projectNotInScopeWarn: '该项目不在填报范围内（通常已结题或已归档），请从列表中选择在研项目'
+  },
+  /** RPM · 预算执行 */
+  rpmBudgetExecution: {
+    title: '预算执行',
+    occurDate: '发生日期',
+    amountYuan: '金额(元)',
+    occurAmount: '发生金额',
+    linkedBudget: '关联预算',
+    linkedBudgetPlaceholder: '先选预算版本（可选）',
+    budgetItem: '预算明细',
+    budgetItemPlaceholder: '选在对应预算下的科目（可选）',
+    voucherNo: '凭证号',
+    summary: '摘要',
+    detailFallback: '明细',
+    validationAmountRequired: '金额不能为空',
+    validationDateRequired: '日期不能为空',
+    dialogAdd: '新增预算执行',
+    dialogEdit: '修改预算执行'
+  },
+  /** RPM · 项目字段变更申请 */
+  rpmChangeRequest: {
+    title: '项目字段变更申请',
+    projectPlaceholder: '选择项目（含待审批；提交仍须满足在研等业务规则）',
+    alert: '用于发起字段级变更申请（预算总额、负责人、承担部门、计划截止日期、任务安排）。审批通过后自动写入项目字段并留痕到变更履历。',
+    submitApply: '提交申请',
+    changeTitle: '标题',
+    applyReason: '申请说明',
+    requestStatus: '申请状态',
+    statusApproving: '待审批',
+    statusApproved: '已通过',
+    statusRejected: '已驳回',
+    submitTime: '提交时间',
+    submitDialogTitle: '提交字段变更申请',
+    targetLeaderUserId: '目标负责人ID',
+    targetUndertakingDeptId: '目标承担部门ID',
+    targetPlanEndDate: '目标计划截止日期',
+    targetTotalBudgetAmount: '目标预算总额(元)',
+    targetProgressPlan: '目标任务安排',
+    approveDialogTitle: '字段变更审批',
+    detailDialogTitle: '申请详情',
+    beforeSnapshot: '变更前快照',
+    afterSnapshot: '变更后快照',
+    close: '关闭'
+  },
+  /** RPM · 项目流程与留痕 */
+  rpmProcessTrace: {
+    title: '项目流程与留痕',
+    statusLog: '结构化履历',
+    approvalTrace: '审批留痕',
+    operator: '操作人：',
+    emptyData: '暂无留痕数据'
+  },
+  /** RPM · 成果归集 */
+  rpmAchievementCollection: {
+    heroTitle: '成果归集 Achievement Collection',
+    heroSubtitle: '项目成果按类型、时间与台账维度统一汇总',
+    title: '成果归集',
+    projectPlaceholder: '选择项目（正式申报通过：在研 / 完结 / 归档均可查看）',
+    metricTotal: '成果总量',
+    metricTotalDesc: '当前项目已登记成果总数',
+    metricTypeCount: '成果类型数',
+    metricTypeCountDesc: '已覆盖成果类别数量',
+    metricLatestPublish: '最近发布日期',
+    metricLatestPublishDesc: '最新成果发布时间',
+    byTypeSummary: '按类型汇总',
+    exportCollection: '导出归集表',
+    goRegister: '去成果登记维护'
+  },
+  /** RPM · 经费管理总览 */
+  rpmBudgetManage: {
+    heroTitle: '经费管理 Budget Control',
+    heroSubtitle: '预算版本、执行归集与经费留痕统一管理',
+    title: '经费管理',
+    projectPlaceholder: '选择项目（正式申报通过：在研 / 完结 / 归档均可查看）',
+    recentMonths: '近{n}个月',
+    metricBudgetVersions: '预算版本数',
+    metricBudgetVersionsDesc: '近期开启与维护的预算版本',
+    metricExecutionRecords: '执行记录条数',
+    metricExecutionRecordsDesc: '已登记执行明细数量',
+    metricCurrentItemRows: '当前版本明细行',
+    metricCurrentItemRowsDesc: '当前预算版本可追踪明细数',
+    overviewTitle: '经费总览（与预算总览口径一致）',
+    goBudget: '维护预算版本',
+    goBudgetItem: '维护预算明细',
+    goBudgetExecution: '登记预算执行',
+    exportBudgetCollection: '导出经费归集',
+    exportMonthlyCollection: '导出按月归集',
+    recentBudgetVersions: '近期预算版本（最多 10 条，倒序）',
+    recentExecutionSummary: '近 {n} 个月预算执行汇总（按发生日期）',
+    executedAmountYuan: '执行额(元)',
+    cumulativeExecutedAmountYuan: '累计执行额(元)',
+    yearCumulativeExecutedAmountYuan: '当年累计执行额(元)'
   },
   /** 通用 · 用户选择弹窗 */
   userSelect: {

@@ -3,12 +3,12 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>成果登记</span>
+          <span>{{ t('rpmAchievement.title') }}</span>
           <el-select
             v-model="queryParams.projectId"
             filterable
             clearable
-            placeholder="选择在研项目"
+            :placeholder="t('rpmBudget.projectPlaceholder')"
             style="width: 320px"
             @change="handleProjectChange"
           >
@@ -18,8 +18,8 @@
       </template>
 
       <div v-if="queryParams.projectId && achievementStats" class="mb-3 flex flex-wrap items-center gap-2">
-        <span class="text-gray-600">成果归集</span>
-        <el-tag type="primary" effect="plain">合计 {{ achievementStats.totalCount ?? 0 }}</el-tag>
+        <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>
+        <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ achievementStats.totalCount ?? 0 }}</el-tag>
         <template v-for="t in achievementStats.byType || []" :key="t.achvType || ''">
           <dict-tag :options="rpm_achv_type" :value="t.achvType" />
           <span class="text-gray-500">× {{ t.count ?? 0 }}</span>
@@ -28,17 +28,19 @@
 
       <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:add']" type="primary" plain icon="Plus" @click="handleAdd">新增</el-button>
+          <el-button v-hasPermi="['rpm:achievement:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+            t('workflowProcessDefinition.add')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()"
-            >修改</el-button
-          >
+          <el-button v-hasPermi="['rpm:achievement:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+            t('workflowProcessDefinition.edit')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()"
-            >删除</el-button
-          >
+          <el-button v-hasPermi="['rpm:achievement:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+            t('workflowProcessDefinition.delete')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
           <el-button
@@ -48,27 +50,31 @@
             icon="Download"
             :disabled="!queryParams.projectId"
             @click="handleExportCollection"
-            >导出归集</el-button
+            >{{ t('rpmAchievement.exportCollection') }}</el-button
           >
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" description="请先选择在研项目" />
+      <el-empty v-if="!queryParams.projectId" :description="t('rpmBudget.emptySelectProject')" />
       <template v-else>
         <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="成果名称" prop="achvTitle" min-width="180" show-overflow-tooltip />
-          <el-table-column label="类型" prop="achvType" width="120">
+          <el-table-column :label="t('rpmAchievement.achvTitle')" prop="achvTitle" min-width="180" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.achvType')" prop="achvType" width="120">
             <template #default="scope">
               <dict-tag :options="rpm_achv_type" :value="scope.row.achvType" />
             </template>
           </el-table-column>
-          <el-table-column label="登记号/编号" prop="achvNo" min-width="120" show-overflow-tooltip />
-          <el-table-column label="发布日期" prop="publishDate" width="120" />
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
+          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" @click="handleUpdate(scope.row)">修改</el-button>
-              <el-button v-hasPermi="['rpm:achievement:remove']" link type="danger" @click="handleDelete(scope.row)">删除</el-button>
+              <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+                t('workflowProcessDefinition.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['rpm:achievement:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+                t('workflowProcessDefinition.delete')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -78,42 +84,43 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="640px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="成果类型" prop="achvType">
+        <el-form-item :label="t('rpmAchievement.achvType')" prop="achvType">
           <el-select v-model="form.achvType" style="width: 100%">
             <el-option v-for="d in rpm_achv_type" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="成果名称" prop="achvTitle">
+        <el-form-item :label="t('rpmAchievement.achvTitle')" prop="achvTitle">
           <el-input v-model="form.achvTitle" maxlength="500" show-word-limit />
         </el-form-item>
-        <el-form-item label="登记号" prop="achvNo">
+        <el-form-item :label="t('rpmAchievement.achvNoShort')" prop="achvNo">
           <el-input v-model="form.achvNo" maxlength="128" />
         </el-form-item>
-        <el-form-item label="级别" prop="achvLevel">
+        <el-form-item :label="t('rpmAchievement.achvLevel')" prop="achvLevel">
           <el-input v-model="form.achvLevel" maxlength="64" />
         </el-form-item>
-        <el-form-item label="发表/授予单位" prop="publishOrg">
+        <el-form-item :label="t('rpmAchievement.publishOrg')" prop="publishOrg">
           <el-input v-model="form.publishOrg" maxlength="200" />
         </el-form-item>
-        <el-form-item label="发布日期" prop="publishDate">
+        <el-form-item :label="t('rpmAchievement.publishDate')" prop="publishDate">
           <el-date-picker v-model="form.publishDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="作者" prop="authors">
+        <el-form-item :label="t('rpmAchievement.authors')" prop="authors">
           <el-input v-model="form.authors" type="textarea" :rows="2" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
+        <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-        <el-button @click="dialog.visible = false">取 消</el-button>
+        <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProjectAchievement" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -130,6 +137,7 @@ import {
 } from '@/api/rpm/project/achievement';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
 const route = useRoute();
 
@@ -166,10 +174,10 @@ const initForm: AchievementForm = {
 
 const form = ref<AchievementForm>({ ...initForm });
 
-const rules = {
-  achvType: [{ required: true, message: '类型不能为空', trigger: 'change' }],
-  achvTitle: [{ required: true, message: '名称不能为空', trigger: 'blur' }]
-};
+const rules = computed(() => ({
+  achvType: [{ required: true, message: t('rpmAchievement.validationTypeRequired'), trigger: 'change' }],
+  achvTitle: [{ required: true, message: t('rpmAchievement.validationTitleRequired'), trigger: 'blur' }]
+}));
 
 const loadProjectOptions = async () => {
   const res = await listProject({
@@ -239,7 +247,7 @@ const resetForm = () => {
 const handleAdd = () => {
   resetForm();
   dialog.visible = true;
-  dialog.title = '新增成果';
+  dialog.title = t('rpmAchievement.dialogAdd');
 };
 
 const handleUpdate = async (row?: AchievementVO) => {
@@ -248,7 +256,7 @@ const handleUpdate = async (row?: AchievementVO) => {
   const res = await getAchievement(id);
   Object.assign(form.value, res.data);
   dialog.visible = true;
-  dialog.title = '修改成果';
+  dialog.title = t('rpmAchievement.dialogEdit');
 };
 
 const submitForm = () => {
@@ -259,10 +267,10 @@ const submitForm = () => {
       form.value.projectId = queryParams.projectId;
       if (form.value.achievementId) {
         await updateAchievement(form.value);
-        proxy?.$modal.msgSuccess('修改成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
         await addAchievement(form.value);
-        proxy?.$modal.msgSuccess('新增成功');
+        proxy?.$modal.msgSuccess(t('rpmMilestone.addSuccess'));
       }
       dialog.visible = false;
       await getList();
@@ -274,9 +282,9 @@ const submitForm = () => {
 
 const handleDelete = async (row?: AchievementVO) => {
   const _ids = row?.achievementId ?? ids.value;
-  await proxy?.$modal.confirm('是否确认删除？');
+  await proxy?.$modal.confirm(t('rpmMilestone.deleteConfirm'));
   await delAchievement(_ids);
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
 };
 

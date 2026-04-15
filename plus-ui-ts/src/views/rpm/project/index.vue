@@ -241,12 +241,7 @@
           <el-col :span="24">
             <el-form-item :label="t('projectApply.form.plan.label')" prop="planId">
               <el-select v-model="form.planId" :placeholder="t('projectApply.form.plan.placeholder')" filterable clearable style="width: 100%">
-                <el-option
-                  v-for="p in filteredPlanOptions"
-                  :key="p.planId"
-                  :label="`${p.planName}（${p.planYear}年 · ${p.projectCategory}类）`"
-                  :value="p.planId"
-                />
+                <el-option v-for="p in filteredPlanOptions" :key="p.planId" :label="formatPlanLabel(p)" :value="p.planId" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -431,8 +426,8 @@
               <el-table-column :label="t('projectApply.form.members.columns.gender')" width="90">
                 <template #default="scope">
                   <el-select v-model="scope.row.gender" :placeholder="t('projectApply.form.members.placeholders.gender')">
-                    <el-option :label="t('projectApply.form.members.gender.male')" value="男" />
-                    <el-option :label="t('projectApply.form.members.gender.female')" value="女" />
+                    <el-option :label="t('projectApply.form.members.gender.male')" :value="GENDER_MALE_VALUE" />
+                    <el-option :label="t('projectApply.form.members.gender.female')" :value="GENDER_FEMALE_VALUE" />
                   </el-select>
                 </template>
               </el-table-column>
@@ -626,7 +621,18 @@ const { rpm_apply_status, rpm_project_category, rpm_project_status } = toRefs<an
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status')
 );
 
-const memberEducationOptions = ['高中', '职高/中专', '专科', '本科', '硕士', '博士', '其他'];
+const GENDER_MALE_VALUE = '\u7537';
+const GENDER_FEMALE_VALUE = '\u5973';
+
+const memberEducationOptions = computed(() => [
+  t('projectApply.form.members.educationOptions.highSchool'),
+  t('projectApply.form.members.educationOptions.vocational'),
+  t('projectApply.form.members.educationOptions.associate'),
+  t('projectApply.form.members.educationOptions.bachelor'),
+  t('projectApply.form.members.educationOptions.master'),
+  t('projectApply.form.members.educationOptions.doctor'),
+  t('projectApply.form.members.educationOptions.other')
+]);
 
 const projectCategorySelectOptions = computed(() => {
   const base = (rpm_project_category.value || []) as { label: string; value: string }[];
@@ -894,6 +900,13 @@ const filteredPlanOptions = computed(() => {
   return planOptions.value.filter((p) => p.projectCategory === cat);
 });
 
+const formatPlanLabel = (plan: ApplyPlanOption) =>
+  t('projectApply.form.plan.optionLabel', {
+    planName: plan.planName || '',
+    planYear: plan.planYear || '-',
+    projectCategory: plan.projectCategory || t('projectApply.form.projectCategory.otherOption')
+  });
+
 const loadDeptTree = async () => {
   const res = await deptTreeSelect();
   deptOptions.value = res.data || [];
@@ -967,7 +980,7 @@ const handleAddMember = () => {
   }
   form.value.memberList.push({
     name: '',
-    gender: '男',
+    gender: GENDER_MALE_VALUE,
     education: '',
     major: '',
     title: '',

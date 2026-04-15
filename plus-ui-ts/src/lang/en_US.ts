@@ -328,7 +328,8 @@ export default {
       },
       plan: {
         label: 'Application Plan',
-        placeholder: 'Please select a published application plan (required before submitting pre/formal applications)'
+        placeholder: 'Please select a published application plan (required before submitting pre/formal applications)',
+        optionLabel: '{planName} ({planYear} · {projectCategory})'
       },
       undertakingDept: { label: 'Undertaking Department', placeholder: 'Select Undertaking Department' },
       leaderUserId: { label: 'Project Leader', placeholder: 'Select department first, then select leader' },
@@ -393,7 +394,16 @@ export default {
           position: 'Position',
           projectRole: 'e.g., Project Chief / Comprehensive Research'
         },
-        gender: { male: 'Male', female: 'Female' }
+        gender: { male: 'Male', female: 'Female' },
+        educationOptions: {
+          highSchool: 'High school',
+          vocational: 'Vocational secondary',
+          associate: 'Associate',
+          bachelor: 'Bachelor',
+          master: 'Master',
+          doctor: 'Doctor',
+          other: 'Other'
+        }
       }
     },
     budget: {
@@ -982,6 +992,196 @@ export default {
     dialogAdd: 'Add budget',
     dialogEdit: 'Edit budget',
     validationBudgetNameRequired: 'Budget name is required'
+  },
+  /** RPM · project budget items */
+  rpmBudgetItem: {
+    title: 'Budget details · Research project budget table',
+    budgetVersionPlaceholder: 'Select budget version',
+    saveBudgetTable: 'Save budget table',
+    emptySelectProjectAndBudget: 'Please select a project and budget header first',
+    descriptionHtml:
+      'Amounts are entered in <strong>ten-thousand yuan</strong> (consistent with the <strong>project application form</strong>). You can disable an entire major block (set to zero), or <strong>multi-select</strong> budget items to fill (including "Other"); if none selected, all items in the block are shown. "Other" rows allow custom subject names. Parent rows are auto-summed from child rows and are read-only. After saving, the budget header total is mapped from <strong>expense subtotal (yuan)</strong> (excluding grant section I and parent summary rows).',
+    enableMajor: 'Enable this major',
+    disableMajor: 'Disable this major',
+    childSelectPlaceholder: 'Select multiple budget items (empty means all in this major)',
+    index: 'No.',
+    subjectName: 'Budget item',
+    amountWan: 'Amount (10k yuan)',
+    budgetBasis: 'Budget basis',
+    optional: 'Optional',
+    expenseTotalPrefix: 'Expense subtotal (10k yuan, excluding grants): ',
+    expenseTotalMiddle: '; mapped header total: ',
+    expenseTotalShort: 'Expense subtotal',
+    yuan: 'yuan',
+    grantTotalPrefix: 'Grant subtotal (10k yuan): ',
+    saveSuccess: 'Saved successfully'
+  },
+  /** RPM · achievement registry */
+  rpmAchievement: {
+    title: 'Achievement registry',
+    summaryTitle: 'Achievement summary',
+    totalCount: 'Total',
+    exportCollection: 'Export collection',
+    achvTitle: 'Achievement title',
+    achvType: 'Type',
+    achvNo: 'Registration No. / Code',
+    achvNoShort: 'Registration No.',
+    publishDate: 'Publish date',
+    achvLevel: 'Level',
+    publishOrg: 'Publisher / Awarding organization',
+    authors: 'Authors',
+    validationTypeRequired: 'Type is required',
+    validationTitleRequired: 'Title is required',
+    dialogAdd: 'Add achievement',
+    dialogEdit: 'Edit achievement'
+  },
+  /** RPM · project materials */
+  rpmProjectFile: {
+    title: 'Project materials',
+    projectPlaceholder: 'Select project',
+    uploadMaterial: 'Upload material',
+    emptySelectProject: 'Please select a project first',
+    docType: 'Material type',
+    fileName: 'File name',
+    file: 'File',
+    downloadOpen: 'Download/Open',
+    uploadTime: 'Uploaded at',
+    fileNameDesc: 'File name note',
+    fileNameDescPh: 'Optional, default can be inferred from uploaded file',
+    validationDocTypeRequired: 'Please select material type',
+    validationUploadRequired: 'Please upload a file',
+    dialogAdd: 'Upload project material',
+    dialogEdit: 'Edit project material',
+    uploadSuccess: 'Uploaded successfully',
+    deleteConfirm: 'Confirm delete this material record?',
+    phase: {
+      APPLY: 'Project setup',
+      EXECUTE: 'Execution',
+      ACCEPTANCE: 'Acceptance & closure',
+      COMMON: 'Common',
+      OTHER: 'Uncategorized'
+    }
+  },
+  /** RPM · monthly/phase report */
+  rpmPeriodRecord: {
+    title: 'Monthly / phase report',
+    alert:
+      'Project dropdown includes non-closed projects such as Preparing, Pending Approval, In Progress, Suspended, and Pending Acceptance; completed/closed/archived projects are excluded.',
+    addRecord: 'Add report',
+    type: 'Type',
+    recordMode: 'Report mode',
+    bizYearMonth: 'Year-Month',
+    bizYearMonthPlaceholder: 'Select month',
+    phaseName: 'Phase name',
+    phaseNamePlaceholder: 'e.g. Mid-term review, annual summary',
+    reportDate: 'Report date',
+    optional: 'Optional',
+    progressSummary: 'Progress summary',
+    createTime: 'Created at',
+    progressAndIssues: 'Progress and issues',
+    progressPlaceholder: 'Stage achievements, issues, and next-step plan',
+    equipmentUsage: 'Equipment usage',
+    personnelNote: 'Personnel input notes',
+    validationRecordModeRequired: 'Please select report mode',
+    validationBizYearMonthRequired: 'Please select year-month',
+    validationPhaseNameRequired: 'Please enter phase name',
+    dialogAdd: 'Add report',
+    dialogEdit: 'Edit report',
+    deleteConfirm: 'Confirm delete this report record?',
+    projectNotInScopeWarn: 'This project is out of reporting scope (usually closed or archived). Please select an in-research project from the list.'
+  },
+  /** RPM · budget execution */
+  rpmBudgetExecution: {
+    title: 'Budget execution',
+    occurDate: 'Occurrence date',
+    amountYuan: 'Amount (yuan)',
+    occurAmount: 'Amount',
+    linkedBudget: 'Linked budget',
+    linkedBudgetPlaceholder: 'Select budget version first (optional)',
+    budgetItem: 'Budget item',
+    budgetItemPlaceholder: 'Select item under the chosen budget (optional)',
+    voucherNo: 'Voucher No.',
+    summary: 'Summary',
+    detailFallback: 'Detail',
+    validationAmountRequired: 'Amount is required',
+    validationDateRequired: 'Date is required',
+    dialogAdd: 'Add budget execution',
+    dialogEdit: 'Edit budget execution'
+  },
+  /** RPM · project field change request */
+  rpmChangeRequest: {
+    title: 'Project field change request',
+    projectPlaceholder: 'Select project (includes pending approval; submission still follows in-research rules)',
+    alert:
+      'Used to submit field-level change requests (total budget, leader, undertaking department, planned end date, progress plan). After approval, project fields are updated automatically and recorded in change history.',
+    submitApply: 'Submit request',
+    changeTitle: 'Title',
+    applyReason: 'Reason',
+    requestStatus: 'Request status',
+    statusApproving: 'Pending',
+    statusApproved: 'Approved',
+    statusRejected: 'Rejected',
+    submitTime: 'Submitted at',
+    submitDialogTitle: 'Submit field change request',
+    targetLeaderUserId: 'Target leader user ID',
+    targetUndertakingDeptId: 'Target undertaking dept ID',
+    targetPlanEndDate: 'Target planned end date',
+    targetTotalBudgetAmount: 'Target total budget (yuan)',
+    targetProgressPlan: 'Target progress plan',
+    approveDialogTitle: 'Field change approval',
+    detailDialogTitle: 'Request details',
+    beforeSnapshot: 'Before snapshot',
+    afterSnapshot: 'After snapshot',
+    close: 'Close'
+  },
+  /** RPM · project process traces */
+  rpmProcessTrace: {
+    title: 'Project process traces',
+    statusLog: 'Structured history',
+    approvalTrace: 'Approval trace',
+    operator: 'Operator: ',
+    emptyData: 'No trace data'
+  },
+  /** RPM · achievement collection */
+  rpmAchievementCollection: {
+    heroTitle: 'Achievement Collection',
+    heroSubtitle: 'Unified summary by type, time, and ledger dimensions',
+    title: 'Achievement collection',
+    projectPlaceholder: 'Select project (formal approved: in-progress / completed / archived are viewable)',
+    metricTotal: 'Total achievements',
+    metricTotalDesc: 'Total registered achievements in current project',
+    metricTypeCount: 'Achievement types',
+    metricTypeCountDesc: 'Number of covered categories',
+    metricLatestPublish: 'Latest publish date',
+    metricLatestPublishDesc: 'Most recent achievement publish time',
+    byTypeSummary: 'Summary by type',
+    exportCollection: 'Export collection',
+    goRegister: 'Go to achievement registry'
+  },
+  /** RPM · budget management dashboard */
+  rpmBudgetManage: {
+    heroTitle: 'Budget Control',
+    heroSubtitle: 'Unified management for budget versions, execution collection, and funding traceability',
+    title: 'Budget control',
+    projectPlaceholder: 'Select project (formal approved: in-progress / completed / archived are viewable)',
+    recentMonths: 'Recent {n} months',
+    metricBudgetVersions: 'Budget versions',
+    metricBudgetVersionsDesc: 'Recently opened and maintained budget versions',
+    metricExecutionRecords: 'Execution records',
+    metricExecutionRecordsDesc: 'Count of registered execution details',
+    metricCurrentItemRows: 'Current version item rows',
+    metricCurrentItemRowsDesc: 'Traceable detail rows in current version',
+    overviewTitle: 'Funding overview (aligned with budget overview)',
+    goBudget: 'Maintain budget versions',
+    goBudgetItem: 'Maintain budget items',
+    goBudgetExecution: 'Register budget execution',
+    exportBudgetCollection: 'Export budget collection',
+    exportMonthlyCollection: 'Export monthly collection',
+    recentBudgetVersions: 'Recent budget versions (latest 10)',
+    recentExecutionSummary: 'Budget execution summary in recent {n} months (by occurrence date)',
+    executedAmountYuan: 'Executed (yuan)',
+    cumulativeExecutedAmountYuan: 'Cumulative executed (yuan)',
+    yearCumulativeExecutedAmountYuan: 'YTD cumulative executed (yuan)'
   },
   /** Common · User picker dialog */
   userSelect: {

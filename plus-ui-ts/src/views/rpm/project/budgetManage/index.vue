@@ -2,29 +2,29 @@
   <div class="p-4 rpm-budget-manage">
     <div class="hero mb-4">
       <div>
-        <div class="hero-title">经费管理 Budget Control</div>
-        <div class="hero-subtitle">预算版本、执行归集与经费留痕统一管理</div>
+        <div class="hero-title">{{ t('rpmBudgetManage.heroTitle') }}</div>
+        <div class="hero-subtitle">{{ t('rpmBudgetManage.heroSubtitle') }}</div>
       </div>
     </div>
 
     <el-card shadow="never" class="manage-card">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>经费管理</span>
+          <span>{{ t('rpmBudgetManage.title') }}</span>
           <el-select
             v-model="projectId"
             filterable
             clearable
-            placeholder="选择项目（正式申报通过：在研 / 完结 / 归档均可查看）"
+            :placeholder="t('rpmBudgetManage.projectPlaceholder')"
             style="width: 420px"
             @change="handleProjectChange"
           >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-select v-model="recentExecMonths" style="width: 140px" @change="loadDashboard">
-            <el-option :value="6" label="近6个月" />
-            <el-option :value="12" label="近12个月" />
-            <el-option :value="24" label="近24个月" />
+            <el-option :value="6" :label="t('rpmBudgetManage.recentMonths', { n: 6 })" />
+            <el-option :value="12" :label="t('rpmBudgetManage.recentMonths', { n: 12 })" />
+            <el-option :value="24" :label="t('rpmBudgetManage.recentMonths', { n: 24 })" />
           </el-select>
         </div>
       </template>
@@ -33,101 +33,115 @@
         <el-row :gutter="12" class="mb-3">
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">预算版本数</div>
+              <div class="metric-title">{{ t('rpmBudgetManage.metricBudgetVersions') }}</div>
               <div class="metric-value">{{ dashboard.budgetVersionCount ?? 0 }}</div>
-              <div class="metric-desc">近期开启与维护的预算版本</div>
+              <div class="metric-desc">{{ t('rpmBudgetManage.metricBudgetVersionsDesc') }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">执行记录条数</div>
+              <div class="metric-title">{{ t('rpmBudgetManage.metricExecutionRecords') }}</div>
               <div class="metric-value">{{ dashboard.executionRecordCount ?? 0 }}</div>
-              <div class="metric-desc">已登记执行明细数量</div>
+              <div class="metric-desc">{{ t('rpmBudgetManage.metricExecutionRecordsDesc') }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">当前版本明细行</div>
+              <div class="metric-title">{{ t('rpmBudgetManage.metricCurrentItemRows') }}</div>
               <div class="metric-value">{{ dashboard.currentVersionItemCount ?? 0 }}</div>
-              <div class="metric-desc">当前预算版本可追踪明细数</div>
+              <div class="metric-desc">{{ t('rpmBudgetManage.metricCurrentItemRowsDesc') }}</div>
             </el-card>
           </el-col>
         </el-row>
 
-        <el-descriptions title="经费总览（与预算总览口径一致）" :column="3" border size="small" class="mb-3">
-          <el-descriptions-item label="选用版本">
-            {{ dashboard.overview?.versionNo != null ? 'v' + dashboard.overview.versionNo : '—' }}
+        <el-descriptions :title="t('rpmBudgetManage.overviewTitle')" :column="3" border size="small" class="mb-3">
+          <el-descriptions-item :label="t('rpmBudget.selectedVersion')">
+            {{
+              dashboard.overview?.versionNo != null ? `${t('rpmBudget.versionPrefix')}${dashboard.overview.versionNo}` : t('rpmWorkflowHandle.empty')
+            }}
           </el-descriptions-item>
-          <el-descriptions-item label="预算状态">
+          <el-descriptions-item :label="t('rpmBudget.budgetStatus')">
             <dict-tag v-if="dashboard.overview?.budgetStatus != null" :options="rpm_budget_status" :value="dashboard.overview.budgetStatus" />
-            <span v-else>—</span>
+            <span v-else>{{ t('rpmWorkflowHandle.empty') }}</span>
           </el-descriptions-item>
-          <el-descriptions-item label="预算总额(元)">{{ formatAmount(dashboard.overview?.budgetTotalAmount) }}</el-descriptions-item>
-          <el-descriptions-item label="明细合计(元)">{{ formatAmount(dashboard.overview?.itemAmountSum) }}</el-descriptions-item>
-          <el-descriptions-item label="已执行(元)">{{ formatAmount(dashboard.overview?.executedAmount) }}</el-descriptions-item>
-          <el-descriptions-item label="执行率">
-            {{ dashboard.overview?.executionRatePercent != null ? dashboard.overview.executionRatePercent + '%' : '—' }}
+          <el-descriptions-item :label="t('rpmBudget.totalAmountYuan')">{{
+            formatAmount(dashboard.overview?.budgetTotalAmount)
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmBudget.itemAmountSumYuan')">{{ formatAmount(dashboard.overview?.itemAmountSum) }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmBudget.executedAmountYuan')">{{
+            formatAmount(dashboard.overview?.executedAmount)
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('rpmBudget.executionRate')">
+            {{ dashboard.overview?.executionRatePercent != null ? dashboard.overview.executionRatePercent + '%' : t('rpmWorkflowHandle.empty') }}
           </el-descriptions-item>
         </el-descriptions>
 
         <div class="mb-3 action-panel">
-          <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudget">维护预算版本</el-button>
-          <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">维护预算明细</el-button>
-          <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goBudgetExecution">登记预算执行</el-button>
-          <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportBudgetCollection">导出经费归集</el-button>
+          <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudget">{{ t('rpmBudgetManage.goBudget') }}</el-button>
+          <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">{{
+            t('rpmBudgetManage.goBudgetItem')
+          }}</el-button>
+          <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goBudgetExecution">{{
+            t('rpmBudgetManage.goBudgetExecution')
+          }}</el-button>
+          <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportBudgetCollection">{{
+            t('rpmBudgetManage.exportBudgetCollection')
+          }}</el-button>
           <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportMonthlyExecutionCollection">
-            导出按月归集
+            {{ t('rpmBudgetManage.exportMonthlyCollection') }}
           </el-button>
         </div>
 
-        <div class="text-sm text-gray-600 mb-2">近期预算版本（最多 10 条，倒序）</div>
+        <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetManage.recentBudgetVersions') }}</div>
         <el-table border stripe :data="dashboard.recentBudgets || []" size="small">
-          <el-table-column label="版本号" prop="versionNo" width="88" />
-          <el-table-column label="预算名称" prop="budgetName" min-width="140" show-overflow-tooltip />
-          <el-table-column label="总额(元)" prop="totalAmount" width="140">
+          <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
+          <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="140">
             <template #default="scope">
               {{ formatAmount(scope.row.totalAmount) }}
             </template>
           </el-table-column>
-          <el-table-column label="状态" prop="budgetStatus" width="100">
+          <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
             <template #default="scope">
               <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
             </template>
           </el-table-column>
         </el-table>
 
-        <div class="text-sm text-gray-600 mb-2 mt-4">近 {{ recentExecMonths }} 个月预算执行汇总（按发生日期）</div>
+        <div class="text-sm text-gray-600 mb-2 mt-4">{{ t('rpmBudgetManage.recentExecutionSummary', { n: recentExecMonths }) }}</div>
         <el-table border stripe :data="dashboard.monthlyExecutionSummaries || []" size="small">
-          <el-table-column label="归属年月" prop="bizYearMonth" width="110" />
-          <el-table-column label="执行额(元)" width="160">
+          <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
+          <el-table-column :label="t('rpmBudgetManage.executedAmountYuan')" width="160">
             <template #default="scope">
               {{ formatAmount(scope.row.executedAmount) }}
             </template>
           </el-table-column>
-          <el-table-column label="累计执行额(元)" width="180">
+          <el-table-column :label="t('rpmBudgetManage.cumulativeExecutedAmountYuan')" width="180">
             <template #default="scope">
               {{ formatAmount(scope.row.cumulativeExecutedAmount) }}
             </template>
           </el-table-column>
-          <el-table-column label="当年累计执行额(元)" width="190">
+          <el-table-column :label="t('rpmBudgetManage.yearCumulativeExecutedAmountYuan')" width="190">
             <template #default="scope">
               {{ formatAmount(scope.row.yearCumulativeExecutedAmount) }}
             </template>
           </el-table-column>
         </el-table>
       </template>
-      <el-empty v-else description="请先选择项目" />
+      <el-empty v-else :description="t('rpmProjectFile.emptySelectProject')" />
     </el-card>
   </div>
 </template>
 
 <script setup name="RpmBudgetManage" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { BudgetManageDashboardVO, getBudgetManageDashboard } from '@/api/rpm/project/budgetManage';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t, locale } = useI18n();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
 const router = useRouter();
 
@@ -140,7 +154,8 @@ const formatAmount = (value?: number | string | null) => {
   if (value === null || value === undefined || value === '') return '0';
   const num = Number(value);
   if (Number.isNaN(num)) return String(value);
-  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(num);
+  const localeTag = locale.value === 'en_US' ? 'en-US' : 'zh-CN';
+  return new Intl.NumberFormat(localeTag, { maximumFractionDigits: 2 }).format(num);
 };
 
 const loadProjectOptions = async () => {

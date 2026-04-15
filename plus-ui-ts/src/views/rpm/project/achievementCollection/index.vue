@@ -2,20 +2,20 @@
   <div class="p-4 rpm-achievement-collection">
     <div class="hero mb-4">
       <div>
-        <div class="hero-title">成果归集 Achievement Collection</div>
-        <div class="hero-subtitle">项目成果按类型、时间与台账维度统一汇总</div>
+        <div class="hero-title">{{ t('rpmAchievementCollection.heroTitle') }}</div>
+        <div class="hero-subtitle">{{ t('rpmAchievementCollection.heroSubtitle') }}</div>
       </div>
     </div>
 
     <el-card shadow="never" class="manage-card">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>成果归集</span>
+          <span>{{ t('rpmAchievementCollection.title') }}</span>
           <el-select
             v-model="queryParams.projectId"
             filterable
             clearable
-            placeholder="选择项目（正式申报通过：在研 / 完结 / 归档均可查看）"
+            :placeholder="t('rpmAchievementCollection.projectPlaceholder')"
             style="width: 420px"
             @change="handleProjectChange"
           >
@@ -28,38 +28,38 @@
         <el-row :gutter="12" class="mb-3" v-if="collectionSummary">
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">成果总量</div>
+              <div class="metric-title">{{ t('rpmAchievementCollection.metricTotal') }}</div>
               <div class="metric-value">{{ collectionSummary.stats?.totalCount ?? 0 }}</div>
-              <div class="metric-desc">当前项目已登记成果总数</div>
+              <div class="metric-desc">{{ t('rpmAchievementCollection.metricTotalDesc') }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">成果类型数</div>
+              <div class="metric-title">{{ t('rpmAchievementCollection.metricTypeCount') }}</div>
               <div class="metric-value">{{ collectionSummary.stats?.byType?.length ?? 0 }}</div>
-              <div class="metric-desc">已覆盖成果类别数量</div>
+              <div class="metric-desc">{{ t('rpmAchievementCollection.metricTypeCountDesc') }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
-              <div class="metric-title">最近发布日期</div>
-              <div class="metric-value metric-date">{{ collectionSummary.lastPublishDate || '—' }}</div>
-              <div class="metric-desc">最新成果发布时间</div>
+              <div class="metric-title">{{ t('rpmAchievementCollection.metricLatestPublish') }}</div>
+              <div class="metric-value metric-date">{{ collectionSummary.lastPublishDate || t('rpmWorkflowHandle.empty') }}</div>
+              <div class="metric-desc">{{ t('rpmAchievementCollection.metricLatestPublishDesc') }}</div>
             </el-card>
           </el-col>
         </el-row>
 
         <div v-if="collectionSummary" class="mb-3">
           <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="text-gray-600">按类型汇总</span>
-            <el-tag type="primary" effect="plain">合计 {{ collectionSummary.stats?.totalCount ?? 0 }}</el-tag>
+            <span class="text-gray-600">{{ t('rpmAchievementCollection.byTypeSummary') }}</span>
+            <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ collectionSummary.stats?.totalCount ?? 0 }}</el-tag>
             <template v-for="t in collectionSummary.stats?.byType || []" :key="t.achvType || ''">
               <dict-tag :options="rpm_achv_type" :value="t.achvType" />
               <span class="text-gray-500">× {{ t.count ?? 0 }}</span>
             </template>
           </div>
           <el-descriptions v-if="collectionSummary.lastPublishDate" :column="1" border size="small" class="max-w-xl">
-            <el-descriptions-item label="最近发布日期">{{ collectionSummary.lastPublishDate }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmAchievement.publishDate')">{{ collectionSummary.lastPublishDate }}</el-descriptions-item>
           </el-descriptions>
         </div>
 
@@ -72,32 +72,35 @@
               icon="Download"
               :disabled="!queryParams.projectId"
               @click="handleExportCollection"
-              >导出归集表</el-button
+              >{{ t('rpmAchievementCollection.exportCollection') }}</el-button
             >
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:achievement:list']" type="primary" plain @click="goAchievementRegister">去成果登记维护</el-button>
+            <el-button v-hasPermi="['rpm:achievement:list']" type="primary" plain @click="goAchievementRegister">{{
+              t('rpmAchievementCollection.goRegister')
+            }}</el-button>
           </el-col>
         </el-row>
 
         <el-table v-loading="loading" border stripe :data="dataList">
-          <el-table-column label="成果名称" prop="achvTitle" min-width="180" show-overflow-tooltip />
-          <el-table-column label="类型" prop="achvType" width="120">
+          <el-table-column :label="t('rpmAchievement.achvTitle')" prop="achvTitle" min-width="180" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.achvType')" prop="achvType" width="120">
             <template #default="scope">
               <dict-tag :options="rpm_achv_type" :value="scope.row.achvType" />
             </template>
           </el-table-column>
-          <el-table-column label="登记号/编号" prop="achvNo" min-width="120" show-overflow-tooltip />
-          <el-table-column label="发布日期" prop="publishDate" width="120" />
+          <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </template>
-      <el-empty v-else description="请先选择项目" />
+      <el-empty v-else :description="t('rpmProjectFile.emptySelectProject')" />
     </el-card>
   </div>
 </template>
 
 <script setup name="RpmAchievementCollection" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -105,6 +108,7 @@ import { AchievementCollectionSummaryVO, getAchievementCollectionSummary, listAc
 import type { AchievementVO } from '@/api/rpm/project/achievement';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
 const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
 const router = useRouter();
 
