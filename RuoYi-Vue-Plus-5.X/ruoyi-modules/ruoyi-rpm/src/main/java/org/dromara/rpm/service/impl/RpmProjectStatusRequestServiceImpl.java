@@ -5,12 +5,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.MapstructUtils;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
@@ -38,12 +40,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 
 /**
  * 项目状态变更申请
  */
 @RequiredArgsConstructor
+@Slf4j
 @Service
 @DS("slave")
 public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequestService {
@@ -64,6 +68,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         lqw.orderByDesc(RpmProjectStatusRequest::getSubmitTime).orderByDesc(RpmProjectStatusRequest::getRequestId);
         Page<RpmProjectStatusRequestVo> page = requestMapper.selectVoPage(pageQuery.build(), lqw);
         fillProjectInfo(page.getRecords());
+        fillAttachmentOssIdList(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -73,6 +78,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         projectService.ensureInProgressOrCompleted(row.getProjectId());
         RpmProjectStatusRequestVo vo = MapstructUtils.convert(row, RpmProjectStatusRequestVo.class);
         fillProjectInfo(List.of(vo));
+        fillAttachmentOssIdList(List.of(vo));
         return vo;
     }
 
@@ -112,7 +118,12 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            startStatusRequestFlow(add, project);
+            try {
+                startStatusRequestFlow(add, project);
+            } catch (Exception ex) {
+                log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}",
+                    add.getRequestId(), bo.getProjectId(), ex);
+            }
         }
         return true;
     }
@@ -162,6 +173,31 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
                 vo.setProjectName(p.getProjectName());
                 vo.setProjectNo(p.getProjectNo());
             }
+        }
+    }
+
+    private void fillAttachmentOssIdList(List<RpmProjectStatusRequestVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        for (RpmProjectStatusRequestVo vo : rows) {
+            if (StringUtils.isBlank(vo.getAttachmentOssIds())) {
+                vo.setAttachmentOssIdList(List.of());
+                continue;
+            }
+            List<Long> ids = Stream.of(vo.getAttachmentOssIds().split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotBlank)
+                .map(id -> {
+                    try {
+                        return Long.parseLong(id);
+                    } catch (NumberFormatException ignored) {
+                        return null;
+                    }
+                })
+                .filter(Objects::nonNull)
+                .toList();
+            vo.setAttachmentOssIdList(ids);
         }
     }
 

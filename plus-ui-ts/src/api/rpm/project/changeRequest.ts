@@ -14,6 +14,13 @@ export interface ProjectChangeRequestVO {
   applyTime?: string;
   finishTime?: string;
   remark?: string;
+  snapshotDiffs?: ProjectChangeDiffItemVO[];
+}
+
+export interface ProjectChangeDiffItemVO {
+  fieldKey?: string;
+  beforeValue?: string;
+  afterValue?: string;
 }
 
 export interface ProjectChangeRequestForm {

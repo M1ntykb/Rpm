@@ -31,6 +31,11 @@
       <template v-else>
         <el-table v-loading="loading" border :data="dataList">
           <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="220" show-overflow-tooltip />
+          <el-table-column :label="t('rpmChangeRequest.changedFields')" min-width="180" show-overflow-tooltip>
+            <template #default="scope">
+              {{ changedFieldSummary(scope.row) }}
+            </template>
+          </el-table-column>
           <el-table-column :label="t('rpmChangeRequest.applyReason')" prop="changeContent" min-width="180" show-overflow-tooltip />
           <el-table-column :label="t('rpmChangeRequest.requestStatus')" prop="changeStatus" width="110">
             <template #default="scope">
@@ -67,10 +72,43 @@
           <el-input v-model="submitForm.changeContent" type="textarea" :rows="3" maxlength="2000" show-word-limit />
         </el-form-item>
         <el-form-item :label="t('rpmChangeRequest.targetLeaderUserId')">
-          <el-input-number v-model="submitForm.targetLeaderUserId" :min="1" controls-position="right" style="width: 220px" />
+          <div class="w-full">
+            <el-select
+              v-model="submitForm.targetLeaderUserId"
+              clearable
+              filterable
+              :placeholder="t('projectApply.form.leaderUserId.placeholder')"
+              style="width: 100%"
+              @change="handleLeaderChange"
+            >
+              <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
+            </el-select>
+            <div class="mt-1 flex items-center gap-2">
+              <el-button link type="primary" @click="openLeaderUserSelect">{{ t('rpmChangeRequest.selectLeaderBtn') }}</el-button>
+              <span v-if="selectedLeaderName" class="text-xs text-gray-500">{{ selectedLeaderName }}</span>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item :label="t('rpmChangeRequest.targetUndertakingDeptId')">
-          <el-input-number v-model="submitForm.targetUndertakingDeptId" :min="1" controls-position="right" style="width: 220px" />
+          <div class="w-full">
+            <el-tree-select
+              v-model="submitForm.targetUndertakingDeptId"
+              :data="deptOptions"
+              :props="{ value: 'id', label: 'label', children: 'children' } as any"
+              value-key="id"
+              clearable
+              filterable
+              check-strictly
+              :placeholder="t('projectApply.form.undertakingDept.placeholder')"
+              @change="handleTargetDeptChange"
+            />
+            <div v-if="recentDeptItems.length" class="mt-1 flex flex-wrap items-center gap-2">
+              <span class="text-xs text-gray-500">{{ t('rpmChangeRequest.recentDepts') }}</span>
+              <el-button v-for="dept in recentDeptItems" :key="String(dept.id)" link type="primary" @click="pickRecentDept(dept)">
+                {{ dept.label }}
+              </el-button>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item :label="t('rpmChangeRequest.targetPlanEndDate')">
           <el-date-picker v-model="submitForm.targetPlanEndDate" type="date" value-format="YYYY-MM-DD" style="width: 220px" />
@@ -114,6 +152,13 @@
         <el-descriptions-item :label="t('rpmChangeRequest.applyReason')">{{
           detailRow.changeContent || t('rpmWorkflowHandle.empty')
         }}</el-descriptions-item>
+        <el-descriptions-item v-if="detailDiffRows.length" :label="t('rpmWorkflowHandle.sections.changeDiffTitle')">
+          <el-table :data="detailDiffRows" border size="small">
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffField')" prop="field" min-width="180" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffBefore')" prop="before" min-width="160" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffAfter')" prop="after" min-width="160" show-overflow-tooltip />
+          </el-table>
+        </el-descriptions-item>
         <el-descriptions-item :label="t('rpmChangeRequest.beforeSnapshot')">
           <pre class="snapshot-pre">{{ detailRow.beforeSnapshot || t('rpmWorkflowHandle.empty') }}</pre>
         </el-descriptions-item>
@@ -125,6 +170,8 @@
         <el-button @click="detailDialog.visible = false">{{ t('rpmChangeRequest.close') }}</el-button>
       </template>
     </el-dialog>
+
+    <UserSelect ref="leaderUserSelectRef" :multiple="false" :data="submitForm.targetLeaderUserId" @confirm-call-back="handleLeaderPicked" />
   </div>
 </template>
 
@@ -133,6 +180,10 @@ import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
+import type { DeptTreeVO } from '@/api/system/dept/types';
+import type { UserVO } from '@/api/system/user/types';
+import UserSelect from '@/components/UserSelect/index.vue';
 import {
   approveProjectChangeRequest,
   getProjectChangeRequest,
@@ -145,13 +196,19 @@ import {
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const RECENT_DEPT_KEY = 'rpm_change_recent_depts';
+const RECENT_DEPT_LIMIT = 5;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
+const deptOptions = ref<DeptTreeVO[]>([]);
+const leaderOptions = ref<UserVO[]>([]);
+const recentDeptItems = ref<Array<{ id: string; label: string }>>([]);
 const dataList = ref<ProjectChangeRequestVO[]>([]);
 const loading = ref(false);
 const total = ref(0);
 const submitLoading = ref(false);
 const approveLoading = ref(false);
 const submitRef = ref<ElFormInstance>();
+const leaderUserSelectRef = ref<InstanceType<typeof UserSelect>>();
 
 const queryParams = reactive({
   pageNum: 1,
@@ -163,6 +220,18 @@ const submitDialog = reactive({ visible: false });
 const approveDialog = reactive({ visible: false });
 const detailDialog = reactive({ visible: false });
 const detailRow = ref<ProjectChangeRequestVO>();
+const selectedLeaderName = ref('');
+const detailDiffRows = computed(() => {
+  const fromServer = (detailRow.value?.snapshotDiffs || []).map((item) => ({
+    field: resolveDiffFieldLabel(item.fieldKey || ''),
+    before: item.beforeValue || t('rpmWorkflowHandle.empty'),
+    after: item.afterValue || t('rpmWorkflowHandle.empty')
+  }));
+  if (fromServer.length) {
+    return fromServer;
+  }
+  return buildDiffRows(detailRow.value?.beforeSnapshot, detailRow.value?.afterSnapshot);
+});
 
 const submitForm = reactive<ProjectChangeRequestForm>({
   projectId: undefined,
@@ -197,6 +266,19 @@ const loadProjectOptions = async () => {
   }));
 };
 
+const loadDeptTree = async () => {
+  const res = await deptTreeSelect();
+  deptOptions.value = res.data || [];
+  syncRecentDeptItems();
+};
+
+const loadLeaders = async (deptId?: string | number) => {
+  leaderOptions.value = [];
+  if (!deptId) return;
+  const res = await listUserByDeptId(deptId);
+  leaderOptions.value = res.data || [];
+};
+
 const getList = async () => {
   if (!queryParams.projectId) return;
   loading.value = true;
@@ -226,8 +308,46 @@ const openSubmit = () => {
   submitForm.targetPlanEndDate = undefined;
   submitForm.targetTotalBudgetAmount = undefined;
   submitForm.targetProgressPlan = undefined;
+  leaderOptions.value = [];
+  selectedLeaderName.value = '';
   submitDialog.visible = true;
   nextTick(() => submitRef.value?.resetFields());
+};
+
+const handleTargetDeptChange = (deptId?: string | number) => {
+  const targetDeptId = deptId ?? submitForm.targetUndertakingDeptId;
+  submitForm.targetLeaderUserId = undefined;
+  selectedLeaderName.value = '';
+  recordRecentDept(targetDeptId);
+  void loadLeaders(targetDeptId);
+};
+
+const pickRecentDept = (dept: { id: string; label: string }) => {
+  submitForm.targetUndertakingDeptId = dept.id;
+  handleTargetDeptChange(dept.id);
+};
+
+const openLeaderUserSelect = () => {
+  leaderUserSelectRef.value?.open();
+};
+
+const handleLeaderPicked = (users: UserVO[]) => {
+  const picked = users?.[0];
+  if (!picked) return;
+  submitForm.targetLeaderUserId = picked.userId;
+  selectedLeaderName.value = picked.nickName;
+  if (!leaderOptions.value.some((u) => String(u.userId) === String(picked.userId))) {
+    leaderOptions.value.push(picked);
+  }
+};
+
+const handleLeaderChange = (val?: string | number) => {
+  if (!val) {
+    selectedLeaderName.value = '';
+    return;
+  }
+  const found = leaderOptions.value.find((u) => String(u.userId) === String(val));
+  selectedLeaderName.value = found?.nickName || '';
 };
 
 const doSubmit = () => {
@@ -276,7 +396,133 @@ const openDetail = async (row: ProjectChangeRequestVO) => {
   detailDialog.visible = true;
 };
 
-onMounted(loadProjectOptions);
+const changedFieldSummary = (row: ProjectChangeRequestVO) => {
+  const items = (row.snapshotDiffs || []).map((item) => resolveDiffFieldLabel(item.fieldKey || '')).filter(Boolean);
+  return items.length ? items.join(' / ') : t('rpmWorkflowHandle.empty');
+};
+
+function resolveDiffFieldLabel(fieldKey: string): string {
+  const maybeTranslated = t(`rpmWorkflowHandle.diffFields.${fieldKey}`);
+  return maybeTranslated === `rpmWorkflowHandle.diffFields.${fieldKey}` ? fieldKey : maybeTranslated;
+}
+
+function buildDiffRows(beforeRaw?: string, afterRaw?: string): Array<{ field: string; before: string; after: string }> {
+  const beforeObj = parseJsonObject(beforeRaw);
+  const afterObj = parseJsonObject(afterRaw);
+  if (!beforeObj && !afterObj) {
+    return [];
+  }
+  const beforeMap = flattenForDiff(beforeObj || {}, '');
+  const afterMap = flattenForDiff(afterObj || {}, '');
+  const allKeys = Array.from(new Set([...Object.keys(beforeMap), ...Object.keys(afterMap)])).sort();
+  return allKeys
+    .filter((k) => (beforeMap[k] ?? '') !== (afterMap[k] ?? ''))
+    .map((k) => ({
+      field: k,
+      before: beforeMap[k] ?? t('rpmWorkflowHandle.empty'),
+      after: afterMap[k] ?? t('rpmWorkflowHandle.empty')
+    }));
+}
+
+function parseJsonObject(raw?: string): Record<string, unknown> | null {
+  const txt = raw?.trim();
+  if (!txt) return null;
+  try {
+    const parsed = JSON.parse(txt);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function flattenForDiff(input: unknown, prefix: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (input === null || input === undefined) {
+    if (prefix) out[prefix] = '';
+    return out;
+  }
+  if (Array.isArray(input)) {
+    out[prefix] = JSON.stringify(input);
+    return out;
+  }
+  if (typeof input !== 'object') {
+    out[prefix] = String(input);
+    return out;
+  }
+  const obj = input as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (!keys.length && prefix) {
+    out[prefix] = '{}';
+    return out;
+  }
+  for (const key of keys) {
+    const next = prefix ? `${prefix}.${key}` : key;
+    const value = obj[key];
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      Object.assign(out, flattenForDiff(value, next));
+    } else if (Array.isArray(value)) {
+      out[next] = JSON.stringify(value);
+    } else if (value === null || value === undefined) {
+      out[next] = '';
+    } else {
+      out[next] = String(value);
+    }
+  }
+  return out;
+}
+
+onMounted(async () => {
+  await Promise.all([loadProjectOptions(), loadDeptTree()]);
+});
+
+function getDeptIdLabelMap(nodes: DeptTreeVO[], map: Map<string, string> = new Map<string, string>()): Map<string, string> {
+  for (const node of nodes || []) {
+    if (node.id != null) {
+      map.set(String(node.id), node.label || String(node.id));
+    }
+    if (node.children?.length) {
+      getDeptIdLabelMap(node.children, map);
+    }
+  }
+  return map;
+}
+
+function normalizeDeptId(id?: string | number): string {
+  if (id === undefined || id === null || id === '') return '';
+  return String(id);
+}
+
+function readRecentDeptIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(RECENT_DEPT_KEY);
+    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+    return Array.isArray(parsed) ? parsed.map((v) => String(v)).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentDeptIds(ids: string[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(RECENT_DEPT_KEY, JSON.stringify(ids.slice(0, RECENT_DEPT_LIMIT)));
+}
+
+function recordRecentDept(deptId?: string | number) {
+  const id = normalizeDeptId(deptId);
+  if (!id) return;
+  const merged = [id, ...readRecentDeptIds().filter((x) => x !== id)];
+  saveRecentDeptIds(merged);
+  syncRecentDeptItems();
+}
+
+function syncRecentDeptItems() {
+  const deptMap = getDeptIdLabelMap(deptOptions.value || []);
+  recentDeptItems.value = readRecentDeptIds()
+    .filter((id) => deptMap.has(id))
+    .slice(0, RECENT_DEPT_LIMIT)
+    .map((id) => ({ id, label: deptMap.get(id)! }));
+}
 </script>
 
 <style scoped>

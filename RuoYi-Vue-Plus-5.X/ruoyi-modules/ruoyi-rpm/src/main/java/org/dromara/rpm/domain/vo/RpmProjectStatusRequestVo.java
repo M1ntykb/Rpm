@@ -5,6 +5,7 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 /**
  * 项目状态变更申请 VO
@@ -30,6 +31,11 @@ public class RpmProjectStatusRequestVo implements Serializable {
     private String applyReason;
 
     private String attachmentOssIds;
+
+    /**
+     * 标准化附件ID列表，便于前端直接消费
+     */
+    private List<Long> attachmentOssIdList;
 
     private String requestStatus;
 

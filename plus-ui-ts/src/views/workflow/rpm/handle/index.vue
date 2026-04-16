@@ -98,6 +98,19 @@
 
         <template v-if="changeSnapshotBefore || changeSnapshotAfter">
           <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.changeSnapshots') }}</el-divider>
+          <el-alert
+            v-if="changeDiffRows.length"
+            class="mb-2"
+            type="success"
+            :closable="false"
+            show-icon
+            :title="t('rpmWorkflowHandle.sections.changeDiffTitle')"
+          />
+          <el-table v-if="changeDiffRows.length" :data="changeDiffRows" border size="small" class="mb-2">
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffField')" prop="field" min-width="220" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffBefore')" prop="before" min-width="220" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffAfter')" prop="after" min-width="220" show-overflow-tooltip />
+          </el-table>
           <el-collapse>
             <el-collapse-item v-if="changeSnapshotBefore" :title="t('rpmWorkflowHandle.sections.snapshotBefore')" name="before">
               <pre class="snapshot-pre">{{ changeSnapshotBefore }}</pre>
@@ -120,7 +133,7 @@ import { useRoute } from 'vue-router';
 import { getProject } from '@/api/rpm/project';
 import type { ProjectVO } from '@/api/rpm/project/types';
 import { getProjectChangeRequest } from '@/api/rpm/project/changeRequest';
-import type { ProjectChangeRequestVO } from '@/api/rpm/project/changeRequest';
+import type { ProjectChangeDiffItemVO, ProjectChangeRequestVO } from '@/api/rpm/project/changeRequest';
 import { getStatusRequest } from '@/api/rpm/project/statusRequest';
 import type { StatusRequestVO } from '@/api/rpm/project/statusRequest';
 import { listByIds } from '@/api/system/oss';
@@ -193,6 +206,13 @@ const showProjectExtraCollapse = computed(() => {
 
 const changeSnapshotBefore = computed(() => formatMaybeJson(changeRequestSummary.value?.beforeSnapshot));
 const changeSnapshotAfter = computed(() => formatMaybeJson(changeRequestSummary.value?.afterSnapshot));
+const changeDiffRows = computed(() => {
+  const serverRows = buildDiffRowsFromServer(changeRequestSummary.value?.snapshotDiffs);
+  if (serverRows.length) {
+    return serverRows;
+  }
+  return buildDiffRows(changeRequestSummary.value?.beforeSnapshot, changeRequestSummary.value?.afterSnapshot);
+});
 
 function formatMaybeJson(raw?: string): string {
   const txt = raw?.trim();
@@ -204,6 +224,91 @@ function formatMaybeJson(raw?: string): string {
   } catch {
     return txt;
   }
+}
+
+function buildDiffRows(beforeRaw?: string, afterRaw?: string): Array<{ field: string; before: string; after: string }> {
+  const beforeObj = parseJsonObject(beforeRaw);
+  const afterObj = parseJsonObject(afterRaw);
+  if (!beforeObj && !afterObj) {
+    return [];
+  }
+  const beforeMap = flattenForDiff(beforeObj || {}, '');
+  const afterMap = flattenForDiff(afterObj || {}, '');
+  const allKeys = Array.from(new Set([...Object.keys(beforeMap), ...Object.keys(afterMap)])).sort();
+  return allKeys
+    .filter((k) => (beforeMap[k] ?? '') !== (afterMap[k] ?? ''))
+    .map((k) => ({
+      field: k,
+      before: beforeMap[k] ?? dash.value,
+      after: afterMap[k] ?? dash.value
+    }));
+}
+
+function buildDiffRowsFromServer(items?: ProjectChangeDiffItemVO[]): Array<{ field: string; before: string; after: string }> {
+  if (!items?.length) {
+    return [];
+  }
+  return items.map((item) => ({
+    field: resolveDiffFieldLabel(item.fieldKey || ''),
+    before: item.beforeValue || dash.value,
+    after: item.afterValue || dash.value
+  }));
+}
+
+function resolveDiffFieldLabel(fieldKey: string): string {
+  const maybeTranslated = t(`rpmWorkflowHandle.diffFields.${fieldKey}`);
+  return maybeTranslated === `rpmWorkflowHandle.diffFields.${fieldKey}` ? fieldKey : maybeTranslated;
+}
+
+function parseJsonObject(raw?: string): Record<string, unknown> | null {
+  const txt = raw?.trim();
+  if (!txt) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(txt);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function flattenForDiff(input: unknown, prefix: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (input === null || input === undefined) {
+    if (prefix) {
+      out[prefix] = '';
+    }
+    return out;
+  }
+  if (Array.isArray(input)) {
+    out[prefix] = JSON.stringify(input);
+    return out;
+  }
+  if (typeof input !== 'object') {
+    out[prefix] = String(input);
+    return out;
+  }
+  const obj = input as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (!keys.length && prefix) {
+    out[prefix] = '{}';
+    return out;
+  }
+  for (const key of keys) {
+    const next = prefix ? `${prefix}.${key}` : key;
+    const value = obj[key];
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      Object.assign(out, flattenForDiff(value, next));
+    } else if (Array.isArray(value)) {
+      out[next] = JSON.stringify(value);
+    } else if (value === null || value === undefined) {
+      out[next] = '';
+    } else {
+      out[next] = String(value);
+    }
+  }
+  return out;
 }
 
 async function loadTaskBanner(taskId?: string) {
@@ -277,7 +382,8 @@ const loadPage = async () => {
     } else if (fc === FLOW_STATUS_REQUEST) {
       const sr = await getStatusRequest(workflowBizId.value);
       statusRequestSummary.value = sr.data;
-      const ids = sr.data?.attachmentOssIds?.replace(/\s+/g, '').trim();
+      const idList = sr.data?.attachmentOssIdList || [];
+      const ids = idList.length ? idList.join(',') : sr.data?.attachmentOssIds?.replace(/\s+/g, '').trim();
       if (ids) {
         try {
           const att = await listByIds(ids);

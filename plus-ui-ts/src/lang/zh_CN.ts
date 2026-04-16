@@ -480,13 +480,17 @@ export default {
       leader: '负责人',
       undertakingDept: '承担部门',
       totalBudgetYuan: '总经费(元)',
-      appliedBudgetYuan: '申请经费(元)'
+      appliedBudgetYuan: '申请经费(元)',
+      diffField: '变更字段',
+      diffBefore: '变更前',
+      diffAfter: '变更后'
     },
     sections: {
       projectExtra: '立项补充说明',
       projectExtraCollapse: '展开查看研究内容简介 / 必要性 / 预期目标（办理参考）',
       statusAttachments: '状态变更附件',
       changeSnapshots: '变更快照（JSON 已尝试格式化）',
+      changeDiffTitle: '快照差异（仅展示发生变化的字段）',
       snapshotBefore: '变更前快照',
       snapshotAfter: '变更后快照'
     },
@@ -494,6 +498,13 @@ export default {
       researchSummary: '研究内容简介',
       backgroundNecessity: '研究必要性',
       expectedTarget: '预期目标'
+    },
+    diffFields: {
+      leaderUserId: '负责人',
+      undertakingDeptId: '承担部门',
+      planEndDate: '计划截止日期',
+      totalBudgetAmount: '预算总额',
+      progressPlan: '任务安排'
     },
     taskBanner: {
       flowFallback: '流程',
@@ -1098,6 +1109,7 @@ export default {
     alert: '用于发起字段级变更申请（预算总额、负责人、承担部门、计划截止日期、任务安排）。审批通过后自动写入项目字段并留痕到变更履历。',
     submitApply: '提交申请',
     changeTitle: '标题',
+    changedFields: '变更字段',
     applyReason: '申请说明',
     requestStatus: '申请状态',
     statusApproving: '待审批',
@@ -1105,8 +1117,10 @@ export default {
     statusRejected: '已驳回',
     submitTime: '提交时间',
     submitDialogTitle: '提交字段变更申请',
-    targetLeaderUserId: '目标负责人ID',
-    targetUndertakingDeptId: '目标承担部门ID',
+    selectLeaderBtn: '跨部门选择负责人',
+    recentDepts: '最近使用部门',
+    targetLeaderUserId: '目标负责人',
+    targetUndertakingDeptId: '目标承担部门',
     targetPlanEndDate: '目标计划截止日期',
     targetTotalBudgetAmount: '目标预算总额(元)',
     targetProgressPlan: '目标任务安排',

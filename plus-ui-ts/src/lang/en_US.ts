@@ -493,13 +493,17 @@ export default {
       leader: 'Leader',
       undertakingDept: 'Undertaking department',
       totalBudgetYuan: 'Total budget (yuan)',
-      appliedBudgetYuan: 'Requested funding (yuan)'
+      appliedBudgetYuan: 'Requested funding (yuan)',
+      diffField: 'Changed field',
+      diffBefore: 'Before',
+      diffAfter: 'After'
     },
     sections: {
       projectExtra: 'Additional project context',
       projectExtraCollapse: 'Expand to view summary / necessity / objectives (for approvers)',
       statusAttachments: 'Status change attachments',
       changeSnapshots: 'Change snapshots (JSON formatted when possible)',
+      changeDiffTitle: 'Snapshot diff (changed fields only)',
       snapshotBefore: 'Before snapshot',
       snapshotAfter: 'After snapshot'
     },
@@ -507,6 +511,13 @@ export default {
       researchSummary: 'R&D contents summary',
       backgroundNecessity: 'Background & necessity',
       expectedTarget: 'Expected objectives'
+    },
+    diffFields: {
+      leaderUserId: 'Leader',
+      undertakingDeptId: 'Undertaking department',
+      planEndDate: 'Planned end date',
+      totalBudgetAmount: 'Total budget amount',
+      progressPlan: 'Progress plan'
     },
     taskBanner: {
       flowFallback: 'Workflow',
@@ -1116,6 +1127,7 @@ export default {
       'Used to submit field-level change requests (total budget, leader, undertaking department, planned end date, progress plan). After approval, project fields are updated automatically and recorded in change history.',
     submitApply: 'Submit request',
     changeTitle: 'Title',
+    changedFields: 'Changed fields',
     applyReason: 'Reason',
     requestStatus: 'Request status',
     statusApproving: 'Pending',
@@ -1123,8 +1135,10 @@ export default {
     statusRejected: 'Rejected',
     submitTime: 'Submitted at',
     submitDialogTitle: 'Submit field change request',
-    targetLeaderUserId: 'Target leader user ID',
-    targetUndertakingDeptId: 'Target undertaking dept ID',
+    selectLeaderBtn: 'Pick leader across departments',
+    recentDepts: 'Recent departments',
+    targetLeaderUserId: 'Target leader',
+    targetUndertakingDeptId: 'Target undertaking department',
     targetPlanEndDate: 'Target planned end date',
     targetTotalBudgetAmount: 'Target total budget (yuan)',
     targetProgressPlan: 'Target progress plan',

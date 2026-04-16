@@ -6,6 +6,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.dromara.rpm.domain.vo.RpmProjectChangeVo;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -88,6 +89,27 @@ public class RpmProjectChangeSnapshotHelper {
 
     public String str(Object obj) {
         return obj == null ? "" : obj.toString();
+    }
+
+    public List<RpmProjectChangeVo.ChangeDiffItemVo> collectChangedItems(Snapshot before, Snapshot after) {
+        List<RpmProjectChangeVo.ChangeDiffItemVo> items = new ArrayList<>(5);
+        addIfChanged(items, "leaderUserId", str(before.getLeaderUserId()), str(after.getLeaderUserId()));
+        addIfChanged(items, "undertakingDeptId", str(before.getUndertakingDeptId()), str(after.getUndertakingDeptId()));
+        addIfChanged(items, "planEndDate", str(before.getPlanEndDate()), str(after.getPlanEndDate()));
+        addIfChanged(items, "totalBudgetAmount", str(before.getTotalBudgetAmount()), str(after.getTotalBudgetAmount()));
+        addIfChanged(items, "progressPlan", str(before.getProgressPlan()), str(after.getProgressPlan()));
+        return items;
+    }
+
+    private static void addIfChanged(List<RpmProjectChangeVo.ChangeDiffItemVo> items, String fieldKey, String beforeValue, String afterValue) {
+        if (Objects.equals(beforeValue, afterValue)) {
+            return;
+        }
+        RpmProjectChangeVo.ChangeDiffItemVo item = new RpmProjectChangeVo.ChangeDiffItemVo();
+        item.setFieldKey(fieldKey);
+        item.setBeforeValue(beforeValue);
+        item.setAfterValue(afterValue);
+        items.add(item);
     }
 
     private static boolean sameAmount(BigDecimal a, BigDecimal b) {

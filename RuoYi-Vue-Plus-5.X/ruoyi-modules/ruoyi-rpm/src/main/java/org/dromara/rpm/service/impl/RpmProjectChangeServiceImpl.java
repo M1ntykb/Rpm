@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
@@ -46,6 +47,7 @@ import java.util.stream.Collectors;
  * 项目字段变更申请（预算/负责人/期限/任务）
  */
 @RequiredArgsConstructor
+@Slf4j
 @Service
 @DS("slave")
 public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
@@ -68,6 +70,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         lqw.orderByDesc(RpmProjectChange::getApplyTime).orderByDesc(RpmProjectChange::getChangeId);
         Page<RpmProjectChangeVo> page = changeMapper.selectVoPage(pageQuery.build(), lqw);
         fillProjectInfo(page.getRecords());
+        fillSnapshotDiffs(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -77,6 +80,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         projectService.ensureInProgressOrCompleted(row.getProjectId());
         RpmProjectChangeVo vo = MapstructUtils.convert(row, RpmProjectChangeVo.class);
         fillProjectInfo(List.of(vo));
+        fillSnapshotDiffs(List.of(vo));
         return vo;
     }
 
@@ -118,7 +122,12 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            startChangeFlow(add, project);
+            try {
+                startChangeFlow(add, project);
+            } catch (Exception ex) {
+                log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}",
+                    add.getChangeId(), bo.getProjectId(), ex);
+            }
         }
         return true;
     }
@@ -157,6 +166,21 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
             if (p != null) {
                 vo.setProjectName(p.getProjectName());
                 vo.setProjectNo(p.getProjectNo());
+            }
+        }
+    }
+
+    private void fillSnapshotDiffs(List<RpmProjectChangeVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        for (RpmProjectChangeVo vo : rows) {
+            try {
+                RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.parseSnapshot(vo.getBeforeSnapshot(), "变更前快照解析失败");
+                RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.parseSnapshot(vo.getAfterSnapshot(), "变更后快照解析失败");
+                vo.setSnapshotDiffs(snapshotHelper.collectChangedItems(before, after));
+            } catch (Exception ignored) {
+                vo.setSnapshotDiffs(List.of());
             }
         }
     }

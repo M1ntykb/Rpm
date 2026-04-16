@@ -5,6 +5,7 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 /**
  * 项目字段变更申请 VO
@@ -44,5 +45,22 @@ public class RpmProjectChangeVo implements Serializable {
     private Date finishTime;
 
     private String remark;
+
+    /**
+     * 快照差异（仅变化字段）
+     */
+    private List<ChangeDiffItemVo> snapshotDiffs;
+
+    @Data
+    public static class ChangeDiffItemVo implements Serializable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        /**
+         * 字段键（用于前端 i18n）
+         */
+        private String fieldKey;
+        private String beforeValue;
+        private String afterValue;
+    }
 }
 

@@ -10,6 +10,7 @@ export interface StatusRequestVO {
   toProjectStatus?: string;
   applyReason?: string;
   attachmentOssIds?: string;
+  attachmentOssIdList?: number[];
   requestStatus?: string;
   approveRemark?: string;
   submitTime?: string;
