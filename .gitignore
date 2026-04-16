@@ -1,0 +1,7 @@
+.idea/
+.cursor/
+.qwen/
+**/.cursor/
+**/.qwen/
+logs/
+
