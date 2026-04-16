@@ -6,13 +6,13 @@
 
 - 后端配置文件：`ruoyi-admin/src/main/resources/application-dev.yml`、`application-prod.yml`
 - 服务器数据库地址（远端数据源）：`172.16.17.102:3306`
+- 服务器数据库密码：`Hky*2103`
 - 主库/从库已切换本机：
   - `master` -> `jdbc:mysql://localhost:3306/ry_vue_5.x`
   - `slave` -> `jdbc:mysql://localhost:3306/rpm_research_project`
 - 本机数据库密码：`123456`
 - 本机 JDK：`D:\Jdk\graalvm-jdk-21.0.10+8.1`
 - Maven 编译（PowerShell）：先设置 `JAVA_HOME` 与 `PATH` 再执行 `mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile`（路径含 `+` 时勿用错误的 cmd 变量展开）
-- 服务器数据库密码：`Hky*2103`（用于远端导出）
 - **从库表完整性（本机已自检 2026-03-26）**：`rpm_research_project` 与当前模块对齐共 **24** 张业务表（含 `rpm_apply_*`、`rpm_project_*`、`rpm_achievement`、`rpm_budget_execution`、`rpm_equipment` 等），**无缺失表**。材料类型与附件表 `rpm_project_doc_type` / `rpm_project_file` 及默认 **8** 类种子已就绪。
 - **从库幂等补丁已代为执行（本机）**：`rpm_project_form_fields_patch.sql`、`rpm_project_member_decl_fields_patch.sql`、`rpm_project_approval_opinion_patch.sql`、`rpm_project_status_request_flow_instance_patch.sql`、`rpm_project_period_remind_log_module.sql`；`rpm_project_milestone` 扩展列已存在故跳过 `rpm_milestone_progress_tracking_slave.sql`。新环境可参照 **`script/sql/rpm_slave_safe_patches_order.sql`** 内列出的顺序用 `SOURCE` 重跑。
 
@@ -190,6 +190,7 @@
 - **工作流联动**：
   - 提交接口支持 `startWorkflow`（默认 `true`），自动发起流程编码 `rpm_project_change`；
   - 新增监听器：`RpmProjectChangeWorkflowHandler`，流程通过/驳回自动回写申请状态并驱动业务字段更新；
+  - 若流程未发布/流程启动失败：提交仍成功落库，但不写入 `flow_instance_id`；后续可由 `rpm_admin` 通过手工 `approve` 完成审批（对应手工审批的“无流程实例 ID 允许”规则）。
   - 若已关联 `flow_instance_id`，非超管禁止走手工 `approve`，需在流程待办办理（超管可兜底）。
 - **前端**：
   - API：`plus-ui-ts/src/api/rpm/project/changeRequest.ts`
@@ -665,7 +666,7 @@
 
 **上线必做（工作流）**
 
-- 在主库通过 **流程设计器** 发布编码为 **`rpm_project_status_request`** 的定义；手工 INSERT 见 `rpm_project_status_request_workflow_master_notes.sql` 仅作说明，**不可替代设计器**。未发布时专员提交且 `startWorkflow=true` 会提示发起失败。
+- 在主库通过 **流程设计器** 发布编码为 **`rpm_project_status_request`** 的定义；手工 INSERT 见 `rpm_project_status_request_workflow_master_notes.sql` 仅作说明，**不可替代设计器**。未发布或流程启动失败时，提交接口会自动降级：专员提交仍成功，但不回写 `flow_instance_id`；后续可由 `rpm_admin` 走手工 `PUT /approve` 完成审批。
 
 ---
 
@@ -699,7 +700,7 @@
 
 - 主从库可连；从库存在 `rpm_project_milestone`、`rpm_project_status_request` 等业务表；`rpm_project` 有数据。
 - 主库已具备 `rpm_milestone_type`（dict 207）、状态变更菜单 `1820`、结题 `1795`；曾缺 **归集导出** 菜单，已代为执行 `rpm_collection_export_menu_patch.sql` + `rpm_role_permission_bind_patch.sql`，导出按钮计数应为 **2**。
-- **`flow_definition` 中暂无 `rpm_project_approval` / `rpm_project_status_request`** 时：正式申报触发的立项流程、状态变更默认起流会失败；需在流程设计器发布对应编码，或状态变更提交时传 `startWorkflow=false` 改走人工 `PUT /approve`，立项侧则需补流程后再测。
+- **`flow_definition` 中暂无 `rpm_project_approval` / `rpm_project_status_request`** 时：正式申报触发的立项流程、状态变更默认起流会失败；状态变更提交已自动降级（提交仍成功且不写入 `flow_instance_id`），可继续手工 `PUT /approve`（或传 `startWorkflow=false` 强制跳过起流），立项侧则需补流程后再测。
 - **`application-dev.yml`** 中 Redis 指向 `172.16.17.102:6379`（密码 `Hky*2103`）。若本机启动后端时该地址不可达，将出现缓存/会话相关报错，需改成本机 Redis 或打通网络。
 - `mvn -pl ruoyi-admin -am -DskipTests compile` 已通过，说明当前代码与依赖层面可编译打包。
 
@@ -1086,3 +1087,333 @@
 - **项目列表查询**：`applyStatusNe: '0'` 排除草稿；`projectStatusIn` 使用 **`RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN`**（与资格一致的生命周期子集，不含终态）。
 - **目标状态下拉**：字典选项中过滤 **`RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET`**（`PREPARING`、`APPROVING`）。
 - **常量**：`plus-ui-ts/src/api/rpm/project/projectStatusFilters.ts`；查询类型 `ProjectQuery.applyStatusNe` 见 `types.ts`。
+
+## 今日总结与摘要对齐（2026-04-09）
+
+### 今日新增完成项（相较于昨日交接摘要）
+
+- **状态变更申请规则落地闭环**：前后端均完成「可发起范围扩展 + 目标状态禁选（`PREPARING`/`APPROVING`）」并通过编译/格式化；会话摘要日期已更新为 2026-04-09。
+- **工作流与我的任务联调修复**：新增科研统一办理页 `plus-ui-ts/src/views/workflow/rpm/handle/index.vue`；当任务 `formPath` 为空且 `flowCode` 以 `rpm_` 开头时，`workflowCommon.routerJump` 自动回退到 `/workflow/rpmFlow/handle/index`，避免待办点击无页面可进。
+- **统一办理页增强（本次）**：`rpm_project_change` 场景新增“快照差异表”（仅展示变更字段，字段路径支持嵌套对象），并保留前/后快照原文折叠区；对应补齐 `rpmWorkflowHandle` 中英文字段键。
+- **前后端联动增强（本次）**：后端 `RpmProjectChangeVo` 新增 `snapshotDiffs`（`fieldKey/beforeValue/afterValue`），由 `RpmProjectChangeSnapshotHelper` 输出标准差异；前端统一办理页优先消费该标准差异并按 i18n 显示字段名，保留本地 JSON diff 兜底。
+- **详情页联动增强（本次）**：`views/rpm/project/changeRequest/index.vue` 详情弹窗新增差异表，优先显示后端 `snapshotDiffs`，并保留快照 JSON 兜底展示；后端列表与详情查询均统一填充 `snapshotDiffs`。
+- **状态申请标准化（本次）**：后端 `RpmProjectStatusRequestVo` 新增 `attachmentOssIdList`（从 `attachmentOssIds` 解析出的 Long 列表）；统一办理页优先使用该标准字段拉取附件，字符串字段仅作兼容兜底。
+- **变更列表可读性增强（本次）**：`views/rpm/project/changeRequest/index.vue` 列表新增“变更字段”列，直接展示后端 `snapshotDiffs` 的字段摘要，审批筛选更直观。
+- **变更提交易用性增强（本次）**：`views/rpm/project/changeRequest/index.vue` 提交弹窗将“目标负责人/目标承担部门”从手输 ID 改为可视化选择（部门树 + 负责人下拉联动），降低填报错误率。
+- **负责人选择增强（本次）**：在变更提交弹窗增加“跨部门选择负责人”入口（复用 `UserSelect` 单选弹窗），并与部门联动下拉并存，兼顾精准筛选与全局检索。
+- **部门选择效率增强（本次）**：变更提交弹窗“目标承担部门”增加可搜索与“最近使用部门”快捷入口（本地记忆最近 5 条），减少重复选择成本。
+- **跳转参数修复**：`taskWaiting` / `taskFinish` / `taskCopyList` / `allTaskWaiting` / `processInstance` / `myDocument` 全部补传 `flowCode`；其中 `myDocument` 对 `rpm_*` 场景不再误把流程实例 `id` 当作 `taskId`。
+- **权限与路由补齐**：动态路由新增科研办理页（隐藏路由），权限挂到 `workflow:task:list` + `workflow:task:approve`（满足其一即可注册路由）。
+- **SQL 代执行（主库 `ry_vue_5.x`）**：
+  - 已执行 `rpm_workflow_rpm_form_path_patch.sql`（为 `rpm_project_approval`、`rpm_project_status_request` 的空 `form_path` 中间节点补统一办理页路径）。
+  - 已执行 `rpm_workflow_task_permission_patch.sql`（`11619/11632/11633/11631/11621/11629` 权限补齐，按钮 `11820~11822` 入库）。
+  - 已执行 `rpm_role_permission_bind_patch.sql`（`rpm_manager` / `rpm_admin` 绑定审批能力校验通过）。
+
+### 与当前会话摘要差异（本次已补齐）
+
+- **此前缺少**：工作流统一办理页、`flowCode` 透传、`myDocument` 跳转修复、SQL 实际执行结果与验证数据。
+- **现已补齐到文档**：上述缺口均已入 `rpm_session_handoff.md`（含编码注意事项：中文 SQL 建议用 `cmd + chcp 65001 + mysql --default-character-set=utf8mb4` 执行）。
+
+## 今日总结与摘要对齐（2026-04-13）
+
+### 今日新增完成项（相较于上一版摘要）
+
+- **i18n 扩面（组件层）**：完成 `UserSelect`、`RoleSelect`、`SizeSelect`、`RightToolbar`、`LangSelect`、`TopNav`、`Breadcrumb` 的可见文案国际化；新增并复用 `userSelect`、`roleSelect`、`sizeSelect`、`rightToolbar`、`langSelect`、`layout` 等命名空间键。
+- **上传/编辑组件国际化**：完成 `FileUpload`、`ImageUpload`、`IconSelect`、`Editor` 的 i18n 改造；新增 `upload`、`iconSelect`、`editor` 语言键；`Editor` 通过 `editor-i18n--zh` / `editor-i18n--en` 兼容 Quill CSS `content` 文案切换。
+- **RPM 业务页国际化（已落地）**：
+  - `views/rpm/project/statusRequest/index.vue`（新增命名空间 `rpmStatusRequest`）
+  - `views/rpm/project/milestone/index.vue`（新增命名空间 `rpmMilestone`）
+  - `views/rpm/project/milestone/detail/index.vue`（新增命名空间 `rpmMilestoneDetail`）
+  - `views/rpm/project/budget/index.vue`（新增命名空间 `rpmBudget`）
+  - `views/rpm/project/budget/item/index.vue`（新增命名空间 `rpmBudgetItem`）
+  - `views/rpm/project/achievement/index.vue`（新增命名空间 `rpmAchievement`）
+  - `views/rpm/project/projectFile/index.vue`（新增命名空间 `rpmProjectFile`）
+  - `views/rpm/project/periodRecord/index.vue`（新增命名空间 `rpmPeriodRecord`）
+  - `views/rpm/project/budgetExecution/index.vue`（新增命名空间 `rpmBudgetExecution`）
+  - `views/rpm/project/processTrace/index.vue`（新增命名空间 `rpmProcessTrace`）
+  - `views/rpm/project/achievementCollection/index.vue`（新增命名空间 `rpmAchievementCollection`）
+  - `views/rpm/project/budgetManage/index.vue`（新增命名空间 `rpmBudgetManage`）
+- **语言包同步**：`plus-ui-ts/src/lang/zh_CN.ts` 与 `plus-ui-ts/src/lang/en_US.ts` 已同步补齐上述命名空间，避免中文页面出现英文 key 或硬编码中文残留。
+- **质量校验**：每批修改后均执行目标文件 `npx eslint --fix --max-warnings 0`，并通过 IDE 诊断检查（本次改动范围内无新增 lint 错误）；补充执行 `npx vue-tsc --noEmit`，当前失败为仓库历史基线类型问题（非本次 i18n 变更引入）。
+
+### 当前状态（便于下个会话续接）
+
+- 阶段二“统一审批入口文案与状态标签”已进一步覆盖到 `rpmStatusRequest`、`rpmChangeRequest`、`rpmMilestone`、`rpmMilestoneDetail`、`rpmBudget`、`rpmBudgetItem`、`rpmBudgetExecution`、`rpmAchievement`、`rpmAchievementCollection`、`rpmProjectFile`、`rpmPeriodRecord`、`rpmProcessTrace`、`rpmBudgetManage`，并写入本摘要。
+- `views/rpm/project/**/*.vue` 可见中文（排除注释）已完成清理，阶段二执行清单 P0/P1/P2 已全部闭环，可转入阶段三治理与发布。
+
+### 后续系统大致工作计划（建议 3 阶段）
+
+1. **阶段一：联调稳定（1~2 天）**
+   - 验证三条完整链路：`rpm_project_approval` / `rpm_project_status_request` / `rpm_project_change`（提交→我的待办→审批→业务回写）。
+   - 重点回归角色：`rpm_specialist`、`rpm_manager`、`rpm_admin` 的菜单可见性与按钮可用性。
+   - 将流程设计器中的科研节点 `form_path` 全量固化为统一办理页（避免依赖前端回退逻辑）。
+
+2. **阶段二：审批体验与一致性（3~5 天）**
+   - 扩展统一办理页：按 `flowCode` 展示更完整业务字段（如变更前后快照 diff、审批上下文、附件区）。**（持续落地：办理页顶部任务上下文、`rpm_project_approval` 折叠补充说明、`rpm_project_status_request` 附件下载、`rpm_project_change` 变更差异表 + 前后快照折叠展示，见 `workflow/rpm/handle/index.vue`）**
+   - 统一审批入口文案与状态标签（审批管理页、我的任务、项目详情页一致）。**（已对齐：`rpmWorkflowHandle`、`rpmApproval`、`rpmStatusRequest` / `rpmChangeRequest`（`views/rpm/project/statusRequest` / `views/rpm/project/changeRequest`）、`rpmMilestone` / `rpmMilestoneDetail`（`views/rpm/project/milestone` / `views/rpm/project/milestone/detail`）、`rpmBudget` / `rpmBudgetItem` / `rpmBudgetExecution`（`views/rpm/project/budget` / `views/rpm/project/budget/item` / `views/rpm/project/budgetExecution`）、`rpmAchievement` / `rpmAchievementCollection`（`views/rpm/project/achievement` / `views/rpm/project/achievementCollection`）、`rpmProjectFile`（`views/rpm/project/projectFile`）、`rpmPeriodRecord`（`views/rpm/project/periodRecord`）、`rpmProcessTrace`（`views/rpm/project/processTrace`）、`rpmBudgetManage`（`views/rpm/project/budgetManage`）、`workflowTaskWait` / `workflowMyDocument` / `workflowProcessInstance` / `workflowProcessDefinition` / `workflowCategory` / `workflowSpel` / `workflowLeave` / `workflowProcessComponents`、`userSelect` / `roleSelect`；布局通用：`sizeSelect`、`rightToolbar`、`langSelect`、`layout`（顶栏「更多」）、`Breadcrumb` 首页 crumb；表单通用：`upload`（`FileUpload` / `ImageUpload`）、`iconSelect`、`editor`（占位与提示走 i18n，Quill 标题/字体等通过 `editor-i18n--zh` / `--en` 切换样式）；含 `components/Process` 下 `submitVerify`、`processMeddle`、`MessageType`、`approvalRecord`、`approvalButton` 等办理与记录弹窗，见 `zh_CN.ts` / `en_US.ts`）**
+  - 增加关键端到端用例（前端 smoke + 后端服务层用例）：至少覆盖通过、驳回、撤销、重复点击幂等。**（已补充：见下文「阶段二最小端到端用例（审批链路）」与「阶段二补充：前端 smoke + 后端服务层用例」）**
+
+   **阶段二执行清单（可直接打勾）**
+   - [x] **P0 / 变更申请页 i18n 收尾**：完成 `views/rpm/project/changeRequest/index.vue` 全量文案键化（含列表状态标签、提交/审批弹窗、校验与成功提示）；新增 `rpmChangeRequest` 中英键并完成 ESLint 校验。
+   - [x] **P0 / 变更申请详情链路补齐**：`views/rpm/project/changeRequest/detail` 当前无独立页（仅 `index.vue` 内置详情弹窗），已处理 `processTrace` 页硬编码文案并统一键化。
+   - [x] **P1 / 列表页尾差异清理**：已扫描并清理 `views/rpm/project/**/*.vue` 剩余可见中文（排除注释），`rg` 检查为 0 命中。
+   - [x] **P1 / 冒烟验证**：已对 `statusRequest`、`changeRequest`、`budgetExecution`、`projectFile`、`periodRecord` 完成双语静态冒烟（键存在性、占位符一致性、ESLint 校验）；未发现 key 泄漏或占位错位。
+   - [x] **P2 / 用例沉淀**：已补充最小端到端清单（通过/驳回/撤销/重复点击幂等），见下文「附录：阶段二最小端到端用例（审批链路）」。
+
+### 附录：阶段二最小端到端用例（审批链路）
+
+| 用例ID | 场景 | 执行步骤 | 预期结果 | 实际结果 |
+|---|---|---|---|---|
+| S2-E2E-01 | 通过 | 1) 发起状态变更/变更申请；2) 审批人在待办点击办理；3) 选择“通过”并提交 | 流程推进至下一节点或办结；业务单据状态与项目状态按规则更新；列表状态标签与详情一致 | 待执行 |
+| S2-E2E-02 | 驳回 | 1) 发起申请；2) 审批人办理时选择“驳回”；3) 返回业务页刷新列表 | 业务单据进入驳回态；项目主状态不发生越权跃迁；留痕写入审批意见 | 待执行 |
+| S2-E2E-03 | 撤销 | 1) 发起人进入“我发起的”；2) 对未办结实例执行撤销；3) 回查业务单据 | 流程实例终止；业务单据进入已撤销/终止态；办理入口不可再审批 | 待执行 |
+| S2-E2E-04 | 重复点击幂等 | 1) 在审批弹窗中连续点击提交；2) 观察接口与列表状态 | 后端只受理一次；前端无重复成功提示；列表状态无重复写入/抖动 | 待执行 |
+
+3. **阶段三：治理与发布（1 周内）**
+   - 输出「权限/流程/菜单」一键巡检 SQL（按环境执行），避免生产环境权限漏配。**（已提供：`script/sql/rpm_inspection_main.sql`，主库只读巡检）**
+  - 完善交接与运维手册：补「常见故障→定位→修复命令」章节。**（已完成：已合并进本文档「运维速查」+「阶段三执行手册」）**
+   - 评估是否将 `rpm_project_change` 升级为独立审批视图（若业务字段持续扩张，再拆专页）。**（当前仍用统一办理页 + 快照区，字段膨胀后再拆）**
+
+## 阶段二补充：前端 smoke + 后端服务层用例
+
+### 前端 smoke（页面与交互）
+
+| 用例ID | 页面 | 步骤 | 预期 |
+|---|---|---|---|
+| FE-SMOKE-01 | `statusRequest` | 切换 `zh_CN/en_US`，进入列表+弹窗 | 文案无 key 泄漏、占位符无错位 |
+| FE-SMOKE-02 | `changeRequest` | 提交申请后在列表查看状态标签 | 标签与详情一致，按钮权限符合角色 |
+| FE-SMOKE-03 | `budgetExecution` | 新增/编辑/删除一条执行记录 | 成功提示、列表刷新、金额显示正常 |
+| FE-SMOKE-04 | `projectFile` | 上传后下载，再删除 | 上传成功、可下载、删除后列表同步 |
+| FE-SMOKE-05 | `periodRecord` | 新增后编辑并删除 | 表单校验正确，操作后状态一致 |
+
+### 后端服务层用例（规则与幂等）
+
+| 用例ID | 服务/规则 | 输入场景 | 预期 |
+|---|---|---|---|
+| BE-SVC-01 | `RpmProjectStatusRequestTransitionRules` | `from=IN_PROGRESS,to=SUSPENDED` | 允许迁移 |
+| BE-SVC-02 | `RpmProjectStatusRequestTransitionRules` | `to=PREPARING/APPROVING` | 拒绝（禁用目标） |
+| BE-SVC-03 | `ensureEligibleForStatusRequest` | 草稿或业务终态项目发起申请 | 拒绝并返回明确错误 |
+| BE-SVC-04 | `RpmProjectChangeWorkflowHandler` | 审批通过回写 | 业务状态与留痕一致更新 |
+| BE-SVC-05 | 提交流程接口幂等 | 同一请求重复提交 | 后端仅受理一次，无重复脏写 |
+
+---
+
+## 附录：阶段一联调检查清单与验收结果表（可打印/可复制）
+
+**使用说明**：每行「结果」填 **通过 / 失败 / 阻塞 / 跳过**；失败或阻塞在「备注」写现象与日志位置（浏览器控制台、后端 `sys-error.log`、`flow_*` 表）。
+
+### A. 前置条件（先打勾再测业务）
+
+| # | 检查项 | 预期 | 结果 | 备注 |
+|---|--------|------|------|------|
+| A1 | 主库 `flow_definition` 已发布 `rpm_project_approval` | `is_publish=1` 且存在有效版本 | | |
+| A2 | 主库已发布 `rpm_project_status_request` | 同上 | | |
+| A3 | （可选）已发布 `rpm_project_change` | 若未发布，变更流程相关用例标 **跳过** | | |
+| A4 | 节点 `form_path` | 中间任务节点为 `/workflow/rpmFlow/handle/index` 或留空（前端 `rpm_*` 会回退） | | |
+| A5 | 菜单权限已执行 | 已跑 `rpm_workflow_task_permission_patch.sql` + 角色绑定 | | |
+| A6 | 测试账号已重新登录 | 权限缓存刷新，待办「办理」按钮可用 | | |
+
+**主库快速 SQL（按需复制执行）**：
+
+```sql
+SELECT flow_code, version, is_publish FROM flow_definition
+WHERE flow_code IN ('rpm_project_approval','rpm_project_status_request','rpm_project_change') AND IFNULL(del_flag,'0')='0';
+
+SELECT d.flow_code, n.node_code, n.node_type, n.form_path
+FROM flow_node n JOIN flow_definition d ON n.definition_id=d.id
+WHERE d.flow_code IN ('rpm_project_approval','rpm_project_status_request','rpm_project_change') AND IFNULL(n.del_flag,'0')='0'
+ORDER BY d.flow_code, n.node_code;
+```
+
+### B. 角色与菜单冒烟（各账号登录各测一遍）
+
+| # | 角色 | 检查点 | 预期 | 结果 | 备注 |
+|---|------|--------|------|------|------|
+| B1 | `rpm_specialist` | 可见「我的任务」下待办/已办/抄送/我发起的 | 能进列表，无 403 | | |
+| B2 | `rpm_specialist` | 待办「办理」 | 有列表权限；是否出现「审批」取决于是否具备 `workflow:task:approve`（专员通常仅 list） | | |
+| B3 | `rpm_manager` | 待办「办理」→ 统一办理页 | 打开 `/workflow/rpmFlow/handle/index`，可点「审批」弹出办理 | | |
+| B4 | `rpm_admin` | 同上 + 审批管理兜底 | 与 manager 一致；审批管理页超级管理员兜底说明仍有效 | | |
+
+### C. 三条业务链路（端到端）
+
+#### C1 立项审批 `rpm_project_approval`
+
+| # | 步骤 | 预期 | 结果 | 备注 |
+|---|------|------|------|------|
+| C1-1 | 专员：预申报 → 正式申报提交 | 项目 `apply_status` 进入正式申报，`project_status` 进入审批相关态；`flow_instance_id` 有值 | | |
+| C1-2 | 审批人：我的待办 → 办理 | 进入统一办理页，展示项目概要 | | |
+| C1-3 | 审批：通过 | 流程办结；项目 `project_status` 为在研（如 `IN_PROGRESS`），必要时生成 `project_no` | | |
+| C1-4 | 审批：驳回/撤销类操作（按流程配置） | 项目状态与业务规则一致，无脏写 | | |
+| C1-5 | 审批管理页与待办一致性 | 已起流项目提示走待办；超管兜底与现网策略一致 | | |
+
+**C1 执行记录模板（可直接回填）**
+
+| 字段 | 填写说明 |
+|---|---|
+| 执行人 | 测试账号或姓名（如 `rpm_manager`） |
+| 执行时间 | `YYYY-MM-DD HH:mm` |
+| 环境 | 本地 / 测试 / 预发 |
+| 流程定义版本 | `flow_definition.version` |
+| 业务单号 | `project_id` / 项目名称 |
+| 待办任务ID | `task_id` |
+| 办理结果 | 通过 / 驳回 / 撤销 |
+| 回写校验 | `apply_status`、`project_status`、`project_no`、留痕是否一致 |
+| 证据 | 页面截图路径 / 日志关键行 / SQL 查询结果 |
+| 结论 | 通过 / 失败 / 阻塞（含原因） |
+
+#### C2 状态变更 `rpm_project_status_request`
+
+| # | 步骤 | 预期 | 结果 | 备注 |
+|---|------|------|------|------|
+| C2-1 | 选非草稿、非终态项目发起申请 | 列表含筹备/变更中等（非终态）；草稿与终态不可选 | | |
+| C2-2 | 目标状态下拉 | 无「筹备」「立项审批中」选项 | | |
+| C2-3 | 提交（起流） | 从库 `rpm_project_status_request` 有记录；主库有待办 | | |
+| C2-4 | 待办办理 → 通过 | `project_status` 按 `RpmProjectStatusRequestTransitionRules` 落库；留痕 `rpm_project_status_log` | | |
+| C2-5 | 非法目标（接口绕过） | 后端拒绝 `PREPARING`/`APPROVING` 作为目标 | | |
+
+**C2 执行记录模板（可直接回填）**
+
+| 字段 | 填写说明 |
+|---|---|
+| 执行人 | 测试账号或姓名（如 `rpm_manager`） |
+| 执行时间 | `YYYY-MM-DD HH:mm` |
+| 环境 | 本地 / 测试 / 预发 |
+| 流程定义版本 | `flow_definition.version` |
+| 业务单号 | `status_req_id` / 申请标题 |
+| 待办任务ID | `task_id` |
+| 办理结果 | 通过 / 驳回 / 撤销 |
+| 回写校验 | 目标状态校验、`request_status`、`project_status`、`rpm_project_status_log` 是否一致 |
+| 证据 | 页面截图路径 / 日志关键行 / SQL 查询结果 |
+| 结论 | 通过 / 失败 / 阻塞（含原因） |
+
+#### C3 项目变更 `rpm_project_change`（未部署则整节跳过）
+
+| # | 步骤 | 预期 | 结果 | 备注 |
+|---|------|------|------|------|
+| C3-1 | 发起变更申请并联调流程 | 待办 `businessId` 为变更单主键 | | |
+| C3-2 | 办理页 | `flowCode=rpm_project_change` 时加载变更单 + 项目概要 | | |
+| C3-3 | 审批通过 | 业务回写与 `RpmProjectChangeWorkflowHandler` 一致 | | |
+
+**C3 执行记录模板（本轮新增，可直接回填）**
+
+| 字段 | 填写说明 |
+|---|---|
+| 执行人 | 测试账号或姓名（如 `rpm_manager`） |
+| 执行时间 | `YYYY-MM-DD HH:mm` |
+| 环境 | 本地 / 测试 / 预发 |
+| 流程定义版本 | `flow_definition.version` |
+| 业务单号 | `change_id` / 业务标题 |
+| 待办任务ID | `task_id` |
+| 办理结果 | 通过 / 驳回 / 撤销 |
+| 回写校验 | 项目状态、变更单状态、留痕表是否一致 |
+| 证据 | 页面截图路径 / 日志关键行 / SQL 查询结果 |
+| 结论 | 通过 / 失败 / 阻塞（含原因） |
+
+### D. 回归与稳定性
+
+| # | 检查项 | 预期 | 结果 | 备注 |
+|---|--------|------|------|------|
+| D1 | 连续办理两条待办（同页路由仅 query 变） | 第二条的概要数据刷新，无串单 | | |
+| D2 | 我发起的 → 查看（`rpm_*`） | 不因错误 `taskId` 报错；概要可打开 | | |
+| D3 | 已办 → 查看 | 只读，无「审批」按钮或不可用 | | |
+
+### E. 验收汇总
+
+| 模块 | 用例数（计划） | 通过 | 失败 | 阻塞 | 跳过 | 验收人 | 日期 |
+|------|----------------|------|------|------|------|--------|------|
+| 前置 A | 6 | | | | | | |
+| 角色 B | 4 | | | | | | |
+| 立项 C1 | 5 | | | | | | |
+| 状态变更 C2 | 5 | | | | | | |
+| 变更 C3 | 3 | | | | | | |
+| 回归 D | 3 | | | | | | |
+
+
+---
+
+## 运维速查（阶段三草案，随故障补充）
+
+| 现象 | 优先排查 | 处理方向 |
+|------|----------|----------|
+| 待办点「办理」白屏或路由空 | 流程节点 `form_path`、浏览器控制台 | 执行 `rpm_workflow_rpm_form_path_patch.sql` 或确认 `flowCode` 为 `rpm_*` 时前端回退路径 `/workflow/rpmFlow/handle/index` |
+| 待办无「审批」按钮 | 角色是否含 `workflow:task:approve`（菜单 `11820`） | 执行 `rpm_workflow_task_permission_patch.sql` + `rpm_role_permission_bind_patch.sql`，用户重新登录 |
+| 中文 SQL 执行乱码 | PowerShell 管道编码 | 使用 `cmd /c "chcp 65001>nul && mysql ... --default-character-set=utf8mb4 DB < xxx.sql"` |
+| 流程发起失败 | `flow_definition` 未发布 | 查 `rpm_inspection_main.sql` 第一节 `is_publish` |
+| 状态变更目标非法 | 前后端规则不一致 | 查 `RpmProjectStatusRequestTransitionRules` 与 `projectStatusFilters.ts` |
+
+**主库巡检（建议每周或发版前）**：`script/sql/rpm_inspection_main.sql`（只读）。
+
+### 阶段三执行手册（可直接复制）
+
+#### 1) 巡检前准备（10 分钟）
+
+| 步骤 | 命令/动作 | 预期 |
+|---|---|---|
+| P1 | 确认 SQL 文件存在：`RuoYi-Vue-Plus-5.X/script/sql/rpm_inspection_main.sql` | 文件可读 |
+| P2 | 确认数据库连接参数（`HOST`/`PORT`/`USER`/`DB`） | 能连接主库 |
+| P3 | 在低峰期执行（建议工作日 18:00 后） | 避免误判为性能抖动 |
+
+#### 2) 一键巡检命令（Windows / PowerShell）
+
+> 说明：以下命令均为只读查询，不会修改数据。
+
+```powershell
+# 方案 A：PowerShell 直接执行（推荐）
+mysql -h <HOST> -P <PORT> -u <USER> -p --default-character-set=utf8mb4 <DB> `
+  < "RuoYi-Vue-Plus-5.X/script/sql/rpm_inspection_main.sql" `
+  > "rpm_inspection_$(Get-Date -Format yyyyMMdd_HHmmss).log"
+```
+
+```powershell
+# 方案 B：遇到中文编码问题时使用 cmd 包裹（已验证）
+cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-character-set=utf8mb4 <DB> < RuoYi-Vue-Plus-5.X/script/sql/rpm_inspection_main.sql > rpm_inspection_%date:~0,4%%date:~5,2%%date:~8,2%_%time:~0,2%%time:~3,2%%time:~6,2%.log"
+```
+
+#### 3) 巡检结果判定（按 SQL 分段）
+
+| 检查段 | SQL 标识 | 通过标准 | 失败信号 | 处置动作 |
+|---|---|---|---|---|
+| 流程发布 | `flow_definition_rpm` | `rpm_project_approval` / `rpm_project_status_request` 必有 `is_publish=1` | 缺记录或未发布 | 流程设计器发布后重跑 |
+| 节点路由 | `flow_node_form_path` | 中间任务节点 `form_path` 已配置或留空可回退 | 关键节点路径错误/乱码 | 执行 `rpm_workflow_rpm_form_path_patch.sql` 或在设计器修正 |
+| 任务菜单 | `sys_menu_workflow_task` | 核心菜单和 perms 均存在 | 缺 `11618~11633`、`11820~11822` 等 | 补菜单 SQL 并刷新缓存 |
+| 审批权限 | `role_menu_approve_11820` | `rpm_manager` / `rpm_admin` 至少一类具备 | 查询为空或角色缺失 | 执行 `rpm_workflow_task_permission_patch.sql` + 角色绑定 |
+| RPM 权限样本 | `sys_menu_rpm_perms_sample` | 能查到导出/审批相关 perms | perms 缺失 | 对齐菜单初始化脚本后复检 |
+
+#### 4) 故障闭环流程（固定 5 步）
+
+1. **记录现场**：保留本次巡检日志文件（含时间戳）。
+2. **定位类型**：先判断是“流程发布问题 / 节点路径问题 / 权限菜单问题”。
+3. **最小修复**：仅执行对应 patch，不做额外批量改动。
+4. **立即复检**：重跑 `rpm_inspection_main.sql`，确认红项消失。
+5. **回填文档**：在本文件“运维速查”表补充“现象-排查-处理”一行。
+
+#### 5) 发布前准入门槛（建议）
+
+- `flow_definition_rpm` 三条流程全部可见，且生产启用流程为发布态。
+- `role_menu_approve_11820` 至少包含审批角色（`rpm_manager` 或 `rpm_admin`）。
+- 本文件 C 章端到端清单中，`C1`/`C2` 不得有“阻塞”项。
+- 本次巡检日志已归档到运维共享目录（按日期命名）。
+
+## 今日工作总结（2026-04-16）
+
+### 代码与联调推进
+
+- 已完成后端降级增强：在 `RpmProjectChangeServiceImpl#submitByBo` 与 `RpmProjectStatusRequestServiceImpl#submitByBo` 中，工作流发起失败不再中断提交；改为记录 `warn` 日志并保留业务单据。
+- 降级语义：流程未发布/发起失败时，申请单可正常提交，但不会写入 `flow_instance_id`，后续可由 `rpm_admin` 走手工 `PUT /approve` 继续闭环审批。
+- 既有流程路径不变：当流程发起成功时，仍按原逻辑回写 `flow_instance_id` 并走待办审批。
+
+### 协议与页面对齐确认
+
+- 后端 VO 对齐：`RpmProjectChangeVo` 增加 `snapshotDiffs`，`RpmProjectStatusRequestVo` 增加 `attachmentOssIdList`。
+- 前端消费已对齐：`changeRequest/index.vue`、`workflow/rpm/handle/index.vue` 已优先消费上述结构化字段，并保留旧字段兜底。
+
+### 验证与文档
+
+- 编译验证通过：`mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile`（模块 `ruoyi-rpm` 编译成功）。
+- 已更新本交接文档相关描述：将“流程未发布时提交失败”的旧口径统一为“自动降级 + 可手工审批”的新口径，避免后续联调误判。
+
+### 待环境侧执行
+
+- 由测试/实施账号（`rpm_admin`）在页面执行手工回归：`statusRequest` 与 `changeRequest` 的提交、手工审批、业务回写与留痕核验。
+- 若后续主库流程定义发布完成，再补一轮“发起成功写 `flow_instance_id` + 待办审批”的标准路径回归。
+
