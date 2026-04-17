@@ -661,7 +661,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         p.setApplyStatus(APPLY_FORMAL);
         p.setFormalApplyTime(new Date());
         p.setProjectStatus("APPROVING");
-        startProjectApprovalFlow(p);
+        try {
+            startProjectApprovalFlow(p);
+        } catch (Exception ex) {
+            log.warn("立项审批流程发起失败，已降级为审批管理手工审批: projectId={}", projectId, ex);
+        }
         baseMapper.updateById(p);
         projectStatusLogService.save(
             p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_FORMAL,

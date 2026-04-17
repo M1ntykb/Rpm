@@ -700,7 +700,7 @@
 
 - 主从库可连；从库存在 `rpm_project_milestone`、`rpm_project_status_request` 等业务表；`rpm_project` 有数据。
 - 主库已具备 `rpm_milestone_type`（dict 207）、状态变更菜单 `1820`、结题 `1795`；曾缺 **归集导出** 菜单，已代为执行 `rpm_collection_export_menu_patch.sql` + `rpm_role_permission_bind_patch.sql`，导出按钮计数应为 **2**。
-- **`flow_definition` 中暂无 `rpm_project_approval` / `rpm_project_status_request`** 时：正式申报触发的立项流程、状态变更默认起流会失败；状态变更提交已自动降级（提交仍成功且不写入 `flow_instance_id`），可继续手工 `PUT /approve`（或传 `startWorkflow=false` 强制跳过起流），立项侧则需补流程后再测。
+- **`flow_definition` 中暂无 `rpm_project_approval` / `rpm_project_status_request`** 或起流异常时：正式申报与状态变更/字段变更均已 **自动降级**——业务仍可落库（正式申报：`apply_status=2`、`project_status=APPROVING`），但不写入 `flow_instance_id`；立项后续由科研管理员在 **审批管理** `PUT /rpm/approval/manage/approve` 手工闭环；状态变更/字段变更则走各自 `PUT .../approve`。也可传 `startWorkflow=false` 主动跳过起流。
 - **`application-dev.yml`** 中 Redis 指向 `172.16.17.102:6379`（密码 `Hky*2103`）。若本机启动后端时该地址不可达，将出现缓存/会话相关报错，需改成本机 Redis 或打通网络。
 - `mvn -pl ruoyi-admin -am -DskipTests compile` 已通过，说明当前代码与依赖层面可编译打包。
 
@@ -716,6 +716,7 @@
 - 从库表 `rpm_project_approval` 需含 `remark` 等列：执行 `rpm_project_approval_opinion_patch.sql`（幂等）。  
 - 列表「审批状态」筛选已改为 **SQL 层 EXISTS**，避免先分页再内存过滤导致 total/条数不一致。  
 - 正式申报且项目已写 `flow_instance_id` 时：**非超管**调用 `PUT /rpm/approval/manage/approve` 会返回业务异常，应走流程待办；超管可兜底。  
+- 正式申报且 `flow_instance_id` 为空（流程未发布、起流失败或已降级）时：**科研管理员**仍可通过审批管理 `PUT /rpm/approval/manage/approve` 手工通过/驳回（与代码分支一致）。  
 - 审批留痕列表：`GET /rpm/approval/manage/history/{projectId}`（权限 `rpm:approval:query`）。
 
 **字典缺口（自动比对结论，2026-03-24）**
@@ -1240,7 +1241,7 @@ ORDER BY d.flow_code, n.node_code;
 
 | # | 步骤 | 预期 | 结果 | 备注 |
 |---|------|------|------|------|
-| C1-1 | 专员：预申报 → 正式申报提交 | 项目 `apply_status` 进入正式申报，`project_status` 进入审批相关态；`flow_instance_id` 有值 | | |
+| C1-1 | 专员：预申报 → 正式申报提交 | 项目 `apply_status` 进入正式申报，`project_status` 进入审批相关态；流程已发布且起流成功时 `flow_instance_id` 有值，否则为空并走审批管理手工审批 | | |
 | C1-2 | 审批人：我的待办 → 办理 | 进入统一办理页，展示项目概要 | | |
 | C1-3 | 审批：通过 | 流程办结；项目 `project_status` 为在研（如 `IN_PROGRESS`），必要时生成 `project_no` | | |
 | C1-4 | 审批：驳回/撤销类操作（按流程配置） | 项目状态与业务规则一致，无脏写 | | |
@@ -1401,6 +1402,10 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 - 已完成后端降级增强：在 `RpmProjectChangeServiceImpl#submitByBo` 与 `RpmProjectStatusRequestServiceImpl#submitByBo` 中，工作流发起失败不再中断提交；改为记录 `warn` 日志并保留业务单据。
 - 降级语义：流程未发布/发起失败时，申请单可正常提交，但不会写入 `flow_instance_id`，后续可由 `rpm_admin` 走手工 `PUT /approve` 继续闭环审批。
 - 既有流程路径不变：当流程发起成功时，仍按原逻辑回写 `flow_instance_id` 并走待办审批。
+
+### 补充（2026-04-17）
+
+- **正式申报起流对齐降级**：`RpmProjectServiceImpl#submitFormalApply` 在 `startProjectApprovalFlow` 失败时不再整单失败；与审批管理页已有规则一致（`flow_instance_id` 为空时允许 `rpm_admin` 手工审批）。
 
 ### 协议与页面对齐确认
 
