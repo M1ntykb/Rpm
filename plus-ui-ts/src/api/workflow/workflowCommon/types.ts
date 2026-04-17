@@ -1,6 +1,7 @@
 export interface RouterJumpVo {
   businessId: string;
-  taskId: string | number;
+  /** 待办任务 id；我发起的科研流程查看场景可不传，避免误用流程实例 id 调用 getTask */
+  taskId?: string | number;
   type: string;
   formCustom: string;
   formPath: string;

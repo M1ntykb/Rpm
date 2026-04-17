@@ -155,11 +155,18 @@ const handleSelectionChange = (selection: any) => {
 
 const getFinishList = () => {
   loading.value = true;
-  pageByTaskFinish(queryParams.value).then((resp) => {
-    taskList.value = resp.rows;
-    total.value = resp.total;
-    loading.value = false;
-  });
+  pageByTaskFinish(queryParams.value)
+    .then((resp) => {
+      taskList.value = resp.rows;
+      total.value = resp.total;
+    })
+    .catch(() => {
+      taskList.value = [];
+      total.value = 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 };
 
 const handleView = (row: FlowTaskVO) => {

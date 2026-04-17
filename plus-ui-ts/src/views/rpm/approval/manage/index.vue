@@ -50,10 +50,13 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('rpmApproval.table.flowStarted')" align="center" width="100">
+        <el-table-column :label="t('rpmApproval.table.flowStarted')" align="center" width="120">
           <template #default="scope">
             <el-tag v-if="scope.row.applyStatus === '2' && scope.row.flowInstanceId" type="info" effect="plain">{{
               t('rpmApproval.table.flowStartedYes')
+            }}</el-tag>
+            <el-tag v-else-if="scope.row.applyStatus === '2' && !scope.row.flowInstanceId" type="warning" effect="plain">{{
+              t('rpmApproval.table.flowNotStarted')
             }}</el-tag>
             <span v-else>{{ dash }}</span>
           </template>
@@ -104,6 +107,14 @@
         :closable="false"
         class="mb-3"
         :title="t('rpmApproval.alerts.adminFallback')"
+      />
+      <el-alert
+        v-if="detailData && detailData.applyStatus === '2' && !detailData.flowInstanceId"
+        type="success"
+        show-icon
+        :closable="false"
+        class="mb-3"
+        :title="t('rpmApproval.alerts.manualFormalNoFlow')"
       />
       <el-descriptions v-if="detailData" :column="2" border>
         <el-descriptions-item :label="t('rpmApproval.detail.projectNo')">{{ detailData.projectNo || dash }}</el-descriptions-item>

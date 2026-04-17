@@ -17,9 +17,12 @@ export default {
     }
     const query: Record<string, string | number> = {
       id: routerJumpVo.businessId,
-      type: routerJumpVo.type,
-      taskId: routerJumpVo.taskId
+      type: routerJumpVo.type
     };
+    const rawTaskId = routerJumpVo.taskId as string | number | undefined | null;
+    if (rawTaskId != null && String(rawTaskId).trim() !== '') {
+      query.taskId = rawTaskId;
+    }
     if (fc) {
       query.flowCode = fc;
     }

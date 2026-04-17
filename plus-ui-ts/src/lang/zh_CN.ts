@@ -527,7 +527,9 @@ export default {
   rpmApproval: {
     alerts: {
       gotoTodo: '该项目已发起立项工作流，请到「我的任务 → 我的待办」办理；超级管理员仍可使用本页「审批」兜底。',
-      adminFallback: '已关联流程实例，建议优先在流程中心办理；当前账号可使用本页兜底审批。'
+      adminFallback: '已关联流程实例，建议优先在流程中心办理；当前账号可使用本页兜底审批。',
+      manualFormalNoFlow:
+        '当前未关联立项流程实例（流程未发布、起流失败或已自动降级）。科研管理员可在本页使用「审批」直接办理正式申报；流程恢复后也可改为待办路径办理。'
     },
     drawer: { detailTitle: '审批详情', historyTitle: '审批记录' },
     table: {
@@ -537,6 +539,7 @@ export default {
       approveStatus: '审批状态',
       flowStarted: '立项流程',
       flowStartedYes: '已发起',
+      flowNotStarted: '未发起',
       leader: '负责人',
       undertakingDept: '承担部门',
       submitTime: '提交时间',

@@ -1406,6 +1406,7 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 ### 补充（2026-04-17）
 
 - **正式申报起流对齐降级**：`RpmProjectServiceImpl#submitFormalApply` 在 `startProjectApprovalFlow` 失败时不再整单失败；与审批管理页已有规则一致（`flow_instance_id` 为空时允许 `rpm_admin` 手工审批）。
+- **审批管理 / 我的任务（前端）**：`plus-ui-ts` 侧补充「正式申报未起流」列表标签与详情提示；`workflowCommon.routerJump` 仅在存在有效 `taskId` 时写入路由参数（与我发起中 `rpm_*` 不传 `taskId` 一致）；待办/已办/抄送/我发起/监控待办与已办列表在接口失败时结束 loading，避免白屏转圈。后端任务接口权限仍为 `workflow:task:list` / `approve` / `monitor` 等，环境需已执行 `rpm_workflow_task_permission_patch.sql` 及角色绑定。
 
 ### 协议与页面对齐确认
 

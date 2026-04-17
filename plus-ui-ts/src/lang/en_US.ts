@@ -541,7 +541,9 @@ export default {
     alerts: {
       gotoTodo:
         'This project has a formal approval workflow. Please handle it under My Tasks → My To-Do. Super admins may still use Approve on this page as a fallback.',
-      adminFallback: 'A process instance is linked. Prefer handling it in the workflow center; this account may use this page for fallback approval.'
+      adminFallback: 'A process instance is linked. Prefer handling it in the workflow center; this account may use this page for fallback approval.',
+      manualFormalNoFlow:
+        'No formal approval workflow instance is linked (process not published, start failed, or degraded). rpm_admin may approve formal application on this page; once workflows are healthy, use the to-do path instead.'
     },
     drawer: { detailTitle: 'Approval detail', historyTitle: 'Approval history' },
     table: {
@@ -551,6 +553,7 @@ export default {
       approveStatus: 'Approval status',
       flowStarted: 'Formal workflow',
       flowStartedYes: 'Started',
+      flowNotStarted: 'Not started',
       leader: 'Leader',
       undertakingDept: 'Undertaking dept',
       submitTime: 'Submitted at',

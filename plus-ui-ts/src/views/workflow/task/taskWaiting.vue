@@ -139,11 +139,18 @@ const handleSelectionChange = (selection: any) => {
 
 const getWaitingList = () => {
   loading.value = true;
-  pageByTaskWait(queryParams.value).then((resp) => {
-    taskList.value = resp.rows;
-    total.value = resp.total;
-    loading.value = false;
-  });
+  pageByTaskWait(queryParams.value)
+    .then((resp) => {
+      taskList.value = resp.rows;
+      total.value = resp.total;
+    })
+    .catch(() => {
+      taskList.value = [];
+      total.value = 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 };
 
 const handleOpen = async (row: FlowTaskVO) => {

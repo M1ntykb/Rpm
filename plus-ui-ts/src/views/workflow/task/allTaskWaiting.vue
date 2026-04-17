@@ -213,20 +213,34 @@ const changeTab = async (data: TabsPaneContext) => {
 
 const getWaitingList = () => {
   loading.value = true;
-  pageByAllTaskWait(queryParams.value).then((resp) => {
-    taskList.value = resp.rows;
-    total.value = resp.total;
-    loading.value = false;
-  });
+  pageByAllTaskWait(queryParams.value)
+    .then((resp) => {
+      taskList.value = resp.rows;
+      total.value = resp.total;
+    })
+    .catch(() => {
+      taskList.value = [];
+      total.value = 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 };
 
 const getFinishList = () => {
   loading.value = true;
-  pageByAllTaskFinish(queryParams.value).then((resp) => {
-    taskList.value = resp.rows;
-    total.value = resp.total;
-    loading.value = false;
-  });
+  pageByAllTaskFinish(queryParams.value)
+    .then((resp) => {
+      taskList.value = resp.rows;
+      total.value = resp.total;
+    })
+    .catch(() => {
+      taskList.value = [];
+      total.value = 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 };
 
 const handleUrgeTaskOpen = () => {

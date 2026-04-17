@@ -207,11 +207,18 @@ const handleSelectionChange = (selection: FlowInstanceVO[]) => {
 //分页
 const getList = () => {
   loading.value = true;
-  pageByCurrent(queryParams.value).then((resp) => {
-    processInstanceList.value = resp.rows;
-    total.value = resp.total;
-    loading.value = false;
-  });
+  pageByCurrent(queryParams.value)
+    .then((resp) => {
+      processInstanceList.value = resp.rows;
+      total.value = resp.total;
+    })
+    .catch(() => {
+      processInstanceList.value = [];
+      total.value = 0;
+    })
+    .finally(() => {
+      loading.value = false;
+    });
 };
 
 /** 删除按钮操作 */
@@ -241,13 +248,13 @@ const handleCancelProcessApply = async (businessId: string) => {
   proxy?.$modal.msgSuccess(t('workflowMyDocument.revokeSuccess'));
 };
 
-//办理（我发起的列表行 id 为流程实例 ID，不是 flow_task.id；科研流程仅查看/编辑时不必传 taskId，避免误调 getTask）
+// 办理（我发起的列表行 id 为流程实例 ID，不是 flow_task.id；科研 rpm_* 不传 taskId，避免误调 getTask）
 const handleOpen = async (row, type) => {
   const fc = row.flowCode != null ? String(row.flowCode) : '';
   const isRpm = fc.startsWith('rpm_');
   const routerJumpVo = reactive<RouterJumpVo>({
     businessId: row.businessId,
-    taskId: isRpm ? '' : row.id,
+    taskId: isRpm ? undefined : row.id,
     type: type,
     formCustom: row.formCustom,
     formPath: row.formPath,
