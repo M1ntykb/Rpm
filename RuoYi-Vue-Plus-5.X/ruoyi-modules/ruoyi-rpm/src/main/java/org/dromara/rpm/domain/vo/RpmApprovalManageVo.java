@@ -38,6 +38,18 @@ public class RpmApprovalManageVo implements Serializable {
     private Long flowInstanceId;
 
     /**
+     * 正式申报阶段是否已关联 Warm-Flow 流程实例（{@code apply_status=2} 且 {@code flow_instance_id} 非空）
+     */
+    private Boolean formalWorkflowLinked;
+
+    /**
+     * 正式申报办理渠道（非正式阶段恒为 {@code NA}）：<br>
+     * {@code FLOW_CENTER} — 已起流，普通用户应走「我的待办」；<br>
+     * {@code APPROVAL_PAGE} — 未起流（未发布/失败/降级），科研管理员可在审批管理页办理。
+     */
+    private String formalApprovalChannel;
+
+    /**
      * PENDING / APPROVED / REJECTED
      */
     private String approveStatus;

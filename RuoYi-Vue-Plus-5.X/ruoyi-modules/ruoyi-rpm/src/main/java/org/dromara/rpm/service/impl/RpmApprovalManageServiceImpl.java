@@ -357,6 +357,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             } else {
                 vo.setApproveStatus("PENDING");
             }
+            applyFormalWorkflowHints(vo);
             return;
         }
         vo.setApproveStatus(toApproveStatus(latest.getApprovalResult()));
@@ -366,6 +367,24 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         vo.setCommitteeOpinion(latest.getCommitteeOpinion());
         vo.setCommitteeDirectorOpinion(latest.getCommitteeDirectorOpinion());
         vo.setRemark(latest.getRemark());
+        applyFormalWorkflowHints(vo);
+    }
+
+    /**
+     * 与前端、手工审批规则对齐：正式申报下是否已起流决定办理入口（待办 vs 审批管理页）。
+     */
+    private static void applyFormalWorkflowHints(RpmApprovalManageVo vo) {
+        if (vo == null) {
+            return;
+        }
+        if (!APPLY_FORMAL.equals(vo.getApplyStatus())) {
+            vo.setFormalWorkflowLinked(Boolean.FALSE);
+            vo.setFormalApprovalChannel("NA");
+            return;
+        }
+        boolean linked = vo.getFlowInstanceId() != null;
+        vo.setFormalWorkflowLinked(linked);
+        vo.setFormalApprovalChannel(linked ? "FLOW_CENTER" : "APPROVAL_PAGE");
     }
 
     private String toApproveStatus(String approvalResult) {

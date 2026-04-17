@@ -7,6 +7,12 @@ export interface ApprovalManageVO extends BaseEntity {
   projectStatus?: string;
   /** 正式申报若已起工作流，非超管应去流程待办办理 */
   flowInstanceId?: string | number;
+  /** 后端计算：正式申报且已写 flow_instance_id */
+  formalWorkflowLinked?: boolean;
+  /**
+   * 正式申报办理渠道：FLOW_CENTER=已起流走待办；APPROVAL_PAGE=未起流走审批管理；NA=非正式申报
+   */
+  formalApprovalChannel?: 'FLOW_CENTER' | 'APPROVAL_PAGE' | 'NA';
   approveStatus?: string;
   leaderNickName?: string;
   undertakingDeptName?: string;

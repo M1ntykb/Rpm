@@ -52,10 +52,8 @@
         </el-table-column>
         <el-table-column :label="t('rpmApproval.table.flowStarted')" align="center" width="120">
           <template #default="scope">
-            <el-tag v-if="scope.row.applyStatus === '2' && scope.row.flowInstanceId" type="info" effect="plain">{{
-              t('rpmApproval.table.flowStartedYes')
-            }}</el-tag>
-            <el-tag v-else-if="scope.row.applyStatus === '2' && !scope.row.flowInstanceId" type="warning" effect="plain">{{
+            <el-tag v-if="isFormalFlowCenter(scope.row)" type="info" effect="plain">{{ t('rpmApproval.table.flowStartedYes') }}</el-tag>
+            <el-tag v-else-if="isFormalApprovalPage(scope.row)" type="warning" effect="plain">{{
               t('rpmApproval.table.flowNotStarted')
             }}</el-tag>
             <span v-else>{{ dash }}</span>
@@ -93,7 +91,7 @@
 
     <el-drawer v-model="detailVisible" :title="t('rpmApproval.drawer.detailTitle')" size="50%" destroy-on-close>
       <el-alert
-        v-if="detailData && detailData.applyStatus === '2' && detailData.flowInstanceId && !isSuperAdmin"
+        v-if="detailData && isFormalFlowCenter(detailData) && !isSuperAdmin"
         type="warning"
         show-icon
         :closable="false"
@@ -101,7 +99,7 @@
         :title="t('rpmApproval.alerts.gotoTodo')"
       />
       <el-alert
-        v-if="detailData && detailData.applyStatus === '2' && detailData.flowInstanceId && isSuperAdmin"
+        v-if="detailData && isFormalFlowCenter(detailData) && isSuperAdmin"
         type="info"
         show-icon
         :closable="false"
@@ -109,7 +107,7 @@
         :title="t('rpmApproval.alerts.adminFallback')"
       />
       <el-alert
-        v-if="detailData && detailData.applyStatus === '2' && !detailData.flowInstanceId"
+        v-if="detailData && isFormalApprovalPage(detailData)"
         type="success"
         show-icon
         :closable="false"
@@ -276,9 +274,18 @@ const getApproveStatusTagType = (status?: string) => {
   return 'warning';
 };
 
+/** 与后端 formalApprovalChannel 对齐；旧接口无该字段时回退到 flowInstanceId */
+const isFormalFlowCenter = (row: ApprovalManageVO) =>
+  row.formalApprovalChannel === 'FLOW_CENTER' ||
+  (row.formalApprovalChannel == null && row.applyStatus === '2' && row.flowInstanceId != null && row.flowInstanceId !== '');
+
+const isFormalApprovalPage = (row: ApprovalManageVO) =>
+  row.formalApprovalChannel === 'APPROVAL_PAGE' ||
+  (row.formalApprovalChannel == null && row.applyStatus === '2' && (row.flowInstanceId == null || row.flowInstanceId === ''));
+
 const canApprove = (row: ApprovalManageVO) => {
   if (row.approveStatus === 'APPROVED' || row.approveStatus === 'REJECTED') return false;
-  if (row.applyStatus === '2' && row.flowInstanceId != null && row.flowInstanceId !== '' && !isSuperAdmin.value) return false;
+  if (isFormalFlowCenter(row) && !isSuperAdmin.value) return false;
   return true;
 };
 
