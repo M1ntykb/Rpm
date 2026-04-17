@@ -112,6 +112,10 @@
 - 通知面板底部入口由“前往gitee”改为“前往项目工作台”：
   - 文件：`plus-ui-ts/src/layout/components/notice/index.vue`
 
+## RPM 全生命周期验收（文档）
+
+- 超级管理员从立项到结题的**阶段—接口—权限—预期状态总表**、**环境自检命令**、**手工验收步骤**、**执行记录模板**与 **P0/P1/P2 backlog 初稿**见：[rpm_lifecycle_acceptance.md](rpm_lifecycle_acceptance.md)。
+
 ## 建议下一步
 
 1. 执行权限补丁并在角色管理分配权限
