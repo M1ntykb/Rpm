@@ -87,6 +87,27 @@ const stats = ref([
 const quickEntries = [
   { key: 'applyProject', titleKey: 'dashboard.quickEntries.applyProject.title', descKey: 'dashboard.quickEntries.applyProject.desc', path: '/rpm/project', perm: 'rpm:project:list' },
   {
+    key: 'applyBudget',
+    titleKey: 'dashboard.quickEntries.applyBudget.title',
+    descKey: 'dashboard.quickEntries.applyBudget.desc',
+    path: '/rpm/project',
+    perm: 'rpm:project:list'
+  },
+  {
+    key: 'budgetExecution',
+    titleKey: 'dashboard.quickEntries.budgetExecution.title',
+    descKey: 'dashboard.quickEntries.budgetExecution.desc',
+    path: '/rpm/funding/budgetExecution',
+    perm: 'rpm:budgetExec:list'
+  },
+  {
+    key: 'budgetManage',
+    titleKey: 'dashboard.quickEntries.budgetManage.title',
+    descKey: 'dashboard.quickEntries.budgetManage.desc',
+    path: '/rpm/funding/budgetManage',
+    perm: 'rpm:budgetManage:query'
+  },
+  {
     key: 'applyPlan',
     titleKey: 'dashboard.quickEntries.applyPlan.title',
     descKey: 'dashboard.quickEntries.applyPlan.desc',

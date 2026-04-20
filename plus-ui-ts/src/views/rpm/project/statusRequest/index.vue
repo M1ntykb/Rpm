@@ -116,7 +116,7 @@ import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusReque
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
-const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status'));
+const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status') ?? { rpm_project_status: [] });
 
 const forbiddenTargetSet = new Set<string>(RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET);
 
@@ -132,6 +132,8 @@ const total = ref(0);
 const submitLoading = ref(false);
 const approveLoading = ref(false);
 const submitRef = ref<ElFormInstance>();
+const PROJECT_OPTION_PAGE_SIZE = 200;
+const PROJECT_OPTION_MAX_PAGES = 50;
 
 const queryParams = reactive({
   pageNum: 1,
@@ -160,16 +162,26 @@ const approveForm = reactive({
 });
 
 const loadProjectOptions = async () => {
-  const res = await listProject({
-    pageNum: 1,
-    pageSize: 200,
-    applyStatusNe: '0',
-    projectStatusIn: RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN
-  } as ProjectQuery);
-  projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
-    label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
-    value: p.projectId as string | number
-  }));
+  const options: { label: string; value: string | number }[] = [];
+  for (let pageNum = 1; pageNum <= PROJECT_OPTION_MAX_PAGES; pageNum++) {
+    const res = await listProject({
+      pageNum,
+      pageSize: PROJECT_OPTION_PAGE_SIZE,
+      applyStatusNe: '0',
+      projectStatusIn: RPM_PROJECT_STATUS_STATUS_REQUEST_DROPDOWN
+    } as ProjectQuery);
+    const rows = res.rows || [];
+    options.push(
+      ...rows.map((p: ProjectVO) => ({
+        label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
+        value: p.projectId as string | number
+      }))
+    );
+    if (rows.length < PROJECT_OPTION_PAGE_SIZE) {
+      break;
+    }
+  }
+  projectOptions.value = options;
 };
 
 const getList = async () => {

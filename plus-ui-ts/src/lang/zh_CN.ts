@@ -138,6 +138,9 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
+      applyBudget: { title: '申报预算（步骤1）', desc: '推荐先在项目申报中维护预算草案' },
+      budgetExecution: { title: '预算执行（步骤2）', desc: '在研阶段登记预算执行流水' },
+      budgetManage: { title: '经费看板（步骤3）', desc: '按月归集、分析并导出经费数据' },
       applyPlan: { title: '申报计划', desc: '发布、截止、停用计划' },
       applyRule: { title: '申报规则', desc: '维护分类差异化校验' },
       orgUsers: { title: '组织与用户', desc: '维护部门与负责人' }
@@ -548,11 +551,14 @@ export default {
       detail: '详情',
       history: '审批记录',
       approve: '审批',
+      gotoTodo: '去待办',
       historyTime: '时间',
       historyStage: '阶段',
       historyResult: '结果',
       historyOperator: '办理人',
-      historyOpinion: '意见摘要'
+      historyOpinion: '意见摘要',
+      approvalChannel: '办理渠道',
+      workflowLinked: '已关联实例'
     },
     search: {
       projectName: '项目名称',
@@ -570,6 +576,9 @@ export default {
       projectStatus: '项目状态',
       approveStatus: '审批状态',
       flowInstanceId: '流程实例ID',
+      formalFlowCode: '立项流程编码',
+      formalApprovalChannel: '办理渠道（后端）',
+      formalWorkflowLinked: '已关联工作流实例',
       leader: '负责人',
       undertakingDept: '承担部门',
       opinion: '综合审批意见',
@@ -589,6 +598,13 @@ export default {
       confirm: '确 定',
       cancel: '取 消'
     },
+    formalFlowCodeValue: 'rpm_project_approval',
+    channel: {
+      flowCenter: '流程中心（待办）',
+      approvalPage: '审批管理页',
+      na: '不适用'
+    },
+    formalLinked: { yes: '是', no: '否' },
     dialog: { approveTitle: '审批办理', approveTitleWithProject: '审批办理 - {name}' },
     approveStatus: { pending: '待审批', approved: '已通过', rejected: '已驳回' },
     stage: { preApply: '预申报', formalApply: '正式申报' },
@@ -600,12 +616,18 @@ export default {
   /** 工作流 · 我的待办 */
   workflowTaskWait: {
     selectApplicant: '选择申请人',
+    rpmApprovalFlowHint: '当前为立项审批待办视图（flowCode=rpm_project_approval）。若列表为空，请返回「审批管理」核对办理渠道或流程发布状态。',
+    scopeHintMineOnly: '当前账号仅可查看本人待办；如需查看全部任务，请联系管理员分配 workflow:task:monitor 权限。',
+    scopeHintWithMonitor: '当前账号已具备任务监控权限，可在「仅本人/全部任务」之间切换排查审批分流问题。',
     taskName: '任务名称',
     taskNamePh: '请输入任务名称',
     flowName: '流程定义名称',
     flowNamePh: '请输入流程定义名称',
     flowCode: '流程定义编码',
     flowCodePh: '请输入流程定义编码',
+    scopeLabel: '任务范围',
+    scopeMine: '仅本人',
+    scopeAll: '全部任务',
     search: '搜索',
     reset: '重置',
     index: '序号',

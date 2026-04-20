@@ -139,6 +139,9 @@ export default {
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
       applyProject: { title: 'Project Application', desc: 'Create and submit draft/formal applications' },
+      applyBudget: { title: 'Apply Budget (Step 1)', desc: 'Start with budget drafting in project application' },
+      budgetExecution: { title: 'Budget Execution (Step 2)', desc: 'Record in-progress budget execution transactions' },
+      budgetManage: { title: 'Budget Dashboard (Step 3)', desc: 'Aggregate monthly execution and export reports' },
       applyPlan: { title: 'Application Plans', desc: 'Publish, close, and disable plans' },
       applyRule: { title: 'Application Rules', desc: 'Maintain category-based validation' },
       orgUsers: { title: 'Organizations & Users', desc: 'Maintain departments and leaders' }
@@ -562,11 +565,14 @@ export default {
       detail: 'Detail',
       history: 'History',
       approve: 'Approve',
+      gotoTodo: 'Go to To-do',
       historyTime: 'Time',
       historyStage: 'Stage',
       historyResult: 'Result',
       historyOperator: 'Operator',
-      historyOpinion: 'Opinion'
+      historyOpinion: 'Opinion',
+      approvalChannel: 'Handling channel',
+      workflowLinked: 'Instance linked'
     },
     search: {
       projectName: 'Project name',
@@ -584,6 +590,9 @@ export default {
       projectStatus: 'Project status',
       approveStatus: 'Approval status',
       flowInstanceId: 'Process instance ID',
+      formalFlowCode: 'Formal approval flow code',
+      formalApprovalChannel: 'Handling channel (server)',
+      formalWorkflowLinked: 'Workflow instance linked',
       leader: 'Leader',
       undertakingDept: 'Undertaking dept',
       opinion: 'Overall opinion',
@@ -603,6 +612,13 @@ export default {
       confirm: 'OK',
       cancel: 'Cancel'
     },
+    formalFlowCodeValue: 'rpm_project_approval',
+    channel: {
+      flowCenter: 'Workflow center (to-do)',
+      approvalPage: 'Approval page',
+      na: 'N/A'
+    },
+    formalLinked: { yes: 'Yes', no: 'No' },
     dialog: { approveTitle: 'Approval', approveTitleWithProject: 'Approval - {name}' },
     approveStatus: { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' },
     stage: { preApply: 'Pre-application', formalApply: 'Formal application' },
@@ -614,12 +630,21 @@ export default {
   /** Workflow · My to-do */
   workflowTaskWait: {
     selectApplicant: 'Select applicant',
+    rpmApprovalFlowHint:
+      'You are viewing formal approval to-dos (flowCode=rpm_project_approval). If no task appears, return to Approval Management to verify channel and process publish status.',
+    scopeHintMineOnly:
+      'This account can view only personal to-dos. To inspect all tasks, request the workflow:task:monitor permission from an administrator.',
+    scopeHintWithMonitor:
+      'This account has monitor permission and can switch between Mine only / All tasks for approval triage.',
     taskName: 'Task name',
     taskNamePh: 'Task name',
     flowName: 'Process name',
     flowNamePh: 'Process name',
     flowCode: 'Process code',
     flowCodePh: 'Process code',
+    scopeLabel: 'Task scope',
+    scopeMine: 'Mine only',
+    scopeAll: 'All tasks',
     search: 'Search',
     reset: 'Reset',
     index: 'No.',

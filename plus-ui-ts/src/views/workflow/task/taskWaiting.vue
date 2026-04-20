@@ -1,6 +1,9 @@
 <template>
   <div class="p-2">
-    <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
+    <transition
+      :enter-active-class="proxy?.animate?.searchAnimate?.enter"
+      :leave-active-class="proxy?.animate?.searchAnimate?.leave"
+    >
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
@@ -18,6 +21,12 @@
             <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
               <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
             </el-form-item>
+            <el-form-item v-if="canViewAllTasks" :label="t('workflowTaskWait.scopeLabel')" label-width="110">
+              <el-radio-group v-model="taskScope" @change="handleQuery">
+                <el-radio-button label="mine">{{ t('workflowTaskWait.scopeMine') }}</el-radio-button>
+                <el-radio-button label="all">{{ t('workflowTaskWait.scopeAll') }}</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
             <el-form-item>
               <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
               <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
@@ -32,6 +41,21 @@
           <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
         </el-row>
       </template>
+      <el-alert
+        v-if="isRpmApprovalFlow"
+        class="mb-3"
+        type="info"
+        show-icon
+        :closable="false"
+        :title="t('workflowTaskWait.rpmApprovalFlowHint')"
+      />
+      <el-alert
+        class="mb-3"
+        type="warning"
+        show-icon
+        :closable="false"
+        :title="canViewAllTasks ? t('workflowTaskWait.scopeHintWithMonitor') : t('workflowTaskWait.scopeHintMineOnly')"
+      />
 
       <el-table v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
@@ -80,18 +104,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { pageByTaskWait } from '@/api/workflow/task';
+import { pageByTaskWait, pageByAllTaskWait } from '@/api/workflow/task';
 import { TaskQuery, FlowTaskVO } from '@/api/workflow/task/types';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
 import UserSelect from '@/components/UserSelect';
 import { UserVO } from '@/api/system/user/types';
+import { useUserStore } from '@/store/modules/user';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
-const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status'));
+const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
+const route = useRoute();
+const RPM_PROJECT_APPROVAL_FLOW_CODE = 'rpm_project_approval';
 
 const userSelectRef = ref<InstanceType<typeof UserSelect>>();
 const queryFormRef = ref<ElFormInstance>();
@@ -104,6 +131,11 @@ const total = ref(0);
 const taskList = ref([]);
 const selectUserIds = ref<Array<number | string>>([]);
 const userSelectCount = ref(0);
+const taskScope = ref<'mine' | 'all'>('mine');
+const canViewAllTasks = computed(() => {
+  return (useUserStore().permissions || []).includes('workflow:task:monitor');
+});
+const isRpmApprovalFlow = computed(() => (queryParams.value.flowCode || '').trim() === RPM_PROJECT_APPROVAL_FLOW_CODE);
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -114,6 +146,10 @@ const queryParams = ref<TaskQuery>({
 });
 
 onMounted(() => {
+  const flowCode = route.query?.flowCode;
+  if (typeof flowCode === 'string' && flowCode.trim()) {
+    queryParams.value.flowCode = flowCode.trim();
+  }
   getWaitingList();
 });
 
@@ -139,7 +175,8 @@ const handleSelectionChange = (selection: any) => {
 
 const getWaitingList = () => {
   loading.value = true;
-  pageByTaskWait(queryParams.value)
+  const requestFn = taskScope.value === 'all' ? pageByAllTaskWait : pageByTaskWait;
+  requestFn(queryParams.value)
     .then((resp) => {
       taskList.value = resp.rows;
       total.value = resp.total;

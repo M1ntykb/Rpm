@@ -22,6 +22,7 @@ import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApprovalManageService;
+import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -125,10 +126,8 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             throw new ServiceException("当前项目不在可审批阶段");
         }
         assertRoleCanApprove(project.getApplyStatus());
-        if (APPLY_FORMAL.equals(project.getApplyStatus())
-            && project.getFlowInstanceId() != null
-            && !LoginHelper.isSuperAdmin()) {
-            throw new ServiceException("该项目已发起立项工作流，请到流程中心待办办理；超级管理员仍可使用本页兜底审批");
+        if (APPLY_FORMAL.equals(project.getApplyStatus())) {
+            RpmApprovalCommonSupport.assertManualApprovalAllowed(project.getFlowInstanceId());
         }
         String result = normalizeApproveResult(bo.getApproveResult());
         String stage = stageByApplyStatus(project.getApplyStatus());
@@ -174,6 +173,9 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
      * 若用户同时具备两类角色，则两个阶段都允许。
      */
     private void assertRoleCanApprove(String applyStatus) {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
         LoginUser loginUser = LoginHelper.getLoginUser();
         Set<String> roleSet = loginUser == null ? null : loginUser.getRolePermission();
         boolean isManager = roleSet != null && roleSet.contains(ROLE_RPM_MANAGER);
@@ -357,7 +359,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             } else {
                 vo.setApproveStatus("PENDING");
             }
-            applyFormalWorkflowHints(vo);
+            RpmApprovalCommonSupport.applyFormalWorkflowHints(vo, APPLY_FORMAL);
             return;
         }
         vo.setApproveStatus(toApproveStatus(latest.getApprovalResult()));
@@ -367,24 +369,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         vo.setCommitteeOpinion(latest.getCommitteeOpinion());
         vo.setCommitteeDirectorOpinion(latest.getCommitteeDirectorOpinion());
         vo.setRemark(latest.getRemark());
-        applyFormalWorkflowHints(vo);
-    }
-
-    /**
-     * 与前端、手工审批规则对齐：正式申报下是否已起流决定办理入口（待办 vs 审批管理页）。
-     */
-    private static void applyFormalWorkflowHints(RpmApprovalManageVo vo) {
-        if (vo == null) {
-            return;
-        }
-        if (!APPLY_FORMAL.equals(vo.getApplyStatus())) {
-            vo.setFormalWorkflowLinked(Boolean.FALSE);
-            vo.setFormalApprovalChannel("NA");
-            return;
-        }
-        boolean linked = vo.getFlowInstanceId() != null;
-        vo.setFormalWorkflowLinked(linked);
-        vo.setFormalApprovalChannel(linked ? "FLOW_CENTER" : "APPROVAL_PAGE");
+        RpmApprovalCommonSupport.applyFormalWorkflowHints(vo, APPLY_FORMAL);
     }
 
     private String toApproveStatus(String approvalResult) {

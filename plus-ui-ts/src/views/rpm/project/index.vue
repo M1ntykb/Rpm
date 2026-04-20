@@ -1044,12 +1044,22 @@ const handleExportApplyBudget = () => {
   proxy?.download('rpm/project/applyBudget/export/' + pid, {}, `rpm_apply_budget_${pid}_${new Date().getTime()}.xlsx`);
 };
 
+/** 新建草稿时默认填报日期为当天（YYYY-MM-DD，与 el-date-picker value-format 一致） */
+const todayYmd = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
 const handleAdd = async () => {
   reset();
   applyBudgetLines.value = cloneDefaultBudgetLines();
   applyBudgetEditable.value = true;
   syncTotalFromLines();
   await applyCurrentUserToForm();
+  form.value.applyFillDate = todayYmd();
   dialog.visible = true;
   dialog.title = t('projectApply.dialog.titleDraft');
 };

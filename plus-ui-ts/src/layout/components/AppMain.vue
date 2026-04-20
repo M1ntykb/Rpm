@@ -27,10 +27,11 @@ watch(
   () => useSettingsStore().animationEnable,
   (val: boolean) => {
     animationEnable.value = val;
-    if (val) {
-      animate.value = proxy?.animate.animateList[Math.round(Math.random() * proxy?.animate.animateList.length)] as string;
+    const list = proxy?.animate?.animateList;
+    if (val && list?.length) {
+      animate.value = list[Math.floor(Math.random() * list.length)] as string;
     } else {
-      animate.value = proxy?.animate.defaultAnimate as string;
+      animate.value = (proxy?.animate?.defaultAnimate as string) || '';
     }
   },
   { immediate: true }

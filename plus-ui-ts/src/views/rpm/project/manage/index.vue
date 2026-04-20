@@ -294,6 +294,7 @@ import { getProjectClosure, ProjectClosureVO } from '@/api/rpm/project/closure';
 import { useDictStore } from '@/store/modules/dict';
 import ProjectStatusTag from '../components/ProjectStatusTag.vue';
 import { useI18n } from 'vue-i18n';
+import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -338,7 +339,7 @@ const loadInProgress = async () => {
       projectName: filters.projectName || undefined,
       projectCategory: filters.projectCategory || undefined,
       applyStatusEq: '2',
-      projectStatusEq: 'IN_PROGRESS'
+      projectStatusIn: RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL
     } as ProjectQuery);
     inProgressList.value = res.rows || [];
     inProgressTotal.value = res.total || 0;

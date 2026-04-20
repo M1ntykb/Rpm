@@ -21,7 +21,10 @@
           </el-card>
         </el-col>
         <el-col :lg="20" :xs="24">
-          <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
+          <transition
+            :enter-active-class="proxy?.animate?.searchAnimate?.enter"
+            :leave-active-class="proxy?.animate?.searchAnimate?.leave"
+          >
             <div v-show="showSearch" class="mb-[10px]">
               <el-card shadow="hover">
                 <el-form ref="queryFormRef" :model="queryParams" :inline="true">
@@ -122,7 +125,7 @@ const emit = defineEmits(['update:modelValue', 'confirmCallBack']);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
-const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
+const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable') ?? { sys_normal_disable: [] });
 
 const userList = ref<UserVO[]>();
 const loading = ref(true);

@@ -1,6 +1,9 @@
 <template>
   <div class="p-2">
-    <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
+    <transition
+      :enter-active-class="proxy?.animate?.searchAnimate?.enter"
+      :leave-active-class="proxy?.animate?.searchAnimate?.leave"
+    >
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
@@ -14,6 +17,9 @@
             </el-form-item>
             <el-form-item :label="t('workflowTaskWait.flowName')" label-width="100" prop="flowName">
               <el-input v-model="queryParams.flowName" :placeholder="t('workflowTaskWait.flowNamePh')" @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
+              <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
             </el-form-item>
             <el-form-item>
               <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
@@ -153,8 +159,8 @@ const messageTypeRef = ref<InstanceType<typeof messageType>>();
 const queryFormRef = ref<ElFormInstance>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
-const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status'));
-const { wf_task_status } = toRefs<any>(proxy?.useDict('wf_task_status'));
+const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
+const { wf_task_status } = toRefs<any>(proxy?.useDict('wf_task_status') ?? { wf_task_status: [] });
 
 const loading = ref(true);
 const ids = ref<Array<any>>([]);

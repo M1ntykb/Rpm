@@ -269,9 +269,13 @@ justauth:
       client-secret: 1f7d08**********5b7**********29e
       redirect-uri: ${justauth.address}/social-callback?source=gitea
 
---- # 开发调试：关闭接口加解密，便于脚本化回归
+--- # 开发调试：关闭接口加解密，便于脚本化回归（重启 dev 后生效）
 api-decrypt:
-  enabled: true
+  enabled: false
+
+--- # 开发调试：关闭验证码，便于脚本化登录回归（重启 dev 后生效）
+captcha:
+  enable: false
 
 --- # OSS 上传超时（秒）：网络异常时快速失败，避免接口长时间阻塞
 oss:

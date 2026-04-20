@@ -165,6 +165,11 @@ export const usePermissionStore = defineStore('permission', () => {
       }
       if (route.children != null && route.children && route.children.length) {
         route.children = filterAsyncRouter(route.children, route, type);
+        // 后端目录菜单使用 redirect=noRedirect 仅用于面包屑不可点；若保留该字面值，访问父路径（如 /task）时
+        // 会重定向到无效子路径，子级 router-view 无匹配组件，主区域白屏。改为默认进入第一个可见子菜单。
+        if (route.redirect === 'noRedirect' && route.children.length) {
+          route.redirect = route.children[0].path as string;
+        }
       } else {
         delete route.children;
         delete route.redirect;

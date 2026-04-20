@@ -1,6 +1,6 @@
 <template>
   <div class="p-2">
-    <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
+    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form ref="queryFormRef" :model="queryParams" :inline="true">
@@ -59,6 +59,19 @@
             <span v-else>{{ dash }}</span>
           </template>
         </el-table-column>
+        <el-table-column :label="t('rpmApproval.table.approvalChannel')" align="center" width="130" show-overflow-tooltip>
+          <template #default="scope">
+            <span>{{ formatFormalApprovalChannel(scope.row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmApproval.table.workflowLinked')" align="center" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.applyStatus === '2'" :type="scope.row.formalWorkflowLinked ? 'success' : 'warning'" effect="plain" size="small">
+              {{ formatFormalWorkflowLinked(scope.row) }}
+            </el-tag>
+            <span v-else>{{ dash }}</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('rpmApproval.table.leader')" align="center" prop="leaderNickName" width="100" />
         <el-table-column
           :label="t('rpmApproval.table.undertakingDept')"
@@ -72,6 +85,9 @@
         <el-table-column :label="t('rpmApproval.table.actions')" align="center" width="210" fixed="right">
           <template #default="scope">
             <el-space :size="8" wrap>
+              <el-button v-if="isFormalFlowCenter(scope.row)" link type="success" @click="handleGoTodo(scope.row)">{{
+                t('rpmApproval.table.gotoTodo')
+              }}</el-button>
               <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenDetail(scope.row)">{{
                 t('rpmApproval.table.detail')
               }}</el-button>
@@ -125,6 +141,13 @@
           getApproveStatusLabel(detailData.approveStatus)
         }}</el-descriptions-item>
         <el-descriptions-item :label="t('rpmApproval.detail.flowInstanceId')">{{ detailData.flowInstanceId || dash }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.formalFlowCode')">{{ t('rpmApproval.formalFlowCodeValue') }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.formalApprovalChannel')">{{
+          formatFormalApprovalChannel(detailData)
+        }}</el-descriptions-item>
+        <el-descriptions-item :label="t('rpmApproval.detail.formalWorkflowLinked')">{{
+          formatFormalWorkflowLinked(detailData)
+        }}</el-descriptions-item>
         <el-descriptions-item :label="t('rpmApproval.detail.leader')">{{ detailData.leaderNickName || dash }}</el-descriptions-item>
         <el-descriptions-item :label="t('rpmApproval.detail.undertakingDept')">{{ detailData.undertakingDeptName || dash }}</el-descriptions-item>
         <el-descriptions-item :span="2" :label="t('rpmApproval.detail.opinion')">{{ detailData.approvalOpinion || dash }}</el-descriptions-item>
@@ -194,9 +217,13 @@ import { getApprovalManageDetail, listApprovalHistory, listApprovalManage, submi
 import type { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
 import { useUserStore } from '@/store/modules/user';
 
+/** 与后端立项工作流编码一致（审批管理列表 VO 未单独下发 flowCode） */
+const FORMAL_PROJECT_APPROVAL_FLOW_CODE = 'rpm_project_approval';
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
-const { rpm_apply_status } = toRefs<any>(proxy?.useDict('rpm_apply_status'));
+const { rpm_apply_status } = toRefs<any>(proxy?.useDict('rpm_apply_status') ?? { rpm_apply_status: [] });
+const router = useRouter();
 
 const dash = computed(() => t('rpmApproval.dash'));
 
@@ -283,6 +310,24 @@ const isFormalApprovalPage = (row: ApprovalManageVO) =>
   row.formalApprovalChannel === 'APPROVAL_PAGE' ||
   (row.formalApprovalChannel == null && row.applyStatus === '2' && (row.flowInstanceId == null || row.flowInstanceId === ''));
 
+const formatFormalApprovalChannel = (row: ApprovalManageVO) => {
+  locale.value;
+  if (row.applyStatus !== '2') return dash.value;
+  const ch = row.formalApprovalChannel;
+  if (ch === 'FLOW_CENTER' || isFormalFlowCenter(row)) return t('rpmApproval.channel.flowCenter');
+  if (ch === 'APPROVAL_PAGE' || isFormalApprovalPage(row)) return t('rpmApproval.channel.approvalPage');
+  if (ch === 'NA') return t('rpmApproval.channel.na');
+  return dash.value;
+};
+
+const formatFormalWorkflowLinked = (row: ApprovalManageVO) => {
+  locale.value;
+  if (row.applyStatus !== '2') return dash.value;
+  if (row.formalWorkflowLinked === true || isFormalFlowCenter(row)) return t('rpmApproval.formalLinked.yes');
+  if (row.formalWorkflowLinked === false || isFormalApprovalPage(row)) return t('rpmApproval.formalLinked.no');
+  return dash.value;
+};
+
 const canApprove = (row: ApprovalManageVO) => {
   if (row.approveStatus === 'APPROVED' || row.approveStatus === 'REJECTED') return false;
   if (isFormalFlowCenter(row) && !isSuperAdmin.value) return false;
@@ -351,6 +396,15 @@ const handleOpenApprove = (row: ApprovalManageVO) => {
   };
   approveDialog.visible = true;
   approveDialog.title = t('rpmApproval.dialog.approveTitleWithProject', { name: row.projectName || dash.value });
+};
+
+const handleGoTodo = (_row: ApprovalManageVO) => {
+  router.push({
+    path: '/task/taskWaiting',
+    query: {
+      flowCode: FORMAL_PROJECT_APPROVAL_FLOW_CODE
+    }
+  });
 };
 
 const submitApprove = () => {

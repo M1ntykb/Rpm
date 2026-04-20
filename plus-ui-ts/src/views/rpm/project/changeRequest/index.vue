@@ -209,6 +209,8 @@ const submitLoading = ref(false);
 const approveLoading = ref(false);
 const submitRef = ref<ElFormInstance>();
 const leaderUserSelectRef = ref<InstanceType<typeof UserSelect>>();
+const PROJECT_OPTION_PAGE_SIZE = 200;
+const PROJECT_OPTION_MAX_PAGES = 50;
 
 const queryParams = reactive({
   pageNum: 1,
@@ -254,16 +256,26 @@ const approveForm = reactive({
 });
 
 const loadProjectOptions = async () => {
-  const res = await listProject({
-    pageNum: 1,
-    pageSize: 200,
-    applyStatusEq: '2',
-    projectStatusIn: RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL
-  } as ProjectQuery);
-  projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
-    label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
-    value: p.projectId as string | number
-  }));
+  const options: { label: string; value: string | number }[] = [];
+  for (let pageNum = 1; pageNum <= PROJECT_OPTION_MAX_PAGES; pageNum++) {
+    const res = await listProject({
+      pageNum,
+      pageSize: PROJECT_OPTION_PAGE_SIZE,
+      applyStatusEq: '2',
+      projectStatusIn: RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL
+    } as ProjectQuery);
+    const rows = res.rows || [];
+    options.push(
+      ...rows.map((p: ProjectVO) => ({
+        label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
+        value: p.projectId as string | number
+      }))
+    );
+    if (rows.length < PROJECT_OPTION_PAGE_SIZE) {
+      break;
+    }
+  }
+  projectOptions.value = options;
 };
 
 const loadDeptTree = async () => {
