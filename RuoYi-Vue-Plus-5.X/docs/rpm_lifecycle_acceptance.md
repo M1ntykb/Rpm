@@ -53,6 +53,18 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 
 预期：`/auth/code` 返回 200；`flow_definition` 中 `rpm_project_approval`、`rpm_project_status_request` 等 `is_publish=1`（以库为准）。
 
+### 2.1.1 P0 一键门禁（推荐）
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+$env:RPM_MYSQL_PWD = '<你的主库密码>'
+.\script\shell\rpm_p0_guard.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -SlaveDb 'rpm_research_project'
+```
+
+预期：脚本 `exit 0`。若 `exit 1`，按输出定位 `HTTP`、流程发布、主库权限补丁核验或从库健康项失败原因。
+
+**可选：阶段一角色门禁（与 P0 同条命令）**：主库已跑 `rpm_phase1_smoke_test_users_seed.sql`、环境变量已设 `RPM_MYSQL_PWD`、且 **不要** 与 `-SkipMysql` 同用时，可在上述命令末尾加 **`-Phase1RoleGate`**，使自检叠加 `-RoleSmoke` 与 `-RoleHttpSmoke`（依赖与「2.3 阶段一角色冒烟」一致）。失败时先查：密码为空、种子未执行、或 dev 接口加密/验证码未关闭。
+
 ### 2.2 主库菜单与权限（只读 SQL）
 
 在 MySQL 客户端执行（勿把密码写入仓库）：
@@ -62,11 +74,58 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 
 关注：`rpm:project:submitClosure`、`workflow:task:list/approve`、`rpm:approval:*` 等是否在 `sys_menu` 中且已绑定角色。
 
+### 2.3 阶段一角色冒烟（B1~B4，主库门禁）
+
+三类科研角色 `rpm_specialist` / `rpm_manager` / `rpm_admin` 的「我的任务」菜单与 `workflow:task:approve`、`rpm:approval:*` 绑定是否符合阶段一预期，可用：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+$env:RPM_MYSQL_PWD = '<你的主库密码>'
+.\script\shell\rpm_quick_selftest.ps1 -SkipHttp -MysqlDb 'ry_vue_5.x' -Strict -RoleSmoke
+```
+
+或直接执行只读 SQL：`script/sql/rpm_inspection_phase1_role_smoke.sql`。若 B1 失败，可在主库执行一次幂等补丁 `script/sql/rpm_phase1_role_smoke_menu_patch.sql`（详见 `docs/rpm_session_handoff.md` 中 B 节说明）。
+
+**HTTP 侧（三测试账号）**：主库执行 `script/sql/rpm_phase1_smoke_test_users_seed.sql` 后，在同一终端可跑 `.\script\shell\rpm_phase1_role_http_smoke.ps1`，或与自检合并：`.\script\shell\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -RoleHttpSmoke`（依赖 dev 关闭接口加解密与验证码，见 `application-dev.yml`）。
+
+### 2.4 P0 执行前复制检查表（顺序）
+
+| # | 检查项 | 说明 |
+|---|--------|------|
+| 1 | 工作目录 | `cd` 到仓库根目录 `RuoYi-Vue-Plus-5.X`（与 `script\shell` 相对路径一致） |
+| 2 | 后端 | `ruoyi-admin` 已启动；`BaseUrl` 与端口一致 |
+| 3 | `mysql` CLI | 已加入 PATH，可连主库与从库 |
+| 4 | `$env:RPM_MYSQL_PWD` | 主库密码仅通过该环境变量注入（勿写入命令行历史或仓库） |
+| 5 | `-MysqlDb` / `-SlaveDb` | 通常 `ry_vue_5.x` + `rpm_research_project`（按本机实际库名） |
+| 6 | 阶段一 HTTP（可选） | 主库已 `SOURCE rpm_phase1_smoke_test_users_seed.sql`；dev 明文登录与验证码策略与脚本一致 |
+| 7 | `-Phase1RoleGate` | 与 `-SkipMysql` **不可**同用；且必须已设 `RPM_MYSQL_PWD` |
+
+**`rpm_p0_guard.ps1` 退出码 `exit 1` 常见原因速查**
+
+| 现象摘要 | 优先排查 |
+|----------|----------|
+| `RPM_MYSQL_PWD is empty` | 当前终端未 `set`/`$env:` 密码 |
+| `rpm_quick_selftest strict failed` | 后端未起、端口错、`flow_definition` 未发布、`/auth/code` 非 200 |
+| `Main DB inspection` / `patch verify` 失败 | `MysqlDb` 指错库、补丁未执行、SQL 文件路径 |
+| `Slave DB health` 失败 | `SlaveDb` 指错库、从库缺表或补丁顺序未跑 |
+| `-Phase1RoleGate` 相关 | 种子未灌、B1~B4 SQL 失败、HTTP smoke 账号或 dev 加密配置 |
+
+### 2.5 P0 DryRun（不连网、不连库）
+
+仅打印将执行的子步骤与关键参数，用于核对命令行再真跑：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_p0_guard.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -SlaveDb 'rpm_research_project' -DryRun
+```
+
+预期：`exit 0`，控制台列出 quick selftest 与三条 `mysql source ...` 计划；**不会**调用后端或 MySQL。
+
 ---
 
 ## 3. 超级管理员手工验收步骤（建议顺序）
 
-1. 使用 **`admin`** 登录；确认「科研管理」下菜单齐全（无菜单则先执行脚本补丁）。
+1. 使用 **`admin`** 登录；确认「科研管理」下菜单齐全（无菜单则先执行脚本补丁）。工作流与选人器等页面的**角色向手工回归**见 [`docs/rpm_fe_workflow_regression_checklist.md`](rpm_fe_workflow_regression_checklist.md)。
 2. **新建项目** → 保存为草稿 → **预申报** → **正式申报**。
 3. **立项通过**：二选一或组合验证  
    - **审批管理**：`formalApprovalChannel=APPROVAL_PAGE` 时直接审批；`FLOW_CENTER` 时到 **我的待办** 办理 `rpm_project_approval`。  
@@ -114,12 +173,134 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 | P0 | 流程未发布 | `flow_definition.is_publish=0` 导致待办/起流异常 |
 | P1 | 经费入口多、易混淆 | 产品：在项目管理或工作台增加「推荐路径」文案/链接（仅前端） |
 | P1 | 双路径与角色差异 | 文档与培训；必要时在 UI 上强化 `formalApprovalChannel` 提示 |
-| P2 | 接口级回归脚本 | 使用登录后 `Authorization` 调用 `GET /rpm/project/list` 等；token 不入库 |
+| P2 | 接口级回归脚本 | 已提供 `rpm_api_serial_acceptance.ps1` 生命周期查询链路断言；建议在 CI/值班中固定执行 |
 
 ---
 
-## 7. 修订记录
+## 7. 自动化回归记录（脚本验收）
+
+### 7.1 生命周期查询链路脚本
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_api_serial_acceptance.ps1 -BaseUrl 'http://127.0.0.1:8080'
+```
+
+断言覆盖（只读链路）：
+
+1. `GET /auth/code` 可用；
+2. `POST /auth/login` 成功并拿到 token；
+3. `GET /rpm/project/list` 可返回分页；
+4. `GET /rpm/approval/manage/list` 可返回分页；正式申报行可读 `formalApprovalChannel`；
+5. `GET /workflow/task/pageByTaskWait` 可返回分页（`pageByAllTaskWait` 无监控权限时给出警告但不中断）；
+6. 选取项目后执行 `GET /rpm/project/{id}` 与 `GET /rpm/project/{id}/processTrace/list`。
+
+判定标准：
+
+- `exit 0`：脚本链路断言通过；
+- `exit 1`：存在阻塞失败，按日志逐项处理后重跑。
+
+### 7.2 第二轮增强：可选状态流转断言（默认关闭）
+
+> 用于在指定项目上验证「草稿 -> 预申报 -> 驳回回滚到草稿」链路。默认只读；仅在显式开启 `-AllowMutation` 时写入。
+
+读模式（不改业务数据）：
+
+```powershell
+.\script\shell\rpm_api_serial_acceptance.ps1 `
+  -BaseUrl 'http://127.0.0.1:8080' `
+  -EnableTransitionAssert `
+  -TransitionProjectId '<项目ID>'
+```
+
+写模式（会做 submitPre + 审批驳回回滚）：
+
+```powershell
+.\script\shell\rpm_api_serial_acceptance.ps1 `
+  -BaseUrl 'http://127.0.0.1:8080' `
+  -EnableTransitionAssert `
+  -TransitionProjectId '<草稿项目ID>' `
+  -AllowMutation
+```
+
+写模式约束：
+
+- 仅支持 `apply_status=0` 的草稿项目；
+- 脚本会在预申报后调用审批驳回接口执行回滚；
+- 若账号缺少审批权限，脚本会失败并退出非 0。
+
+### 7.3 第三轮增强：可选重复提交幂等断言（默认关闭）
+
+> 用于验证 **BE-SVC-05**：状态变更申请与字段变更申请在重复提交时被后端拒绝。该断言会写入申请单，需显式开启 `-AllowMutation`。
+
+```powershell
+.\script\shell\rpm_api_serial_acceptance.ps1 `
+  -BaseUrl 'http://127.0.0.1:8080' `
+  -EnableIdempotentAssert `
+  -IdempotentProjectId '<非草稿且非终态项目ID>' `
+  -IdempotentToStatus 'SUSPENDED' `
+  -AllowMutation
+```
+
+断言逻辑：
+
+1. 对 `/rpm/project/statusRequest` 连续提交同一 payload；
+2. 对 `/rpm/project/changeRequest` 连续提交同一 payload；
+3. 若首提成功，则二提必须被业务拒绝（`code != 200`）；若首提已因“已有待审批”被拒绝，也判定为通过。
+
+约束：
+
+- 项目必须 `apply_status != 0` 且 `project_status` 非 `COMPLETED/CLOSED/ARCHIVED`；
+- 建议使用联调专用项目，以免干扰生产审批队列；
+- 默认 `startWorkflow=false`，不依赖流程中心即可验证服务层幂等语义。
+
+### 7.4 值班标准命令模板（幂等断言）
+
+**只读模板（推荐日常值班）**：不写业务数据，仅验证生命周期查询链路
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_api_serial_acceptance.ps1 -BaseUrl 'http://127.0.0.1:8080'
+```
+
+**写入模板（联调用）**：执行幂等断言（会写申请单）
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_api_serial_acceptance.ps1 `
+  -BaseUrl 'http://127.0.0.1:8080' `
+  -EnableIdempotentAssert `
+  -IdempotentProjectId '<非草稿且非终态项目ID>' `
+  -IdempotentToStatus 'SUSPENDED' `
+  -AllowMutation
+```
+
+**使用建议**：
+
+- 先跑只读模板，确认账号、后端与流程中心联通；
+- 再跑写入模板，且仅在联调库或专用项目执行；
+- 如需完整覆盖，可叠加第 7.2 节状态流转断言（`-EnableTransitionAssert`）。
+- 脚本末尾会打印 `duty digest`（`checks_passed` / `checks_failed` / `fail_type_*`），值班登记可直接引用该摘要块。
+
+`fail_type_*` 建议口径：
+
+- `HTTP_AUTH`：认证或基础连通异常（登录、网关、网络）
+- `WORKFLOW`：流程中心接口或权限异常
+- `RPM_API`：科研业务接口断言失败
+- `TRANSITION`：状态流转/回滚断言失败
+- `IDEMPOTENT`：重复提交幂等断言失败
+- `OTHER`：未归类异常
+
+---
+
+## 8. 修订记录
 
 | 日期 | 说明 |
 |------|------|
 | 2026-04-17 | 首版：全生命周期验收表、环境自检、手工步骤、backlog 初稿 |
+| 2026-04-20 | 新增 P0 一键门禁与自动化回归脚本执行说明；更新 P2 backlog 状态 |
+| 2026-04-20 | 第二轮：接口回归脚本新增可选状态流转断言（默认只读，写模式可回滚） |
+| 2026-04-23 | 阶段一角色冒烟：`rpm_inspection_phase1_role_smoke.sql`、`rpm_quick_selftest -RoleSmoke`、菜单补丁与种子/bind 脚本补 11629 |
+| 2026-04-23 | 阶段一三角色 HTTP：`rpm_phase1_smoke_test_users_seed.sql`、`rpm_phase1_role_http_smoke.ps1`、`rpm_quick_selftest -RoleHttpSmoke` |
+| 2026-04-26 | P0：复制检查表、`exit 1` 速查、`-DryRun`；前端手工清单 `rpm_fe_workflow_regression_checklist.md`；CI `.github/workflows/rpm-p0-guard.yml`（PR DryRun + 可选 workflow_dispatch 完整门禁） |
+| 2026-04-26 | API 脚本新增 `-EnableIdempotentAssert` / `-IdempotentProjectId`，覆盖 BE-SVC-05 重复提交断言（状态变更 + 字段变更） |

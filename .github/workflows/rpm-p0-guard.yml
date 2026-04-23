@@ -1,0 +1,87 @@
+﻿# RPM P0 门禁：与 docs/rpm_p0_runbook.md 第 8.2 节对齐。
+# - PR / push：仅 DryRun（不连后端与 MySQL，验证脚本与路径可用）。
+# - workflow_dispatch：可选跑完整 p0_guard（需 runner 上 mysql 可连库、BaseUrl 可达，并配置 RPM_MYSQL_PWD）。
+
+name: RPM P0 Guard
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+  push:
+    branches: [main, master, develop]
+  workflow_dispatch:
+    inputs:
+      run_full:
+        description: '运行完整 p0_guard（需 secrets.RPM_MYSQL_PWD；runner 须能执行 mysql 且访问 BaseUrl）'
+        type: boolean
+        default: false
+      base_url:
+        description: '后端 BaseUrl（仅 run_full=true 时）'
+        required: true
+        default: 'http://127.0.0.1:8080'
+      phase1_role_gate:
+        description: '完整门禁时是否附加 -Phase1RoleGate'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rpm-p0-guard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  p0-dryrun:
+    name: P0 guard (DryRun)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: RuoYi-Vue-Plus-5.X
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Print planned steps (no HTTP / MySQL)
+        shell: pwsh
+        run: ./script/shell/rpm_p0_guard.ps1 -DryRun
+
+  p0-full:
+    name: P0 guard (full)
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.run_full == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: RuoYi-Vue-Plus-5.X
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preflight (secret + mysql)
+        shell: pwsh
+        env:
+          RPM_MYSQL_PWD: ${{ secrets.RPM_MYSQL_PWD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:RPM_MYSQL_PWD)) {
+            throw 'Missing secret RPM_MYSQL_PWD. Please configure repository/org secret before run_full=true.'
+          }
+          if (-not (Get-Command mysql -ErrorAction SilentlyContinue)) {
+            throw 'mysql CLI not found on runner. Use self-hosted runner with mysql installed, or provision mysql before full run.'
+          }
+
+      - name: Run rpm_p0_guard.ps1
+        shell: pwsh
+        env:
+          RPM_MYSQL_PWD: ${{ secrets.RPM_MYSQL_PWD }}
+          RPM_P0_BASE_URL: ${{ github.event.inputs.base_url }}
+          RPM_P0_PHASE1: ${{ github.event.inputs.phase1_role_gate }}
+        run: |
+          $args = @(
+            '-BaseUrl', $env:RPM_P0_BASE_URL,
+            '-MysqlDb', 'ry_vue_5.x',
+            '-SlaveDb', 'rpm_research_project'
+          )
+          if ($env:RPM_P0_PHASE1 -eq 'true') {
+            $args += '-Phase1RoleGate'
+          }
+          & ./script/shell/rpm_p0_guard.ps1 @args

@@ -1195,11 +1195,11 @@
 
 | 用例ID | 服务/规则 | 输入场景 | 预期 |
 |---|---|---|---|
-| BE-SVC-01 | `RpmProjectStatusRequestTransitionRules` | `from=IN_PROGRESS,to=SUSPENDED` | 允许迁移 |
-| BE-SVC-02 | `RpmProjectStatusRequestTransitionRules` | `to=PREPARING/APPROVING` | 拒绝（禁用目标） |
-| BE-SVC-03 | `ensureEligibleForStatusRequest` | 草稿或业务终态项目发起申请 | 拒绝并返回明确错误 |
-| BE-SVC-04 | `RpmProjectChangeWorkflowHandler` | 审批通过回写 | 业务状态与留痕一致更新 |
-| BE-SVC-05 | 提交流程接口幂等 | 同一请求重复提交 | 后端仅受理一次，无重复脏写 |
+| BE-SVC-01 | `RpmProjectStatusRequestTransitionRules`（JUnit：`RpmProjectStatusRequestTransitionRulesTest`） | `from=IN_PROGRESS,to=SUSPENDED` | 允许迁移 |
+| BE-SVC-02 | `RpmProjectStatusRequestTransitionRules`（JUnit：`RpmProjectStatusRequestTransitionRulesTest`） | `to=PREPARING/APPROVING` | 拒绝（禁用目标） |
+| BE-SVC-03 | `ensureEligibleForStatusRequest`（JUnit：`RpmProjectServiceImplEnsureEligibleForStatusRequestTest`，含 `ensureInProgress` / `ensureNotCompleted` / `ensureInProgressOrCompleted`） | 草稿或业务终态项目发起申请；非在研写操作；不可只读查询的状态 | 拒绝并返回明确错误；允许路径不抛异常 |
+| BE-SVC-04 | `RpmProjectChangeWorkflowHandler`（JUnit：`RpmProjectChangeWorkflowHandlerTest`） | 审批通过回写 | 业务状态与留痕一致更新 |
+| BE-SVC-05 | 状态变更/字段变更提交（`FOR UPDATE` 行锁 + 待审批条数校验；接口层 `@RepeatSubmit`）+ 预/正式申报提交锁行读取；JUnit：`RpmProjectStatusRequestServiceImplSubmitTest`、`RpmProjectChangeServiceImplSubmitPendingTest`、`RpmProjectServiceImplSubmitApplyIdempotentTest` | 同一请求重复提交 / 并发双提交 | 后端仅受理一条待审批；重复提交按状态机返回明确错误 |
 
 ---
 
@@ -1238,6 +1238,13 @@ ORDER BY d.flow_code, n.node_code;
 | B2 | `rpm_specialist` | 待办「办理」 | 有列表权限；是否出现「审批」取决于是否具备 `workflow:task:approve`（专员通常仅 list） | | |
 | B3 | `rpm_manager` | 待办「办理」→ 统一办理页 | 打开 `/workflow/rpmFlow/handle/index`，可点「审批」弹出办理 | | |
 | B4 | `rpm_admin` | 同上 + 审批管理兜底 | 与 manager 一致；审批管理页超级管理员兜底说明仍有效 | | |
+
+**主库菜单/权限自动化冒烟（B1~B4，与上表一致）**
+
+- 巡检 SQL（只读）：`script/sql/rpm_inspection_phase1_role_smoke.sql`
+- 一键执行（需 `RPM_MYSQL_PWD`）：`.\script\shell\rpm_quick_selftest.ps1 -MysqlDb 'ry_vue_5.x' -RoleSmoke`（可与 `-Strict` 组合做门禁）
+- 三角色 HTTP 探测（待办 `workflow:task:list`、全部待办 `workflow:task:monitor`、项目列表）：主库先执行 `script/sql/rpm_phase1_smoke_test_users_seed.sql`（账号 `rpm_*_t` / 密码 `admin123`），再 `.\script\shell\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -RoleHttpSmoke`（或与 `-RoleSmoke` 同跑）；脚本见 `script/shell/rpm_phase1_role_http_smoke.ps1`，支持环境变量 `RPM_SMOKE_PWD`、`RPM_SMOKE_USER_SPECIALIST` 等覆盖账号口令
+- 若 B1 因缺「我发起的」菜单失败：在主库执行一次幂等补丁 `script/sql/rpm_phase1_role_smoke_menu_patch.sql`（新环境也可通过已更新的 `rpm_role_permission_seed.sql` / `rpm_role_permission_bind_patch.sql` 预防）
 
 ### C. 三条业务链路（端到端）
 
@@ -1428,4 +1435,49 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 
 - 由测试/实施账号（`rpm_admin`）在页面执行手工回归：`statusRequest` 与 `changeRequest` 的提交、手工审批、业务回写与留痕核验。
 - 若后续主库流程定义发布完成，再补一轮“发起成功写 `flow_instance_id` + 待办审批”的标准路径回归。
+
+## 今日工作总结（2026-04-20）
+
+### 工作量对比（之前 vs 之后）
+
+| 维度 | 之前（4-16～4-17 基线） | 之后（4-20 本轮） |
+|------|------------------------|-------------------|
+| P0 门禁 | 分散：`rpm_quick_selftest` 仅探测 + 打印；SQL 巡检需人工记路径与顺序；失败语义不统一 | **一键编排**：`script/shell/rpm_p0_guard.ps1` 串联 HTTP 严格自检 + 主库巡检 + 补丁核验 + 从库健康；`rpm_quick_selftest.ps1` 增加 `-Strict` 与明确退出码 |
+| 文档 | `rpm_lifecycle_acceptance.md` 以手工步骤与静态 backlog 为主；无值班 runbook | 新增 **`docs/rpm_p0_runbook.md`**；验收文档补充 **2.1.1 P0 门禁**、**第 7 节 自动化回归** 与 **7.2 第二轮可选流转断言** |
+| 前端体验 | 审批管理页双路径已较完整；工作台缺经费推荐入口；待办页缺双路径/角色说明 | **`plus-ui-ts/src/views/index.vue`** 增加申报预算→执行→看板推荐入口；**`taskWaiting.vue`** 增加 `rpm_project_approval` 与任务范围权限提示；**`zh_CN` / `en_US`** 补齐文案键 |
+| 后端规则 | `RpmApprovalManageServiceImpl` 内联渠道计算与手工审批限制，易与公共规则漂移 | **`RpmApprovalCommonSupport`** 收敛正式渠道常量与 `applyFormalWorkflowHints`；审批 `approve` 复用 **`assertManualApprovalAllowed`** |
+| 接口回归 | 仅有轻量冒烟思路；脚本未入库或字段不兼容易误判 | **`rpm_api_serial_acceptance.ps1`**：登录→列表→审批→待办→详情→过程追溯全链路断言；兼容 **`access_token`**；避免 PowerShell **`$pid`/`$PID`** 冲突；可选 **`-EnableTransitionAssert`**（只读 / `-AllowMutation` 写回滚） |
+| 联调成本 | 值班需拼多条命令、对输出“是否算过”靠经验 | **单条门禁** + **单条 API 验收**；失败点可机读归类（HTTP / 流程发布 / 库 / 登录） |
+
+### 代码与脚本交付（摘要）
+
+- **P0**：`rpm_p0_guard.ps1`（新增）、`rpm_quick_selftest.ps1`（`-Strict`、流程发布校验、退出码）、`rpm_p0_runbook.md`（新增）。
+- **P1**：工作台经费推荐快捷入口；待办页立项双路径与 `workflow:task:monitor` 说明；后端审批渠道与手工准入统一入口。
+- **P2**：`rpm_api_serial_acceptance.ps1` 生命周期查询断言 + 第二轮可选状态流转（默认只读）；`rpm_lifecycle_acceptance.md` 与上述 runbook 对齐。
+
+### 验证记录（本机）
+
+- **`rpm_p0_guard.ps1`**：在后端与 MySQL 可用时 **`exit 0`**（含 `/auth/code`、主从库只读 SQL）。可选 **`-Phase1RoleGate`**：在同一条命令上叠加 `rpm_quick_selftest` 的 **`-RoleSmoke`**（主库 B1~B4）与 **`-RoleHttpSmoke`**（三科研测试账号 HTTP）；需 **`$env:RPM_MYSQL_PWD`**、主库已执行 `rpm_phase1_smoke_test_users_seed.sql`、后端 dev 明文登录与验证码策略与脚本一致（详见 `docs/rpm_p0_runbook.md` 第 8 节、`docs/rpm_lifecycle_acceptance.md` 2.1.1）。
+- **`rpm_api_serial_acceptance.ps1`**：使用环境实际密码（如 `admin` / `123456`）后 **`exit 0`**；第二轮 `-EnableTransitionAssert -TransitionProjectId <id>` 只读模式 **`exit 0`**。
+- 曾遇问题与处理：**登录返回 `access_token` 下划线** → 脚本双字段读取；**变量名 `$pid`** → 改为 `$targetProjectId`；**首次 `rpm_p0_guard` 子脚本参数传递** → 改为显式 `if ($SkipMysql)` 分支调用。
+
+### 与 4-17 工作的关系
+
+- **4-17** 侧重：正式申报起流降级、审批管理 VO 与前端双路径展示、工作流列表健壮性、快速自检脚本初版。
+- **4-20** 侧重：把验收文档中的 **P0/P1/P2** 落成 **可重复执行的脚本 + 文档 + 少量前后端收口**，不扩大业务面，以降低后续每次发版/换环境的重复劳动。
+
+### 待后续（非阻塞）
+
+- 写模式流转断言：需指定 **`apply_status=0` 草稿项目 ID**，再执行 `-EnableTransitionAssert -AllowMutation`，避免误动在研/已申报数据。
+- 若生产密码策略与 dev 不一致，建议在 CI 中通过密钥注入 **`Username` / `Password`** 参数，避免脚本内写死。
+- **GitHub Actions**：仓库根 [`.github/workflows/rpm-p0-guard.yml`](../../.github/workflows/rpm-p0-guard.yml) — PR/push 仅 **DryRun**；完整 `rpm_p0_guard` 请用 **`workflow_dispatch`** 且 **`run_full=true`**，并配置 Secret **`RPM_MYSQL_PWD`**；默认托管 runner 无 MySQL/后端，完整门禁建议在 **自托管** 环境启用。
+
+### 值班执行建议（BE-SVC-05 幂等）
+
+- **只读巡检（默认）**：`.\script\shell\rpm_api_serial_acceptance.ps1 -BaseUrl 'http://127.0.0.1:8080'`
+- **写入幂等断言（联调）**：  
+  `.\script\shell\rpm_api_serial_acceptance.ps1 -BaseUrl 'http://127.0.0.1:8080' -EnableIdempotentAssert -IdempotentProjectId '<非草稿且非终态项目ID>' -IdempotentToStatus 'SUSPENDED' -AllowMutation`
+- 约束：写入断言会新增状态/字段变更申请，建议使用联调专用项目；必要时先结合 `-EnableTransitionAssert` 做状态链路回滚验证（见 `docs/rpm_lifecycle_acceptance.md` 第 7.2/7.3/7.4 节）。
+- 值班汇总：脚本结尾输出 `duty digest`（`checks_passed`、`checks_failed`、`fail_type_*`），可直接抄到值班记录。
+- 归类口径：`HTTP_AUTH`（认证/连通）、`WORKFLOW`（流程/权限）、`RPM_API`（业务接口）、`TRANSITION`（流转回滚）、`IDEMPOTENT`（重复提交幂等）、`OTHER`（未归类）。
 

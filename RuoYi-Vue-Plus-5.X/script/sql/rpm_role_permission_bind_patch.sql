@@ -29,6 +29,9 @@ WHERE perms IN (
   'workflow:task:list'
 );
 
+-- 「我发起的」菜单 11629（阶段一 B1；perms 为 workflow:task:start，不走上一段 perms 列表）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (2001, 11629);
+
 -- 部门负责人：继承专员 + 审批办理（workflow:task:approve 已在种子脚本中）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT 2002, menu_id

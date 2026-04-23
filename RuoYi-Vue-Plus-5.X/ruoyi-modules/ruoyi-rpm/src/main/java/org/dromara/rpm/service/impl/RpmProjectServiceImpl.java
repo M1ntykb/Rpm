@@ -620,7 +620,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean submitPreApply(Long projectId) {
-        RpmProject p = baseMapper.selectById(projectId);
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             throw new ServiceException("项目不存在");
         }
@@ -645,7 +645,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean submitFormalApply(Long projectId) {
-        RpmProject p = baseMapper.selectById(projectId);
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             throw new ServiceException("项目不存在");
         }

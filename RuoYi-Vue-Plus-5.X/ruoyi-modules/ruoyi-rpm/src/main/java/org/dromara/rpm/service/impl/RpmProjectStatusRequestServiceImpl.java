@@ -87,7 +87,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     public Boolean submitByBo(RpmProjectStatusRequestBo bo) {
         projectService.ensureEligibleForStatusRequest(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
-        RpmProject project = projectMapper.selectById(bo.getProjectId());
+        RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (project == null) {
             throw new ServiceException("项目不存在");
         }

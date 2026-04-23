@@ -42,6 +42,9 @@ FROM sys_menu m
 WHERE m.perms = 'workflow:task:list'
    OR m.menu_id IN (11618, 11619, 11632, 11633);
 
+-- 「我发起的」：补丁后 perms=workflow:task:start，需显式绑菜单 11629，否则专员侧栏缺入口（阶段一 B1）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (2001, 11629);
+
 -- ========================================
 -- 部门负责人权限（在科研专员基础上增加审批）
 -- ========================================

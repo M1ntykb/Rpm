@@ -7,12 +7,15 @@
   - 可选：对主库查询 flow_definition 中 rpm_* 流程发布状态（只读）。
   - 通过 -Strict 启用门禁模式：任一关键检查失败即 exit 1。
   - 密码建议用环境变量 RPM_MYSQL_PWD 传入，避免出现在命令行历史。
+  - 登录后的接口串行探测见同目录 rpm_api_serial_acceptance.ps1（需 dev 关闭 api 加解密与验证码后重启后端）。
+  - -RoleSmoke：额外执行 script/sql/rpm_inspection_phase1_role_smoke.sql（阶段一 B1~B4 菜单/权限门禁，需 RPM_MYSQL_PWD）。
+  - -RoleHttpSmoke：三科研测试账号 HTTP 探测（待办 list=200；全部待办 monitor 专员/负责人=403、管理员=200），需后端明文登录；账号见 script/sql/rpm_phase1_smoke_test_users_seed.sql。
 
 .EXAMPLE
   .\rpm_quick_selftest.ps1
 
 .EXAMPLE
-  $env:RPM_MYSQL_PWD = '123456'; .\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -Strict
+  $env:RPM_MYSQL_PWD = '123456'; .\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -Strict -RoleSmoke -RoleHttpSmoke
 #>
 param(
     [string] $BaseUrl = 'http://127.0.0.1:8080',
@@ -23,12 +26,15 @@ param(
     [string] $MysqlUser = 'root',
     [string] $MysqlDb = 'ry_vue_5.x',
     [switch] $SkipMysql,
-    [switch] $Strict
+    [switch] $Strict,
+    [switch] $RoleSmoke,
+    [switch] $RoleHttpSmoke
 )
 
 $ErrorActionPreference = 'Stop'
 $failedChecks = New-Object System.Collections.Generic.List[string]
 $warnChecks = New-Object System.Collections.Generic.List[string]
+$httpSelftestOk = $false
 
 function Write-Step($msg) {
     Write-Host "[rpm_selftest] $msg" -ForegroundColor Cyan
@@ -50,6 +56,7 @@ if (-not $SkipHttp) {
         $resp = Invoke-WebRequest -Uri "$BaseUrl/auth/code" -UseBasicParsing -TimeoutSec 8
         if ($resp.StatusCode -eq 200) {
             Write-Host "  OK status=$($resp.StatusCode)" -ForegroundColor Green
+            $httpSelftestOk = $true
         } else {
             Add-Fail("GET /auth/code returned status=$($resp.StatusCode)")
         }
@@ -114,6 +121,74 @@ if (-not $SkipMysql) {
     }
 } else {
     Write-Step "Skip MySQL (-SkipMysql)"
+}
+
+if ($RoleSmoke.IsPresent) {
+    if ($SkipMysql) {
+        Add-Warn('Skip role smoke (-RoleSmoke) because -SkipMysql is set')
+    } elseif ([string]::IsNullOrEmpty($env:RPM_MYSQL_PWD)) {
+        Add-Warn('Skip role smoke (-RoleSmoke): set env RPM_MYSQL_PWD')
+    } else {
+        $insFile = Join-Path $PSScriptRoot '..\sql\rpm_inspection_phase1_role_smoke.sql'
+        if (-not (Test-Path -LiteralPath $insFile)) {
+            Add-Fail("role smoke SQL not found: $insFile")
+        } else {
+            Write-Step "MySQL role smoke (phase1 B1-B4): $MysqlHost`:$MysqlPort / $MysqlDb"
+            $env:MYSQL_PWD = $env:RPM_MYSQL_PWD
+            try {
+                $raw = Get-Content -LiteralPath $insFile -Raw -Encoding UTF8 | & $Mysql -h $MysqlHost -P $MysqlPort -u $MysqlUser --default-character-set=utf8mb4 ("--database=$MysqlDb") --batch --skip-column-names 2>&1
+                if ($LASTEXITCODE -ne 0) {
+                    Add-Fail("role smoke mysql exit code: $LASTEXITCODE")
+                    if ($raw) { Write-Host $raw }
+                } else {
+                    $lines = @()
+                    if ($null -ne $raw) {
+                        if ($raw -is [System.Array]) { $lines = $raw } else { $lines = "$raw" -split "`r?`n" }
+                    }
+                    Write-Host '  role_smoke results:' -ForegroundColor Green
+                    foreach ($line in $lines) {
+                        $t = "$line".Trim()
+                        if ([string]::IsNullOrWhiteSpace($t)) { continue }
+                        $parts = $t -split "`t", 2, 'SimpleMatch'
+                        if ($parts.Count -lt 2) { continue }
+                        $chk = $parts[0]
+                        $st = $parts[1]
+                        Write-Host "    $chk -> $st"
+                        if ($st -ne 'PASS') {
+                            Add-Fail("role_smoke $chk returned $st")
+                        }
+                    }
+                }
+            } catch {
+                Add-Fail("role smoke query failed: $($_.Exception.Message)")
+            } finally {
+                Remove-Item Env:\MYSQL_PWD -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
+if ($RoleHttpSmoke.IsPresent) {
+    if ($SkipHttp) {
+        Add-Warn('Skip role HTTP smoke (-RoleHttpSmoke) because -SkipHttp is set')
+    } elseif (-not $httpSelftestOk) {
+        Add-Warn('Skip role HTTP smoke (-RoleHttpSmoke): GET /auth/code did not succeed')
+    } else {
+        $httpScript = Join-Path $PSScriptRoot 'rpm_phase1_role_http_smoke.ps1'
+        if (-not (Test-Path -LiteralPath $httpScript)) {
+            Add-Fail("role HTTP smoke script not found: $httpScript")
+        } else {
+            Write-Step "HTTP role smoke (phase1): $BaseUrl"
+            try {
+                & $httpScript -BaseUrl $BaseUrl
+                if ($LASTEXITCODE -ne 0) {
+                    Add-Fail("role HTTP smoke script exit code $LASTEXITCODE")
+                }
+            } catch {
+                Add-Fail("role HTTP smoke invocation failed: $($_.Exception.Message)")
+            }
+        }
+    }
 }
 
 Write-Step "Summary: failed=$($failedChecks.Count), warnings=$($warnChecks.Count), strict=$($Strict.IsPresent)"

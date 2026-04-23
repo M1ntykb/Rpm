@@ -37,3 +37,5 @@ SELECT 'sys_menu_rpm_perms_sample' AS chk, menu_id, menu_name, perms
 FROM sys_menu
 WHERE perms IN ('rpm:project:export', 'rpm:statusReq:add', 'rpm:statusReq:approve', 'rpm:approval:approve')
 ORDER BY perms, menu_id;
+
+-- 6) 阶段一角色冒烟（B1~B4，PASS/FAIL 汇总）：见 script/sql/rpm_inspection_phase1_role_smoke.sql

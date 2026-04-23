@@ -5,3 +5,22 @@
 **/.qwen/
 logs/
 
+# IDE and local workspace metadata
+**/.idea/
+**/.vscode/
+.cursor-rules/
+
+# Java build artifacts
+**/target/
+**/build/
+**/out/
+
+# Frontend generated artifacts
+plus-ui-ts/.eslintrc-auto-import.json
+plus-ui-ts/src/types/auto-imports.d.ts
+plus-ui-ts/auto-imports.d.ts
+plus-ui-ts/components.d.ts
+
+# Local docs drafts / runbooks (do not upload)
+RuoYi-Vue-Plus-5.X/docs/rpm_p0_runbook.md
+

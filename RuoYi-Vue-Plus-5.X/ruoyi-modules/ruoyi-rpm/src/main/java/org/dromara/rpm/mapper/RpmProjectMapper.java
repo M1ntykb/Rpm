@@ -4,6 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.apache.ibatis.annotations.Param;
 import org.dromara.common.mybatis.annotation.DataColumn;
 import org.dromara.common.mybatis.annotation.DataPermission;
@@ -52,4 +53,17 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
         @DataColumn(key = "userName", value = "leader_user_id")
     })
     int updateById(@Param(Constants.ENTITY) RpmProject entity);
+
+    /**
+     * 同一事务内对项目主键行加锁，用于状态变更/字段变更提交等路径，避免并发下重复通过「待审批条数」校验。
+     */
+    @DataPermission(value = {
+        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
+        @DataColumn(key = "userName", value = "leader_user_id")
+    }, joinStr = "AND")
+    default RpmProject selectByIdForUpdate(Long projectId) {
+        return selectOne(Wrappers.<RpmProject>lambdaQuery()
+            .eq(RpmProject::getProjectId, projectId)
+            .last(" FOR UPDATE"));
+    }
 }

@@ -10,11 +10,15 @@ param(
     [int] $PageSize = 5,
     [switch] $EnableTransitionAssert,
     [string] $TransitionProjectId = "",
-    [switch] $AllowMutation
+    [switch] $AllowMutation,
+    [switch] $EnableIdempotentAssert,
+    [string] $IdempotentProjectId = "",
+    [string] $IdempotentToStatus = "SUSPENDED"
 )
 
 $ErrorActionPreference = "Stop"
 $failures = New-Object System.Collections.Generic.List[string]
+$passCount = 0
 
 function Write-Step([string] $msg) {
     Write-Host "[rpm_api_accept] $msg" -ForegroundColor Cyan
@@ -23,6 +27,11 @@ function Write-Step([string] $msg) {
 function Add-Fail([string] $msg) {
     $failures.Add($msg)
     Write-Host "  FAIL: $msg" -ForegroundColor Red
+}
+
+function Mark-Pass([string] $name) {
+    $script:passCount++
+    Write-Host ("  PASS[" + $script:passCount + "]: " + $name) -ForegroundColor Green
 }
 
 function Assert-True([bool] $cond, [string] $msg) {
@@ -48,6 +57,11 @@ function Invoke-JsonPost([string] $uri, [hashtable] $obj) {
     return Invoke-RestMethod -Uri $uri -Method Post -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 30
 }
 
+function Invoke-JsonPostWithHeaders([string] $uri, [hashtable] $headers, [hashtable] $obj) {
+    $json = $obj | ConvertTo-Json -Compress -Depth 8
+    return Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 30
+}
+
 function Invoke-JsonGet([string] $uri, [hashtable] $headers) {
     return Invoke-RestMethod -Uri $uri -Method Get -Headers $headers -TimeoutSec 30
 }
@@ -58,6 +72,28 @@ function Invoke-JsonPut([string] $uri, [hashtable] $headers, $obj = $null) {
     }
     $json = $obj | ConvertTo-Json -Compress -Depth 8
     return Invoke-RestMethod -Uri $uri -Method Put -Headers $headers -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 30
+}
+
+function Get-FailureBucket([string] $msg) {
+    if ([string]::IsNullOrWhiteSpace($msg)) { return "OTHER" }
+    $m = $msg.ToLowerInvariant()
+    if ($m.Contains("/auth/code") -or $m.Contains("login") -or $m.Contains("connect") -or $m.Contains("远程服务")) { return "HTTP_AUTH" }
+    if ($m.Contains("workflow") -or $m.Contains("taskwait") -or $m.Contains("task")) { return "WORKFLOW" }
+    if ($m.Contains("statusrequest") -or $m.Contains("changerequest") -or $m.Contains("idempotent")) { return "IDEMPOTENT" }
+    if ($m.Contains("transition") -or $m.Contains("submit pre") -or $m.Contains("rollback")) { return "TRANSITION" }
+    if ($m.Contains("project") -or $m.Contains("approval")) { return "RPM_API" }
+    return "OTHER"
+}
+
+function Get-FailureBucketLabel([string] $bucket) {
+    switch ($bucket) {
+        "HTTP_AUTH" { return "auth_or_connectivity" }
+        "WORKFLOW"  { return "workflow_or_permission" }
+        "RPM_API"   { return "rpm_business_api" }
+        "TRANSITION" { return "transition_rollback" }
+        "IDEMPOTENT" { return "duplicate_submit_idempotent" }
+        default { return "other" }
+    }
 }
 
 try {
@@ -91,6 +127,7 @@ try {
     }
     Assert-True (-not [string]::IsNullOrWhiteSpace($token)) "login returned empty accessToken"
     Write-Host "  login OK" -ForegroundColor Green
+    Mark-Pass "auth login"
 
     $authHeaders = @{
         Authorization = "Bearer " + $token
@@ -107,6 +144,7 @@ try {
     Assert-BizSuccess $projectResp "project list"
     $projectRows = @($projectResp.rows)
     Write-Host ("  OK total=" + (OrDefault $projectResp.total 0) + " rows=" + $projectRows.Count) -ForegroundColor Green
+    Mark-Pass "project list"
 
     # 优先取正式申报项目，便于核查审批渠道字段
     $pickedProject = $projectRows | Where-Object { $_.applyStatus -eq "2" } | Select-Object -First 1
@@ -128,6 +166,7 @@ try {
             Write-Host ("  channel-check formalApprovalChannel=" + $firstFormal.formalApprovalChannel) -ForegroundColor Green
         }
     }
+    Mark-Pass "approval list"
 
     # 3) 待办链路：本人待办 + 全部待办（若无 monitor 权限可能返回 403）
     $waitMineUri = $BaseUrl + "/workflow/task/pageByTaskWait?pageNum=1&pageSize=$PageSize"
@@ -145,6 +184,7 @@ try {
     } catch {
         Write-Host ("  WARN: pageByAllTaskWait may require workflow:task:monitor, skip strict assert. detail=" + $_.Exception.Message) -ForegroundColor Yellow
     }
+    Mark-Pass "workflow todo list"
 
     # 4) 关键状态查询：项目详情 + 过程追溯
     if ($null -ne $pickedProject -and $null -ne $pickedProject.projectId) {
@@ -162,6 +202,7 @@ try {
         Assert-BizSuccess $traceResp "process trace list"
         $traceRows = @($traceResp.data)
         Write-Host ("  OK traceRows=" + $traceRows.Count) -ForegroundColor Green
+        Mark-Pass "project detail and trace"
     } else {
         Write-Host "  WARN: no project row found, skip project detail/process trace assertions." -ForegroundColor Yellow
     }
@@ -211,15 +252,103 @@ try {
             $afterRollbackApplyStatus = [string](OrDefault $afterRollback.data.applyStatus "")
             Assert-True ($afterRollbackApplyStatus -eq "0") "after rollback reject, applyStatus should return 0 but got $afterRollbackApplyStatus"
             Write-Host "  mutation-step rollback OK (applyStatus restored to 0)" -ForegroundColor Green
+            Mark-Pass "transition assert mutation chain"
         } else {
             Write-Host "  INFO: transition assert in read-only mode; set -AllowMutation to run submitPre+rollback checks." -ForegroundColor Yellow
+            Mark-Pass "transition assert read-only"
         }
+    }
+
+    # 6) 第三轮：可选重复提交幂等断言（默认关闭，写模式）
+    if ($EnableIdempotentAssert) {
+        Assert-True ($AllowMutation.IsPresent) "EnableIdempotentAssert=true requires -AllowMutation (this assertion writes approval requests)"
+        Assert-True (-not [string]::IsNullOrWhiteSpace($IdempotentProjectId)) "EnableIdempotentAssert=true requires -IdempotentProjectId"
+
+        $idemProjectId = $IdempotentProjectId.Trim()
+        Write-Step ("Idempotent assert target projectId=" + $idemProjectId + ", toStatus=" + $IdempotentToStatus)
+
+        $idemProjectDetail = Invoke-JsonGet ($BaseUrl + "/rpm/project/" + $idemProjectId) $authHeaders
+        Assert-BizSuccess $idemProjectDetail "idempotent project detail"
+        Assert-True ($null -ne $idemProjectDetail.data) "idempotent project detail data is empty"
+        $idemApplyStatus = [string](OrDefault $idemProjectDetail.data.applyStatus "")
+        $idemProjectStatus = [string](OrDefault $idemProjectDetail.data.projectStatus "")
+        Assert-True ($idemApplyStatus -ne "0") "idempotent assert requires non-draft project (applyStatus!=0), current=$idemApplyStatus"
+        Assert-True (($idemProjectStatus -ne "COMPLETED") -and ($idemProjectStatus -ne "CLOSED") -and ($idemProjectStatus -ne "ARCHIVED")) `
+            "idempotent assert requires non-terminal project status, current=$idemProjectStatus"
+
+        $stamp = [DateTime]::Now.ToString("yyyyMMddHHmmss")
+
+        # 6.1 状态变更申请重复提交：若首提成功，二提应被业务拒绝；若首提即命中同类待审批，也视为通过
+        $statusReqPayload = @{
+            projectId       = [long]$idemProjectId
+            toProjectStatus = $IdempotentToStatus
+            applyReason     = "script idempotent status req $stamp"
+            startWorkflow   = $false
+        }
+        Write-Step ("POST " + $BaseUrl + "/rpm/project/statusRequest (twice)")
+        $statusFirst = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/statusRequest") $authHeaders $statusReqPayload
+        $statusFirstCode = [int](OrDefault $statusFirst.code 500)
+        $statusFirstMsg = [string](OrDefault $statusFirst.msg "")
+        if ($statusFirstCode -ne 200) {
+            Assert-True (-not [string]::IsNullOrWhiteSpace($statusFirstMsg)) "statusRequest first submit failed without message: code=$statusFirstCode"
+            Write-Host ("  idempotent-status: first call already blocked (msg=" + $statusFirstMsg + ")") -ForegroundColor Yellow
+        } else {
+            $statusSecond = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/statusRequest") $authHeaders $statusReqPayload
+            $statusSecondCode = [int](OrDefault $statusSecond.code 500)
+            $statusSecondMsg = [string](OrDefault $statusSecond.msg "")
+            Assert-True ($statusSecondCode -ne 200) "statusRequest duplicate submit should be rejected"
+            Assert-True (-not [string]::IsNullOrWhiteSpace($statusSecondMsg)) "statusRequest duplicate reject message is empty"
+            Write-Host "  idempotent-status: second call blocked as expected" -ForegroundColor Green
+        }
+
+        # 6.2 字段变更申请重复提交：同上语义
+        $changeReqPayload = @{
+            projectId             = [long]$idemProjectId
+            changeContent         = "script idempotent change req $stamp"
+            targetProgressPlan    = ("script-idempotent-progress-" + $stamp)
+            startWorkflow         = $false
+        }
+        Write-Step ("POST " + $BaseUrl + "/rpm/project/changeRequest (twice)")
+        $changeFirst = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/changeRequest") $authHeaders $changeReqPayload
+        $changeFirstCode = [int](OrDefault $changeFirst.code 500)
+        $changeFirstMsg = [string](OrDefault $changeFirst.msg "")
+        if ($changeFirstCode -ne 200) {
+            Assert-True (-not [string]::IsNullOrWhiteSpace($changeFirstMsg)) "changeRequest first submit failed without message: code=$changeFirstCode"
+            Write-Host ("  idempotent-change: first call already blocked (msg=" + $changeFirstMsg + ")") -ForegroundColor Yellow
+        } else {
+            $changeSecond = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/changeRequest") $authHeaders $changeReqPayload
+            $changeSecondCode = [int](OrDefault $changeSecond.code 500)
+            $changeSecondMsg = [string](OrDefault $changeSecond.msg "")
+            Assert-True ($changeSecondCode -ne 200) "changeRequest duplicate submit should be rejected"
+            Assert-True (-not [string]::IsNullOrWhiteSpace($changeSecondMsg)) "changeRequest duplicate reject message is empty"
+            Write-Host "  idempotent-change: second call blocked as expected" -ForegroundColor Green
+        }
+        Mark-Pass "idempotent assert"
     }
 } catch {
     Add-Fail($_.Exception.Message)
 }
 
 Write-Step ("Summary: failed=" + $failures.Count)
+Write-Host "[rpm_api_accept] duty digest:" -ForegroundColor Cyan
+Write-Host ("  checks_passed=" + $passCount) -ForegroundColor Green
+$failedColor = "Green"
+if ($failures.Count -gt 0) { $failedColor = "Red" }
+Write-Host ("  checks_failed=" + $failures.Count) -ForegroundColor $failedColor
+if ($failures.Count -gt 0) {
+    $bucket = @{}
+    foreach ($f in $failures) {
+        $k = Get-FailureBucket([string]$f)
+        if (-not $bucket.ContainsKey($k)) { $bucket[$k] = 0 }
+        $bucket[$k] = [int]$bucket[$k] + 1
+    }
+    foreach ($k in @("HTTP_AUTH", "WORKFLOW", "RPM_API", "TRANSITION", "IDEMPOTENT", "OTHER")) {
+        if ($bucket.ContainsKey($k)) {
+            $label = Get-FailureBucketLabel($k)
+            Write-Host ("  fail_type_" + $k + "=" + $bucket[$k] + " (" + $label + ")") -ForegroundColor Yellow
+        }
+    }
+}
 if ($failures.Count -gt 0) {
     foreach ($f in $failures) {
         Write-Host ("  - " + $f) -ForegroundColor Red
