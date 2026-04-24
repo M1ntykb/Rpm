@@ -35,7 +35,7 @@ public class RpmProjectChangeDecisionService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishRequest(RpmProjectChange req, boolean approved, String remark, Long operatorId) {
         projectService.ensureEligibleForStatusRequest(req.getProjectId());
-        RpmProject project = projectMapper.selectById(req.getProjectId());
+        RpmProject project = projectMapper.selectByIdForUpdate(req.getProjectId());
         if (project == null) {
             throw new ServiceException("项目不存在");
         }

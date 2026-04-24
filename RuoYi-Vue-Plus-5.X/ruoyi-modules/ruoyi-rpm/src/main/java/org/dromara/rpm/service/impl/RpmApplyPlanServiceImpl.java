@@ -80,8 +80,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmApplyPlanBo bo) {
-        RpmApplyPlan exist = applyPlanMapper.selectById(bo.getPlanId());
+        RpmApplyPlan exist = applyPlanMapper.selectByIdForUpdate(bo.getPlanId());
         if (exist == null) {
             throw new ServiceException("申报计划不存在");
         }
@@ -110,8 +111,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean publishPlan(Long planId) {
-        RpmApplyPlan plan = mustGet(planId);
+        RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_DISABLED.equals(plan.getPlanStatus()))) {
             throw new ServiceException("仅草稿/停用状态可发布");
         }
@@ -126,8 +128,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean closePlan(Long planId) {
-        RpmApplyPlan plan = mustGet(planId);
+        RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!PLAN_PUBLISHED.equals(plan.getPlanStatus())) {
             throw new ServiceException("仅已发布状态可截止");
         }
@@ -136,8 +139,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean disablePlan(Long planId) {
-        RpmApplyPlan plan = mustGet(planId);
+        RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_PUBLISHED.equals(plan.getPlanStatus()))) {
             throw new ServiceException("仅草稿/已发布状态可停用");
         }
@@ -146,8 +150,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean reopenDraft(Long planId) {
-        RpmApplyPlan plan = mustGet(planId);
+        RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!PLAN_DISABLED.equals(plan.getPlanStatus())) {
             throw new ServiceException("仅停用状态可恢复为草稿");
         }
@@ -167,6 +172,14 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
 
     private RpmApplyPlan mustGet(Long planId) {
         RpmApplyPlan plan = applyPlanMapper.selectById(planId);
+        if (plan == null) {
+            throw new ServiceException("申报计划不存在");
+        }
+        return plan;
+    }
+
+    private RpmApplyPlan mustGetForUpdate(Long planId) {
+        RpmApplyPlan plan = applyPlanMapper.selectByIdForUpdate(planId);
         if (plan == null) {
             throw new ServiceException("申报计划不存在");
         }

@@ -19,6 +19,7 @@ import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.service.IRpmBudgetExecutionService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Collection;
@@ -55,6 +56,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmBudgetExecutionBo bo) {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
@@ -64,8 +66,9 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmBudgetExecutionBo bo) {
-        RpmBudgetExecution exist = mustGet(bo.getExecutionId());
+        RpmBudgetExecution exist = mustGetForUpdate(bo.getExecutionId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
         RpmBudgetExecution update = MapstructUtils.convert(bo, RpmBudgetExecution.class);
@@ -75,10 +78,16 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
-            List<RpmBudgetExecution> list = executionMapper.selectByIds(ids);
-            if (list.size() != ids.size()) {
+            if (ids.stream().anyMatch(java.util.Objects::isNull)) {
+                throw new ServiceException("预算执行记录不存在或已删除");
+            }
+            java.util.Map<Long, RpmBudgetExecution> lockedById = new java.util.HashMap<>();
+            ids.stream().distinct().sorted().forEach(id -> lockedById.put(id, mustGetForUpdate(id)));
+            List<RpmBudgetExecution> list = ids.stream().map(lockedById::get).toList();
+            if (list.stream().anyMatch(java.util.Objects::isNull)) {
                 throw new ServiceException("预算执行记录不存在或已删除");
             }
             for (RpmBudgetExecution entity : list) {
@@ -97,6 +106,14 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         return entity;
     }
 
+    private RpmBudgetExecution mustGetForUpdate(Long executionId) {
+        RpmBudgetExecution entity = executionMapper.selectByIdForUpdate(executionId);
+        if (entity == null) {
+            throw new ServiceException("预算执行记录不存在");
+        }
+        return entity;
+    }
+
     private void validBeforeSave(RpmBudgetExecution entity) {
         if (entity.getAmount() == null || entity.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ServiceException("发生金额必须大于0");
@@ -105,11 +122,11 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
             throw new ServiceException("发生日期不能为空");
         }
         if (entity.getBudgetItemId() != null) {
-            RpmProjectBudgetItem item = budgetItemMapper.selectById(entity.getBudgetItemId());
+            RpmProjectBudgetItem item = budgetItemMapper.selectByIdForUpdate(entity.getBudgetItemId());
             if (item == null) {
                 throw new ServiceException("关联预算明细不存在");
             }
-            RpmProjectBudget budget = budgetMapper.selectById(item.getBudgetId());
+            RpmProjectBudget budget = budgetMapper.selectByIdForUpdate(item.getBudgetId());
             if (budget == null) {
                 throw new ServiceException("关联预算主表不存在");
             }
@@ -127,7 +144,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
             }
 
             if (entity.getExecutionId() != null) {
-                RpmBudgetExecution old = executionMapper.selectById(entity.getExecutionId());
+                RpmBudgetExecution old = executionMapper.selectByIdForUpdate(entity.getExecutionId());
                 if (old != null && old.getAmount() != null) {
                     currentSum = currentSum.subtract(old.getAmount());
                 }

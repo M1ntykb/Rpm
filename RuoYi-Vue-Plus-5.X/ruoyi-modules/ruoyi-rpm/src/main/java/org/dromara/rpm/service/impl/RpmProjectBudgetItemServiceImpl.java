@@ -66,7 +66,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmProjectBudgetItemBo bo) {
-        RpmProjectBudget budget = mustGetBudget(bo.getBudgetId());
+        RpmProjectBudget budget = mustGetBudgetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
         RpmProjectBudgetItem add = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
         rejectParentLineMutation(add.getSubjectCode(), true);
@@ -84,8 +84,8 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmProjectBudgetItemBo bo) {
-        RpmProjectBudgetItem exist = mustGet(bo.getItemId());
-        RpmProjectBudget budget = mustGetBudget(exist.getBudgetId());
+        RpmProjectBudgetItem exist = mustGetForUpdate(bo.getItemId());
+        RpmProjectBudget budget = mustGetBudgetForUpdate(exist.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
         RpmProjectBudgetItem update = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
         update.setBudgetId(exist.getBudgetId());
@@ -112,7 +112,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
                 if (RpmApplyBudgetSubjectRules.isTemplateSubjectCode(item.getSubjectCode())) {
                     throw new ServiceException("标准预算表行不可删除：" + item.getSubjectName());
                 }
-                RpmProjectBudget budget = mustGetBudget(item.getBudgetId());
+                RpmProjectBudget budget = mustGetBudgetForUpdate(item.getBudgetId());
                 projectService.ensureInProgress(budget.getProjectId());
                 budgetId = budget.getBudgetId();
             }
@@ -127,7 +127,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean saveApplyBudgetTable(RpmProjectBudgetItemBatchSaveBo bo) {
-        RpmProjectBudget budget = mustGetBudget(bo.getBudgetId());
+        RpmProjectBudget budget = mustGetBudgetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
 
         Map<String, RpmProjectBudgetItemLineBatchBo> incomingByCode = new LinkedHashMap<>();
@@ -181,7 +181,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
 
         for (RpmProjectBudgetItem row : merged) {
             if (row.getItemId() != null) {
-                RpmProjectBudgetItem db = itemMapper.selectById(row.getItemId());
+                RpmProjectBudgetItem db = itemMapper.selectByIdForUpdate(row.getItemId());
                 if (db == null || !bo.getBudgetId().equals(db.getBudgetId())) {
                     throw new ServiceException("预算明细不存在或已变更");
                 }
@@ -220,8 +220,24 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         return item;
     }
 
+    private RpmProjectBudgetItem mustGetForUpdate(Long itemId) {
+        RpmProjectBudgetItem item = itemMapper.selectByIdForUpdate(itemId);
+        if (item == null) {
+            throw new ServiceException("预算明细不存在");
+        }
+        return item;
+    }
+
     private RpmProjectBudget mustGetBudget(Long budgetId) {
         RpmProjectBudget budget = budgetMapper.selectById(budgetId);
+        if (budget == null) {
+            throw new ServiceException("预算主表不存在");
+        }
+        return budget;
+    }
+
+    private RpmProjectBudget mustGetBudgetForUpdate(Long budgetId) {
+        RpmProjectBudget budget = budgetMapper.selectByIdForUpdate(budgetId);
         if (budget == null) {
             throw new ServiceException("预算主表不存在");
         }

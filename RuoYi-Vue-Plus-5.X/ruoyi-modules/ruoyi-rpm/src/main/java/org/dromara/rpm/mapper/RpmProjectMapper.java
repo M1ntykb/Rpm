@@ -55,7 +55,7 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
     int updateById(@Param(Constants.ENTITY) RpmProject entity);
 
     /**
-     * 同一事务内对项目主键行加锁，用于状态变更/字段变更提交等路径，避免并发下重复通过「待审批条数」校验。
+     * 同一事务内对项目主键行加锁，用于状态变更/申报提交/批量删除校验等路径，避免并发下读-改-写竞态或重复通过「待审批条数」校验。
      */
     @DataPermission(value = {
         @DataColumn(key = "deptName", value = "undertaking_dept_id"),

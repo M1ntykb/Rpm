@@ -56,7 +56,7 @@ public class RpmProjectStatusRequestWorkflowHandler {
             log.warn("状态变更流程业务主键非法: {}", bizId);
             return;
         }
-        RpmProjectStatusRequest req = requestMapper.selectById(requestId);
+        RpmProjectStatusRequest req = requestMapper.selectByIdForUpdate(requestId);
         if (req == null) {
             log.warn("状态变更申请不存在，requestId={}", requestId);
             return;

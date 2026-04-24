@@ -23,6 +23,7 @@ import org.dromara.rpm.service.IRpmProjectBudgetService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -147,8 +148,9 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmProjectBudgetBo bo) {
-        RpmProjectBudget exist = mustGet(bo.getBudgetId());
+        RpmProjectBudget exist = mustGetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(exist.getProjectId());
         RpmProjectBudget update = MapstructUtils.convert(bo, RpmProjectBudget.class);
         update.setProjectId(exist.getProjectId());
@@ -159,10 +161,16 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
-            List<RpmProjectBudget> list = budgetMapper.selectByIds(ids);
-            if (list.size() != ids.size()) {
+            if (ids.stream().anyMatch(java.util.Objects::isNull)) {
+                throw new ServiceException("预算记录不存在或已删除");
+            }
+            java.util.Map<Long, RpmProjectBudget> lockedById = new java.util.HashMap<>();
+            ids.stream().distinct().sorted().forEach(id -> lockedById.put(id, mustGetForUpdate(id)));
+            List<RpmProjectBudget> list = ids.stream().map(lockedById::get).toList();
+            if (list.stream().anyMatch(java.util.Objects::isNull)) {
                 throw new ServiceException("预算记录不存在或已删除");
             }
             for (RpmProjectBudget budget : list) {
@@ -187,6 +195,14 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
 
     private RpmProjectBudget mustGet(Long budgetId) {
         RpmProjectBudget budget = budgetMapper.selectById(budgetId);
+        if (budget == null) {
+            throw new ServiceException("预算记录不存在");
+        }
+        return budget;
+    }
+
+    private RpmProjectBudget mustGetForUpdate(Long budgetId) {
+        RpmProjectBudget budget = budgetMapper.selectByIdForUpdate(budgetId);
         if (budget == null) {
             throw new ServiceException("预算记录不存在");
         }

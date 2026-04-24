@@ -132,13 +132,13 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectStatusRequestApproveBo bo) {
         RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批状态变更申请");
-        RpmProjectStatusRequest req = mustGet(bo.getRequestId());
+        RpmProjectStatusRequest req = mustGetForUpdate(bo.getRequestId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {
             throw new ServiceException("仅待审批的申请可办理");
         }
         projectService.ensureEligibleForStatusRequest(req.getProjectId());
-        RpmProject project = projectMapper.selectById(req.getProjectId());
+        RpmProject project = projectMapper.selectByIdForUpdate(req.getProjectId());
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
@@ -203,6 +203,14 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
 
     private RpmProjectStatusRequest mustGet(Long requestId) {
         RpmProjectStatusRequest row = requestMapper.selectById(requestId);
+        if (row == null) {
+            throw new ServiceException("申请不存在");
+        }
+        return row;
+    }
+
+    private RpmProjectStatusRequest mustGetForUpdate(Long requestId) {
+        RpmProjectStatusRequest row = requestMapper.selectByIdForUpdate(requestId);
         if (row == null) {
             throw new ServiceException("申请不存在");
         }

@@ -405,7 +405,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmProjectBo bo) {
-        RpmProject exist = baseMapper.selectById(bo.getProjectId());
+        RpmProject exist = baseMapper.selectByIdForUpdate(bo.getProjectId());
         if (exist == null) {
             throw new ServiceException("项目不存在");
         }
@@ -597,8 +597,21 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
-            List<RpmProject> list = baseMapper.selectByIds(ids);
-            if (list.size() != ids.size()) {
+            if (ids.stream().anyMatch(Objects::isNull)) {
+                throw new ServiceException("无权删除所选项目或数据已不存在");
+            }
+            // 按主键排序后依次加锁，降低批量删除与并发状态变更的死锁概率
+            List<Long> lockOrder = ids.stream().distinct().sorted().toList();
+            Map<Long, RpmProject> lockedById = new HashMap<>(lockOrder.size());
+            for (Long id : lockOrder) {
+                RpmProject row = baseMapper.selectByIdForUpdate(id);
+                if (row == null) {
+                    throw new ServiceException("无权删除所选项目或数据已不存在");
+                }
+                lockedById.put(id, row);
+            }
+            List<RpmProject> list = ids.stream().map(lockedById::get).toList();
+            if (list.size() != ids.size() || list.stream().anyMatch(Objects::isNull)) {
                 throw new ServiceException("无权删除所选项目或数据已不存在");
             }
             for (RpmProject p : list) {
@@ -680,7 +693,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean submitComplete(Long projectId) {
-        RpmProject p = baseMapper.selectById(projectId);
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             throw new ServiceException("项目不存在");
         }
@@ -794,7 +807,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void applyApprovedProjectStatusChange(Long projectId, String fromStatus, String toStatus, String reason) {
-        RpmProject p = baseMapper.selectById(projectId);
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             throw new ServiceException("项目不存在");
         }
@@ -1004,9 +1017,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @EventListener(condition = "#processEvent.flowCode == '" + FLOW_CODE_PROJECT_APPROVAL + "'")
+    @Transactional(rollbackFor = Exception.class)
     public void handleProjectApprovalEvent(ProcessEvent processEvent) {
         Long projectId = Long.valueOf(processEvent.getBusinessId());
-        RpmProject p = baseMapper.selectById(projectId);
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             return;
         }

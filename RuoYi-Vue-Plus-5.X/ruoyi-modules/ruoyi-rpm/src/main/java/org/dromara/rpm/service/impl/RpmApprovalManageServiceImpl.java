@@ -118,7 +118,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approve(RpmApprovalSubmitBo bo) {
-        RpmProject project = projectMapper.selectById(bo.getProjectId());
+        RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (project == null) {
             throw new ServiceException("项目不存在");
         }

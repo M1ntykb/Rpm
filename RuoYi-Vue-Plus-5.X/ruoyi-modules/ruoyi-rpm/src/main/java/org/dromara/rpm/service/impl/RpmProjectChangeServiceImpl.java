@@ -136,7 +136,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectChangeApproveBo bo) {
         RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批字段变更申请");
-        RpmProjectChange req = mustGet(bo.getChangeId());
+        RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
             throw new ServiceException("仅待审批的申请可办理");
@@ -146,7 +146,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long changeId, Boolean approved, String message, Long operatorId) {
-        RpmProjectChange req = mustGet(changeId);
+        RpmProjectChange req = mustGetForUpdate(changeId);
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
             return true;
         }
@@ -187,6 +187,14 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
     private RpmProjectChange mustGet(Long changeId) {
         RpmProjectChange row = changeMapper.selectById(changeId);
+        if (row == null) {
+            throw new ServiceException("申请不存在");
+        }
+        return row;
+    }
+
+    private RpmProjectChange mustGetForUpdate(Long changeId) {
+        RpmProjectChange row = changeMapper.selectByIdForUpdate(changeId);
         if (row == null) {
             throw new ServiceException("申请不存在");
         }

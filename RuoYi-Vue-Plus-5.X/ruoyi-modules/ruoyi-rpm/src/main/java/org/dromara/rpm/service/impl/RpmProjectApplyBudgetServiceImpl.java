@@ -155,6 +155,10 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
     public Boolean saveApplyBudget(RpmProjectApplyBudgetSaveBo bo) {
         projectService.queryById(bo.getProjectId());
         projectService.ensureApplyBudgetWritable(bo.getProjectId());
+        RpmProject lockedProject = projectMapper.selectByIdForUpdate(bo.getProjectId());
+        if (lockedProject == null) {
+            throw new ServiceException("项目不存在");
+        }
 
         recomputeParentAmountsForSaveBos(bo.getItems());
 

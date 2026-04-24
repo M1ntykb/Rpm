@@ -1481,3 +1481,60 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 - 值班汇总：脚本结尾输出 `duty digest`（`checks_passed`、`checks_failed`、`fail_type_*`），可直接抄到值班记录。
 - 归类口径：`HTTP_AUTH`（认证/连通）、`WORKFLOW`（流程/权限）、`RPM_API`（业务接口）、`TRANSITION`（流转回滚）、`IDEMPOTENT`（重复提交幂等）、`OTHER`（未归类）。
 
+## 今日工作总结（2026-04-24，后端并发锁行加固）
+
+### 本轮目标
+
+- 将 RPM 模块中“同一事务内先读后写”的关键入口统一收敛为 `FOR UPDATE` 锁行模式，降低并发下状态漂移、重复提交通过、预算超扣等风险。
+
+### 本轮已完成（代码）
+
+- **项目主表写路径加固**（`RpmProjectServiceImpl`）：
+  - `updateByBo`、`submitComplete`、`applyApprovedProjectStatusChange`、`handleProjectApprovalEvent` 首读改为 `selectByIdForUpdate`（后者同时补 `@Transactional`）。
+  - `deleteWithValidByIds(isValid=true)` 改为按 `id` 升序逐条锁行后校验，再执行删除，降低并发死锁概率。
+- **状态变更申请链路**：
+  - `RpmProjectStatusRequestMapper` 新增 `selectByIdForUpdate`；
+  - `RpmProjectStatusRequestServiceImpl.approveByBo` 对申请行和项目行均锁读；
+  - `RpmProjectStatusRequestWorkflowHandler` 事件回写改为锁申请行读取。
+- **字段变更申请链路**：
+  - `RpmProjectChangeMapper` 新增 `selectByIdForUpdate`；
+  - `RpmProjectChangeServiceImpl.approveByBo` / `finishByWorkflow` 改为锁申请行读取；
+  - `RpmProjectChangeDecisionService.finishRequest` 改为锁项目行读取。
+- **审批管理写路径**：
+  - `RpmApprovalManageServiceImpl.approve` 首读项目改为 `selectByIdForUpdate`。
+- **规则/计划写路径**：
+  - `RpmApplyRuleMapper`、`RpmApplyPlanMapper` 新增 `selectByIdForUpdate`；
+  - `RpmApplyRuleServiceImpl.updateByBo`、`RpmApplyPlanServiceImpl.updateByBo` 改锁读；
+  - `RpmApplyPlanServiceImpl.publish/close/disable/reopen` 增加事务并改锁读。
+- **预算主从表写路径**：
+  - `RpmProjectBudgetMapper`、`RpmProjectBudgetItemMapper` 新增 `selectByIdForUpdate`；
+  - `RpmProjectBudgetServiceImpl.updateByBo/deleteWithValidByIds` 增加事务并改锁读；
+  - `RpmProjectBudgetItemServiceImpl.insert/update/delete/saveApplyBudgetTable` 关键节点改锁读（含明细行更新前锁读）。
+- **申报预算与执行写路径**：
+  - `RpmProjectApplyBudgetServiceImpl.saveApplyBudget` 增加项目主行锁读（不存在直接失败）；
+  - `RpmBudgetExecutionMapper` 新增 `selectByIdForUpdate`；
+  - `RpmBudgetExecutionServiceImpl.insert/update/delete` 增加事务并改锁读，额度校验关联的预算明细/预算主表/旧执行记录均使用锁读。
+
+### 本轮新增测试
+
+- `RpmProjectServiceImplWritePathLockTest`
+- `RpmProjectStatusRequestServiceImplApproveLockTest`
+- `RpmProjectStatusRequestWorkflowHandlerLockTest`
+- `RpmProjectChangeServiceImplFinishLockTest`
+- `RpmApprovalManageServiceImplApproveLockTest`
+- `RpmApplyPlanServiceImplLockTest`
+- `RpmApplyRuleServiceImplLockTest`
+- `RpmProjectBudgetLockTest`
+- `RpmProjectApplyBudgetServiceImplLockTest`
+- `RpmBudgetExecutionServiceImplLockTest`
+
+### 验证结果
+
+- 已执行并通过：
+  - 多轮定向单测（以上新增 lock 测试）
+  - `mvn -q -pl ruoyi-modules/ruoyi-rpm -am test`（全模块测试通过）
+
+### 续接建议
+
+- 后续若继续深化并发安全，优先评估“跨表聚合校验 + 并发写入”是否需补充更细粒度约束（例如唯一键、业务幂等键、悲观锁与乐观锁组合策略），避免仅依赖应用层顺序。
+

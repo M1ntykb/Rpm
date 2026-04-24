@@ -80,7 +80,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmApplyRuleBo bo) {
-        RpmApplyRule exist = ruleMapper.selectById(bo.getRuleId());
+        RpmApplyRule exist = ruleMapper.selectByIdForUpdate(bo.getRuleId());
         if (exist == null) {
             throw new ServiceException("申报规则不存在");
         }
