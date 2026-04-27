@@ -1600,3 +1600,15 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
   - `Transition assert`：`projectId=400001`（草稿）执行 `submitPre` 后成功回滚到草稿（`applyStatus 0 -> 1 -> 0`）。
   - `Idempotent assert`：`projectId=400003` 的状态变更申请/字段变更申请二次提交均被后端正确拦截（命中幂等与待审批限制）。
 
+### 测试覆盖补充（2026-04-27）
+
+- 新增服务层单测：
+  - `RpmAchievementServiceImplExportFilterTest`
+    - 覆盖“缺少 projectId 抛错”与“按筛选结果聚合导出统计”两条路径。
+  - `RpmProjectServiceImplTraceFilterTest`
+    - 覆盖“项目不存在时留痕查询拒绝”与“traceType=STATUS_LOG 过滤后仅保留状态留痕”。
+- 定向测试命令（PowerShell）：
+  - `mvn --% -pl ruoyi-modules/ruoyi-rpm -am -DskipTests=false -Dsurefire.failIfNoSpecifiedTests=false -Dtest=RpmAchievementServiceImplExportFilterTest,RpmProjectServiceImplTraceFilterTest test`
+- 执行结果：
+  - `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
+
