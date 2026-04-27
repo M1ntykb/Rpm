@@ -84,8 +84,14 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     }
 
     @Override
-    public List<RpmAchievementCollectionExportVo> buildCollectionExport(Long projectId) {
-        RpmAchievementStatsVo stats = queryStatsByProjectId(projectId);
+    public List<RpmAchievementCollectionExportVo> buildCollectionExport(RpmAchievementBo bo) {
+        if (bo == null || bo.getProjectId() == null) {
+            throw new ServiceException("项目ID不能为空");
+        }
+        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo);
+        List<RpmAchievement> achievements = achievementMapper.selectList(lqw);
+        RpmAchievementStatsVo stats = buildStatsByList(bo.getProjectId(), achievements);
         List<RpmAchievementCollectionExportVo> rows = new ArrayList<>();
         RpmAchievementCollectionExportVo totalRow = new RpmAchievementCollectionExportVo();
         totalRow.setProjectId(stats.getProjectId());
@@ -100,6 +106,26 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
             rows.add(row);
         }
         return rows;
+    }
+
+    private static RpmAchievementStatsVo buildStatsByList(Long projectId, List<RpmAchievement> achievements) {
+        RpmAchievementStatsVo stats = new RpmAchievementStatsVo();
+        stats.setProjectId(projectId);
+        stats.setTotalCount((long) achievements.size());
+        java.util.Map<String, Long> countByType = new java.util.LinkedHashMap<>();
+        for (RpmAchievement achievement : achievements) {
+            String key = StringUtils.blankToDefault(achievement.getAchvType(), "UNKNOWN");
+            countByType.merge(key, 1L, Long::sum);
+        }
+        List<RpmAchievementStatsVo.TypeCount> byType = new ArrayList<>(countByType.size());
+        for (java.util.Map.Entry<String, Long> entry : countByType.entrySet()) {
+            RpmAchievementStatsVo.TypeCount tc = new RpmAchievementStatsVo.TypeCount();
+            tc.setAchvType(entry.getKey());
+            tc.setCount(entry.getValue());
+            byType.add(tc);
+        }
+        stats.setByType(byType);
+        return stats;
     }
 
     @Override

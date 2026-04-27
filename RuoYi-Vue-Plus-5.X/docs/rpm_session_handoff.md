@@ -1538,3 +1538,65 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 
 - 后续若继续深化并发安全，优先评估“跨表聚合校验 + 并发写入”是否需补充更细粒度约束（例如唯一键、业务幂等键、悲观锁与乐观锁组合策略），避免仅依赖应用层顺序。
 
+## 今日工作总结（2026-04-27，业务主线续开发 + 回归脚本）
+
+### 本轮已完成（后端）
+
+- **里程碑写口径收紧（与在研模块一致）**：
+  - `RpmProjectMilestoneServiceImpl` 的新增/修改/删除改为 `ensureInProgress(projectId)`，仅在研项目可维护；读口径保持 `ensureInProgressOrCompleted`。
+- **经费管理导出权限口径统一**：
+  - `RpmProjectBudgetManageController` 的按月归集导出接口权限改为 `rpm:budgetManage:query`，与看板查询一致。
+- **成果归集“筛选即导出”能力**：
+  - `RpmAchievementCollectionController` 导出由 `/export/{projectId}` 调整为 `/export`，复用 `RpmAchievementBo` 查询条件。
+  - `IRpmAchievementCollectionService` / `IRpmAchievementService` 导出签名改为接收 `RpmAchievementBo`。
+  - `RpmAchievementServiceImpl` 按筛选结果构造统计导出，避免“列表筛选与导出口径不一致”。
+  - 兼容保留：`RpmAchievementController` 原成果登记导出路径仍可用（内部构造 `RpmAchievementBo`）。
+- **申报预算一致性加固**：
+  - `RpmProjectApplyBudgetLineSaveBo` 增加 `subjectCode` 必填校验。
+  - `RpmProjectApplyBudgetServiceImpl` 新增模板完整性/非法编码/重复编码校验：
+    - 仅允许 `RpmApplyBudgetSubjectRules.TEMPLATE_SUBJECT_CODES`
+    - 禁止重复编码
+    - 必须覆盖完整模板科目集
+  - `RpmProjectBudgetItemServiceImpl#recalcBudgetTotal` 在预算名为“申报阶段经费预算”时，同步回写 `rpm_project.total_budget_amount` 与 `applied_budget_amount`（含专项拨款），与申报预算保存口径一致。
+- **流程留痕与状态日志可见性/筛选增强**：
+  - 新增查询对象：`RpmProjectTraceQueryBo`（`projectId/changeType/traceType/operatorUserId/operateTimeBegin/operateTimeEnd`）。
+  - `RpmProjectController` 的 processTrace/statusLog 列表与导出支持筛选参数透传。
+  - `RpmProjectServiceImpl` 对留痕读取统一走 `ensureTraceReadable`（项目存在 + `ensureInProgressOrCompleted`），并在列表/导出链路应用筛选条件。
+
+### 回归脚本与验证
+
+- **脚本增强**：`script/shell/rpm_api_serial_acceptance.ps1`
+  - 增加状态日志筛选接口断言：`/rpm/project/{id}/statusLog/list?changeType=PROJECT_STATUS`
+  - 增加成果归集导出接口探测：`POST /rpm/project/achievementCollection/export?projectId=...`
+- **编译验证**：
+  - `mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile`：**通过**
+- **脚本执行记录**：
+  - `rpm_api_serial_acceptance.ps1` 在当前机器执行失败（`/auth/code` 连通失败，127.0.0.1:8080 不可达），归因为本地后端服务未就绪/未监听，不属于本次代码编译错误。
+
+### 续接建议
+
+1. 启动后端后重跑：
+   - `powershell -ExecutionPolicy Bypass -File script/shell/rpm_api_serial_acceptance.ps1 -BaseUrl http://127.0.0.1:8080`
+2. 重点验证两类新口径：
+   - 成果归集列表筛选与导出结果是否一致；
+   - 申报预算模板保存后，预算明细二次编辑对 `rpm_project` 金额回写是否与预期一致。
+
+### 回归补充记录（2026-04-27，继续执行）
+
+- 已按本机环境补齐启动条件并完成一次可用回归：
+  - JDK：使用 `D:\\Jdk\\graalvm-jdk-21.0.10+8.1\\bin\\java.exe` 启动（避免低版本 JRE 触发 `UnsupportedClassVersionError`）。
+  - Redis：`application-dev.yml` 默认远端 `172.16.17.102:6379` 在本机不可达；本轮通过启动参数 `--spring.data.redis.host=127.0.0.1` 切本地，并确保本地 Redis 认证口令与配置一致后成功启动后端。
+- 接口回归脚本：
+  - 命令：`powershell -ExecutionPolicy Bypass -File script/shell/rpm_api_serial_acceptance.ps1 -BaseUrl http://127.0.0.1:8080 -Password 123456`
+  - 结果：`checks_passed=6`、`checks_failed=0`（通过）
+  - 覆盖点：登录、项目列表、审批管理（含 `formalApprovalChannel`）、待办列表、项目详情+留痕筛选、成果归集导出接口可达性。
+
+### 回归补充记录（2026-04-27，写操作链路）
+
+- 已执行写模式回归（含状态流转回滚与重复提交幂等）：
+  - 命令：`powershell -ExecutionPolicy Bypass -File script/shell/rpm_api_serial_acceptance.ps1 -BaseUrl http://127.0.0.1:8080 -Password 123456 -EnableTransitionAssert -TransitionProjectId 400001 -EnableIdempotentAssert -IdempotentProjectId 400003 -IdempotentToStatus SUSPENDED -AllowMutation`
+  - 结果：`checks_passed=8`、`checks_failed=0`（通过）
+- 关键断言结果：
+  - `Transition assert`：`projectId=400001`（草稿）执行 `submitPre` 后成功回滚到草稿（`applyStatus 0 -> 1 -> 0`）。
+  - `Idempotent assert`：`projectId=400003` 的状态变更申请/字段变更申请二次提交均被后端正确拦截（命中幂等与待审批限制）。
+

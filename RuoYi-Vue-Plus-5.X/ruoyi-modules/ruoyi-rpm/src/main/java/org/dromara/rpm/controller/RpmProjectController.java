@@ -13,6 +13,7 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
@@ -141,20 +142,44 @@ public class RpmProjectController extends BaseController {
 
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/{projectId}/processTrace/list")
-    public R<List<RpmProjectProcessTraceVo>> listProcessTrace(@NotNull(message = "主键不能为空") @PathVariable Long projectId) {
-        return R.ok(rpmProjectService.listProcessTrace(projectId));
+    public R<List<RpmProjectProcessTraceVo>> listProcessTrace(
+        @NotNull(message = "主键不能为空") @PathVariable Long projectId,
+        @RequestParam(value = "changeType", required = false) String changeType,
+        @RequestParam(value = "traceType", required = false) String traceType,
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId) {
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setChangeType(changeType);
+        bo.setTraceType(traceType);
+        bo.setOperatorUserId(operatorUserId);
+        return R.ok(rpmProjectService.listProcessTrace(bo));
     }
 
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/{projectId}/statusLog/list")
-    public R<List<RpmProjectStatusLogVo>> listStatusLogs(@NotNull(message = "主键不能为空") @PathVariable Long projectId) {
-        return R.ok(rpmProjectService.listProjectStatusLogs(projectId));
+    public R<List<RpmProjectStatusLogVo>> listStatusLogs(
+        @NotNull(message = "主键不能为空") @PathVariable Long projectId,
+        @RequestParam(value = "changeType", required = false) String changeType,
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId) {
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setChangeType(changeType);
+        bo.setOperatorUserId(operatorUserId);
+        return R.ok(rpmProjectService.listProjectStatusLogs(bo));
     }
 
     @SaCheckPermission("rpm:project:query")
     @Log(title = "项目变更履历", businessType = BusinessType.EXPORT)
     @PostMapping("/{projectId}/statusLog/export")
-    public void exportStatusLogs(@NotNull(message = "主键不能为空") @PathVariable Long projectId, HttpServletResponse response) {
-        rpmProjectService.exportProjectStatusLogs(projectId, response);
+    public void exportStatusLogs(
+        @NotNull(message = "主键不能为空") @PathVariable Long projectId,
+        @RequestParam(value = "changeType", required = false) String changeType,
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        HttpServletResponse response) {
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setChangeType(changeType);
+        bo.setOperatorUserId(operatorUserId);
+        rpmProjectService.exportProjectStatusLogs(bo, response);
     }
 }

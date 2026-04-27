@@ -202,9 +202,34 @@ try {
         Assert-BizSuccess $traceResp "process trace list"
         $traceRows = @($traceResp.data)
         Write-Host ("  OK traceRows=" + $traceRows.Count) -ForegroundColor Green
+        $statusLogFilterUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/list?changeType=PROJECT_STATUS"
+        Write-Step ("GET " + $statusLogFilterUri)
+        $statusLogFilterResp = Invoke-JsonGet $statusLogFilterUri $authHeaders
+        Assert-BizSuccess $statusLogFilterResp "statusLog list filtered"
+        Write-Host ("  OK statusLogFilteredRows=" + (@($statusLogFilterResp.data)).Count) -ForegroundColor Green
         Mark-Pass "project detail and trace"
     } else {
         Write-Host "  WARN: no project row found, skip project detail/process trace assertions." -ForegroundColor Yellow
+    }
+
+    # 4.1) 成果归集导出（筛选参数口径）
+    if ($null -ne $pickedProject -and $null -ne $pickedProject.projectId) {
+        $targetProjectId = [string]$pickedProject.projectId
+        $achvExportUri = $BaseUrl + "/rpm/project/achievementCollection/export?projectId=" + $targetProjectId + "&achvTitle="
+        Write-Step ("POST " + $achvExportUri)
+        try {
+            Invoke-RestMethod -Uri $achvExportUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
+            Write-Host "  OK achievement collection export endpoint reachable" -ForegroundColor Green
+            Mark-Pass "achievement collection export"
+        } catch {
+            # 导出通常返回二进制，Invoke-RestMethod 解析可能报错；若是 200 则视为通过
+            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
+                Write-Host "  OK achievement collection export binary response" -ForegroundColor Green
+                Mark-Pass "achievement collection export"
+            } else {
+                throw
+            }
+        }
     }
 
     # 5) 第二轮：可选状态流转断言（默认关闭）

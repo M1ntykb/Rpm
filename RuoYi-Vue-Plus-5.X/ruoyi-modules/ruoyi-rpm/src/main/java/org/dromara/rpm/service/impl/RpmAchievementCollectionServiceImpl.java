@@ -55,7 +55,7 @@ public class RpmAchievementCollectionServiceImpl implements IRpmAchievementColle
     }
 
     @Override
-    public List<RpmAchievementCollectionExportVo> buildCollectionExport(Long projectId) {
-        return achievementService.buildCollectionExport(projectId);
+    public List<RpmAchievementCollectionExportVo> buildCollectionExport(RpmAchievementBo bo) {
+        return achievementService.buildCollectionExport(bo);
     }
 }

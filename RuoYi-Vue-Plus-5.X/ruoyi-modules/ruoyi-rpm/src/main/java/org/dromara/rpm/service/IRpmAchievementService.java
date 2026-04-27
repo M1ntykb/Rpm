@@ -27,7 +27,7 @@ public interface IRpmAchievementService {
     /**
      * 成果归集导出数据（与 {@link #queryStatsByProjectId(Long)} 同一口径）
      */
-    List<RpmAchievementCollectionExportVo> buildCollectionExport(Long projectId);
+    List<RpmAchievementCollectionExportVo> buildCollectionExport(RpmAchievementBo bo);
 
     Boolean insertByBo(RpmAchievementBo bo);
 

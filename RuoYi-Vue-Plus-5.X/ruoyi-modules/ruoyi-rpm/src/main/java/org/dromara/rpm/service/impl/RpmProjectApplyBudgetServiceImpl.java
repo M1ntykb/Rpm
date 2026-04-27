@@ -19,6 +19,7 @@ import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectApplyBudgetService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -160,6 +161,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             throw new ServiceException("项目不存在");
         }
 
+        validateApplyBudgetItems(bo.getItems());
         recomputeParentAmountsForSaveBos(bo.getItems());
 
         BigDecimal sumExpense = BigDecimal.ZERO;
@@ -224,6 +226,37 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             .set(RpmProject::getAppliedBudgetAmount, sumExpense.add(sumIncomeGrant))
             .eq(RpmProject::getProjectId, bo.getProjectId()));
         return true;
+    }
+
+    private static void validateApplyBudgetItems(List<RpmProjectApplyBudgetLineSaveBo> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ServiceException("预算明细不能为空");
+        }
+        Map<String, Integer> codeCount = new LinkedHashMap<>();
+        for (RpmProjectApplyBudgetLineSaveBo item : items) {
+            String code = item.getSubjectCode();
+            if (!RpmApplyBudgetSubjectRules.isTemplateSubjectCode(code)) {
+                throw new ServiceException("非法预算科目编码：" + code);
+            }
+            codeCount.merge(code, 1, Integer::sum);
+        }
+        List<String> duplicated = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : codeCount.entrySet()) {
+            if (entry.getValue() > 1) {
+                duplicated.add(entry.getKey());
+            }
+        }
+        if (!duplicated.isEmpty()) {
+            throw new ServiceException("预算科目编码重复：" + String.join(",", duplicated));
+        }
+        if (codeCount.size() != RpmApplyBudgetSubjectRules.TEMPLATE_SUBJECT_CODES.size()) {
+            throw new ServiceException("预算明细缺少模板科目，请刷新页面后重试");
+        }
+        for (String code : RpmApplyBudgetSubjectRules.TEMPLATE_SUBJECT_CODES) {
+            if (!codeCount.containsKey(code)) {
+                throw new ServiceException("预算明细缺少模板科目：" + code);
+            }
+        }
     }
 
     /**

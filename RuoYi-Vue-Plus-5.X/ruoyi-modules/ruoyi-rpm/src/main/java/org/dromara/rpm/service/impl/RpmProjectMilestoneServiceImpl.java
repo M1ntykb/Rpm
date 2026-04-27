@@ -93,8 +93,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
 
     @Override
     public Boolean insertByBo(RpmProjectMilestoneBo bo) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        // 允许已结题/归档项目补录里程碑，不在此处调用 ensureNotCompleted
+        projectService.ensureInProgress(bo.getProjectId());
         RpmProjectMilestone add = MapstructUtils.convert(bo, RpmProjectMilestone.class);
         validBeforeSave(add);
         if (StringUtils.isBlank(add.getMilestoneStatus())) {
@@ -109,7 +108,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     @Override
     public Boolean updateByBo(RpmProjectMilestoneBo bo) {
         RpmProjectMilestone exist = mustGet(bo.getMilestoneId());
-        projectService.ensureInProgressOrCompleted(exist.getProjectId());
+        projectService.ensureInProgress(exist.getProjectId());
         RpmProjectMilestone update = MapstructUtils.convert(bo, RpmProjectMilestone.class);
         update.setProjectId(exist.getProjectId());
         validBeforeSave(update);
@@ -124,7 +123,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
                 throw new ServiceException("里程碑不存在或已删除");
             }
             for (RpmProjectMilestone ms : list) {
-                projectService.ensureInProgressOrCompleted(ms.getProjectId());
+                projectService.ensureInProgress(ms.getProjectId());
             }
         }
         return milestoneMapper.deleteByIds(ids) > 0;

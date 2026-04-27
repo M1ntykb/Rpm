@@ -2,6 +2,7 @@ package org.dromara.rpm.service;
 
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
@@ -31,17 +32,17 @@ public interface IRpmProjectService {
     /**
      * 项目结构化变更履历（申报/审批/状态等写入 {@code rpm_project_status_log} 的记录）
      */
-    List<RpmProjectStatusLogVo> listProjectStatusLogs(Long projectId);
+    List<RpmProjectStatusLogVo> listProjectStatusLogs(RpmProjectTraceQueryBo bo);
 
     /**
      * 导出项目变更履历 Excel（概要设计：变更类结构化日志可导出）
      */
-    void exportProjectStatusLogs(Long projectId, HttpServletResponse response);
+    void exportProjectStatusLogs(RpmProjectTraceQueryBo bo, HttpServletResponse response);
 
     /**
      * 项目流程与留痕时间线（结构化履历 + 预/正式申报审批留痕，按时间倒序）
      */
-    List<RpmProjectProcessTraceVo> listProcessTrace(Long projectId);
+    List<RpmProjectProcessTraceVo> listProcessTrace(RpmProjectTraceQueryBo bo);
 
     TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery);
 

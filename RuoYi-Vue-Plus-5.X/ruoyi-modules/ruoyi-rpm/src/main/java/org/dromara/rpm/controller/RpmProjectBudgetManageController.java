@@ -41,7 +41,7 @@ public class RpmProjectBudgetManageController extends BaseController {
     }
 
     @Log(title = "经费管理", businessType = BusinessType.EXPORT)
-    @SaCheckPermission("rpm:budget:export")
+    @SaCheckPermission("rpm:budgetManage:query")
     @GetMapping("/monthlyExecution/export/{projectId}")
     public void exportMonthlyExecution(
         @NotNull(message = "项目不能为空") @PathVariable Long projectId,

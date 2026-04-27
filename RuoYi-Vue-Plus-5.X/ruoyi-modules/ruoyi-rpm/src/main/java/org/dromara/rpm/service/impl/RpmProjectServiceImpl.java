@@ -30,6 +30,7 @@ import org.dromara.rpm.domain.RpmProjectMember;
 import org.dromara.rpm.domain.RpmProjectMilestone;
 import org.dromara.rpm.domain.RpmProjectStatusLog;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
@@ -176,27 +177,31 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @Override
-    public List<RpmProjectStatusLogVo> listProjectStatusLogs(Long projectId) {
-        RpmProject project = baseMapper.selectById(projectId);
-        if (project == null) {
-            throw new ServiceException("项目不存在");
-        }
+    public List<RpmProjectStatusLogVo> listProjectStatusLogs(RpmProjectTraceQueryBo bo) {
+        Long projectId = bo.getProjectId();
+        ensureTraceReadable(projectId);
         List<RpmProjectStatusLog> list = statusLogMapper.selectList(
             Wrappers.<RpmProjectStatusLog>lambdaQuery()
                 .eq(RpmProjectStatusLog::getProjectId, projectId)
+                .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
+                .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
+                .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
+                .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd())
                 .orderByDesc(RpmProjectStatusLog::getOperateTime));
         return MapstructUtils.convert(list, RpmProjectStatusLogVo.class);
     }
 
     @Override
-    public void exportProjectStatusLogs(Long projectId, HttpServletResponse response) {
-        RpmProject project = baseMapper.selectById(projectId);
-        if (project == null) {
-            throw new ServiceException("项目不存在");
-        }
+    public void exportProjectStatusLogs(RpmProjectTraceQueryBo bo, HttpServletResponse response) {
+        Long projectId = bo.getProjectId();
+        ensureTraceReadable(projectId);
         List<RpmProjectStatusLog> list = statusLogMapper.selectList(
             Wrappers.<RpmProjectStatusLog>lambdaQuery()
                 .eq(RpmProjectStatusLog::getProjectId, projectId)
+                .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
+                .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
+                .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
+                .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd())
                 .orderByDesc(RpmProjectStatusLog::getOperateTime));
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         List<RpmProjectStatusLogExportVo> rows = new ArrayList<>(list.size());
@@ -216,13 +221,16 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @Override
-    public List<RpmProjectProcessTraceVo> listProcessTrace(Long projectId) {
-        RpmProject project = baseMapper.selectById(projectId);
-        if (project == null) {
-            throw new ServiceException("项目不存在");
-        }
+    public List<RpmProjectProcessTraceVo> listProcessTrace(RpmProjectTraceQueryBo bo) {
+        Long projectId = bo.getProjectId();
+        ensureTraceReadable(projectId);
         List<RpmProjectStatusLog> logs = statusLogMapper.selectList(
-            Wrappers.<RpmProjectStatusLog>lambdaQuery().eq(RpmProjectStatusLog::getProjectId, projectId));
+            Wrappers.<RpmProjectStatusLog>lambdaQuery()
+                .eq(RpmProjectStatusLog::getProjectId, projectId)
+                .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
+                .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
+                .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
+                .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd()));
         List<RpmProjectApproval> approvals = projectApprovalMapper.selectList(
             Wrappers.<RpmProjectApproval>lambdaQuery()
                 .eq(RpmProjectApproval::getProjectId, projectId)
@@ -238,7 +246,38 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         merged.sort(Comparator
             .comparing(RpmProjectProcessTraceVo::getOccurTime, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(RpmProjectProcessTraceVo::getRefId, Comparator.nullsLast(Comparator.reverseOrder())));
+        if (StringUtils.isNotBlank(bo.getTraceType())) {
+            merged = merged.stream()
+                .filter(item -> bo.getTraceType().equals(item.getTraceType()))
+                .toList();
+        }
+        if (bo.getOperatorUserId() != null) {
+            Long uid = bo.getOperatorUserId();
+            merged = merged.stream()
+                .filter(item -> Objects.equals(uid, item.getOperatorUserId()))
+                .toList();
+        }
+        if (bo.getOperateTimeBegin() != null) {
+            Date begin = bo.getOperateTimeBegin();
+            merged = merged.stream()
+                .filter(item -> item.getOccurTime() != null && !item.getOccurTime().before(begin))
+                .toList();
+        }
+        if (bo.getOperateTimeEnd() != null) {
+            Date end = bo.getOperateTimeEnd();
+            merged = merged.stream()
+                .filter(item -> item.getOccurTime() != null && !item.getOccurTime().after(end))
+                .toList();
+        }
         return merged;
+    }
+
+    private void ensureTraceReadable(Long projectId) {
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
+        ensureInProgressOrCompleted(projectId);
     }
 
     private static RpmProjectProcessTraceVo toStatusLogTrace(RpmProjectStatusLog log) {

@@ -50,11 +50,11 @@ public class RpmAchievementCollectionController extends BaseController {
 
     @Log(title = "成果归集", businessType = BusinessType.EXPORT)
     @SaCheckPermission("rpm:achievementCollection:export")
-    @PostMapping("/export/{projectId}")
+    @PostMapping("/export")
     public void exportCollection(
-        @NotNull(message = "项目不能为空") @PathVariable Long projectId,
+        @Validated(QueryGroup.class) RpmAchievementBo bo,
         HttpServletResponse response) {
-        List<RpmAchievementCollectionExportVo> list = achievementCollectionService.buildCollectionExport(projectId);
+        List<RpmAchievementCollectionExportVo> list = achievementCollectionService.buildCollectionExport(bo);
         ExcelUtil.exportExcel(list, "成果归集", RpmAchievementCollectionExportVo.class, response);
     }
 }

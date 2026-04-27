@@ -14,6 +14,7 @@ public class RpmProjectApplyBudgetLineSaveBo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    @NotBlank(message = "预算科目编码不能为空")
     private String subjectCode;
 
     @NotBlank(message = "预算科目名称不能为空")

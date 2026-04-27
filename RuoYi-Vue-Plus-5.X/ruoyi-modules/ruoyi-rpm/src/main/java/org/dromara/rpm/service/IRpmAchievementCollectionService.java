@@ -18,5 +18,5 @@ public interface IRpmAchievementCollectionService {
 
     TableDataInfo<RpmAchievementVo> queryPageList(RpmAchievementBo bo, PageQuery pageQuery);
 
-    List<RpmAchievementCollectionExportVo> buildCollectionExport(Long projectId);
+    List<RpmAchievementCollectionExportVo> buildCollectionExport(RpmAchievementBo bo);
 }

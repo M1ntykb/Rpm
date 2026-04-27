@@ -12,12 +12,14 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBatchSaveBo;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBo;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemLineBatchBo;
 import org.dromara.rpm.domain.vo.RpmProjectBudgetItemVo;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectBudgetItemService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
@@ -41,6 +43,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
 
     private final RpmProjectBudgetItemMapper itemMapper;
     private final RpmProjectBudgetMapper budgetMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
@@ -248,9 +251,25 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         List<RpmProjectBudgetItem> items = itemMapper.selectList(
             Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budgetId));
         BigDecimal total = RpmApplyBudgetSubjectRules.sumExpenseTotalYuan(items);
-        RpmProjectBudget budget = new RpmProjectBudget();
-        budget.setBudgetId(budgetId);
+        RpmProjectBudget budget = mustGetBudgetForUpdate(budgetId);
         budget.setTotalAmount(total);
         budgetMapper.updateById(budget);
+        syncProjectAmountIfApplyBudget(budget, items, total);
+    }
+
+    private void syncProjectAmountIfApplyBudget(RpmProjectBudget budget, List<RpmProjectBudgetItem> items, BigDecimal expenseTotal) {
+        if (!"申报阶段经费预算".equals(budget.getBudgetName())) {
+            return;
+        }
+        BigDecimal grantTotal = BigDecimal.ZERO;
+        for (RpmProjectBudgetItem item : items) {
+            if (!RpmApplyBudgetSubjectRules.isExpenseLineCode(item.getSubjectCode()) && item.getAmount() != null) {
+                grantTotal = grantTotal.add(item.getAmount());
+            }
+        }
+        projectMapper.update(null, Wrappers.<RpmProject>lambdaUpdate()
+            .set(RpmProject::getTotalBudgetAmount, expenseTotal)
+            .set(RpmProject::getAppliedBudgetAmount, expenseTotal.add(grantTotal))
+            .eq(RpmProject::getProjectId, budget.getProjectId()));
     }
 }
