@@ -196,17 +196,39 @@ try {
         Assert-True ($null -ne $projectDetailResp.data) "project detail data is empty (projectId=$targetProjectId)"
         Write-Host ("  OK projectId=" + $targetProjectId + " applyStatus=" + (OrDefault $projectDetailResp.data.applyStatus "")) -ForegroundColor Green
 
-        $traceUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/processTrace/list"
+        $timeWindowEnd = [DateTime]::Now
+        $timeWindowBegin = $timeWindowEnd.AddYears(-10)
+        $traceUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/processTrace/list?operateTimeBegin=" + `
+            [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
         Write-Step ("GET " + $traceUri)
         $traceResp = Invoke-JsonGet $traceUri $authHeaders
         Assert-BizSuccess $traceResp "process trace list"
         $traceRows = @($traceResp.data)
         Write-Host ("  OK traceRows=" + $traceRows.Count) -ForegroundColor Green
-        $statusLogFilterUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/list?changeType=PROJECT_STATUS"
+        $statusLogFilterUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/list?changeType=PROJECT_STATUS&operateTimeBegin=" + `
+            [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
         Write-Step ("GET " + $statusLogFilterUri)
         $statusLogFilterResp = Invoke-JsonGet $statusLogFilterUri $authHeaders
         Assert-BizSuccess $statusLogFilterResp "statusLog list filtered"
         Write-Host ("  OK statusLogFilteredRows=" + (@($statusLogFilterResp.data)).Count) -ForegroundColor Green
+
+        $statusLogExportUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/export?changeType=PROJECT_STATUS&operateTimeBegin=" + `
+            [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
+        Write-Step ("POST " + $statusLogExportUri)
+        try {
+            Invoke-RestMethod -Uri $statusLogExportUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
+            Write-Host "  OK statusLog export endpoint reachable" -ForegroundColor Green
+        } catch {
+            # 导出通常返回二进制，Invoke-RestMethod 解析可能报错；若是 200 则视为通过
+            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
+                Write-Host "  OK statusLog export binary response" -ForegroundColor Green
+            } else {
+                throw
+            }
+        }
         Mark-Pass "project detail and trace"
     } else {
         Write-Host "  WARN: no project row found, skip project detail/process trace assertions." -ForegroundColor Yellow
@@ -226,6 +248,21 @@ try {
             if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
                 Write-Host "  OK achievement collection export binary response" -ForegroundColor Green
                 Mark-Pass "achievement collection export"
+            } else {
+                throw
+            }
+        }
+
+        $achvExportCompatUri = $BaseUrl + "/rpm/project/achievementCollection/export/" + $targetProjectId
+        Write-Step ("POST " + $achvExportCompatUri)
+        try {
+            Invoke-RestMethod -Uri $achvExportCompatUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
+            Write-Host "  OK achievement collection export compat endpoint reachable" -ForegroundColor Green
+            Mark-Pass "achievement collection export compat"
+        } catch {
+            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
+                Write-Host "  OK achievement collection export compat binary response" -ForegroundColor Green
+                Mark-Pass "achievement collection export compat"
             } else {
                 throw
             }

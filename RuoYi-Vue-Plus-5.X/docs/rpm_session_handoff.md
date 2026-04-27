@@ -1631,3 +1631,29 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 - 验证结果：
   - `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
 
+### 回归脚本续增强（2026-04-27，后续工作）
+
+- 已增强 `script/shell/rpm_api_serial_acceptance.ps1`：
+  - 项目留痕链路改为携带时间范围参数调用：
+    - `GET /rpm/project/{projectId}/processTrace/list?operateTimeBegin=...&operateTimeEnd=...`
+    - `GET /rpm/project/{projectId}/statusLog/list?changeType=PROJECT_STATUS&operateTimeBegin=...&operateTimeEnd=...`
+  - 成果归集导出补充旧路径兼容探测：
+    - `POST /rpm/project/achievementCollection/export/{projectId}`
+  - 新旧导出路径均保留探测，便于联调阶段识别前端调用口径偏差。
+- 本地校验：
+  - 使用 PowerShell Parser 对脚本做语法校验通过（无语法错误）。
+ - 状态日志导出探测补充：
+   - 新增 `POST /rpm/project/{projectId}/statusLog/export` 探测，携带 `changeType=PROJECT_STATUS` 与 `operateTimeBegin/operateTimeEnd` 参数；
+   - 与列表筛选形成“查询+导出”双链路回归闭环，便于发现参数透传偏差。
+
+### 回归执行记录（2026-04-27，A 方案实跑）
+
+- 执行命令：
+  - `powershell -ExecutionPolicy Bypass -File script/shell/rpm_api_serial_acceptance.ps1 -BaseUrl http://127.0.0.1:8080 -Password 123456`
+- 执行结果：
+  - `checks_passed=7`、`checks_failed=0`（通过）
+- 本轮覆盖重点：
+  - 留痕时间窗查询：`processTrace/list`、`statusLog/list`（均携带 `operateTimeBegin/operateTimeEnd`）
+  - 状态日志导出探测：`statusLog/export`（携带时间窗与 `changeType`）
+  - 成果归集双路径导出探测：新路径 `/export` 与兼容路径 `/export/{projectId}`
+
