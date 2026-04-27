@@ -23,10 +23,12 @@ import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Date;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -146,12 +148,16 @@ public class RpmProjectController extends BaseController {
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
         @RequestParam(value = "changeType", required = false) String changeType,
         @RequestParam(value = "traceType", required = false) String traceType,
-        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId) {
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
         bo.setChangeType(changeType);
         bo.setTraceType(traceType);
         bo.setOperatorUserId(operatorUserId);
+        bo.setOperateTimeBegin(operateTimeBegin);
+        bo.setOperateTimeEnd(operateTimeEnd);
         return R.ok(rpmProjectService.listProcessTrace(bo));
     }
 
@@ -160,11 +166,15 @@ public class RpmProjectController extends BaseController {
     public R<List<RpmProjectStatusLogVo>> listStatusLogs(
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
         @RequestParam(value = "changeType", required = false) String changeType,
-        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId) {
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
         bo.setChangeType(changeType);
         bo.setOperatorUserId(operatorUserId);
+        bo.setOperateTimeBegin(operateTimeBegin);
+        bo.setOperateTimeEnd(operateTimeEnd);
         return R.ok(rpmProjectService.listProjectStatusLogs(bo));
     }
 
@@ -175,11 +185,15 @@ public class RpmProjectController extends BaseController {
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
         @RequestParam(value = "changeType", required = false) String changeType,
         @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
         HttpServletResponse response) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
         bo.setChangeType(changeType);
         bo.setOperatorUserId(operatorUserId);
+        bo.setOperateTimeBegin(operateTimeBegin);
+        bo.setOperateTimeEnd(operateTimeEnd);
         rpmProjectService.exportProjectStatusLogs(bo, response);
     }
 }

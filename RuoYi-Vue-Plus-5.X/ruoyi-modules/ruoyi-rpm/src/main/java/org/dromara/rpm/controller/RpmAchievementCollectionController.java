@@ -57,4 +57,19 @@ public class RpmAchievementCollectionController extends BaseController {
         List<RpmAchievementCollectionExportVo> list = achievementCollectionService.buildCollectionExport(bo);
         ExcelUtil.exportExcel(list, "成果归集", RpmAchievementCollectionExportVo.class, response);
     }
+
+    /**
+     * 兼容旧调用路径：/export/{projectId}
+     */
+    @Log(title = "成果归集", businessType = BusinessType.EXPORT)
+    @SaCheckPermission("rpm:achievementCollection:export")
+    @PostMapping("/export/{projectId}")
+    public void exportCollectionCompat(
+        @NotNull(message = "项目不能为空") @PathVariable Long projectId,
+        HttpServletResponse response) {
+        RpmAchievementBo bo = new RpmAchievementBo();
+        bo.setProjectId(projectId);
+        List<RpmAchievementCollectionExportVo> list = achievementCollectionService.buildCollectionExport(bo);
+        ExcelUtil.exportExcel(list, "成果归集", RpmAchievementCollectionExportVo.class, response);
+    }
 }

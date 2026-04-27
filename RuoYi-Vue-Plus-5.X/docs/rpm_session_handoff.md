@@ -1612,3 +1612,22 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 - 执行结果：
   - `Tests run: 4, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
 
+### 后续收口增强（2026-04-27，持续推进）
+
+- 留痕/状态日志接口补齐时间范围参数透传（控制层）：
+  - `RpmProjectController` 的以下接口新增 `operateTimeBegin/operateTimeEnd` 入参，并写入 `RpmProjectTraceQueryBo`：
+    - `GET /rpm/project/{projectId}/processTrace/list`
+    - `GET /rpm/project/{projectId}/statusLog/list`
+    - `POST /rpm/project/{projectId}/statusLog/export`
+  - 时间格式：`yyyy-MM-dd HH:mm:ss`（`@DateTimeFormat`）。
+- 成果归集导出接口兼容增强：
+  - 在 `RpmAchievementCollectionController` 新增兼容端点 `POST /rpm/project/achievementCollection/export/{projectId}`；
+  - 保留现有筛选导出端点 `POST /rpm/project/achievementCollection/export`，实现新旧调用路径并行可用。
+- 单测补充：
+  - `RpmProjectServiceImplTraceFilterTest` 新增 `listProcessTrace_operateTimeBeginFilter_shouldDropOldRows`，
+    覆盖 `operateTimeBegin` 生效后旧留痕被过滤的行为。
+- 定向验证命令：
+  - `mvn --% -pl ruoyi-modules/ruoyi-rpm -am -DskipTests=false -Dsurefire.failIfNoSpecifiedTests=false -Dtest=RpmAchievementServiceImplExportFilterTest,RpmProjectServiceImplTraceFilterTest test`
+- 验证结果：
+  - `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
+
