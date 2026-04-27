@@ -8,6 +8,8 @@ param(
     [string] $ClientId = "e5cd7e4891bf95d1d19206ce24a7b32e",
     [string] $ProjectNameKeyword = "",
     [int] $PageSize = 5,
+    [int] $TraceMaxRows = 200,
+    [switch] $QuickMode,
     [switch] $EnableTransitionAssert,
     [string] $TransitionProjectId = "",
     [switch] $AllowMutation,
@@ -74,6 +76,29 @@ function Invoke-JsonPut([string] $uri, [hashtable] $headers, $obj = $null) {
     return Invoke-RestMethod -Uri $uri -Method Put -Headers $headers -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 30
 }
 
+function Invoke-BinaryPostProbe([string] $uri, [hashtable] $headers, [string] $stepName) {
+    try {
+        Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -TimeoutSec 30 | Out-Null
+        Write-Host ("  OK " + $stepName + " endpoint reachable") -ForegroundColor Green
+        return
+    } catch {
+        if ($_.Exception.Response) {
+            $statusCode = $_.Exception.Response.StatusCode.value__
+            if ($statusCode -eq 200) {
+                Write-Host ("  OK " + $stepName + " binary response") -ForegroundColor Green
+                return
+            }
+            if ($statusCode -eq 403) {
+                throw ($stepName + " permission denied (403)")
+            }
+            if ($statusCode -ge 500) {
+                throw ($stepName + " server error (status=" + $statusCode + ")")
+            }
+        }
+        throw
+    }
+}
+
 function Get-FailureBucket([string] $msg) {
     if ([string]::IsNullOrWhiteSpace($msg)) { return "OTHER" }
     $m = $msg.ToLowerInvariant()
@@ -97,6 +122,16 @@ function Get-FailureBucketLabel([string] $bucket) {
 }
 
 try {
+    if ($TraceMaxRows -lt 1) {
+        Write-Host ("  WARN: TraceMaxRows=" + $TraceMaxRows + " is too small, normalize to 1") -ForegroundColor Yellow
+        $TraceMaxRows = 1
+    } elseif ($TraceMaxRows -gt 5000) {
+        Write-Host ("  WARN: TraceMaxRows=" + $TraceMaxRows + " is too large, normalize to 5000") -ForegroundColor Yellow
+        $TraceMaxRows = 5000
+    }
+    Write-Host ("  traceMaxRows=" + $TraceMaxRows) -ForegroundColor Cyan
+    Write-Host ("  quickMode=" + $QuickMode.IsPresent) -ForegroundColor Cyan
+
     Write-Step ("GET " + $BaseUrl + "/auth/code")
     $codeInfo = Invoke-RestMethod -Uri ($BaseUrl + "/auth/code") -Method Get -TimeoutSec 10
     $cap = $codeInfo.captchaEnabled
@@ -186,6 +221,25 @@ try {
     }
     Mark-Pass "workflow todo list"
 
+    if ($QuickMode) {
+        Write-Host "  INFO: quick mode enabled, skip deep trace/export and mutation assertions." -ForegroundColor Yellow
+        Write-Step ("Summary: failed=" + $failures.Count)
+        Write-Host "[rpm_api_accept] duty digest:" -ForegroundColor Cyan
+        Write-Host ("  checks_passed=" + $passCount) -ForegroundColor Green
+        $failedColor = "Green"
+        if ($failures.Count -gt 0) { $failedColor = "Red" }
+        Write-Host ("  checks_failed=" + $failures.Count) -ForegroundColor $failedColor
+        if ($failures.Count -gt 0) {
+            foreach ($f in $failures) {
+                Write-Host ("  - " + $f) -ForegroundColor Red
+            }
+            Write-Step "Done. exit 1."
+            exit 1
+        }
+        Write-Step "Done. exit 0."
+        exit 0
+    }
+
     # 4) 关键状态查询：项目详情 + 过程追溯
     if ($null -ne $pickedProject -and $null -ne $pickedProject.projectId) {
         $targetProjectId = [string]$pickedProject.projectId
@@ -200,15 +254,25 @@ try {
         $timeWindowBegin = $timeWindowEnd.AddYears(-10)
         $traceUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/processTrace/list?operateTimeBegin=" + `
             [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
-            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&maxRows=" + $TraceMaxRows
         Write-Step ("GET " + $traceUri)
         $traceResp = Invoke-JsonGet $traceUri $authHeaders
         Assert-BizSuccess $traceResp "process trace list"
         $traceRows = @($traceResp.data)
         Write-Host ("  OK traceRows=" + $traceRows.Count) -ForegroundColor Green
+
+        $traceExportUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/processTrace/export?traceType=STATUS_LOG&operateTimeBegin=" + `
+            [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&maxRows=" + $TraceMaxRows
+        Write-Step ("POST " + $traceExportUri)
+        Invoke-BinaryPostProbe $traceExportUri $authHeaders "processTrace export"
+
         $statusLogFilterUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/list?changeType=PROJECT_STATUS&operateTimeBegin=" + `
             [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
-            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&maxRows=" + $TraceMaxRows
         Write-Step ("GET " + $statusLogFilterUri)
         $statusLogFilterResp = Invoke-JsonGet $statusLogFilterUri $authHeaders
         Assert-BizSuccess $statusLogFilterResp "statusLog list filtered"
@@ -216,19 +280,10 @@ try {
 
         $statusLogExportUri = $BaseUrl + "/rpm/project/" + $targetProjectId + "/statusLog/export?changeType=PROJECT_STATUS&operateTimeBegin=" + `
             [uri]::EscapeDataString($timeWindowBegin.ToString("yyyy-MM-dd HH:mm:ss")) + `
-            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss"))
+            "&operateTimeEnd=" + [uri]::EscapeDataString($timeWindowEnd.ToString("yyyy-MM-dd HH:mm:ss")) + `
+            "&maxRows=" + $TraceMaxRows
         Write-Step ("POST " + $statusLogExportUri)
-        try {
-            Invoke-RestMethod -Uri $statusLogExportUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
-            Write-Host "  OK statusLog export endpoint reachable" -ForegroundColor Green
-        } catch {
-            # 导出通常返回二进制，Invoke-RestMethod 解析可能报错；若是 200 则视为通过
-            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
-                Write-Host "  OK statusLog export binary response" -ForegroundColor Green
-            } else {
-                throw
-            }
-        }
+        Invoke-BinaryPostProbe $statusLogExportUri $authHeaders "statusLog export"
         Mark-Pass "project detail and trace"
     } else {
         Write-Host "  WARN: no project row found, skip project detail/process trace assertions." -ForegroundColor Yellow
@@ -239,34 +294,13 @@ try {
         $targetProjectId = [string]$pickedProject.projectId
         $achvExportUri = $BaseUrl + "/rpm/project/achievementCollection/export?projectId=" + $targetProjectId + "&achvTitle="
         Write-Step ("POST " + $achvExportUri)
-        try {
-            Invoke-RestMethod -Uri $achvExportUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
-            Write-Host "  OK achievement collection export endpoint reachable" -ForegroundColor Green
-            Mark-Pass "achievement collection export"
-        } catch {
-            # 导出通常返回二进制，Invoke-RestMethod 解析可能报错；若是 200 则视为通过
-            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
-                Write-Host "  OK achievement collection export binary response" -ForegroundColor Green
-                Mark-Pass "achievement collection export"
-            } else {
-                throw
-            }
-        }
+        Invoke-BinaryPostProbe $achvExportUri $authHeaders "achievement collection export"
+        Mark-Pass "achievement collection export"
 
         $achvExportCompatUri = $BaseUrl + "/rpm/project/achievementCollection/export/" + $targetProjectId
         Write-Step ("POST " + $achvExportCompatUri)
-        try {
-            Invoke-RestMethod -Uri $achvExportCompatUri -Method Post -Headers $authHeaders -TimeoutSec 30 | Out-Null
-            Write-Host "  OK achievement collection export compat endpoint reachable" -ForegroundColor Green
-            Mark-Pass "achievement collection export compat"
-        } catch {
-            if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 200) {
-                Write-Host "  OK achievement collection export compat binary response" -ForegroundColor Green
-                Mark-Pass "achievement collection export compat"
-            } else {
-                throw
-            }
-        }
+        Invoke-BinaryPostProbe $achvExportCompatUri $authHeaders "achievement collection export compat"
+        Mark-Pass "achievement collection export compat"
     }
 
     # 5) 第二轮：可选状态流转断言（默认关闭）

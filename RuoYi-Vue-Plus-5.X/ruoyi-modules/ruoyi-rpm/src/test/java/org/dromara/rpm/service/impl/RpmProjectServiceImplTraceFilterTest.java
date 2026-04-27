@@ -157,4 +157,77 @@ class RpmProjectServiceImplTraceFilterTest {
         assertEquals(1, traces.size());
         assertEquals(12L, traces.get(0).getRefId());
     }
+
+    @Test
+    void listProcessTrace_operateTimeEndFilter_shouldDropNewRows() {
+        long projectId = 1004L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        Date oldTime = new Date(System.currentTimeMillis() - 120_000);
+        Date newTime = new Date(System.currentTimeMillis() - 10_000);
+
+        RpmProjectStatusLog oldLog = new RpmProjectStatusLog();
+        oldLog.setLogId(21L);
+        oldLog.setProjectId(projectId);
+        oldLog.setChangeType("PROJECT_STATUS");
+        oldLog.setOperateTime(oldTime);
+        oldLog.setOperatorId(2011L);
+
+        RpmProjectStatusLog newLog = new RpmProjectStatusLog();
+        newLog.setLogId(22L);
+        newLog.setProjectId(projectId);
+        newLog.setChangeType("PROJECT_STATUS");
+        newLog.setOperateTime(newTime);
+        newLog.setOperatorId(2012L);
+
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(oldLog, newLog));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("STATUS_LOG");
+        bo.setOperateTimeEnd(new Date(System.currentTimeMillis() - 30_000));
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals(21L, traces.get(0).getRefId());
+    }
+
+    @Test
+    void listProcessTrace_maxRows_shouldLimitResultSize() {
+        long projectId = 1005L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        RpmProjectStatusLog log1 = new RpmProjectStatusLog();
+        log1.setLogId(31L);
+        log1.setProjectId(projectId);
+        log1.setChangeType("PROJECT_STATUS");
+        log1.setOperateTime(new Date(System.currentTimeMillis() - 30_000));
+
+        RpmProjectStatusLog log2 = new RpmProjectStatusLog();
+        log2.setLogId(32L);
+        log2.setProjectId(projectId);
+        log2.setChangeType("PROJECT_STATUS");
+        log2.setOperateTime(new Date(System.currentTimeMillis() - 10_000));
+
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(log1, log2));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("STATUS_LOG");
+        bo.setMaxRows(1);
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals(32L, traces.get(0).getRefId());
+    }
 }

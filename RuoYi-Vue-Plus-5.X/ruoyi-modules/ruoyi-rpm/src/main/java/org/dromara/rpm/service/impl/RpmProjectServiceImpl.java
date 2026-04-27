@@ -38,6 +38,7 @@ import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
 import org.dromara.rpm.domain.vo.RpmProjectManageOverviewVo;
 import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
+import org.dromara.rpm.domain.vo.RpmProjectProcessTraceExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
@@ -101,6 +102,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String APPROVAL_RESULT_PENDING = "0";
     private static final String APPROVAL_RESULT_PASS = "1";
     private static final String APPROVAL_RESULT_REJECT = "2";
+    private static final int TRACE_MAX_ROWS_UPPER_BOUND = 5000;
 
     private static final String MEMBER_ROLE_DECL = "DECL";
 
@@ -188,7 +190,12 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
                 .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd())
                 .orderByDesc(RpmProjectStatusLog::getOperateTime));
-        return MapstructUtils.convert(list, RpmProjectStatusLogVo.class);
+        List<RpmProjectStatusLogVo> rows = MapstructUtils.convert(list, RpmProjectStatusLogVo.class);
+        Integer maxRows = normalizeTraceMaxRows(bo.getMaxRows());
+        if (maxRows != null && rows.size() > maxRows) {
+            rows = rows.subList(0, maxRows);
+        }
+        return rows;
     }
 
     @Override
@@ -203,6 +210,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
                 .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd())
                 .orderByDesc(RpmProjectStatusLog::getOperateTime));
+        Integer exportMaxRows = normalizeTraceMaxRows(bo.getMaxRows());
+        if (exportMaxRows != null && list.size() > exportMaxRows) {
+            list = new ArrayList<>(list.subList(0, exportMaxRows));
+        }
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         List<RpmProjectStatusLogExportVo> rows = new ArrayList<>(list.size());
         for (RpmProjectStatusLog e : list) {
@@ -269,7 +280,40 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .filter(item -> item.getOccurTime() != null && !item.getOccurTime().after(end))
                 .toList();
         }
+        Integer maxRows = normalizeTraceMaxRows(bo.getMaxRows());
+        if (maxRows != null && merged.size() > maxRows) {
+            merged = merged.subList(0, maxRows);
+        }
         return merged;
+    }
+
+    private static Integer normalizeTraceMaxRows(Integer maxRows) {
+        if (maxRows == null) {
+            return null;
+        }
+        if (maxRows <= 0) {
+            return null;
+        }
+        return Math.min(maxRows, TRACE_MAX_ROWS_UPPER_BOUND);
+    }
+
+    @Override
+    public void exportProcessTrace(RpmProjectTraceQueryBo bo, HttpServletResponse response) {
+        List<RpmProjectProcessTraceVo> traces = listProcessTrace(bo);
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        List<RpmProjectProcessTraceExportVo> rows = new ArrayList<>(traces.size());
+        for (RpmProjectProcessTraceVo trace : traces) {
+            RpmProjectProcessTraceExportVo row = new RpmProjectProcessTraceExportVo();
+            row.setTraceType(trace.getTraceType());
+            row.setRefId(trace.getRefId());
+            row.setOccurTimeStr(trace.getOccurTime() == null ? "" : sdf.format(trace.getOccurTime()));
+            row.setTitle(trace.getTitle());
+            row.setSummary(trace.getSummary());
+            row.setOperatorUserId(trace.getOperatorUserId());
+            row.setOperatorNickName(trace.getOperatorNickName());
+            rows.add(row);
+        }
+        ExcelUtil.exportExcel(rows, "项目流程留痕", RpmProjectProcessTraceExportVo.class, response);
     }
 
     private void ensureTraceReadable(Long projectId) {

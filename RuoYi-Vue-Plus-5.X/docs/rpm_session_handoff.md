@@ -1657,3 +1657,93 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
   - 状态日志导出探测：`statusLog/export`（携带时间窗与 `changeType`）
   - 成果归集双路径导出探测：新路径 `/export` 与兼容路径 `/export/{projectId}`
 
+### 后续开发补充（2026-04-27，流程留痕导出）
+
+- 后端新增流程留痕导出能力（与列表筛选口径一致）：
+  - 新增接口：`POST /rpm/project/{projectId}/processTrace/export`
+  - 支持参数：`changeType`、`traceType`、`operatorUserId`、`operateTimeBegin`、`operateTimeEnd`
+  - 权限：`rpm:project:query`
+- 服务层新增：
+  - `IRpmProjectService#exportProcessTrace(RpmProjectTraceQueryBo, HttpServletResponse)`
+  - `RpmProjectServiceImpl` 基于 `listProcessTrace` 结果构造导出行并输出 Excel（避免查询/导出口径漂移）。
+- 新增导出 VO：
+  - `RpmProjectProcessTraceExportVo`（留痕类型、引用ID、发生时间、标题、摘要、操作人ID/昵称）。
+- 回归脚本补充：
+  - `script/shell/rpm_api_serial_acceptance.ps1` 增加 `processTrace/export` 探测（带时间窗 + `traceType=STATUS_LOG`）。
+- 本地验证：
+  - 定向测试：`RpmAchievementServiceImplExportFilterTest`、`RpmProjectServiceImplTraceFilterTest`（`Tests run: 5, Failures: 0, Errors: 0`）。
+  - 脚本语法：PowerShell Parser 校验通过。
+
+### 后续开发补充（2026-04-27，回归断言与筛选测试加固）
+
+- 回归脚本断言加固（导出探测）：
+  - `rpm_api_serial_acceptance.ps1` 新增 `Invoke-BinaryPostProbe` 统一导出探测逻辑；
+  - 对导出探测增加状态码分级语义：
+    - `200`（含二进制响应）视为通过；
+    - `403` 明确抛出权限不足；
+    - `5xx` 明确抛出服务端错误；
+  - 已用于 `processTrace export`、`statusLog export`、成果归集新旧导出端点探测。
+- 服务层筛选测试补强：
+  - `RpmProjectServiceImplTraceFilterTest` 新增 `listProcessTrace_operateTimeEndFilter_shouldDropNewRows`；
+  - 覆盖 `operateTimeEnd` 上界过滤行为，确保留痕时间范围筛选两端（begin/end）均有单测兜底。
+- 本地验证：
+  - 定向测试结果：`Tests run: 6, Failures: 0, Errors: 0, Skipped: 0`；
+  - 回归脚本语法校验：通过。
+
+### 后续开发补充（2026-04-27，留痕结果上限控制）
+
+- 新增留痕查询参数：
+  - `RpmProjectTraceQueryBo` 增加 `maxRows`（1~5000）。
+- 控制层参数透传：
+  - `processTrace/list`、`processTrace/export`、`statusLog/list`、`statusLog/export` 均支持 `maxRows`。
+- 服务层行为：
+  - `RpmProjectServiceImpl` 对 `listProcessTrace` 与 `listProjectStatusLogs` 增加可选结果裁剪；
+  - `exportProjectStatusLogs` 同步按 `maxRows` 截取后再生成 Excel，与 `statusLog/list` 一致（此前导出未截断会导致列表与导出行数不一致）；
+  - `exportProcessTrace` 仍委托 `listProcessTrace`，与 `processTrace/list` 天然一致；
+  - 未传 `maxRows` 时保持原行为（不改变既有返回规模），传值后按上限返回，避免大项目全量拉取。
+- 测试补充：
+  - `RpmProjectServiceImplTraceFilterTest` 新增 `listProcessTrace_maxRows_shouldLimitResultSize`，
+    验证结果按时间倒序后生效上限裁剪。
+- 本地验证：
+  - 定向测试 `RpmProjectServiceImplTraceFilterTest`：`Tests run: 5, Failures: 0`；
+  - lints：无新增问题。
+
+### 后续开发补充（2026-04-27，回归脚本接入 maxRows）
+
+- `rpm_api_serial_acceptance.ps1` 新增参数：
+  - `TraceMaxRows`（默认 `200`）。
+- 留痕相关调用统一携带 `maxRows`：
+  - `processTrace/list`
+  - `processTrace/export`
+  - `statusLog/list`
+  - `statusLog/export`
+- 价值：
+  - 回归脚本在历史数据量上升时保持稳定响应；
+  - 与后端 `maxRows` 控制能力联动，避免一次性全量查询/导出带来的性能波动。
+- 本地校验：
+  - PowerShell Parser 语法校验通过。
+
+### 后续开发补充（2026-04-27，TraceMaxRows 参数健壮性）
+
+- `rpm_api_serial_acceptance.ps1` 增加 `TraceMaxRows` 归一化处理：
+  - 小于 `1` 自动归一到 `1`；
+  - 大于 `5000` 自动归一到 `5000`；
+  - 启动时输出本次实际生效值 `traceMaxRows`。
+- 目的：
+  - 防止联调误传参数导致接口校验失败或超大查询；
+  - 提升脚本在多人协作场景下的容错性与可观测性。
+- 本地校验：
+  - PowerShell Parser 语法校验通过。
+
+### 后续开发补充（2026-04-27，回归脚本快速模式）
+
+- `rpm_api_serial_acceptance.ps1` 新增参数：
+  - `QuickMode`（开关）。
+- 模式行为：
+  - 默认（未传）：全量模式，执行完整检查链路（含留痕/导出探测与可选 mutation 断言）；
+  - `-QuickMode`：快速模式，仅执行基础 4 项检查（验证码连通、登录、项目列表、审批/待办链路），跳过深度留痕与导出探测。
+- 运行可观测性：
+  - 启动时输出 `quickMode=true/false`，便于日志中快速识别执行模式。
+- 本地校验：
+  - PowerShell Parser 语法校验通过。
+

@@ -44,6 +44,11 @@ public interface IRpmProjectService {
      */
     List<RpmProjectProcessTraceVo> listProcessTrace(RpmProjectTraceQueryBo bo);
 
+    /**
+     * 导出项目流程与留痕时间线 Excel（与 listProcessTrace 筛选口径一致）
+     */
+    void exportProcessTrace(RpmProjectTraceQueryBo bo, HttpServletResponse response);
+
     TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery);
 
     List<RpmProjectVo> queryList(RpmProjectBo bo);

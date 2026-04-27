@@ -150,7 +150,8 @@ public class RpmProjectController extends BaseController {
         @RequestParam(value = "traceType", required = false) String traceType,
         @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
         @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
-        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd) {
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
+        @RequestParam(value = "maxRows", required = false) Integer maxRows) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
         bo.setChangeType(changeType);
@@ -158,7 +159,31 @@ public class RpmProjectController extends BaseController {
         bo.setOperatorUserId(operatorUserId);
         bo.setOperateTimeBegin(operateTimeBegin);
         bo.setOperateTimeEnd(operateTimeEnd);
+        bo.setMaxRows(maxRows);
         return R.ok(rpmProjectService.listProcessTrace(bo));
+    }
+
+    @SaCheckPermission("rpm:project:query")
+    @Log(title = "项目流程留痕", businessType = BusinessType.EXPORT)
+    @PostMapping("/{projectId}/processTrace/export")
+    public void exportProcessTrace(
+        @NotNull(message = "主键不能为空") @PathVariable Long projectId,
+        @RequestParam(value = "changeType", required = false) String changeType,
+        @RequestParam(value = "traceType", required = false) String traceType,
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
+        @RequestParam(value = "maxRows", required = false) Integer maxRows,
+        HttpServletResponse response) {
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setChangeType(changeType);
+        bo.setTraceType(traceType);
+        bo.setOperatorUserId(operatorUserId);
+        bo.setOperateTimeBegin(operateTimeBegin);
+        bo.setOperateTimeEnd(operateTimeEnd);
+        bo.setMaxRows(maxRows);
+        rpmProjectService.exportProcessTrace(bo, response);
     }
 
     @SaCheckPermission("rpm:project:query")
@@ -168,13 +193,15 @@ public class RpmProjectController extends BaseController {
         @RequestParam(value = "changeType", required = false) String changeType,
         @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
         @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
-        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd) {
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
+        @RequestParam(value = "maxRows", required = false) Integer maxRows) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
         bo.setChangeType(changeType);
         bo.setOperatorUserId(operatorUserId);
         bo.setOperateTimeBegin(operateTimeBegin);
         bo.setOperateTimeEnd(operateTimeEnd);
+        bo.setMaxRows(maxRows);
         return R.ok(rpmProjectService.listProjectStatusLogs(bo));
     }
 
@@ -187,6 +214,7 @@ public class RpmProjectController extends BaseController {
         @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
         @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
         @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
+        @RequestParam(value = "maxRows", required = false) Integer maxRows,
         HttpServletResponse response) {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(projectId);
@@ -194,6 +222,7 @@ public class RpmProjectController extends BaseController {
         bo.setOperatorUserId(operatorUserId);
         bo.setOperateTimeBegin(operateTimeBegin);
         bo.setOperateTimeEnd(operateTimeEnd);
+        bo.setMaxRows(maxRows);
         rpmProjectService.exportProjectStatusLogs(bo, response);
     }
 }

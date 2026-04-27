@@ -1,6 +1,8 @@
 package org.dromara.rpm.domain.bo;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.dromara.common.core.validate.QueryGroup;
@@ -27,4 +29,8 @@ public class RpmProjectTraceQueryBo extends BaseEntity {
     private Date operateTimeBegin;
 
     private Date operateTimeEnd;
+
+    @Min(value = 1, message = "最大返回条数不能小于1")
+    @Max(value = 5000, message = "最大返回条数不能超过5000")
+    private Integer maxRows;
 }
