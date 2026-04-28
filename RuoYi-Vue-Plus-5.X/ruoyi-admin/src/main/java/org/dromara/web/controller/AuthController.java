@@ -12,8 +12,10 @@ import org.dromara.common.core.domain.R;
 import org.dromara.common.core.domain.model.LoginBody;
 import org.dromara.common.core.domain.model.ForgotPasswordBody;
 import org.dromara.common.core.domain.model.RegisterBody;
+import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.*;
 import org.dromara.common.encrypt.annotation.ApiEncrypt;
+import org.dromara.common.encrypt.utils.EncryptUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.ratelimiter.annotation.RateLimiter;
 import org.dromara.common.ratelimiter.enums.LimitType;
@@ -33,6 +35,7 @@ import org.dromara.web.domain.vo.TenantListVo;
 import org.dromara.web.service.IAuthStrategy;
 import org.dromara.web.service.SysLoginService;
 import org.dromara.web.service.SysRegisterService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,6 +63,10 @@ public class AuthController {
     private final ISysTenantService tenantService;
     private final ISysClientService clientService;
     private final ScheduledExecutorService scheduledExecutorService;
+    @Value("${api-decrypt.headerFlag:encrypt-key}")
+    private String apiDecryptHeaderFlag;
+    @Value("${api-decrypt.privateKey:}")
+    private String apiDecryptPrivateKey;
 
 
     /**
@@ -70,8 +77,9 @@ public class AuthController {
      */
     @ApiEncrypt
     @PostMapping("/login")
-    public R<LoginVo> login(@RequestBody String body) {
-        LoginBody loginBody = JsonUtils.parseObject(body, LoginBody.class);
+    public R<LoginVo> login(@RequestBody String body, HttpServletRequest request) {
+        String normalizedBody = normalizeLoginBody(body, request);
+        LoginBody loginBody = JsonUtils.parseObject(normalizedBody, LoginBody.class);
         ValidatorUtils.validate(loginBody);
         // 授权类型和客户端id
         String clientId = loginBody.getClientId();
@@ -87,7 +95,7 @@ public class AuthController {
         // 校验租户
         loginService.checkTenant(loginBody.getTenantId());
         // 登录
-        LoginVo loginVo = IAuthStrategy.login(body, client, grantType);
+        LoginVo loginVo = IAuthStrategy.login(normalizedBody, client, grantType);
 
         Long userId = LoginHelper.getUserId();
         scheduledExecutorService.schedule(() -> {
@@ -97,6 +105,37 @@ public class AuthController {
             SseMessageUtils.publishMessage(dto);
         }, 5, TimeUnit.SECONDS);
         return R.ok(loginVo);
+    }
+
+    /**
+     * 兼容 dev 环境关闭全局解密时的登录请求:
+     * - 明文 JSON: 直接透传
+     * - 加密 body + encrypt-key: 在登录入口手工解密后透传
+     */
+    private String normalizeLoginBody(String body, HttpServletRequest request) {
+        if (StringUtils.isBlank(body)) {
+            throw new ServiceException("登录请求体不能为空");
+        }
+        String trimmedBody = body.trim();
+        if (trimmedBody.startsWith("{")) {
+            return trimmedBody;
+        }
+        String headerFlag = StringUtils.blankToDefault(apiDecryptHeaderFlag, "encrypt-key");
+        String encryptedAes = request.getHeader(headerFlag);
+        if (StringUtils.isBlank(encryptedAes)) {
+            throw new ServiceException("登录请求格式错误，请检查前端加密配置");
+        }
+        if (StringUtils.isBlank(apiDecryptPrivateKey)) {
+            throw new ServiceException("登录请求解密失败，请检查后端 api-decrypt.privateKey 配置");
+        }
+        try {
+            String decryptedAes = EncryptUtils.decryptByRsa(encryptedAes, apiDecryptPrivateKey);
+            String aesPassword = EncryptUtils.decryptByBase64(decryptedAes);
+            return EncryptUtils.decryptByAes(trimmedBody, aesPassword);
+        } catch (Exception e) {
+            log.warn("登录请求体解密失败, headerFlag={}", headerFlag, e);
+            throw new ServiceException("登录请求解密失败，请检查前后端加密配置是否一致");
+        }
     }
 
     /**
