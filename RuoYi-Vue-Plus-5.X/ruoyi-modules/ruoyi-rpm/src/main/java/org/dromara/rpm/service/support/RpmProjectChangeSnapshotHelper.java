@@ -55,7 +55,7 @@ public class RpmProjectChangeSnapshotHelper {
             || !sameDate(project.getPlanEndDate(), before.getPlanEndDate())
             || !sameAmount(project.getTotalBudgetAmount(), before.getTotalBudgetAmount())
             || !StringUtils.equals(project.getProgressPlan(), before.getProgressPlan())) {
-            throw new ServiceException("项目当前关键字段与申请快照不一致，无法审批，请重新发起申请");
+            throw RpmApprovalErrorMessages.changeSnapshotMismatch();
         }
     }
 

@@ -20,7 +20,7 @@ public final class RpmApprovalRoleSupport {
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
         if (loginUser == null) {
-            throw new ServiceException("未登录");
+            throw RpmApprovalErrorMessages.notLoggedIn();
         }
         Set<String> roles = loginUser.getRolePermission();
         if (roles == null || !roles.contains("rpm_admin")) {

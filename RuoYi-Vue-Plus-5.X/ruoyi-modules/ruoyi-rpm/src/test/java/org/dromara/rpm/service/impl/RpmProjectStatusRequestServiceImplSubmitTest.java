@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
@@ -9,6 +10,7 @@ import org.dromara.rpm.domain.bo.RpmProjectStatusRequestBo;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -72,7 +76,8 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             login.when(LoginHelper::isSuperAdmin).thenReturn(true);
             ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
-            assertEquals("该项目已有待审批的状态变更申请", ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.STATUS_PENDING_EXISTS, ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.CODE_STATUS_PENDING_EXISTS, ex.getCode());
         }
         verify(projectMapper).selectByIdForUpdate(PID);
         verify(requestMapper, never()).insert(any(RpmProjectStatusRequest.class));
@@ -104,5 +109,134 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
         }
         verify(projectMapper).selectByIdForUpdate(PID);
         verify(requestMapper).insert(any(RpmProjectStatusRequest.class));
+    }
+
+    @Test
+    void submitByBo_whenForbiddenTargetStatus_shouldThrowAndNotInsert() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(PID);
+        project.setProjectStatus("IN_PROGRESS");
+        project.setLeaderUserId(9L);
+
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("PREPARING");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(false);
+
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
+            ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+            assertEquals(RpmApprovalErrorMessages.STATUS_TARGET_FORBIDDEN, ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.CODE_STATUS_TARGET_FORBIDDEN, ex.getCode());
+        }
+
+        verify(projectMapper).selectByIdForUpdate(PID);
+        verify(requestMapper, never()).insert(any(RpmProjectStatusRequest.class));
+    }
+
+    @Test
+    void submitByBo_whenTransitionPairNotAllowed_shouldThrowAndNotInsert() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(PID);
+        project.setProjectStatus("IN_PROGRESS");
+        project.setLeaderUserId(9L);
+
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("COMPLETED");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(false);
+
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
+            ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+            assertEquals(RpmApprovalErrorMessages.STATUS_TRANSITION_NOT_ALLOWED, ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.CODE_STATUS_TRANSITION_NOT_ALLOWED, ex.getCode());
+        }
+
+        verify(projectMapper).selectByIdForUpdate(PID);
+        verify(requestMapper, never()).insert(any(RpmProjectStatusRequest.class));
+    }
+
+    @Test
+    void submitByBo_whenProjectNotFound_shouldThrowWithCode() {
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(null);
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("SUSPENDED");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(false);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+        assertEquals(RpmApprovalErrorMessages.PROJECT_NOT_FOUND, ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
+    }
+
+    @Test
+    void submitByBo_whenLoginUserMissing_shouldThrowWithCode() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(PID);
+        project.setProjectStatus("IN_PROGRESS");
+        project.setLeaderUserId(9L);
+
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("SUSPENDED");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(false);
+
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(false);
+            login.when(LoginHelper::getLoginUser).thenReturn(null);
+            ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+            assertEquals(RpmApprovalErrorMessages.NOT_LOGGED_IN, ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.CODE_NOT_LOGGED_IN, ex.getCode());
+        }
+    }
+
+    @Test
+    void submitByBo_whenSubmitterForbidden_shouldThrowWithCode() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(PID);
+        project.setProjectStatus("IN_PROGRESS");
+        project.setLeaderUserId(9L);
+        project.setCreateBy(9L);
+
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("SUSPENDED");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(false);
+
+        LoginUser user = new LoginUser();
+        user.setUserId(100L);
+        user.setRolePermission(Set.of("common"));
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(false);
+            login.when(LoginHelper::getLoginUser).thenReturn(user);
+            ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+            assertEquals(RpmApprovalErrorMessages.STATUS_SUBMITTER_FORBIDDEN, ex.getMessage());
+            assertEquals(RpmApprovalErrorMessages.CODE_STATUS_SUBMITTER_FORBIDDEN, ex.getCode());
+        }
     }
 }

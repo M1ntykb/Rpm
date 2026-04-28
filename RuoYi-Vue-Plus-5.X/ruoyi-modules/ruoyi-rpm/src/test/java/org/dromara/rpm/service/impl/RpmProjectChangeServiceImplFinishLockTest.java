@@ -76,4 +76,18 @@ class RpmProjectChangeServiceImplFinishLockTest {
         verify(changeMapper).selectByIdForUpdate(CID);
         verify(changeDecisionService, never()).finishRequest(any(), any(), any(), anyLong());
     }
+
+    @Test
+    void finishByWorkflow_whenRejecting_shouldCallDecisionWithFalse() {
+        RpmProjectChange req = new RpmProjectChange();
+        req.setChangeId(CID);
+        req.setChangeStatus(RpmProjectChangeStatus.APPROVING);
+        when(changeMapper.selectByIdForUpdate(CID)).thenReturn(req);
+        when(changeDecisionService.finishRequest(eq(req), eq(false), eq("撤销"), eq(2L))).thenReturn(true);
+
+        assertTrue(changeService.finishByWorkflow(CID, false, "撤销", 2L));
+
+        verify(changeMapper).selectByIdForUpdate(CID);
+        verify(changeDecisionService).finishRequest(req, false, "撤销", 2L);
+    }
 }

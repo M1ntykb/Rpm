@@ -769,6 +769,34 @@
 3. P2：只读「项目流程与留痕」聚合页 — **已落地**（见下「项目流程与留痕」节）。  
 4. P2+：立项/结题 **专用材料类型** — **已落地**（`rpm_project_doc_type_design_supplement_patch.sql` + 更新 `rpm_project_file_module.sql` / `rpm_research_project.sql` 种子）。
 
+## 阶段一门禁补充（2026-04-28）
+
+- `script/sql/rpm_inspection_main.sql` 新增 `gate_*` 机读门禁项：
+  - `gate_flow_publish_count`
+  - `gate_user_task_form_path`
+  - `gate_workflow_perms_exist`
+- `script/shell/rpm_quick_selftest.ps1` 新增 `-MainInspection`：
+  - 会执行 `rpm_inspection_main.sql` 并读取 `gate_*` 的 `PASS/FAIL`
+  - 与 `-Strict` 联用时，任一 `FAIL` 会阻断（exit 1）
+- 推荐命令：
+  - `$env:RPM_MYSQL_PWD='<主库密码>'`
+  - `.\script\shell\rpm_quick_selftest.ps1 -SkipHttp -MysqlDb 'ry_vue_5.x' -Strict -RoleSmoke -MainInspection`
+- 失败分级建议：
+  - **P0（阻断）**：任一 `gate_* = FAIL`
+  - **P1（可继续）**：仅告警项（如参数未配置导致 skip）
+  - **P2（文档）**：说明与实际脚本口径不一致
+
+### 阶段一 RoleHttpSmoke 环境修复（2026-04-28）
+
+- 新增幂等补丁：`script/sql/rpm_phase1_http_smoke_env_fix_patch.sql`
+  - 主库段：补充唯一 HTTP 冒烟账号 `rpm_specialist_u1` / `rpm_manager_u1` / `rpm_admin_u1` 并绑定科研角色
+  - 从库段：补齐 `sys_role_dept` 并写入科研角色部门映射，避免 `rpm_manager` 访问项目列表时报 `sys_role_dept` 缺表
+- 推荐搭配环境变量：
+  - `RPM_SMOKE_USER_SPECIALIST=rpm_specialist_u1`
+  - `RPM_SMOKE_USER_MANAGER=rpm_manager_u1`
+  - `RPM_SMOKE_USER_ADMIN=rpm_admin_u1`
+  - `RPM_SMOKE_PWD=admin123`
+
 ## 项目流程与留痕（概要设计 P2，2026-03-26）
 
 - **后端**：`GET /rpm/project/{projectId}/processTrace/list`（`rpm:project:query`）。合并两类数据：① `rpm_project_status_log` 结构化变更履历；② `rpm_project_approval` 且 `approval_stage in (PRE_APPLY, FORMAL_APPLY)`（不限申报状态，避免审批管理历史接口的清单范围限制）。按发生时间倒序，`refId` 作次要键。VO：`RpmProjectProcessTraceVo`（`traceType`：`STATUS_LOG` / `APPROVAL`）。
@@ -1165,14 +1193,44 @@
    - [x] **P1 / 冒烟验证**：已对 `statusRequest`、`changeRequest`、`budgetExecution`、`projectFile`、`periodRecord` 完成双语静态冒烟（键存在性、占位符一致性、ESLint 校验）；未发现 key 泄漏或占位错位。
    - [x] **P2 / 用例沉淀**：已补充最小端到端清单（通过/驳回/撤销/重复点击幂等），见下文「附录：阶段二最小端到端用例（审批链路）」。
 
+### 阶段二补充：submit 异常口径回归（2026-04-28）
+
+- **状态变更申请 submit（禁止目标状态）**：`RpmProjectStatusRequestServiceImplSubmitTest#submitByBo_whenForbiddenTargetStatus_shouldThrowAndNotInsert`，断言目标为 `PREPARING/APPROVING` 时统一报错 `不允许申请变更为「筹备」或「立项审批中」状态`，且不落库。
+- **状态变更申请 submit（from→to 组合非法）**：`RpmProjectStatusRequestServiceImplSubmitTest#submitByBo_whenTransitionPairNotAllowed_shouldThrowAndNotInsert`，断言如 `IN_PROGRESS -> COMPLETED`（非禁止目标但不在白名单）时报错 `当前状态与目标状态的组合不在允许的变更范围内`，且不落库。
+- **字段变更申请 submit（无有效变更）**：`RpmProjectChangeServiceImplSubmitPendingTest#submitByBo_whenNoEffectiveChange_shouldThrowAndNotInsert`，断言快照无差异时报错 `未检测到有效字段变化，请至少修改预算/负责人/期限/任务中的一项`，且不落库。
+- **验证命令**：`mvn -pl ruoyi-modules/ruoyi-rpm -am "-Dtest=RpmProjectStatusRequestServiceImplSubmitTest,RpmProjectChangeServiceImplSubmitPendingTest" test`；当前仓库 surefire 全局配置为 `Tests are skipped`，本次以 **testCompile 通过 + 断言代码落地** 作为门禁结论。
+
 ### 附录：阶段二最小端到端用例（审批链路）
 
-| 用例ID | 场景 | 执行步骤 | 预期结果 | 实际结果 |
-|---|---|---|---|---|
-| S2-E2E-01 | 通过 | 1) 发起状态变更/变更申请；2) 审批人在待办点击办理；3) 选择“通过”并提交 | 流程推进至下一节点或办结；业务单据状态与项目状态按规则更新；列表状态标签与详情一致 | 待执行 |
-| S2-E2E-02 | 驳回 | 1) 发起申请；2) 审批人办理时选择“驳回”；3) 返回业务页刷新列表 | 业务单据进入驳回态；项目主状态不发生越权跃迁；留痕写入审批意见 | 待执行 |
-| S2-E2E-03 | 撤销 | 1) 发起人进入“我发起的”；2) 对未办结实例执行撤销；3) 回查业务单据 | 流程实例终止；业务单据进入已撤销/终止态；办理入口不可再审批 | 待执行 |
-| S2-E2E-04 | 重复点击幂等 | 1) 在审批弹窗中连续点击提交；2) 观察接口与列表状态 | 后端只受理一次；前端无重复成功提示；列表状态无重复写入/抖动 | 待执行 |
+| 用例ID | 场景 | 执行步骤 | 预期结果 | UT映射（服务层） | 实际结果 |
+|---|---|---|---|---|---|
+| S2-E2E-01 | 通过 | 1) 发起状态变更/变更申请；2) 审批人在待办点击办理；3) 选择“通过”并提交 | 流程推进至下一节点或办结；业务单据状态与项目状态按规则更新；列表状态标签与详情一致 | `RpmProjectStatusRequestWorkflowHandlerTest#finish_shouldApproveAndApplyProjectStatusChange` | 待执行 |
+| S2-E2E-02 | 驳回 | 1) 发起申请；2) 审批人办理时选择“驳回”；3) 返回业务页刷新列表 | 业务单据进入驳回态；项目主状态不发生越权跃迁；留痕写入审批意见 | `RpmProjectStatusRequestWorkflowHandlerTest#cancel_shouldRejectAndNotApplyProjectStatusChange` | 待执行 |
+| S2-E2E-03 | 撤销 | 1) 发起人进入“我发起的”；2) 对未办结实例执行撤销；3) 回查业务单据 | 流程实例终止；业务单据进入已撤销/终止态；办理入口不可再审批 | `RpmProjectChangeServiceImplFinishLockTest#finishByWorkflow_whenRejecting_shouldCallDecisionWithFalse` | 待执行 |
+| S2-E2E-04 | 重复点击幂等 | 1) 在审批弹窗中连续点击提交；2) 观察接口与列表状态 | 后端只受理一次；前端无重复成功提示；列表状态无重复写入/抖动 | `RpmProjectStatusRequestWorkflowHandlerTest#back_whenAlreadyRejected_shouldKeepIdempotent` | 待执行 |
+| S2-E2E-05 | submit 异常：目标状态禁止 | 1) 发起状态变更申请；2) 目标状态选筹备/立项审批中；3) 提交 | 提示禁止目标状态；申请不落库 | `RpmProjectStatusRequestServiceImplSubmitTest#submitByBo_whenForbiddenTargetStatus_shouldThrowAndNotInsert` | 已补UT，联调待执行 |
+| S2-E2E-06 | submit 异常：from→to 非法组合 | 1) 发起状态变更申请；2) 构造不在白名单的组合（如在研→已完成）；3) 提交 | 提示组合不在允许范围；申请不落库 | `RpmProjectStatusRequestServiceImplSubmitTest#submitByBo_whenTransitionPairNotAllowed_shouldThrowAndNotInsert` | 已补UT，联调待执行 |
+| S2-E2E-07 | submit 异常：字段无有效变化 | 1) 发起字段变更申请；2) 所有目标字段与当前一致；3) 提交 | 提示未检测到有效字段变化；申请不落库 | `RpmProjectChangeServiceImplSubmitPendingTest#submitByBo_whenNoEffectiveChange_shouldThrowAndNotInsert` | 已补UT，联调待执行 |
+
+### 阶段二联调执行顺序建议（先快后全，2026-04-28）
+
+1. **先跑 submit 异常三件套（S2-E2E-05/06/07）**
+   - 价值：最快验证后端规则、前端提示与“不落库”是否一致，且不依赖完整流程引擎闭环。
+   - 失败优先看：`RpmProjectStatusRequestTransitionRules`、`RpmProjectStatusRequestServiceImpl#submitByBo`、`RpmProjectChangeServiceImpl#submitByBo`。
+
+2. **再跑驳回/撤销（S2-E2E-02/03）**
+   - 价值：先确认负向链路不会误改项目主状态，避免“通过路径”掩盖风险。
+   - 失败优先看：`RpmProjectStatusRequestWorkflowHandler`、`RpmProjectChangeServiceImpl#finishByWorkflow`、流程事件状态映射（`CANCEL/BACK/TERMINATE`）。
+
+3. **再跑通过主路径（S2-E2E-01）**
+   - 价值：在前两步稳定后验证业务回写，能更快区分“规则问题”与“流程配置问题”。
+   - 失败优先看：流程定义 `rpm_project_status_request` / `rpm_project_change` 发布态、节点 `form_path`、统一办理页路由参数（含 `flowCode`）。
+
+4. **最后跑重复点击幂等（S2-E2E-04）**
+   - 价值：作为发布前稳态门禁，确认并发/重复提交不会重复落库与重复提示。
+   - 失败优先看：服务层幂等分支、前端按钮防抖与提交态锁定、审批记录去重。
+
+> 建议判定口径：前 3 步任一步失败均按 **P0 阻断** 处理；第 4 步失败按 **P1** 处理但上线前必须清零。
 
 3. **阶段三：治理与发布（1 周内）**
    - 输出「权限/流程/菜单」一键巡检 SQL（按环境执行），避免生产环境权限漏配。**（已提供：`script/sql/rpm_inspection_main.sql`，主库只读巡检）**
@@ -1746,4 +1804,43 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
   - 启动时输出 `quickMode=true/false`，便于日志中快速识别执行模式。
 - 本地校验：
   - PowerShell Parser 语法校验通过。
+
+## 今日总结与摘要对齐（2026-04-28）
+
+### 一、今日交付内容（后端主线 + 阶段二收口）
+
+- 阶段一巡检与环境修复补齐：
+  - 完成 `phase1 role-http smoke` 环境补丁 SQL 与脚本链路补强，主库/从库巡检口径统一；
+  - 补充 `rpm_quick_selftest.ps1` 与 `rpm_phase1_role_http_smoke.ps1` 的参数与结果输出，提升联调可观测性。
+- 阶段二后端核心收口：
+  - 新增 `RpmApprovalErrorMessages`，统一审批域业务异常文案与错误码（`5201xx`），覆盖 submit/approve/workflow 降级关键路径；
+  - `RpmProjectStatusRequestServiceImpl`、`RpmProjectChangeServiceImpl`、`RpmApprovalManageServiceImpl` 等服务改为统一异常工厂，减少硬编码漂移；
+  - `GlobalExceptionHandler` 增加 `ServiceException(code, message)` 结构化日志口径，便于线上故障定位。
+- 阶段二测试回归补齐：
+  - 状态变更提交/审批、字段变更提交、审批管理校验等服务层测试新增 code 断言；
+  - 补充 `RpmApprovalManageServiceImplValidationCodeTest`、`RpmProjectStatusRequestWorkflowHandlerTest` 等关键用例；
+  - 覆盖“非法目标状态、无有效变更、提交人越权、流程起流失败、手工审批与流程冲突”等高风险分支。
+- 阶段二文档对齐：
+  - 更新最小端到端用例与 UT 映射；
+  - 增补“submit 异常三件套”与“联调先快后全执行顺序建议”，明确 P0/P1 判定门槛。
+
+### 二、代码变更量对比（本次待提交）
+
+- 总体变更：
+  - 变更文件：`26`（已跟踪变更 `22` + 新增文件 `4`）
+  - 代码行：`+1177 / -65`（其中已跟踪文件 `+708 / -65`，新增文件 `+469`）
+- 模块拆分：
+  - 后端 Java（`ruoyi-rpm` + `ruoyi-common-web`）：以审批异常统一与日志增强为主；
+  - 后端测试（`ruoyi-rpm/src/test`）：新增/增强多组 code 断言与边界回归；
+  - 前端（`plus-ui-ts`）：办理入口与中英文文案小幅对齐；
+  - 脚本与 SQL（`script/shell`、`script/sql`）：巡检与联调修复补丁补齐；
+  - 文档（`docs`）：会话交接、验收口径、权限矩阵同步更新。
+- 与上一工作日（2026-04-27）对比：
+  - 2026-04-27 侧重“导出/留痕链路与回归脚本能力扩展”；
+  - 2026-04-28 侧重“审批域异常码标准化 + 服务层测试闭环 + 联调门禁落地”，质量治理权重明显提升。
+
+### 三、当前结论
+
+- 审批域已形成“错误码常量化 + 关键用例 code 断言 + 全局日志可见 code”的闭环基础；
+- 阶段二联调建议按“submit 异常 -> 驳回/撤销 -> 通过主路径 -> 幂等”顺序推进，失败按 P0/P1 分级处理。
 

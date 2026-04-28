@@ -84,3 +84,15 @@
    - 负责人：可审批，不能全局监控转派
    - 管理员：可全功能
 
+## 阶段一门禁（建议命令）
+
+1. **菜单/权限门禁（B1~B4）**
+   - `.\script\shell\rpm_quick_selftest.ps1 -SkipHttp -MysqlDb 'ry_vue_5.x' -Strict -RoleSmoke`
+2. **流程与 form_path 固化门禁（gate_*）**
+   - `.\script\shell\rpm_quick_selftest.ps1 -SkipHttp -MysqlDb 'ry_vue_5.x' -Strict -MainInspection`
+3. **联合门禁（推荐）**
+   - `.\script\shell\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -Strict -RoleSmoke -MainInspection`
+
+> 执行前设置：`$env:RPM_MYSQL_PWD='<主库密码>'`。  
+> 若 `gate_user_task_form_path=FAIL`，说明流程节点仍依赖前端回退，需在流程设计器把非开始/结束节点补齐 `form_path`。
+

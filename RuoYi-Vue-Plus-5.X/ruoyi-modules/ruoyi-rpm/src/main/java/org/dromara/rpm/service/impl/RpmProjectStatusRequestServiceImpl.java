@@ -29,6 +29,7 @@ import org.dromara.rpm.handler.RpmProjectStatusRequestWorkflowHandler;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectStatusRequestService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
@@ -89,22 +90,22 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         assertStatusRequestSubmitter(project);
         String from = project.getProjectStatus();
         String to = bo.getToProjectStatus();
         if (RpmProjectStatusRequestTransitionRules.isForbiddenTargetStatus(to)) {
-            throw new ServiceException("不允许申请变更为「筹备」或「立项审批中」状态");
+            throw RpmApprovalErrorMessages.statusTargetForbidden();
         }
         if (!isAllowedTransition(from, to)) {
-            throw new ServiceException("当前状态与目标状态的组合不在允许的变更范围内");
+            throw RpmApprovalErrorMessages.statusTransitionNotAllowed();
         }
         long pending = requestMapper.selectCount(Wrappers.<RpmProjectStatusRequest>lambdaQuery()
             .eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId())
             .eq(RpmProjectStatusRequest::getRequestStatus, RpmProjectStatusRequestStatus.SUBMITTED));
         if (pending > 0) {
-            throw new ServiceException("该项目已有待审批的状态变更申请");
+            throw RpmApprovalErrorMessages.statusPendingExists();
         }
         RpmProjectStatusRequest add = MapstructUtils.convert(bo, RpmProjectStatusRequest.class);
         add.setFromProjectStatus(from);
@@ -121,8 +122,13 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
             try {
                 startStatusRequestFlow(add, project);
             } catch (Exception ex) {
-                log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}",
-                    add.getRequestId(), bo.getProjectId(), ex);
+                if (ex instanceof ServiceException se && se.getCode() != null) {
+                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, errCode={}, errMsg={}",
+                        add.getRequestId(), bo.getProjectId(), se.getCode(), se.getMessage(), ex);
+                } else {
+                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}",
+                        add.getRequestId(), bo.getProjectId(), ex);
+                }
             }
         }
         return true;
@@ -135,15 +141,15 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         RpmProjectStatusRequest req = mustGetForUpdate(bo.getRequestId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {
-            throw new ServiceException("仅待审批的申请可办理");
+            throw RpmApprovalErrorMessages.onlySubmittedCanApprove();
         }
         projectService.ensureEligibleForStatusRequest(req.getProjectId());
         RpmProject project = projectMapper.selectByIdForUpdate(req.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
-        if (!req.getFromProjectStatus().equals(project.getProjectStatus())) {
-            throw new ServiceException("项目当前状态与申请快照不一致，无法审批，请先撤销或等待业务处理完成");
+        if (!Objects.equals(req.getFromProjectStatus(), project.getProjectStatus())) {
+            throw RpmApprovalErrorMessages.statusSnapshotMismatch();
         }
         Date now = new Date();
         if (Boolean.TRUE.equals(bo.getApproved())) {
@@ -204,7 +210,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     private RpmProjectStatusRequest mustGet(Long requestId) {
         RpmProjectStatusRequest row = requestMapper.selectById(requestId);
         if (row == null) {
-            throw new ServiceException("申请不存在");
+            throw RpmApprovalErrorMessages.requestNotFound();
         }
         return row;
     }
@@ -212,7 +218,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     private RpmProjectStatusRequest mustGetForUpdate(Long requestId) {
         RpmProjectStatusRequest row = requestMapper.selectByIdForUpdate(requestId);
         if (row == null) {
-            throw new ServiceException("申请不存在");
+            throw RpmApprovalErrorMessages.requestNotFound();
         }
         return row;
     }
@@ -227,7 +233,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
         if (loginUser == null) {
-            throw new ServiceException("未登录");
+            throw RpmApprovalErrorMessages.notLoggedIn();
         }
         Set<String> roles = loginUser.getRolePermission();
         if (roles != null && (roles.contains(ROLE_RPM_ADMIN) || roles.contains("rpm_manager"))) {
@@ -237,15 +243,14 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
             return;
         }
-        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交状态变更申请");
+        throw RpmApprovalErrorMessages.statusSubmitterForbidden();
     }
 
     private void startStatusRequestFlow(RpmProjectStatusRequest row, RpmProject project) {
         StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
         StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
-            throw new ServiceException("状态变更审批流程发起失败，请在主库部署流程定义编码 "
-                + RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
+            throw RpmApprovalErrorMessages.statusFlowStartFailed(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         }
         row.setFlowInstanceId(ret.getProcessInstanceId());
         requestMapper.updateById(row);

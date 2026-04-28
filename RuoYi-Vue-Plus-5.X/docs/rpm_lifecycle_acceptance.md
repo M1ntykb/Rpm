@@ -74,6 +74,27 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 
 关注：`rpm:project:submitClosure`、`workflow:task:list/approve`、`rpm:approval:*` 等是否在 `sys_menu` 中且已绑定角色。
 
+### 2.2.1 主库门禁增强（`gate_*` 机读结果）
+
+`rpm_inspection_main.sql` 已内置 `gate_*` 行，统一输出三类 PASS/FAIL：
+
+- `gate_flow_publish_count`：三条科研流程是否都存在已发布版本
+- `gate_user_task_form_path`：非开始/结束节点是否都配置了 `form_path`
+- `gate_workflow_perms_exist`：`workflow:task:list/approve/monitor/start` 是否齐全
+
+可直接执行：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+$env:RPM_MYSQL_PWD = '<你的主库密码>'
+.\script\shell\rpm_quick_selftest.ps1 -SkipHttp -MysqlDb 'ry_vue_5.x' -Strict -MainInspection
+```
+
+判定建议：
+
+- 任一 `gate_* = FAIL`：按脚本明细先修主库流程定义/节点配置/菜单权限；
+- 全部 `PASS` 才允许进入阶段二联调。
+
 ### 2.3 阶段一角色冒烟（B1~B4，主库门禁）
 
 三类科研角色 `rpm_specialist` / `rpm_manager` / `rpm_admin` 的「我的任务」菜单与 `workflow:task:approve`、`rpm:approval:*` 绑定是否符合阶段一预期，可用：
@@ -87,6 +108,8 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 或直接执行只读 SQL：`script/sql/rpm_inspection_phase1_role_smoke.sql`。若 B1 失败，可在主库执行一次幂等补丁 `script/sql/rpm_phase1_role_smoke_menu_patch.sql`（详见 `docs/rpm_session_handoff.md` 中 B 节说明）。
 
 **HTTP 侧（三测试账号）**：主库执行 `script/sql/rpm_phase1_smoke_test_users_seed.sql` 后，在同一终端可跑 `.\script\shell\rpm_phase1_role_http_smoke.ps1`，或与自检合并：`.\script\shell\rpm_quick_selftest.ps1 -BaseUrl 'http://127.0.0.1:8080' -RoleHttpSmoke`（依赖 dev 关闭接口加解密与验证码，见 `application-dev.yml`）。
+
+> 若环境中 `rpm_*_t` 账号重复或 `rpm_research_project` 缺 `sys_role_dept` 导致 HTTP 冒烟失败，先执行：`script/sql/rpm_phase1_http_smoke_env_fix_patch.sql`（按脚本注释分别在主库/从库执行），再通过环境变量切换到 `rpm_*_u1` 账号复测。
 
 ### 2.4 P0 执行前复制检查表（顺序）
 
@@ -304,3 +327,5 @@ cd RuoYi-Vue-Plus-5.X
 | 2026-04-23 | 阶段一三角色 HTTP：`rpm_phase1_smoke_test_users_seed.sql`、`rpm_phase1_role_http_smoke.ps1`、`rpm_quick_selftest -RoleHttpSmoke` |
 | 2026-04-26 | P0：复制检查表、`exit 1` 速查、`-DryRun`；前端手工清单 `rpm_fe_workflow_regression_checklist.md`；CI `.github/workflows/rpm-p0-guard.yml`（PR DryRun + 可选 workflow_dispatch 完整门禁） |
 | 2026-04-26 | API 脚本新增 `-EnableIdempotentAssert` / `-IdempotentProjectId`，覆盖 BE-SVC-05 重复提交断言（状态变更 + 字段变更） |
+| 2026-04-28 | 阶段一主库门禁新增 `gate_*` 机读项；`rpm_quick_selftest.ps1` 支持 `-MainInspection` 并在 `-Strict` 下作为阻断条件 |
+| 2026-04-28 | 新增 `rpm_phase1_http_smoke_env_fix_patch.sql`：修复 HTTP 冒烟账号重复与从库 `sys_role_dept` 缺失问题 |

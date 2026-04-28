@@ -22,6 +22,7 @@ import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApprovalManageService;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,10 +86,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     public RpmApprovalManageVo queryDetail(Long projectId) {
         RpmProjectVo project = projectMapper.selectVoById(projectId);
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!APPLY_PRE.equals(project.getApplyStatus()) && !APPLY_FORMAL.equals(project.getApplyStatus())) {
-            throw new ServiceException("当前项目不在审批清单范围内");
+            throw RpmApprovalErrorMessages.projectNotInApprovalList();
         }
         assertRoleCanViewApprovalList(project.getApplyStatus());
         RpmApprovalManageVo vo = convertProject(project);
@@ -101,10 +102,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     public List<RpmProjectApprovalVo> listApprovalHistory(Long projectId) {
         RpmProjectVo project = projectMapper.selectVoById(projectId);
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!APPLY_PRE.equals(project.getApplyStatus()) && !APPLY_FORMAL.equals(project.getApplyStatus())) {
-            throw new ServiceException("当前项目不在审批清单范围内");
+            throw RpmApprovalErrorMessages.projectNotInApprovalList();
         }
         assertRoleCanViewApprovalList(project.getApplyStatus());
         return approvalMapper.selectVoList(
@@ -120,10 +121,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     public Boolean approve(RpmApprovalSubmitBo bo) {
         RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!APPLY_PRE.equals(project.getApplyStatus()) && !APPLY_FORMAL.equals(project.getApplyStatus())) {
-            throw new ServiceException("当前项目不在可审批阶段");
+            throw RpmApprovalErrorMessages.projectNotInApprovalStage();
         }
         assertRoleCanApprove(project.getApplyStatus());
         if (APPLY_FORMAL.equals(project.getApplyStatus())) {
@@ -181,10 +182,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         boolean isManager = roleSet != null && roleSet.contains(ROLE_RPM_MANAGER);
         boolean isAdmin = roleSet != null && roleSet.contains(ROLE_RPM_ADMIN);
         if (APPLY_PRE.equals(applyStatus) && !isManager && !isAdmin) {
-            throw new ServiceException("当前角色无权审批预申报项目");
+            throw RpmApprovalErrorMessages.roleCannotApprovePre();
         }
         if (APPLY_FORMAL.equals(applyStatus) && !isAdmin) {
-            throw new ServiceException("当前角色无权审批正式申报项目");
+            throw RpmApprovalErrorMessages.roleCannotApproveFormal();
         }
     }
 
@@ -221,7 +222,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         }
         String s = requestedApplyStatus.trim();
         if (!APPLY_PRE.equals(s) && !APPLY_FORMAL.equals(s)) {
-            throw new ServiceException("申报阶段参数无效");
+            throw RpmApprovalErrorMessages.applyStatusParamInvalid();
         }
         return s;
     }
@@ -238,17 +239,17 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         boolean isManager = roleSet != null && roleSet.contains(ROLE_RPM_MANAGER);
         boolean isAdmin = roleSet != null && roleSet.contains(ROLE_RPM_ADMIN);
         if (!isManager && !isAdmin) {
-            throw new ServiceException("无权查看审批详情");
+            throw RpmApprovalErrorMessages.approvalDetailForbidden();
         }
         if (APPLY_FORMAL.equals(applyStatus) && !isAdmin) {
-            throw new ServiceException("无权查看正式申报阶段审批详情");
+            throw RpmApprovalErrorMessages.formalApprovalDetailForbidden();
         }
     }
 
     private String normalizeApproveResult(String result) {
         String normalized = StringUtils.trim(result);
         if (!"PASS".equalsIgnoreCase(normalized) && !"REJECT".equalsIgnoreCase(normalized)) {
-            throw new ServiceException("审批结果仅支持 PASS 或 REJECT");
+            throw RpmApprovalErrorMessages.approveResultInvalid();
         }
         return normalized.toUpperCase();
     }
@@ -295,7 +296,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         }
         String eq = approveStatusEq.trim().toUpperCase();
         if (!"PENDING".equals(eq) && !"APPROVED".equals(eq) && !"REJECTED".equals(eq)) {
-            throw new ServiceException("审批状态筛选仅支持 PENDING、APPROVED、REJECTED");
+            throw RpmApprovalErrorMessages.approveStatusParamInvalid();
         }
         String stageExpr = "(CASE rpm_project.apply_status WHEN '1' THEN 'PRE_APPLY' WHEN '2' THEN 'FORMAL_APPLY' END)";
         String tenantLink = " AND a.tenant_id = rpm_project.tenant_id ";
@@ -445,6 +446,6 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             retry++;
             candidate = prefix + String.format("%05d", cnt + retry + 1);
         }
-        throw new ServiceException("项目编号生成失败，请稍后重试");
+        throw RpmApprovalErrorMessages.projectNoGenerateFailed();
     }
 }

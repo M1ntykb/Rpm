@@ -39,3 +39,43 @@ WHERE perms IN ('rpm:project:export', 'rpm:statusReq:add', 'rpm:statusReq:approv
 ORDER BY perms, menu_id;
 
 -- 6) 阶段一角色冒烟（B1~B4，PASS/FAIL 汇总）：见 script/sql/rpm_inspection_phase1_role_smoke.sql
+
+-- 7) 机读门禁（PASS/FAIL）：用于脚本快速判定
+-- 约束：
+--   - 三条科研流程定义至少存在一条已发布版本
+--   - USER 节点必须配置 form_path；若留空，仅允许 rpm_* 走前端回退并应在后续固化
+--   - 关键 workflow 菜单 perms 必须存在
+SELECT 'gate_flow_publish_count' AS chk,
+       CASE
+           WHEN (SELECT COUNT(*)
+                 FROM flow_definition
+                 WHERE flow_code IN ('rpm_project_approval', 'rpm_project_status_request', 'rpm_project_change')
+                   AND IFNULL(del_flag, '0') = '0'
+                   AND is_publish = '1') >= 3 THEN 'PASS'
+           ELSE 'FAIL'
+           END AS result,
+       'expect >=3 published flow definitions for rpm_*' AS detail;
+
+SELECT 'gate_user_task_form_path' AS chk,
+       CASE
+           WHEN (SELECT COUNT(*)
+                 FROM flow_node n
+                          INNER JOIN flow_definition d ON n.definition_id = d.id
+                 WHERE d.flow_code IN ('rpm_project_approval', 'rpm_project_status_request', 'rpm_project_change')
+                   AND IFNULL(d.del_flag, '0') = '0'
+                   AND IFNULL(n.del_flag, '0') = '0'
+                   AND UPPER(IFNULL(n.node_type, '')) NOT IN ('START', 'END', '0', '2')
+                   AND IFNULL(n.form_path, '') = '') = 0 THEN 'PASS'
+           ELSE 'FAIL'
+           END AS result,
+       'expect all non-start/end nodes have form_path configured' AS detail;
+
+SELECT 'gate_workflow_perms_exist' AS chk,
+       CASE
+           WHEN (SELECT COUNT(DISTINCT perms)
+                 FROM sys_menu
+                 WHERE perms IN ('workflow:task:list', 'workflow:task:approve', 'workflow:task:monitor', 'workflow:task:start')) = 4
+               THEN 'PASS'
+           ELSE 'FAIL'
+           END AS result,
+       'expect workflow:task:list/approve/monitor/start all present in sys_menu' AS detail;

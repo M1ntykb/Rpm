@@ -37,7 +37,7 @@ public class RpmProjectChangeDecisionService {
         projectService.ensureEligibleForStatusRequest(req.getProjectId());
         RpmProject project = projectMapper.selectByIdForUpdate(req.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.parseSnapshot(req.getBeforeSnapshot(), "变更前快照解析失败");
         RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.parseSnapshot(req.getAfterSnapshot(), "变更后快照解析失败");

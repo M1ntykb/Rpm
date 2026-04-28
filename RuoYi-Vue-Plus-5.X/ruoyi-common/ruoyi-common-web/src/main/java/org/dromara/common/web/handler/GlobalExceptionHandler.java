@@ -57,8 +57,12 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ServiceException.class)
     public R<Void> handleServiceException(ServiceException e, HttpServletRequest request) {
-        log.error(e.getMessage());
         Integer code = e.getCode();
+        if (ObjectUtil.isNotNull(code)) {
+            log.error("请求地址'{}',业务异常 code={}, message={}", request.getRequestURI(), code, e.getMessage());
+        } else {
+            log.error("请求地址'{}',业务异常 message={}", request.getRequestURI(), e.getMessage());
+        }
         return ObjectUtil.isNotNull(code) ? R.fail(code, e.getMessage()) : R.fail(e.getMessage());
     }
 

@@ -29,6 +29,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectChangeService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
 import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
@@ -91,21 +92,21 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         assertChangeSubmitter(project);
         long pending = changeMapper.selectCount(Wrappers.<RpmProjectChange>lambdaQuery()
             .eq(RpmProjectChange::getProjectId, bo.getProjectId())
             .eq(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.APPROVING));
         if (pending > 0) {
-            throw new ServiceException("该项目已有待审批的字段变更申请");
+            throw RpmApprovalErrorMessages.changePendingExists();
         }
 
         RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.fromProject(project);
         RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.fromBoWithFallback(bo, before);
         List<String> changedLabels = snapshotHelper.collectChangedLabels(before, after);
         if (changedLabels.isEmpty()) {
-            throw new ServiceException("未检测到有效字段变化，请至少修改预算/负责人/期限/任务中的一项");
+            throw RpmApprovalErrorMessages.changeNoEffectiveDiff();
         }
 
         Date now = new Date();
@@ -125,8 +126,13 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
             try {
                 startChangeFlow(add, project);
             } catch (Exception ex) {
-                log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}",
-                    add.getChangeId(), bo.getProjectId(), ex);
+                if (ex instanceof ServiceException se && se.getCode() != null) {
+                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, errCode={}, errMsg={}",
+                        add.getChangeId(), bo.getProjectId(), se.getCode(), se.getMessage(), ex);
+                } else {
+                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}",
+                        add.getChangeId(), bo.getProjectId(), ex);
+                }
             }
         }
         return true;
@@ -139,7 +145,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
-            throw new ServiceException("仅待审批的申请可办理");
+            throw RpmApprovalErrorMessages.onlySubmittedCanApprove();
         }
         return changeDecisionService.finishRequest(req, Boolean.TRUE.equals(bo.getApproved()), bo.getApproveRemark(), LoginHelper.getUserId());
     }
@@ -188,7 +194,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     private RpmProjectChange mustGet(Long changeId) {
         RpmProjectChange row = changeMapper.selectById(changeId);
         if (row == null) {
-            throw new ServiceException("申请不存在");
+            throw RpmApprovalErrorMessages.requestNotFound();
         }
         return row;
     }
@@ -196,7 +202,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     private RpmProjectChange mustGetForUpdate(Long changeId) {
         RpmProjectChange row = changeMapper.selectByIdForUpdate(changeId);
         if (row == null) {
-            throw new ServiceException("申请不存在");
+            throw RpmApprovalErrorMessages.requestNotFound();
         }
         return row;
     }
@@ -207,7 +213,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
         if (loginUser == null) {
-            throw new ServiceException("未登录");
+            throw RpmApprovalErrorMessages.notLoggedIn();
         }
         Set<String> roles = loginUser.getRolePermission();
         if (roles != null && (roles.contains(ROLE_RPM_ADMIN) || roles.contains("rpm_manager"))) {
@@ -217,15 +223,14 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
             return;
         }
-        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交字段变更申请");
+        throw RpmApprovalErrorMessages.changeSubmitterForbidden();
     }
 
     private void startChangeFlow(RpmProjectChange row, RpmProject project) {
         StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
         StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
-            throw new ServiceException("字段变更审批流程发起失败，请在主库部署流程定义编码 "
-                + RpmProjectChangeWorkflowHandler.FLOW_CODE);
+            throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
         }
         row.setFlowInstanceId(ret.getProcessInstanceId());
         changeMapper.updateById(row);

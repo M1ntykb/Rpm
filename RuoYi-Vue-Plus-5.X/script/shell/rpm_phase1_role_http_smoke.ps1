@@ -71,6 +71,22 @@ function Get-LoginToken([string] $user) {
     return $token
 }
 
+function Try-LoginTokenWithFallback([string] $user, [string] $fallbackUser) {
+    try {
+        return Get-LoginToken $user
+    }
+    catch {
+        $msg = $_.Exception.Message
+        # 历史环境常见：同名测试账号重复导致后端 selectOne 抛错
+        $duplicatedUserSignal = ($msg -like '*Expected one result*') -or ($msg -like '*预期一条*')
+        if ($duplicatedUserSignal -and -not [string]::IsNullOrWhiteSpace($fallbackUser) -and $fallbackUser -ne $user) {
+            Write-Host "  WARN: login user=$user hit duplicate-user error, fallback to $fallbackUser" -ForegroundColor Yellow
+            return Get-LoginToken $fallbackUser
+        }
+        throw
+    }
+}
+
 function Test-GetBiz([string] $label, [string] $uri, [hashtable] $headers, [int] $expectBizCode) {
     $r = Invoke-JsonGet $uri $headers
     $c = 200
@@ -91,15 +107,15 @@ try {
     Write-Host ("  captchaEnabled=" + $cap) -ForegroundColor $(if ($cap) { "Yellow" } else { "Green" })
 
     $cases = @(
-        @{ tag = "specialist"; user = $SpecialistUser; allWaitExpect = 403 },
-        @{ tag = "manager"; user = $ManagerUser; allWaitExpect = 403 },
-        @{ tag = "admin"; user = $AdminUser; allWaitExpect = 200 }
+        @{ tag = "specialist"; user = $SpecialistUser; fallback = "rpm_specialist_u1"; allWaitExpect = 403 },
+        @{ tag = "manager"; user = $ManagerUser; fallback = "rpm_manager_u1"; allWaitExpect = 403 },
+        @{ tag = "admin"; user = $AdminUser; fallback = "rpm_admin_u1"; allWaitExpect = 200 }
     )
 
     foreach ($case in $cases) {
         $u = $case.user
         Write-Step ("login user=" + $u + " (" + $case.tag + ")")
-        $tok = Get-LoginToken $u
+        $tok = Try-LoginTokenWithFallback $u ([string]$case.fallback)
         $h = @{ Authorization = "Bearer " + $tok; clientid = $ClientId }
 
         $mine = $BaseUrl + "/workflow/task/pageByTaskWait?pageNum=1&pageSize=1"

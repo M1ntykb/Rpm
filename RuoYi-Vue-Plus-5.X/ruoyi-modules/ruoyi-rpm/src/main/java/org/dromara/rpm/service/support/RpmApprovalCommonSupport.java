@@ -21,7 +21,7 @@ public final class RpmApprovalCommonSupport {
      */
     public static void assertManualApprovalAllowed(Long flowInstanceId) {
         if (flowInstanceId != null && !LoginHelper.isSuperAdmin()) {
-            throw new ServiceException("该申请已关联工作流，请在流程中心办理待办；超级管理员仍可在此强制审批");
+            throw RpmApprovalErrorMessages.manualApprovalForbiddenByFlow();
         }
     }
 
