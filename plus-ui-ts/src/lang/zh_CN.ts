@@ -649,6 +649,7 @@ export default {
     tabWaiting: '待办任务',
     tabFinished: '已办任务',
     processMeddle: '流程干预',
+    formPathMissing: '该任务未配置审批表单路径（formPath），请联系管理员在流程定义中维护或确认流程编码为 rpm_* 以使用科研统一办理页',
     confirmSubmit: '是否确认提交？',
     operationSuccess: '操作成功',
     selectUserRequired: '请选择用户！'

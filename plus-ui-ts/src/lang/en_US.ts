@@ -634,8 +634,7 @@ export default {
       'You are viewing formal approval to-dos (flowCode=rpm_project_approval). If no task appears, return to Approval Management to verify channel and process publish status.',
     scopeHintMineOnly:
       'This account can view only personal to-dos. To inspect all tasks, request the workflow:task:monitor permission from an administrator.',
-    scopeHintWithMonitor:
-      'This account has monitor permission and can switch between Mine only / All tasks for approval triage.',
+    scopeHintWithMonitor: 'This account has monitor permission and can switch between Mine only / All tasks for approval triage.',
     taskName: 'Task name',
     taskNamePh: 'Task name',
     flowName: 'Process name',
@@ -666,6 +665,8 @@ export default {
     tabWaiting: 'To-do',
     tabFinished: 'Done',
     processMeddle: 'Intervene',
+    formPathMissing:
+      'This task has no formPath configured. Ask an administrator to maintain it in process definition, or use an rpm_* flow code to route to the unified RPM handler page.',
     confirmSubmit: 'Submit this change?',
     operationSuccess: 'Succeeded',
     selectUserRequired: 'Please select a user'

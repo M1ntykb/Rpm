@@ -12,7 +12,9 @@ export default {
       path = RPM_WORKFLOW_HANDLE_PATH;
     }
     if (!path) {
-      proxy?.$modal?.msgError?.('该任务未配置审批表单路径（formPath），请联系管理员在流程定义中维护或确认流程编码为 rpm_* 以使用科研统一办理页');
+      proxy?.$modal?.msgError?.(
+        proxy?.$t?.('workflowTaskWait.formPathMissing') || '任务未配置审批表单路径（formPath），请联系管理员在流程定义中维护'
+      );
       return;
     }
     const query: Record<string, string | number> = {
