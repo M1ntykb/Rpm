@@ -179,6 +179,7 @@ Topiam IAM/IDaaS身份管理平台 - https://www.topiam.cn/ <br>
 | ![输入图片说明](https://foruda.gitee.com/images/1680079274333484664/4dfdc7c0_1766278.png "屏幕截图") | ![输入图片说明](https://foruda.gitee.com/images/1680079290467458224/d6715fcf_1766278.png "屏幕截图") |
 ## 本仓库扩展：科研模块（rpm）与本机分库
 
+- **登录与接口加密（dev）**：`application-dev.yml` 中可将 **`api-decrypt.enabled`** 设为 `false` 便于脚本明文登录；前端仍可能发送加密 body，后端 `AuthController` 已对 `/auth/login` 做明文/密文兼容。详见 `docs/rpm_session_handoff.md`「运维速查」与「登录接口兼容 dev」小节。
 - **科研业务库**：在 `application-dev.yml` / `application-prod.yml` 中已配置动态数据源名称 **`slave`**，指向库 **`rpm_research_project`**（可按环境修改主机、账号密码）。`org.dromara.rpm.mapper` 下 Mapper 已标注 **`@DS("slave")`**，系统表仍在主库 **`master`**。
 - **申报计划 / 申报规则**：后端接口前缀分别为 `/rpm/apply/plan`、`/rpm/apply/rule`；前端页面为 `plus-ui-ts/src/views/rpm/apply/plan/index.vue` 与 `rpm/apply/rule/index.vue`。执行 `script/sql/rpm_plan_rule_menu_dict.sql` 写入菜单与字典后，在「角色管理」中为相应角色分配菜单权限即可使用。
 - **在研里程碑管理**：后端接口前缀为 `/rpm/project/milestone`，已统一接入“仅在研项目可维护”校验。执行 `script/sql/rpm_milestone_menu_patch.sql` 可一次性补齐字典、菜单与按钮权限（`rpm:milestone:*`）。

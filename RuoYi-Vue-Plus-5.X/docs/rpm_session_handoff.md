@@ -1405,6 +1405,8 @@ ORDER BY d.flow_code, n.node_code;
 
 | 现象 | 优先排查 | 处理方向 |
 |------|----------|----------|
+| 登录报 `MismatchedInputException` / 无法反序列化 `LoginBody`，请求体为一长串 Base64 密文 | `application-dev.yml` 中 `api-decrypt.enabled`、请求头是否含 `encrypt-key` | **dev 常关闭全局解密**（`CryptoFilter` 不装配），但前端仍加密 body：`AuthController` 已在登录入口兼容「明文 JSON / 密文 + encrypt-key」；确认根配置 `application.yml` 中 `api-decrypt.privateKey` 与前端 RSA 公钥成对；或临时改为明文登录联调 |
+| `UndertowWebServer.destroy` NPE、`closeables` 为空 | 其上方的 **第一条** `APPLICATION FAILED TO START` | 该 NPE 多为启动失败后收尾噪声；先修首个 Bean/配置错误（例如构造器缺依赖），勿单独纠结 Undertow 栈 |
 | 待办点「办理」白屏或路由空 | 流程节点 `form_path`、浏览器控制台 | 执行 `rpm_workflow_rpm_form_path_patch.sql` 或确认 `flowCode` 为 `rpm_*` 时前端回退路径 `/workflow/rpmFlow/handle/index` |
 | 待办无「审批」按钮 | 角色是否含 `workflow:task:approve`（菜单 `11820`） | 执行 `rpm_workflow_task_permission_patch.sql` + `rpm_role_permission_bind_patch.sql`，用户重新登录 |
 | 中文 SQL 执行乱码 | PowerShell 管道编码 | 使用 `cmd /c "chcp 65001>nul && mysql ... --default-character-set=utf8mb4 DB < xxx.sql"` |
@@ -1843,4 +1845,15 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 
 - 审批域已形成“错误码常量化 + 关键用例 code 断言 + 全局日志可见 code”的闭环基础；
 - 阶段二联调建议按“submit 异常 -> 驳回/撤销 -> 通过主路径 -> 幂等”顺序推进，失败按 P0/P1 分级处理。
+
+### 四、登录接口兼容 dev 关闭全局解密（2026-04-28 晚，已推送）
+
+- **现象**：`api-decrypt.enabled=false`（dev 默认）时，`CryptoFilter` 未装配，前端仍发送 AES 密文 body + `encrypt-key` 头；后端原先把 body 当 JSON 解析，触发 `LoginBody` 反序列化异常。
+- **修复**：`AuthController#login` 增加 `normalizeLoginBody`：明文 `{...}` 直接解析；密文则用 `@Value` 注入的 `api-decrypt.privateKey` / `headerFlag` 手工解密（**不依赖** `ApiDecryptProperties` Bean，避免 dev 关闭解密模块时启动失败）。
+- **关联提交**：`fix(auth): 兼容登录密文请求与本地解密关闭场景`（`5efc4f9` 已推送 `origin/master`）。
+
+### 五、建议下一迭代动作（阶段一联调 / 阶段三收口）
+
+1. 按「附录：阶段二最小端到端用例」与「阶段二联调执行顺序建议」在本机跑完三条流程闭环（或登记阻塞项）。
+2. 发版前执行：`rpm_inspection_main.sql` + `rpm_p0_guard.ps1`（见 `docs/rpm_p0_runbook.md`）。
 

@@ -5,6 +5,11 @@
 -- 2002 rpm_manager
 -- 2003 rpm_admin
 -- ============================================================================================
+-- 现场执行顺序（必读，避免“只跑 bind 导致 workflow 按钮缺失”）：
+--   1) 先保证 workflow 任务菜单/perms 已存在（如 script/sql/rpm_workflow_task_permission_patch.sql 或全量初始化）
+--   2) 若依赖种子菜单，先执行 rpm_role_permission_seed.sql（或与初始化脚本顺序一致）
+--   3) 再执行本脚本；负责人/管理员的 workflow:task:approve 等在文末有显式 INSERT 兜底
+-- ============================================================================================
 
 -- 科研专员：项目申报相关
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
