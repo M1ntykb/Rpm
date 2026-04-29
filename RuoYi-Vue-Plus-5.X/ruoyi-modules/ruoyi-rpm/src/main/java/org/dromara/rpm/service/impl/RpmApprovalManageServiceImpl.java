@@ -136,15 +136,16 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         RpmProjectApproval approval = new RpmProjectApproval();
         approval.setProjectId(project.getProjectId());
         approval.setApprovalStage(stage);
-        approval.setApprovalTitle("项目" + ("PASS".equals(result) ? "审批通过" : "审批驳回") + "：" + project.getProjectName());
+        approval.setApprovalTitle(RpmApprovalCommonSupport.clipApprovalTitle(
+            "项目" + ("PASS".equals(result) ? "审批通过" : "审批驳回") + "：" + project.getProjectName()));
         approval.setApproverUserId(LoginHelper.getUserId());
         approval.setApprovalResult("PASS".equals(result) ? APPROVAL_RESULT_PASS : APPROVAL_RESULT_REJECT);
-        approval.setApprovalOpinion(joinOpinions(bo));
-        approval.setUnitOpinion(bo.getUnitOpinion());
-        approval.setCommitteeOpinion(bo.getCommitteeOpinion());
-        approval.setCommitteeDirectorOpinion(bo.getCommitteeDirectorOpinion());
+        approval.setApprovalOpinion(RpmApprovalCommonSupport.clipOpinion(joinOpinions(bo)));
+        approval.setUnitOpinion(RpmApprovalCommonSupport.clipOpinion(bo.getUnitOpinion()));
+        approval.setCommitteeOpinion(RpmApprovalCommonSupport.clipOpinion(bo.getCommitteeOpinion()));
+        approval.setCommitteeDirectorOpinion(RpmApprovalCommonSupport.clipOpinion(bo.getCommitteeDirectorOpinion()));
         approval.setApprovalTime(new Date());
-        approval.setRemark(bo.getRemark());
+        approval.setRemark(RpmApprovalCommonSupport.clipRemark(bo.getRemark()));
         approvalMapper.insert(approval);
 
         if (APPLY_PRE.equals(project.getApplyStatus())) {

@@ -25,14 +25,39 @@ public final class RpmApprovalCommonSupport {
         }
     }
 
+    private static final int MAX_REMARK = 500;
+    private static final int MAX_OPINION = 2000;
+    private static final int MAX_APPROVAL_TITLE = 200;
+
     /**
-     * 统一审批备注截断，避免超长字段导致持久化异常。
+     * 统一审批备注截断，与库表 {@code remark varchar(500)} 一致。
      */
     public static String clipRemark(String raw) {
+        return clipToLength(raw, MAX_REMARK);
+    }
+
+    /**
+     * 意见类字段截断，与库表 {@code varchar(2000)} 一致。
+     */
+    public static String clipOpinion(String raw) {
+        return clipToLength(raw, MAX_OPINION);
+    }
+
+    /**
+     * 审批标题截断，与库表 {@code approval_title varchar(200)} 一致。
+     */
+    public static String clipApprovalTitle(String raw) {
+        return clipToLength(raw, MAX_APPROVAL_TITLE);
+    }
+
+    static String clipToLength(String raw, int max) {
         if (raw == null) {
             return null;
         }
-        return raw.length() <= 500 ? raw : raw.substring(0, 500);
+        if (max <= 0) {
+            return "";
+        }
+        return raw.length() <= max ? raw : raw.substring(0, max);
     }
 
     /**
