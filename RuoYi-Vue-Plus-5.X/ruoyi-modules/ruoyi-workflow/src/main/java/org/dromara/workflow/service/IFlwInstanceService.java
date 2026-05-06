@@ -165,4 +165,14 @@ public interface IFlwInstanceService {
      * @return 结果
      */
     boolean processInvalid(FlowInvalidBo bo);
+
+    /**
+     * 按流程实例 ID 终止运行中的流程（与任务页「终止」一致，终结状态为已终止）。
+     * <p>用于业务侧仅持有 {@code instanceId} 时的联动终止，例如审批管理正式申报驳回。</p>
+     *
+     * @param instanceId Warm-Flow 流程实例 ID
+     * @param comment    终止说明（写入流程历史）
+     * @return 是否调用成功
+     */
+    boolean terminateByInstanceId(Long instanceId, String comment);
 }

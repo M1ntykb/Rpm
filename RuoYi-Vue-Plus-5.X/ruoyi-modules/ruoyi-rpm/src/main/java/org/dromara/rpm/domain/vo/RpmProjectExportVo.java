@@ -34,50 +34,54 @@ public class RpmProjectExportVo implements Serializable {
     @ExcelDictFormat(dictType = "rpm_project_category")
     private String projectCategory;
 
-    @ExcelProperty(value = "申报阶段", index = 4, converter = ExcelDictConvert.class)
+    @ExcelProperty(value = "课题属性", index = 4, converter = ExcelDictConvert.class)
+    @ExcelDictFormat(dictType = "rpm_subject_attribute")
+    private String subjectAttribute;
+
+    @ExcelProperty(value = "申报阶段", index = 5, converter = ExcelDictConvert.class)
     @ExcelDictFormat(dictType = "rpm_apply_status")
     private String applyStatus;
 
-    @ExcelProperty(value = "项目状态", index = 5, converter = ExcelDictConvert.class)
+    @ExcelProperty(value = "项目状态", index = 6, converter = ExcelDictConvert.class)
     @ExcelDictFormat(dictType = "rpm_project_status")
     private String projectStatus;
 
-    @ExcelProperty(value = "项目负责人", index = 6)
+    @ExcelProperty(value = "项目负责人", index = 7)
     private String leaderNickName;
 
-    @ExcelProperty(value = "申报人", index = 7)
+    @ExcelProperty(value = "申报人", index = 8)
     private String applicantName;
 
-    @ExcelProperty(value = "承担部门", index = 8)
+    @ExcelProperty(value = "承担部门", index = 9)
     private String undertakingDeptName;
 
-    @ExcelProperty(value = "填报单位", index = 9)
+    @ExcelProperty(value = "填报单位", index = 10)
     private String reportingUnit;
 
-    @ExcelProperty(value = "计划开始", index = 10)
+    @ExcelProperty(value = "计划开始", index = 11)
     private Date planStartDate;
 
-    @ExcelProperty(value = "计划结束", index = 11)
+    @ExcelProperty(value = "计划结束", index = 12)
     private Date planEndDate;
 
-    @ExcelProperty(value = "填报日期", index = 12)
+    @ExcelProperty(value = "填报日期", index = 13)
     private Date applyFillDate;
 
-    @ExcelProperty(value = "项目总经费(元)", index = 13)
+    @ExcelProperty(value = "项目总经费(元)", index = 14)
     private BigDecimal totalBudgetAmount;
 
-    @ExcelProperty(value = "申请经费(元)", index = 14)
+    @ExcelProperty(value = "申请经费(元)", index = 15)
     private BigDecimal appliedBudgetAmount;
 
-    @ExcelProperty(value = "预申报时间", index = 15)
+    @ExcelProperty(value = "预申报时间", index = 16)
     private Date preApplyTime;
 
-    @ExcelProperty(value = "正式申报时间", index = 16)
+    @ExcelProperty(value = "正式申报时间", index = 17)
     private Date formalApplyTime;
 
-    @ExcelProperty(value = "立项通过时间", index = 17)
+    @ExcelProperty(value = "立项通过时间", index = 18)
     private Date approvePassTime;
 
-    @ExcelProperty(value = "创建时间", index = 18)
+    @ExcelProperty(value = "创建时间", index = 19)
     private Date createTime;
 }

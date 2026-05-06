@@ -179,6 +179,70 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @Override
+    public Map<Long, RpmProjectManageOverviewVo> getManageOverviewBatch(Collection<Long> projectIds) {
+        if (projectIds == null || projectIds.isEmpty()) {
+            return Map.of();
+        }
+        List<RpmProject> projects = baseMapper.selectByIds(projectIds);
+        if (projects == null || projects.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> validProjectIds = projects.stream().map(RpmProject::getProjectId).filter(Objects::nonNull).distinct().toList();
+        if (validProjectIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, RpmProjectManageOverviewVo> result = new HashMap<>(validProjectIds.size());
+        for (Long projectId : validProjectIds) {
+            RpmProjectManageOverviewVo vo = new RpmProjectManageOverviewVo();
+            vo.setProjectId(projectId);
+            vo.setMilestoneCount(0L);
+            vo.setMilestoneCompletedCount(0L);
+            vo.setBudgetExecutionCount(0L);
+            vo.setBudgetExecutionTotalAmount(BigDecimal.ZERO);
+            vo.setAchievementCount(0L);
+            result.put(projectId, vo);
+        }
+
+        List<RpmProjectMilestone> milestones = milestoneMapper.selectList(
+            Wrappers.<RpmProjectMilestone>lambdaQuery().in(RpmProjectMilestone::getProjectId, validProjectIds));
+        for (RpmProjectMilestone milestone : milestones) {
+            RpmProjectManageOverviewVo vo = result.get(milestone.getProjectId());
+            if (vo == null) {
+                continue;
+            }
+            vo.setMilestoneCount((vo.getMilestoneCount() == null ? 0L : vo.getMilestoneCount()) + 1);
+            if ("2".equals(milestone.getMilestoneStatus())) {
+                vo.setMilestoneCompletedCount((vo.getMilestoneCompletedCount() == null ? 0L : vo.getMilestoneCompletedCount()) + 1);
+            }
+        }
+
+        List<RpmBudgetExecution> executions = budgetExecutionMapper.selectList(
+            Wrappers.<RpmBudgetExecution>lambdaQuery().in(RpmBudgetExecution::getProjectId, validProjectIds));
+        for (RpmBudgetExecution execution : executions) {
+            RpmProjectManageOverviewVo vo = result.get(execution.getProjectId());
+            if (vo == null) {
+                continue;
+            }
+            vo.setBudgetExecutionCount((vo.getBudgetExecutionCount() == null ? 0L : vo.getBudgetExecutionCount()) + 1);
+            BigDecimal current = vo.getBudgetExecutionTotalAmount() == null ? BigDecimal.ZERO : vo.getBudgetExecutionTotalAmount();
+            vo.setBudgetExecutionTotalAmount(current.add(execution.getAmount() == null ? BigDecimal.ZERO : execution.getAmount()));
+        }
+
+        List<RpmAchievement> achievements = achievementMapper.selectList(
+            Wrappers.<RpmAchievement>lambdaQuery().in(RpmAchievement::getProjectId, validProjectIds));
+        for (RpmAchievement achievement : achievements) {
+            RpmProjectManageOverviewVo vo = result.get(achievement.getProjectId());
+            if (vo == null) {
+                continue;
+            }
+            vo.setAchievementCount((vo.getAchievementCount() == null ? 0L : vo.getAchievementCount()) + 1);
+        }
+
+        return result;
+    }
+
+    @Override
     public List<RpmProjectStatusLogVo> listProjectStatusLogs(RpmProjectTraceQueryBo bo) {
         Long projectId = bo.getProjectId();
         ensureTraceReadable(projectId);
@@ -415,6 +479,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             e.setProjectNo(v.getProjectNo());
             e.setProjectName(v.getProjectName());
             e.setProjectCategory(v.getProjectCategory());
+            e.setSubjectAttribute(v.getSubjectAttribute());
             e.setApplyStatus(v.getApplyStatus());
             e.setProjectStatus(v.getProjectStatus());
             e.setLeaderNickName(v.getLeaderNickName());
@@ -442,6 +507,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         lqw.eq(StringUtils.isNotBlank(bo.getApplyStatusEq()), RpmProject::getApplyStatus, bo.getApplyStatusEq());
         lqw.ne(StringUtils.isNotBlank(bo.getApplyStatusNe()), RpmProject::getApplyStatus, bo.getApplyStatusNe());
         lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmProject::getProjectCategory, bo.getProjectCategory());
+        lqw.eq(StringUtils.isNotBlank(bo.getSubjectAttribute()), RpmProject::getSubjectAttribute, bo.getSubjectAttribute());
         lqw.eq(bo.getUndertakingDeptId() != null, RpmProject::getUndertakingDeptId, bo.getUndertakingDeptId());
         lqw.eq(bo.getLeaderUserId() != null, RpmProject::getLeaderUserId, bo.getLeaderUserId());
         lqw.ge(bo.getApprovePassTimeBegin() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeBegin());

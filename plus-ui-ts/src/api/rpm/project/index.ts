@@ -47,6 +47,14 @@ export const getProjectManageOverview = (projectId: string | number): AxiosPromi
   });
 };
 
+export const getProjectManageOverviewBatch = (projectIds: Array<string | number>): AxiosPromise<Record<string, ProjectManageOverviewVO>> => {
+  return request({
+    url: '/rpm/project/manage/overview/batch',
+    method: 'get',
+    params: { projectIds: projectIds.join(',') }
+  });
+};
+
 /** 成功时 data 为新项目 projectId */
 export const addProject = (data: ProjectForm) => {
   return request({

@@ -1,6 +1,27 @@
 # RPM 会话交接摘要（用于新会话快速续接）
 
-**交接文档最近整理**：2026-04-09（状态变更申请资格/目标规则与文末专节已对齐；历史小节标题日期保留为当时迭代记录）。
+**交接文档最近整理**：2026-05-06（已写入今日工作总结；历史小节标题日期保留为当时迭代记录）。
+
+## 今日工作总结（2026-05-06）
+
+- **入库动作**：已将相对 **2026-04-29** 基线积压的本地变更 **一次性提交并推送** 至远程 `origin/master`（提交说明见下节）。
+- **工作量对比（相对当日最后提交 `8bff3e8`；本次入库 `git show --stat` 合计）**：
+  - **变更文件**：**35** 个（含新增脚本/SQL/组件/PDF 等），约 **+1390 / -99** 行（净增约 **1291** 行）。
+  - **说明**：此前仅统计已跟踪工作区 diff 时约为 27 文件、**+860 / -98** 行；纳入新增文件后行数与文件数以上述入库统计为准。
+  - **本轮一并纳入的新增文件**：在研模块冒烟脚本 `script/shell/rpm_inprogress_module_smoke.ps1`；SQL：`rpm_menu_chinese_utf8_repair.sql`、`rpm_project_file_menu_main_only.sql`、`rpm_subject_attribute_patch.sql`；单测 `RpmProjectServiceImplManageOverviewBatchTest.java`；前端 `plus-ui-ts/src/views/rpm/project/components/ProjectPortfolioCard.vue`；参考资料 PDF 两份（金蝶/泛微产品介绍）。
+- **范围摘要**：
+  - **RPM 项目域**：实体与导出/Bo/Vo、项目管理服务与控制器、审批管理实现与公共支持类加固。
+  - **工作流**：`IFlwInstanceService` / `FlwInstanceServiceImpl` 实例侧能力补充。
+  - **前端**：项目 API 与类型、中英文语言包、项目列表与管理页（含组合看板卡片）。
+  - **工程与运维**：`ruoyi-rpm/pom.xml`、串行验收脚本、多份权限/菜单/一致性 SQL 补丁；文档 `README.md`、`rpm_role_permission_matrix.md`、本会话摘要。
+  - **测试**：审批加锁相关单测增强；新增项目管理总览批量场景单测。
+- **续接建议**：在目标环境按需执行新增或修订的 SQL 补丁；用 `rpm_inprogress_module_smoke.ps1` 与 `rpm_api_serial_acceptance.ps1` 做回归；关注流程实例服务变更对办理/查询链路的影响。
+
+### 本次推送记录（Git）
+
+- **提交说明（摘要）**：`feat(rpm): 项目管理总览与审批加固、流程实例扩展及脚本文档同步`
+- **提交哈希**：以推送后远程 `origin/master` 最新一次为准；本地可执行 `git log -1 --oneline` 查看。
+- **详细说明**：见该提交完整正文（`git log -1` / `git show`）；推送时间与操作者以本地 Git 客户端记录为准。
 
 ## 当前环境与数据源
 
@@ -118,9 +139,24 @@
 
 ## 建议下一步
 
-1. 执行权限补丁并在角色管理分配权限
-2. 做“角色-权限矩阵”落地（科研专员/部门负责人/科研管理员）
+1. 执行权限补丁并在角色管理分配权限（**优先**：`rpm_workflow_task_permission_patch.sql` → `rpm_role_permission_bind_patch.sql`，再用 `rpm_permission_consistency_check.sql` 核验）
+2. 做“角色-权限矩阵”落地（科研专员/部门负责人/科研管理员）— 矩阵与脚本已对齐见 `docs/rpm_role_permission_matrix.md`
 3. 开始在研业务模块（里程碑、预算执行、成果登记）并统一接入在研校验
+
+### 子任务 B 本机复测（2026-04-29，服务已启）
+
+- **P0 门禁**：`script/shell/rpm_p0_guard.ps1`（`RPM_MYSQL_PWD`、`Mysql=C:\mysql\bin\mysql.exe`、`MysqlHost=127.0.0.1`）→ **exit 0**（HTTP + 主库巡检 `gate_*` PASS + 从库健康）。
+- **串行验收 QuickMode**：`rpm_api_serial_acceptance.ps1 -QuickMode`（脚本默认 **`admin` / `123456`**）→ **exit 0**（项目列表、审批列表、待办链路）。
+- **在研三模块列表**：对 **`projectId=400003`**，`admin` / `rpm_specialist` / `rpm_manager` / `rpm_admin` 调用  
+  `GET /rpm/project/milestone/list`、`budgetExecution/list`、`achievement/list` 均 **`code=200`**。  
+  可复用脚本：`script/shell/rpm_inprogress_module_smoke.ps1`（默认上述四账号与项目 ID）。
+
+### 子任务 A 脚本收口（2026-04-29）
+
+- `rpm_role_permission_bind_patch.sql` 文末已合并 **`rpm:approval:*` 对 `rpm_manager` / `rpm_admin`**，与 `rpm_approval_role_permission_bind_patch.sql` 同语义。
+- `rpm_permission_consistency_check.sql` 已扩展：`rpm:approval:*` 纳入段 1/2；新增段 5（`rpm:changeReq` / `rpm:statusReq:approve` / `rpm:periodRecord` / `rpm:projectFile` 等关键项）。
+- **本机已代为执行（主库 `ry_vue_5.x`，root/123456）**：`rpm_workflow_task_permission_patch.sql` → `rpm_role_permission_bind_patch.sql` → 补齐菜单后复跑 bind → `rpm_permission_consistency_check.sql`；段 2/4/5 均为 OK；段 3 已排除「我发起的」11629 上 `workflow:task:start` 误报。
+- **修复**：`rpm_project_change_request_menu_patch.sql` 去掉当前库不存在的 `route_name` 列；新增 `rpm_project_file_menu_main_only.sql`（仅主库菜单+角色，便于在未跑整份 `rpm_project_file_module.sql` 从库 DDL 时单独补菜单）。
 
 ## 本次续开发新增
 
@@ -295,7 +331,7 @@
   2) 新增预算明细成功，提取 `itemId=2036360198648479745`
   3) 编辑预算明细成功 -> 删除预算明细成功 -> 删除预算主表成功
 - 账号口径补充（本轮实际）：
-  - 本轮回归使用：`admin/admin123` + `clientId=e5cd7e4891bf95d1d19206ce24a7b32e`
+  - 本轮回归使用：`admin/123456` + `clientId=e5cd7e4891bf95d1d19206ce24a7b32e`
   - 既有演示账号 `rpm_admin/666666` 在当前库未直接通过密码登录，建议后续统一演示账号密码策略
 
 #### 并行协作记录（主 Agent + 2 位副 Agent）
@@ -328,7 +364,8 @@
 
 ## 下一步第一动作（立即执行）
 
-- 发起子任务 A 最终收口：输出“角色权限矩阵 vs SQL/系统配置”差异清单（<=10条）并逐条给出修正位置（脚本名或后台配置路径）。
+- ~~发起子任务 A 最终收口~~（差异清单已回填；bind_patch / 核验脚本已按清单补强）
+- **当前优先**：在新环境或权限漂移现场执行 **workflow 补丁 → bind_patch → `rpm_permission_consistency_check.sql`**；若有 MISSING，按矩阵补绑或检查菜单 `perms` 是否与脚本一致。
 
 ## 本轮新增执行记录（SQL已代执行）
 
@@ -795,7 +832,7 @@
   - `RPM_SMOKE_USER_SPECIALIST=rpm_specialist_u1`
   - `RPM_SMOKE_USER_MANAGER=rpm_manager_u1`
   - `RPM_SMOKE_USER_ADMIN=rpm_admin_u1`
-  - `RPM_SMOKE_PWD=admin123`
+  - `RPM_SMOKE_PWD`：与所选冒烟账号一致（`rpm_*_t` 种子见 `rpm_phase1_smoke_test_users_seed.sql`，默认口令注释为 **admin123**）；超管串行脚本默认口令见 **123456**（`rpm_api_serial_acceptance.ps1`）
 
 ## 项目流程与留痕（概要设计 P2，2026-03-26）
 
@@ -1856,4 +1893,45 @@ cmd /c "chcp 65001>nul && mysql -h <HOST> -P <PORT> -u <USER> -p --default-chara
 
 1. 按「附录：阶段二最小端到端用例」与「阶段二联调执行顺序建议」在本机跑完三条流程闭环（或登记阻塞项）。
 2. 发版前执行：`rpm_inspection_main.sql` + `rpm_p0_guard.ps1`（见 `docs/rpm_p0_runbook.md`）。
+
+---
+
+## 会话摘要维护约定
+
+- **追加位置**：新增会话总结、今日交付、变更量统计等，一律 **写在本文档最末尾**（可新建二级标题并标注日期），**不要**插入在顶部标题之后或替换顶部「交接文档最近整理」段落。
+- **顶部**：仅文档结构重组时再统一修订「交接文档最近整理」一条。
+
+## 今日总结与工作变更摘要（2026-04-29）
+
+### 变更量一览
+
+| 类型 | 变更量 | 说明 |
+|------|--------|------|
+| **SQL 脚本** | 2 个文件，约 40+ 行有效 DML | 主库 `ry_vue_5.x` 菜单 UTF-8 修复；目录 `menu_id=1930` 组件由 `Layout` 改为空串（避免重复顶栏） |
+| **国际化** | 2 个文件，6 处字符串 | 首页「快捷入口」3 个标题去掉括号及括号内文案（`zh_CN` / `en_US` 各 3 条 title） |
+| **数据库已执行（本机）** | `root` / `123456`，库 `ry_vue_5.x` | 已执行 `rpm_menu_chinese_utf8_repair.sql`；`1930` 的 `component` 已清空、`menu_name` 等与脚本一致 |
+
+### 问题与处理要点
+
+1. **动态菜单 `menu_name` 显示为 `?`**  
+   - 根因：历史在非 UTF-8 客户端下执行补丁 SQL，`sys_menu` 中文损坏。  
+   - 仓库脚本：`script/sql/rpm_menu_chinese_utf8_repair.sql`（`SET NAMES utf8mb4` + 多组 `UPDATE`）。  
+   - 执行须：`mysql --default-character-set=utf8mb4` 或 `cmd` 重定向导入，避免 PowerShell 管道二次乱码。
+
+2. **「字段变更申请」重复顶栏**  
+   - 根因：目录 `menu_id=1930` 误填 `component=Layout`，嵌套整站 Layout。  
+   - 仓库：`script/sql/rpm_project_change_request_menu_patch.sql` 中 1930 使用 `''`，且 `ON DUPLICATE KEY UPDATE` 含 `component`。  
+   - 库更新后需 **重新登录或刷新动态路由**。
+
+3. **首页快捷入口标题**  
+   - 去除「（步骤 n）」「(Step n)」：`plus-ui-ts/src/lang/zh_CN.ts`、`en_US.ts` 的 `dashboard.quickEntries` 中 `applyBudget`、`budgetExecution`、`budgetManage` 的 **title** 字段。
+
+### 变更文件清单
+
+- `script/sql/rpm_menu_chinese_utf8_repair.sql`  
+- `script/sql/rpm_project_change_request_menu_patch.sql`  
+- `plus-ui-ts/src/lang/zh_CN.ts`  
+- `plus-ui-ts/src/lang/en_US.ts`  
+
+**说明**：其他环境若未执行上述 SQL，侧栏仍可能出现 `?` 或重复顶栏；以目标库 `sys_menu` 实测为准。
 

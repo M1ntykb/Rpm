@@ -33,6 +33,8 @@ public class RpmProjectBo extends BaseEntity {
     @NotBlank(message = "项目类别不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectCategory;
 
+    private String subjectAttribute;
+
     private String applyStatus;
 
     private String projectStatus;

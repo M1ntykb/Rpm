@@ -16,6 +16,7 @@ export interface ProjectVO extends BaseEntity {
   projectNo?: string;
   projectName?: string;
   projectCategory?: string;
+  subjectAttribute?: string;
   applyStatus?: string;
   projectStatus?: string;
   leaderUserId?: string | number;
@@ -59,6 +60,7 @@ export interface ProjectForm extends BaseEntity {
   projectNo?: string;
   projectName?: string;
   projectCategory?: string;
+  subjectAttribute?: string;
   applyStatus?: string;
   projectStatus?: string;
   leaderUserId?: string | number;
@@ -101,6 +103,7 @@ export interface ProjectQuery extends PageQuery {
   approvePassTimeBegin?: string;
   approvePassTimeEnd?: string;
   projectCategory?: string;
+  subjectAttribute?: string;
 }
 
 export interface ProjectManageOverviewVO {

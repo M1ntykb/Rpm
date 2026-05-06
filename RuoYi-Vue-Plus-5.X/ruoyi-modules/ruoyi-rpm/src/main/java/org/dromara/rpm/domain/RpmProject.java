@@ -1,5 +1,7 @@
 package org.dromara.rpm.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -32,6 +34,9 @@ public class RpmProject extends TenantEntity {
 
     /** A/B/C */
     private String projectCategory;
+
+    /** 课题属性：VERTICAL/HORIZONTAL/INTERNAL/OTHER */
+    private String subjectAttribute;
 
     /** 0草稿 1预申报 2正式申报 */
     private String applyStatus;
@@ -94,6 +99,11 @@ public class RpmProject extends TenantEntity {
     /** 申请经费（元），申报表封面栏：项目总经费（支出类合计）+ 专项拨款（I 行） */
     private BigDecimal appliedBudgetAmount;
 
+    /**
+     * Warm-Flow 流程实例；正式申报驳回等场景需写回 NULL 解除关联。
+     * 全局 {@code updateStrategy=NOT_NULL} 下仅对本字段放宽，否则无法清空。
+     */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long flowInstanceId;
 
     private Date preApplyTime;

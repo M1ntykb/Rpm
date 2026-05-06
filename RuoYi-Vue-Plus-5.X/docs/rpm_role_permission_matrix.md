@@ -47,6 +47,7 @@
 
 - 科研专员全部权限
 - `workflow:task:approve`
+- `rpm:approval:list` / `rpm:approval:query` / `rpm:approval:approve`（审批管理页）
 
 ### 科研管理员
 
@@ -72,12 +73,12 @@
 
 ## 上线前核对
 
-1. 先执行：`script/sql/rpm_workflow_task_permission_patch.sql`（补齐 workflow 菜单 perms 与按钮）
-2. 再执行角色绑定：
-   - 首次初始化角色建议：`script/sql/rpm_role_permission_seed.sql`
-   - 存量环境补丁建议：`script/sql/rpm_role_permission_bind_patch.sql`
-   - 注意：若仅执行 bind_patch，需确认脚本版本已包含 `workflow:task:approve/monitor/start` 的显式幂等绑定
-3. 执行核验：`script/sql/rpm_permission_consistency_check.sql`
+1. **必须先**执行：`script/sql/rpm_workflow_task_permission_patch.sql`（补齐 workflow 菜单 perms 与按钮；未执行则 bind 绑不到 `workflow:*` 菜单行）
+2. 再执行角色绑定（二选一组合即可，勿跳过 workflow 补丁）：
+   - 首次初始化：`script/sql/rpm_role_permission_seed.sql`
+   - 存量/增量补丁：`script/sql/rpm_role_permission_bind_patch.sql`（已含 `workflow:task:approve/monitor/start` 显式兜底 + **`rpm:approval:*` 对负责人/管理员**）
+   - 审批专项补丁 `rpm_approval_role_permission_bind_patch.sql` 与 bind_patch 文末段重复，可单独补跑做幂等修复
+3. 执行核验：`script/sql/rpm_permission_consistency_check.sql`（含 workflow、在研模块、`rpm:approval:*` 与变更/填报等扩展段）
 4. 在角色管理中按本矩阵配置/复核权限
 5. 用三个测试账号分别验证：
    - 专员：只能提交，不能审批

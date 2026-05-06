@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 科研项目（申报）服务
@@ -28,6 +29,11 @@ public interface IRpmProjectService {
      * 项目管理-详情聚合概览
      */
     RpmProjectManageOverviewVo getManageOverview(Long projectId);
+
+    /**
+     * 项目管理-批量聚合概览（用于卡片视图避免 N+1）
+     */
+    Map<Long, RpmProjectManageOverviewVo> getManageOverviewBatch(Collection<Long> projectIds);
 
     /**
      * 项目结构化变更履历（申报/审批/状态等写入 {@code rpm_project_status_log} 的记录）

@@ -138,9 +138,9 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
-      applyBudget: { title: '申报预算（步骤1）', desc: '推荐先在项目申报中维护预算草案' },
-      budgetExecution: { title: '预算执行（步骤2）', desc: '在研阶段登记预算执行流水' },
-      budgetManage: { title: '经费看板（步骤3）', desc: '按月归集、分析并导出经费数据' },
+      applyBudget: { title: '申报预算', desc: '推荐先在项目申报中维护预算草案' },
+      budgetExecution: { title: '预算执行', desc: '在研阶段登记预算执行流水' },
+      budgetManage: { title: '经费看板', desc: '按月归集、分析并导出经费数据' },
       applyPlan: { title: '申报计划', desc: '发布、截止、停用计划' },
       applyRule: { title: '申报规则', desc: '维护分类差异化校验' },
       orgUsers: { title: '组织与用户', desc: '维护部门与负责人' }
@@ -178,6 +178,10 @@ export default {
       projectNo: { label: '项目编号', placeholder: '模糊查询' },
       projectName: { label: '项目名称', placeholder: '模糊查询' },
       projectCategory: { label: '项目类别', placeholder: '全部' },
+      subjectAttribute: { label: '课题属性', placeholder: '全部属性' },
+      undertakingDept: { label: '承担部门', placeholder: '请选择部门' },
+      leader: { label: '负责人', placeholder: '全部负责人' },
+      projectStatus: { label: '进度评估', placeholder: '全部状态' },
       approvePassTime: {
         label: '通过时间',
         rangeSeparator: '至',
@@ -186,7 +190,21 @@ export default {
       }
     },
     actions: { search: '搜索', reset: '重置' },
+    viewMode: { table: '表格视图', card: '项目卡片' },
     tabs: { inProgress: '在研项目（已通过申报）', archived: '结题归档项目' },
+    card: {
+      empty: '暂无项目数据',
+      category: '类别',
+      subjectAttribute: '课题属性',
+      leader: '负责人',
+      dept: '承担部门',
+      approvePassTime: '通过时间',
+      metrics: {
+        milestone: '里程碑',
+        budgetExecution: '预算执行',
+        achievement: '成果'
+      }
+    },
     tableColumns: {
       projectNo: '项目编号',
       projectName: '项目名称',
@@ -300,6 +318,7 @@ export default {
       projectName: '项目名称',
       projectNo: '项目编号',
       projectCategory: '项目类别',
+      subjectAttribute: '课题属性',
       applyStatus: '申报阶段',
       projectStatus: '项目状态',
       undertakingDept: '承担部门'
@@ -324,6 +343,7 @@ export default {
       projectNo: '项目编号',
       projectName: '项目名称',
       category: '类别',
+      subjectAttribute: '课题属性',
       applyStatus: '申报阶段',
       projectStatus: '项目状态',
       leader: '负责人',
@@ -336,6 +356,7 @@ export default {
     form: {
       projectName: { label: '项目名称', placeholder: '项目名称' },
       projectCategory: { label: '项目类别', placeholder: '请选择', otherOption: '其他', otherHelp: '选择「其他」时，可查看全部已发布申报计划' },
+      subjectAttribute: { label: '课题属性', placeholder: '请选择课题属性' },
       reportingUnit: { label: '填报单位', placeholder: '如：技术创新中心（可与承担部门名称不同）' },
       applyFillDate: { label: '填报日期', placeholder: '申报表落款日期' },
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
@@ -430,6 +451,7 @@ export default {
       planEndAfterStart: '计划结束日期不能早于计划开始日期',
       projectNameRequired: '项目名称不能为空',
       projectCategoryRequired: '项目类别不能为空',
+      subjectAttributeRequired: '课题属性不能为空',
       reportingUnitRequired: '请填写报批单位/填报单位',
       undertakingDeptRequired: '承担部门不能为空',
       leaderRequired: '负责人不能为空',

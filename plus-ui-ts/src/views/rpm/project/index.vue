@@ -25,6 +25,11 @@
                 <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
+            <el-form-item :label="t('projectApply.labels.subjectAttribute')" prop="subjectAttribute">
+              <el-select v-model="queryParams.subjectAttribute" :placeholder="t('projectApply.placeholders.all')" clearable>
+                <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
+              </el-select>
+            </el-form-item>
             <el-form-item :label="t('projectApply.labels.applyStatus')" prop="applyStatusEq">
               <el-select v-model="queryParams.applyStatusEq" :placeholder="t('projectApply.placeholders.all')" clearable>
                 <el-option v-for="d in rpm_apply_status" :key="d.value" :label="d.label" :value="d.value" />
@@ -100,6 +105,11 @@
           <template #default="scope">
             <span v-if="scope.row.projectCategory === RPM_PROJECT_CATEGORY_OTHER">{{ t('projectApply.form.projectCategory.otherOption') }}</span>
             <dict-tag v-else :options="rpm_project_category" :value="scope.row.projectCategory" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('projectApply.tableColumns.subjectAttribute')" align="center" prop="subjectAttribute" width="120">
+          <template #default="scope">
+            <dict-tag :options="rpm_subject_attribute" :value="scope.row.subjectAttribute" />
           </template>
         </el-table-column>
         <el-table-column :label="t('projectApply.tableColumns.applyStatus')" align="center" prop="applyStatus" width="100">
@@ -199,6 +209,13 @@
               <div v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER" class="text-gray-400 text-xs mt-1">
                 {{ t('projectApply.form.projectCategory.otherHelp') }}
               </div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="t('projectApply.form.subjectAttribute.label')" prop="subjectAttribute">
+              <el-select v-model="form.subjectAttribute" :placeholder="t('projectApply.form.subjectAttribute.placeholder')">
+                <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -617,8 +634,8 @@ import { useI18n } from 'vue-i18n';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
-const { rpm_apply_status, rpm_project_category, rpm_project_status } = toRefs<any>(
-  proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status')
+const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
+  proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
 );
 
 const GENDER_MALE_VALUE = '\u7537';
@@ -717,6 +734,7 @@ const buildRules = () => {
   return {
     projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],
     projectCategory: [{ required: true, message: t('projectApply.validation.projectCategoryRequired'), trigger: 'change' }],
+    subjectAttribute: [{ required: true, message: t('projectApply.validation.subjectAttributeRequired'), trigger: 'change' }],
     reportingUnit: [{ required: true, message: t('projectApply.validation.reportingUnitRequired'), trigger: 'blur' }],
     undertakingDeptId: [{ required: true, message: t('projectApply.validation.undertakingDeptRequired'), trigger: 'change' }],
     leaderUserId: [{ required: true, message: t('projectApply.validation.leaderRequired'), trigger: 'change' }],
@@ -748,6 +766,7 @@ const initFormData: ProjectForm = {
   projectId: undefined,
   projectName: undefined,
   projectCategory: undefined,
+  subjectAttribute: undefined,
   reportingUnit: undefined,
   applyFillDate: undefined,
   leaderUserId: undefined,
@@ -782,7 +801,8 @@ const data = reactive<PageData<ProjectForm, ProjectQuery>>({
     applyStatusEq: undefined,
     projectStatusEq: undefined,
     undertakingDeptId: undefined,
-    projectCategory: undefined
+    projectCategory: undefined,
+    subjectAttribute: undefined
   },
   rules: buildRules()
 });

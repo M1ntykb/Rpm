@@ -29,6 +29,7 @@ WHERE perms IN (
   'rpm:budget:export',
   'rpm:budgetItem:list','rpm:budgetItem:query','rpm:budgetItem:add','rpm:budgetItem:edit','rpm:budgetItem:remove',
   'rpm:statusReq:list','rpm:statusReq:query','rpm:statusReq:add',
+  'rpm:changeReq:list','rpm:changeReq:query','rpm:changeReq:add',
   'rpm:projectFile:list','rpm:projectFile:query','rpm:projectFile:add','rpm:projectFile:edit','rpm:projectFile:remove',
   'rpm:periodRecord:list','rpm:periodRecord:query','rpm:periodRecord:add','rpm:periodRecord:edit','rpm:periodRecord:remove',
   'workflow:task:list'
@@ -70,4 +71,12 @@ WHERE perms IN (
   'rpm:statusReq:approve',
   'workflow:task:monitor','workflow:task:start'
 );
+
+-- 审批管理（rpm:approval:*）：与 script/sql/rpm_approval_role_permission_bind_patch.sql 语义一致，合并进本脚本以减少「漏跑专项补丁」
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.role_id, m.menu_id
+FROM sys_role r
+JOIN sys_menu m ON m.perms IN ('rpm:approval:list', 'rpm:approval:query', 'rpm:approval:approve')
+WHERE r.role_key IN ('rpm_manager', 'rpm_admin')
+  AND r.del_flag = '0';
 

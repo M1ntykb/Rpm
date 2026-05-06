@@ -466,4 +466,22 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         taskService.terminationByInsId(bo.getId(), flowParams);
         return true;
     }
+
+    /**
+     * 按实例终止：与 {@link org.dromara.workflow.service.impl.FlwTaskServiceImpl#terminationTask} 终结语义一致，入口为实例维度。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean terminateByInstanceId(Long instanceId, String comment) {
+        Instance instance = insService.getById(instanceId);
+        if (instance != null) {
+            BusinessStatusEnum.checkInvalidStatus(instance.getFlowStatus());
+        }
+        FlowParams flowParams = FlowParams.build()
+            .message(StringUtils.blankToDefault(comment, "流程终止"))
+            .flowStatus(BusinessStatusEnum.TERMINATION.getStatus())
+            .hisStatus(TaskStatusEnum.TERMINATION.getStatus());
+        taskService.terminationByInsId(instanceId, flowParams);
+        return true;
+    }
 }

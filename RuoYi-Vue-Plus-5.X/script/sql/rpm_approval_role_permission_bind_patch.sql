@@ -3,6 +3,7 @@
 -- 目标角色：rpm_manager / rpm_admin
 -- 权限：rpm:approval:list / rpm:approval:query / rpm:approval:approve
 -- 执行库：ry_vue_5.x
+-- 说明：增量已与 script/sql/rpm_role_permission_bind_patch.sql 文末段合并；仅跑 bind_patch 亦可获得本段授权。
 -- ============================================================================================
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)

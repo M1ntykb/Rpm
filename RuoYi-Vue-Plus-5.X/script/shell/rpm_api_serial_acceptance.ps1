@@ -1,9 +1,10 @@
 # RPM API serial acceptance (local dev): lifecycle query chain with assertions.
 # Requires application-dev.yml: api-decrypt.enabled=false, captcha.enable=false (restart admin).
+# Default admin password 123456 matches common local ry_vue_5.x; override -Password if yours differs.
 param(
     [string] $BaseUrl = "http://127.0.0.1:8080",
     [string] $Username = "admin",
-    [string] $Password = "admin123",
+    [string] $Password = "123456",
     [string] $TenantId = "000000",
     [string] $ClientId = "e5cd7e4891bf95d1d19206ce24a7b32e",
     [string] $ProjectNameKeyword = "",

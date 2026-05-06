@@ -139,9 +139,9 @@ export default {
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
       applyProject: { title: 'Project Application', desc: 'Create and submit draft/formal applications' },
-      applyBudget: { title: 'Apply Budget (Step 1)', desc: 'Start with budget drafting in project application' },
-      budgetExecution: { title: 'Budget Execution (Step 2)', desc: 'Record in-progress budget execution transactions' },
-      budgetManage: { title: 'Budget Dashboard (Step 3)', desc: 'Aggregate monthly execution and export reports' },
+      applyBudget: { title: 'Apply Budget', desc: 'Start with budget drafting in project application' },
+      budgetExecution: { title: 'Budget Execution', desc: 'Record in-progress budget execution transactions' },
+      budgetManage: { title: 'Budget Dashboard', desc: 'Aggregate monthly execution and export reports' },
       applyPlan: { title: 'Application Plans', desc: 'Publish, close, and disable plans' },
       applyRule: { title: 'Application Rules', desc: 'Maintain category-based validation' },
       orgUsers: { title: 'Organizations & Users', desc: 'Maintain departments and leaders' }
@@ -179,10 +179,28 @@ export default {
       projectNo: { label: 'Project No.', placeholder: 'Keyword search' },
       projectName: { label: 'Project Name', placeholder: 'Keyword search' },
       projectCategory: { label: 'Category', placeholder: 'All' },
+      subjectAttribute: { label: 'Subject Attribute', placeholder: 'All attributes' },
+      undertakingDept: { label: 'Department', placeholder: 'Select department' },
+      leader: { label: 'Leader', placeholder: 'All leaders' },
+      projectStatus: { label: 'Progress Status', placeholder: 'All statuses' },
       approvePassTime: { label: 'Approval Date', rangeSeparator: 'to', startPlaceholder: 'Start', endPlaceholder: 'End' }
     },
     actions: { search: 'Search', reset: 'Reset' },
+    viewMode: { table: 'Table View', card: 'Project Cards' },
     tabs: { inProgress: 'In-Progress Projects (Approved)', archived: 'Closed & Archived Projects' },
+    card: {
+      empty: 'No project data',
+      category: 'Category',
+      subjectAttribute: 'Subject Attribute',
+      leader: 'Leader',
+      dept: 'Department',
+      approvePassTime: 'Approval Date',
+      metrics: {
+        milestone: 'Milestones',
+        budgetExecution: 'Budget Exec',
+        achievement: 'Achievements'
+      }
+    },
     tableColumns: {
       projectNo: 'Project No.',
       projectName: 'Project Name',
@@ -281,6 +299,7 @@ export default {
       projectName: 'Project Name',
       projectNo: 'Project No.',
       projectCategory: 'Project Category',
+      subjectAttribute: 'Subject Attribute',
       applyStatus: 'Application Stage',
       projectStatus: 'Project Status',
       undertakingDept: 'Undertaking Department'
@@ -305,6 +324,7 @@ export default {
       projectNo: 'Project No.',
       projectName: 'Project Name',
       category: 'Category',
+      subjectAttribute: 'Subject Attribute',
       applyStatus: 'Application Stage',
       projectStatus: 'Project Status',
       leader: 'Leader',
@@ -322,6 +342,7 @@ export default {
         otherOption: 'Other',
         otherHelp: 'When "Other" is selected, all published application plans are listed'
       },
+      subjectAttribute: { label: 'Subject Attribute', placeholder: 'Please select subject attribute' },
       reportingUnit: { label: 'Reporting Unit', placeholder: 'e.g., Technology Innovation Center (may differ from Undertaking Dept.)' },
       applyFillDate: { label: 'Reporting Date', placeholder: 'Application form closing date' },
       applicantName: { label: 'Applicant', placeholder: 'Default current login user, can be edited' },
@@ -443,6 +464,7 @@ export default {
       planEndAfterStart: 'The plan end date cannot be earlier than the plan start date',
       projectNameRequired: 'Project name cannot be empty',
       projectCategoryRequired: 'Project category cannot be empty',
+      subjectAttributeRequired: 'Subject attribute cannot be empty',
       reportingUnitRequired: 'Please enter the approval unit / reporting unit',
       undertakingDeptRequired: 'Undertaking department cannot be empty',
       leaderRequired: 'Responsible person cannot be empty',

@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Date;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -140,6 +141,12 @@ public class RpmProjectController extends BaseController {
     @GetMapping("/manage/overview/{projectId}")
     public R<RpmProjectManageOverviewVo> manageOverview(@PathVariable Long projectId) {
         return R.ok(rpmProjectService.getManageOverview(projectId));
+    }
+
+    @SaCheckPermission("rpm:project:query")
+    @GetMapping("/manage/overview/batch")
+    public R<Map<Long, RpmProjectManageOverviewVo>> manageOverviewBatch(@RequestParam("projectIds") List<Long> projectIds) {
+        return R.ok(rpmProjectService.getManageOverviewBatch(projectIds));
     }
 
     @SaCheckPermission("rpm:project:query")

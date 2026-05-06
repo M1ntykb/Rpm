@@ -185,6 +185,7 @@ Topiam IAM/IDaaS身份管理平台 - https://www.topiam.cn/ <br>
 - **在研里程碑管理**：后端接口前缀为 `/rpm/project/milestone`，已统一接入“仅在研项目可维护”校验。执行 `script/sql/rpm_milestone_menu_patch.sql` 可一次性补齐字典、菜单与按钮权限（`rpm:milestone:*`）。
 - **在研预算执行管理**：后端接口前缀为 `/rpm/project/budgetExecution`，同样接入“仅在研项目可维护”校验。执行 `script/sql/rpm_budget_execution_menu_patch.sql` 可补齐预算执行菜单与按钮权限（`rpm:budgetExec:*`）。
 - **在研成果登记**：后端接口前缀为 `/rpm/project/achievement`，同样接入“仅在研项目可维护”校验。执行 `script/sql/rpm_achievement_menu_patch.sql` 可补齐成果类型字典、菜单与按钮权限（`rpm:achievement:*`）。
+- **角色权限上线顺序**：先跑 workflow 权限补丁，再跑 `rpm_role_permission_bind_patch.sql`（勿只跑 bind 导致待办按钮缺失）；核对清单见 `docs/rpm_role_permission_matrix.md`「上线前核对」。
 
 ## 本仓库 AI 协作补充（Cursor Subagent + Rules 兜底）
 

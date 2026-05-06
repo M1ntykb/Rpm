@@ -17,12 +17,25 @@ public final class RpmApprovalCommonSupport {
     }
 
     /**
-     * 已关联流程实例时，非超管不可走手工审批。
+     * 已关联流程实例时，非超管不可走手工审批（适用于变更/状态申请等全路径拦截）。
      */
     public static void assertManualApprovalAllowed(Long flowInstanceId) {
         if (flowInstanceId != null && !LoginHelper.isSuperAdmin()) {
             throw RpmApprovalErrorMessages.manualApprovalForbiddenByFlow();
         }
+    }
+
+    /**
+     * 正式申报审批页：已关联流程实例时，非超管不可手工「通过」（应在流程中心办结）；
+     * 手工「驳回」允许科研管理员操作，用于联动终止该实例并仅清空当前项目的 {@code flow_instance_id}。
+     *
+     * @param normalizedApproveResult 归一化后的办理结果，如 PASS、REJECT
+     */
+    public static void assertManualPassAllowedWhenFlowLinked(Long flowInstanceId, String normalizedApproveResult) {
+        if (!"PASS".equals(normalizedApproveResult)) {
+            return;
+        }
+        assertManualApprovalAllowed(flowInstanceId);
     }
 
     private static final int MAX_REMARK = 500;

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -24,6 +25,8 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApprovalManageService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.workflow.service.IFlwInstanceService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +43,7 @@ import java.util.Set;
  * <p>数据源：与项目/审批留痕表一致，使用从库 {@code slave}（rpm_research_project）。
  * Warm-Flow 的 flow_* 表仍在默认主库；若页面报错，优先检查菜单是否将本页挂在「审批管理」顶级目录下、以及从库是否存在 rpm_project / rpm_project_approval 表。</p>
  */
+@Slf4j
 @RequiredArgsConstructor
 @Service
 @DS("slave")
@@ -57,6 +61,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
 
     private final RpmProjectMapper projectMapper;
     private final RpmProjectApprovalMapper approvalMapper;
+    private final ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
 
     @Override
     public TableDataInfo<RpmApprovalManageVo> queryPageList(RpmApprovalManageBo bo, PageQuery pageQuery) {
@@ -126,11 +131,14 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         if (!APPLY_PRE.equals(project.getApplyStatus()) && !APPLY_FORMAL.equals(project.getApplyStatus())) {
             throw RpmApprovalErrorMessages.projectNotInApprovalStage();
         }
-        assertRoleCanApprove(project.getApplyStatus());
-        if (APPLY_FORMAL.equals(project.getApplyStatus())) {
-            RpmApprovalCommonSupport.assertManualApprovalAllowed(project.getFlowInstanceId());
+        if (LoginHelper.getUserId() == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
         }
+        assertRoleCanApprove(project.getApplyStatus());
         String result = normalizeApproveResult(bo.getApproveResult());
+        if (APPLY_FORMAL.equals(project.getApplyStatus())) {
+            RpmApprovalCommonSupport.assertManualPassAllowedWhenFlowLinked(project.getFlowInstanceId(), result);
+        }
         String stage = stageByApplyStatus(project.getApplyStatus());
 
         RpmProjectApproval approval = new RpmProjectApproval();
@@ -163,11 +171,33 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
                     project.setProjectNo(generateProjectNo(project.getProjectCategory()));
                 }
             } else {
+                Long flowInstId = project.getFlowInstanceId();
+                if (flowInstId != null) {
+                    terminateFormalWorkflowForReject(flowInstId, bo);
+                }
                 project.setApplyStatus(APPLY_PRE);
                 project.setProjectStatus("PREPARING");
+                // 仅清空当前被驳回项目上的实例关联，不影响其他项目或流程数据
+                project.setFlowInstanceId(null);
             }
         }
         return projectMapper.updateById(project) > 0;
+    }
+
+    /**
+     * 正式申报驳回：终止 Warm-Flow 中与该项目关联的那一条实例（按实例 ID），不写库删其他业务表。
+     */
+    private void terminateFormalWorkflowForReject(Long flowInstanceId, RpmApprovalSubmitBo bo) {
+        IFlwInstanceService svc = flwInstanceServiceProvider.getIfAvailable();
+        if (svc == null) {
+            log.warn("未装配流程实例服务（例如 warm-flow.enabled=false），跳过实例终止，仍清空项目 flow_instance_id，instanceId={}", flowInstanceId);
+            return;
+        }
+        String comment = RpmApprovalCommonSupport.clipOpinion(joinOpinions(bo));
+        if (StringUtils.isBlank(comment)) {
+            comment = "审批管理：正式申报驳回，终止流程";
+        }
+        svc.terminateByInstanceId(flowInstanceId, comment);
     }
 
     /**
@@ -179,7 +209,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             return;
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
-        Set<String> roleSet = loginUser == null ? null : loginUser.getRolePermission();
+        if (loginUser == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
+        }
+        Set<String> roleSet = loginUser.getRolePermission();
         boolean isManager = roleSet != null && roleSet.contains(ROLE_RPM_MANAGER);
         boolean isAdmin = roleSet != null && roleSet.contains(ROLE_RPM_ADMIN);
         if (APPLY_PRE.equals(applyStatus) && !isManager && !isAdmin) {
@@ -236,7 +269,10 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             return;
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
-        Set<String> roleSet = loginUser == null ? null : loginUser.getRolePermission();
+        if (loginUser == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
+        }
+        Set<String> roleSet = loginUser.getRolePermission();
         boolean isManager = roleSet != null && roleSet.contains(ROLE_RPM_MANAGER);
         boolean isAdmin = roleSet != null && roleSet.contains(ROLE_RPM_ADMIN);
         if (!isManager && !isAdmin) {

@@ -35,6 +35,8 @@ public class RpmProjectVo implements Serializable {
 
     private String projectCategory;
 
+    private String subjectAttribute;
+
     private String applyStatus;
 
     private String projectStatus;
