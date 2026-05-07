@@ -24,6 +24,11 @@ import org.dromara.rpm.domain.RpmBudgetExecution;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApply;
 import org.dromara.rpm.domain.RpmProjectApproval;
+import org.dromara.rpm.domain.RpmProjectBudget;
+import org.dromara.rpm.domain.RpmProjectBudgetItem;
+import org.dromara.rpm.domain.RpmProjectChange;
+import org.dromara.rpm.domain.RpmProjectClosure;
+import org.dromara.rpm.domain.RpmProjectStatusRequest;
 import org.dromara.rpm.domain.RpmProjectDocType;
 import org.dromara.rpm.domain.RpmProjectFile;
 import org.dromara.rpm.domain.RpmProjectMember;
@@ -48,12 +53,18 @@ import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.mapper.RpmProjectChangeMapper;
+import org.dromara.rpm.mapper.RpmProjectClosureMapper;
 import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
 import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
+import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
@@ -104,6 +115,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String APPROVAL_RESULT_REJECT = "2";
     private static final int TRACE_MAX_ROWS_UPPER_BOUND = 5000;
 
+    /** 单机内避免并发下重复 project_no；多实例部署建议库表唯一约束 + 重试或序列表。 */
+    private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
+
     private static final String MEMBER_ROLE_DECL = "DECL";
 
     /**
@@ -121,6 +135,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmProjectApprovalMapper projectApprovalMapper;
     private final RpmProjectApplyMapper projectApplyMapper;
     private final RpmBudgetExecutionMapper budgetExecutionMapper;
+    private final RpmProjectBudgetMapper projectBudgetMapper;
+    private final RpmProjectBudgetItemMapper projectBudgetItemMapper;
+    private final RpmProjectClosureMapper projectClosureMapper;
+    private final RpmProjectChangeMapper projectChangeMapper;
+    private final RpmProjectStatusRequestMapper projectStatusRequestMapper;
     private final RpmAchievementMapper achievementMapper;
     private final RpmProjectMilestoneMapper milestoneMapper;
     private final RpmProjectMemberMapper projectMemberMapper;
@@ -574,8 +593,67 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 saveOrUpdateProjectApply(bo.getProjectId(), bo.getPlanId());
             }
             saveProjectMembers(bo.getProjectId(), bo.getMemberList());
+            RpmProject fresh = baseMapper.selectById(bo.getProjectId());
+            if (fresh != null) {
+                syncProjectLinkedDataScopeFields(fresh);
+            }
         }
         return ok;
+    }
+
+    @Override
+    public void refreshChildDataScopeForProject(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p != null) {
+            syncProjectLinkedDataScopeFields(p);
+        }
+    }
+
+    /**
+     * 项目承担部门/负责人变更后，同步子表冗余字段，保证与 {@link RpmProjectMapper} 数据权限口径一致。
+     */
+    private void syncProjectLinkedDataScopeFields(RpmProject project) {
+        if (project == null || project.getProjectId() == null) {
+            return;
+        }
+        Long projectId = project.getProjectId();
+        Long deptId = project.getUndertakingDeptId();
+        Long leaderId = project.getLeaderUserId();
+        projectBudgetMapper.update(null, Wrappers.<RpmProjectBudget>lambdaUpdate()
+            .set(RpmProjectBudget::getUndertakingDeptId, deptId)
+            .set(RpmProjectBudget::getLeaderUserId, leaderId)
+            .eq(RpmProjectBudget::getProjectId, projectId));
+        List<RpmProjectBudget> budgets = projectBudgetMapper.selectList(
+            Wrappers.<RpmProjectBudget>lambdaQuery().eq(RpmProjectBudget::getProjectId, projectId));
+        if (!budgets.isEmpty()) {
+            List<Long> budgetIds = budgets.stream().map(RpmProjectBudget::getBudgetId).filter(java.util.Objects::nonNull).toList();
+            if (!budgetIds.isEmpty()) {
+                projectBudgetItemMapper.update(null, Wrappers.<RpmProjectBudgetItem>lambdaUpdate()
+                    .set(RpmProjectBudgetItem::getUndertakingDeptId, deptId)
+                    .set(RpmProjectBudgetItem::getLeaderUserId, leaderId)
+                    .in(RpmProjectBudgetItem::getBudgetId, budgetIds));
+            }
+        }
+        budgetExecutionMapper.update(null, Wrappers.<RpmBudgetExecution>lambdaUpdate()
+            .set(RpmBudgetExecution::getUndertakingDeptId, deptId)
+            .set(RpmBudgetExecution::getLeaderUserId, leaderId)
+            .eq(RpmBudgetExecution::getProjectId, projectId));
+        projectClosureMapper.update(null, Wrappers.<RpmProjectClosure>lambdaUpdate()
+            .set(RpmProjectClosure::getUndertakingDeptId, deptId)
+            .set(RpmProjectClosure::getLeaderUserId, leaderId)
+            .eq(RpmProjectClosure::getProjectId, projectId));
+        projectChangeMapper.update(null, Wrappers.<RpmProjectChange>lambdaUpdate()
+            .set(RpmProjectChange::getUndertakingDeptId, deptId)
+            .set(RpmProjectChange::getLeaderUserId, leaderId)
+            .eq(RpmProjectChange::getProjectId, projectId));
+        projectStatusRequestMapper.update(null, Wrappers.<RpmProjectStatusRequest>lambdaUpdate()
+            .set(RpmProjectStatusRequest::getUndertakingDeptId, deptId)
+            .set(RpmProjectStatusRequest::getLeaderUserId, leaderId)
+            .eq(RpmProjectStatusRequest::getProjectId, projectId));
+        projectApprovalMapper.update(null, Wrappers.<RpmProjectApproval>lambdaUpdate()
+            .set(RpmProjectApproval::getUndertakingDeptId, deptId)
+            .set(RpmProjectApproval::getLeaderUserId, leaderId)
+            .eq(RpmProjectApproval::getProjectId, projectId));
     }
 
     private void saveProjectMembers(Long projectId, List<RpmProjectMemberBo> members) {
@@ -826,7 +904,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         try {
             startProjectApprovalFlow(p);
         } catch (Exception ex) {
-            log.warn("立项审批流程发起失败，已降级为审批管理手工审批: projectId={}", projectId, ex);
+            log.warn("立项审批流程发起失败，已降级为审批管理手工审批: projectId={}, error={}", projectId, ex.getMessage());
         }
         baseMapper.updateById(p);
         projectStatusLogService.save(
@@ -1264,6 +1342,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         RpmProjectApproval a = new RpmProjectApproval();
         a.setProjectId(p.getProjectId());
+        RpmProjectDataScopeSync.fromProject(p, a);
         a.setTenantId(p.getTenantId());
         a.setApprovalStage(APPROVAL_STAGE_FORMAL);
         a.setApprovalTitle("立项工作流审批通过：" + StringUtils.blankToDefault(p.getProjectName(), ""));
@@ -1280,22 +1359,24 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private String generateProjectNo(String projectCategory) {
-        String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
-        if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat)) {
-            cat = "X";
-        }
-        String prefix = "RP" + Year.now().getValue() + cat;
-        long cnt = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().likeRight(RpmProject::getProjectNo, prefix));
-        String candidate = prefix + String.format("%05d", cnt + 1);
-        int retry = 0;
-        while (retry < 5) {
-            long exists = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectNo, candidate));
-            if (exists == 0) {
-                return candidate;
+        synchronized (PROJECT_NO_GENERATE_LOCK) {
+            String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
+            if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat)) {
+                cat = "X";
             }
-            retry++;
-            candidate = prefix + String.format("%05d", cnt + retry + 1);
+            String prefix = "RP" + Year.now().getValue() + cat;
+            long cnt = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().likeRight(RpmProject::getProjectNo, prefix));
+            String candidate = prefix + String.format("%05d", cnt + 1);
+            int retry = 0;
+            while (retry < 5) {
+                long exists = baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectNo, candidate));
+                if (exists == 0) {
+                    return candidate;
+                }
+                retry++;
+                candidate = prefix + String.format("%05d", cnt + retry + 1);
+            }
+            throw new ServiceException("项目编号生成失败，请稍后重试");
         }
-        throw new ServiceException("项目编号生成失败，请稍后重试");
     }
 }

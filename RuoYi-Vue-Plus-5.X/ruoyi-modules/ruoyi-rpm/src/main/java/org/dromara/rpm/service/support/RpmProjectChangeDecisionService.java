@@ -47,6 +47,7 @@ public class RpmProjectChangeDecisionService {
         if (approved) {
             snapshotHelper.applyProjectChanges(project, after);
             projectMapper.updateById(project);
+            projectService.refreshChildDataScopeForProject(req.getProjectId());
             writeFieldLogs(project, before, after, remark, operatorId);
             req.setChangeStatus(RpmProjectChangeStatus.APPROVED);
         } else {

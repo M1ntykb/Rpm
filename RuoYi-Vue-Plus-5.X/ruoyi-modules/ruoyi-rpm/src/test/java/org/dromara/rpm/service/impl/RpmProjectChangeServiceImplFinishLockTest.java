@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -74,7 +75,7 @@ class RpmProjectChangeServiceImplFinishLockTest {
         assertTrue(changeService.finishByWorkflow(CID, true, "ok", 1L));
 
         verify(changeMapper).selectByIdForUpdate(CID);
-        verify(changeDecisionService, never()).finishRequest(any(), any(), any(), anyLong());
+        verify(changeDecisionService, never()).finishRequest(any(), anyBoolean(), any(), anyLong());
     }
 
     @Test

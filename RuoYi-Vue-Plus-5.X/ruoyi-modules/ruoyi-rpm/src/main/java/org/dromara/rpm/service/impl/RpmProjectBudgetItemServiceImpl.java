@@ -23,6 +23,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectBudgetItemService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +73,10 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         RpmProjectBudget budget = mustGetBudgetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
         RpmProjectBudgetItem add = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
+        RpmProject project = projectMapper.selectById(budget.getProjectId());
+        if (project != null) {
+            RpmProjectDataScopeSync.fromProject(project, add);
+        }
         rejectParentLineMutation(add.getSubjectCode(), true);
         validBeforeSave(add);
         if (add.getSortOrder() == null) {
@@ -90,8 +95,12 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         RpmProjectBudgetItem exist = mustGetForUpdate(bo.getItemId());
         RpmProjectBudget budget = mustGetBudgetForUpdate(exist.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
+        RpmProject project = projectMapper.selectById(budget.getProjectId());
         RpmProjectBudgetItem update = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
         update.setBudgetId(exist.getBudgetId());
+        if (project != null) {
+            RpmProjectDataScopeSync.fromProject(project, update);
+        }
         String mergedCode = update.getSubjectCode() != null ? update.getSubjectCode() : exist.getSubjectCode();
         rejectParentLineMutation(mergedCode, true);
         validBeforeSave(update);
@@ -132,6 +141,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     public Boolean saveApplyBudgetTable(RpmProjectBudgetItemBatchSaveBo bo) {
         RpmProjectBudget budget = mustGetBudgetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
+        RpmProject project = projectMapper.selectById(budget.getProjectId());
 
         Map<String, RpmProjectBudgetItemLineBatchBo> incomingByCode = new LinkedHashMap<>();
         for (RpmProjectBudgetItemLineBatchBo line : bo.getItems()) {
@@ -177,6 +187,9 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
             }
             row.setSortOrder(tr.sort());
             row.setRemark(inc != null ? inc.getRemark() : null);
+            if (project != null) {
+                RpmProjectDataScopeSync.fromProject(project, row);
+            }
             merged.add(row);
         }
 
@@ -193,6 +206,9 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
                 db.setAmount(row.getAmount());
                 db.setSortOrder(row.getSortOrder());
                 db.setRemark(row.getRemark());
+                if (project != null) {
+                    RpmProjectDataScopeSync.fromProject(project, db);
+                }
                 itemMapper.updateById(db);
             } else {
                 itemMapper.insert(row);

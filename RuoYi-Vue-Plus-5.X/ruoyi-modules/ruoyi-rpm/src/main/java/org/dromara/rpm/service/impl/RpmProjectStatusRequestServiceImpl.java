@@ -31,6 +31,7 @@ import org.dromara.rpm.service.IRpmProjectStatusRequestService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
 import org.springframework.stereotype.Service;
@@ -113,6 +114,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         add.setRequestStatus(RpmProjectStatusRequestStatus.SUBMITTED);
         add.setSubmitUserId(LoginHelper.getUserId());
         add.setSubmitTime(new Date());
+        RpmProjectDataScopeSync.fromProject(project, add);
         boolean inserted = requestMapper.insert(add) > 0;
         if (!inserted) {
             return false;
@@ -123,11 +125,11 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
                 startStatusRequestFlow(add, project);
             } catch (Exception ex) {
                 if (ex instanceof ServiceException se && se.getCode() != null) {
-                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, errCode={}, errMsg={}",
-                        add.getRequestId(), bo.getProjectId(), se.getCode(), se.getMessage(), ex);
+                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, errMsg={}",
+                        add.getRequestId(), bo.getProjectId(), se.getMessage());
                 } else {
-                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}",
-                        add.getRequestId(), bo.getProjectId(), ex);
+                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, error={}",
+                        add.getRequestId(), bo.getProjectId(), ex.getMessage());
                 }
             }
         }

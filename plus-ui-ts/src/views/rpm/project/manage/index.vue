@@ -10,6 +10,24 @@
       </div>
     </div>
 
+    <el-alert type="info" :closable="false" show-icon class="mb-4">
+      <template #title>{{ t('projectManage.fundingGuide.title') }}</template>
+      <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
+        {{ t('projectManage.fundingGuide.body') }}
+        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <el-link v-hasPermi="['rpm:budget:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/budget' })">
+            {{ t('projectManage.fundingGuide.linkBudget') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:budgetExec:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/budgetExecution' })">
+            {{ t('projectManage.fundingGuide.linkBudgetExecution') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:budgetManage:query']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/budgetManage' })">
+            {{ t('projectManage.fundingGuide.linkDashboard') }}
+          </el-link>
+        </div>
+      </div>
+    </el-alert>
+
     <el-row :gutter="12" class="mb-4">
       <el-col :xs="24" :sm="12" :md="8">
         <el-card class="metric-card" shadow="never">

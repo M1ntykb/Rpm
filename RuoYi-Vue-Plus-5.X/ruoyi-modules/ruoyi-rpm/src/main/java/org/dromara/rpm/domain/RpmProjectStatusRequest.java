@@ -26,6 +26,12 @@ public class RpmProjectStatusRequest extends TenantEntity {
 
     private Long projectId;
 
+    /** 承担部门（与 rpm_project 冗余，数据权限与项目列表一致） */
+    private Long undertakingDeptId;
+
+    /** 项目负责人（与 rpm_project 冗余，数据权限与项目列表一致） */
+    private Long leaderUserId;
+
     private String fromProjectStatus;
 
     private String toProjectStatus;

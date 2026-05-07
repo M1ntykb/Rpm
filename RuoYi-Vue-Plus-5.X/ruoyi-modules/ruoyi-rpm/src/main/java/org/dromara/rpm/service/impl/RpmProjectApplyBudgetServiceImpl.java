@@ -20,6 +20,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectApplyBudgetService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -199,6 +200,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             budget.setBudgetName(APPLY_BUDGET_NAME);
             budget.setTotalAmount(sumExpense);
             budget.setBudgetStatus("0");
+            RpmProjectDataScopeSync.fromProject(lockedProject, budget);
             budgetMapper.insert(budget);
         } else {
             if ("2".equals(budget.getBudgetStatus())) {
@@ -206,6 +208,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             }
             itemMapper.delete(Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budget.getBudgetId()));
             budget.setTotalAmount(sumExpense);
+            RpmProjectDataScopeSync.fromProject(lockedProject, budget);
             budgetMapper.updateById(budget);
         }
 
@@ -213,6 +216,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
         for (RpmProjectApplyBudgetLineSaveBo line : bo.getItems()) {
             RpmProjectBudgetItem entity = new RpmProjectBudgetItem();
             entity.setBudgetId(budgetId);
+            RpmProjectDataScopeSync.fromProject(lockedProject, entity);
             entity.setSubjectCode(line.getSubjectCode());
             entity.setSubjectName(line.getSubjectName());
             entity.setAmount(line.getAmount() == null ? BigDecimal.ZERO : line.getAmount());

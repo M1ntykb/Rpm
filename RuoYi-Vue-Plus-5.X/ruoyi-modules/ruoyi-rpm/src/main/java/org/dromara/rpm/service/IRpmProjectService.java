@@ -68,6 +68,12 @@ public interface IRpmProjectService {
 
     Boolean updateByBo(RpmProjectBo bo);
 
+    /**
+     * 按当前项目主表的承担部门/负责人，刷新关联子表冗余列（与列表数据权限口径一致）。
+     * 在绕过 {@link #updateByBo} 直接更新项目主表后（如字段变更审批通过）应调用。
+     */
+    void refreshChildDataScopeForProject(Long projectId);
+
     Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid);
 
     /**

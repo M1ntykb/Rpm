@@ -33,6 +33,7 @@ import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
 import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectChangeWorkflowSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,6 +118,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         add.setChangeStatus(RpmProjectChangeStatus.APPROVING);
         add.setApplyUserId(LoginHelper.getUserId());
         add.setApplyTime(now);
+        RpmProjectDataScopeSync.fromProject(project, add);
         boolean inserted = changeMapper.insert(add) > 0;
         if (!inserted) {
             return false;
@@ -128,10 +130,10 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
             } catch (Exception ex) {
                 if (ex instanceof ServiceException se && se.getCode() != null) {
                     log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, errCode={}, errMsg={}",
-                        add.getChangeId(), bo.getProjectId(), se.getCode(), se.getMessage(), ex);
+                        add.getChangeId(), bo.getProjectId(), se.getCode(), se.getMessage());
                 } else {
-                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}",
-                        add.getChangeId(), bo.getProjectId(), ex);
+                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, error={}",
+                        add.getChangeId(), bo.getProjectId(), ex.getMessage());
                 }
             }
         }

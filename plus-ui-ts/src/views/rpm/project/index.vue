@@ -60,6 +60,27 @@
       </div>
     </transition>
 
+    <el-alert type="info" :closable="false" show-icon class="mb-[10px]">
+      <template #title>{{ t('projectApply.fundingGuide.title') }}</template>
+      <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
+        {{ t('projectApply.fundingGuide.body') }}
+        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="goProjectPortfolio">
+            {{ t('projectApply.fundingGuide.linkPortfolio') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:budget:list']" type="primary" :underline="false" @click="goFundingBudget">
+            {{ t('projectApply.fundingGuide.linkBudget') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:budgetExec:list']" type="primary" :underline="false" @click="goFundingBudgetExecution">
+            {{ t('projectApply.fundingGuide.linkBudgetExecution') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:budgetManage:query']" type="primary" :underline="false" @click="goFundingDashboard">
+            {{ t('projectApply.fundingGuide.linkDashboard') }}
+          </el-link>
+        </div>
+      </div>
+    </el-alert>
+
     <el-card shadow="hover">
       <template #header>
         <el-row :gutter="10" class="mb8">
@@ -631,9 +652,16 @@ import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 
+const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
+
+const goProjectPortfolio = () => router.push('/rpm/projectManage');
+const goFundingBudget = () => router.push({ path: '/rpm/funding/budget' });
+const goFundingBudgetExecution = () => router.push({ path: '/rpm/funding/budgetExecution' });
+const goFundingDashboard = () => router.push({ path: '/rpm/funding/budgetManage' });
 const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
 );

@@ -23,6 +23,7 @@ import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApprovalManageService;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.workflow.service.IFlwInstanceService;
@@ -58,6 +59,9 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     private static final String APPROVAL_RESULT_REJECT = "2";
     private static final String ROLE_RPM_MANAGER = "rpm_manager";
     private static final String ROLE_RPM_ADMIN = "rpm_admin";
+
+    /** 单机内串行化 project_no 生成；多实例部署建议库表唯一约束 + 重试或序列表。 */
+    private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
 
     private final RpmProjectMapper projectMapper;
     private final RpmProjectApprovalMapper approvalMapper;
@@ -143,6 +147,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
 
         RpmProjectApproval approval = new RpmProjectApproval();
         approval.setProjectId(project.getProjectId());
+        RpmProjectDataScopeSync.fromProject(project, approval);
         approval.setApprovalStage(stage);
         approval.setApprovalTitle(RpmApprovalCommonSupport.clipApprovalTitle(
             "项目" + ("PASS".equals(result) ? "审批通过" : "审批驳回") + "：" + project.getProjectName()));
@@ -326,6 +331,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
 
     /**
      * 按「当前申报阶段对应审批阶段」的最新一条记录状态过滤，在分页 SQL 层完成，避免先分页再内存过滤导致条数错误。
+     * <p>片段为固定模板，仅拼接白名单校验后的枚举与常量；禁止将用户输入拼入 {@code apply}，以免引入 SQL 注入。</p>
      */
     private void applyApproveStatusSqlFilter(LambdaQueryWrapper<RpmProject> lqw, String approveStatusEq) {
         if (StringUtils.isBlank(approveStatusEq)) {
@@ -467,22 +473,24 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
      * 生成项目编号：RP + 年份4位 + 类别1位 + 5位流水
      */
     private String generateProjectNo(String projectCategory) {
-        String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
-        if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat) && !"O".equals(cat)) {
-            cat = "X";
-        }
-        String prefix = "RP" + Year.now().getValue() + cat;
-        long cnt = projectMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().likeRight(RpmProject::getProjectNo, prefix));
-        String candidate = prefix + String.format("%05d", cnt + 1);
-        int retry = 0;
-        while (retry < 5) {
-            long exists = projectMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectNo, candidate));
-            if (exists == 0) {
-                return candidate;
+        synchronized (PROJECT_NO_GENERATE_LOCK) {
+            String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
+            if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat) && !"O".equals(cat)) {
+                cat = "X";
             }
-            retry++;
-            candidate = prefix + String.format("%05d", cnt + retry + 1);
+            String prefix = "RP" + Year.now().getValue() + cat;
+            long cnt = projectMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().likeRight(RpmProject::getProjectNo, prefix));
+            String candidate = prefix + String.format("%05d", cnt + 1);
+            int retry = 0;
+            while (retry < 5) {
+                long exists = projectMapper.selectCount(Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectNo, candidate));
+                if (exists == 0) {
+                    return candidate;
+                }
+                retry++;
+                candidate = prefix + String.format("%05d", cnt + retry + 1);
+            }
+            throw RpmApprovalErrorMessages.projectNoGenerateFailed();
         }
-        throw RpmApprovalErrorMessages.projectNoGenerateFailed();
     }
 }

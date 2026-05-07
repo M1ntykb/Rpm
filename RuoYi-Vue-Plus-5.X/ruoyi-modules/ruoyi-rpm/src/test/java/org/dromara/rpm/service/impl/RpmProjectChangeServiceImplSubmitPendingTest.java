@@ -144,7 +144,6 @@ class RpmProjectChangeServiceImplSubmitPendingTest {
         doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
         doNothing().when(projectService).ensureNotCompleted(PID);
         when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
-        when(changeMapper.selectCount(any())).thenReturn(1L);
 
         RpmProjectChangeBo bo = new RpmProjectChangeBo();
         bo.setProjectId(PID);

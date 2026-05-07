@@ -169,6 +169,13 @@ export default {
       subtitle: 'Unified management of research project ledgers, progress, and archived status',
       refresh: 'Refresh data'
     },
+    fundingGuide: {
+      title: 'Where to maintain in-project funding?',
+      body: 'This page is for portfolio overview and archive-style navigation (milestones, traces, materials). To edit budget versions/lines or register budget execution entries, open Research Funding in the sidebar and filter by project. For cross-project monthly rollups and exports, use Funding Management / Budget Dashboard.',
+      linkBudget: 'Project budget',
+      linkBudgetExecution: 'Budget execution',
+      linkDashboard: 'Budget dashboard'
+    },
     metrics: {
       inProgress: { title: 'In-Progress Projects', desc: 'Approved for application and currently in execution' },
       archived: { title: 'Closed & Archived', desc: 'Historical project records with traceability' },
@@ -319,6 +326,14 @@ export default {
       delete: 'Delete',
       submitPre: 'Pre-Submission',
       submitFormal: 'Formal Submission'
+    },
+    fundingGuide: {
+      title: 'Funding entry points',
+      body: 'This page is for application workflow and stage tracking. Fill application budget inside the Edit dialog (Budget section). After approval, maintain versioned budgets and execution lines from Research Funding in the sidebar, or use the shortcuts below. For cross-project monthly rollups and exports, open Budget Dashboard.',
+      linkPortfolio: 'Project portfolio',
+      linkBudget: 'Project budget',
+      linkBudgetExecution: 'Budget execution',
+      linkDashboard: 'Budget dashboard'
     },
     tableColumns: {
       projectNo: 'Project No.',

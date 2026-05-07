@@ -186,7 +186,7 @@ public class RpmProjectPeriodReminderScheduler {
                 log.setRemark("period monthly remind");
                 remindLogMapper.insert(log);
             } catch (Exception ex) {
-                log.error("[periodRemind] 推送失败 projectId={} bizYearMonth={} remindSeq={}", projectId, bizYearMonth, remindSeq, ex);
+                log.error("[periodRemind] 推送失败 projectId={} bizYearMonth={} remindSeq={} error={}", projectId, bizYearMonth, remindSeq, ex.getMessage());
             }
         }
     }

@@ -168,6 +168,13 @@ export default {
       subtitle: '统一管理科研项目台账、进度与归档状态',
       refresh: '刷新数据'
     },
+    fundingGuide: {
+      title: '在研经费在哪里维护？',
+      body: '本页用于在研/归档项目总览与档案类跳转（里程碑、留痕、材料）。需要维护「项目预算」版本与科目、登记单笔「预算执行」时，请从侧栏「科研经费」进入对应页面并筛选项目。跨项目按月归集、导出汇总请使用「经费管理 / 经费看板」。',
+      linkBudget: '项目预算',
+      linkBudgetExecution: '预算执行',
+      linkDashboard: '经费看板'
+    },
     metrics: {
       inProgress: { title: '在研项目', desc: '已通过申报，处于执行阶段' },
       archived: { title: '结题归档', desc: '历史项目沉淀与留痕追溯' },
@@ -338,6 +345,14 @@ export default {
       delete: '删除',
       submitPre: '预申报',
       submitFormal: '正式申报'
+    },
+    fundingGuide: {
+      title: '经费入口说明',
+      body: '本页用于「项目申报」与阶段跟踪。立项前的申报经费请在「编辑」弹窗内的预算分区填写。立项在研后维护版本化预算、登记执行，请从侧栏「科研经费」进入，或点击下方快捷入口。跨项目按月归集与导出汇总表请打开「经费看板」。',
+      linkPortfolio: '项目组合',
+      linkBudget: '项目预算',
+      linkBudgetExecution: '预算执行',
+      linkDashboard: '经费看板'
     },
     tableColumns: {
       projectNo: '项目编号',

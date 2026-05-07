@@ -9,6 +9,7 @@ import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmBudgetExecution;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
 import org.dromara.rpm.domain.bo.RpmBudgetExecutionBo;
@@ -16,8 +17,10 @@ import org.dromara.rpm.domain.vo.RpmBudgetExecutionVo;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmBudgetExecutionService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     private final RpmBudgetExecutionMapper executionMapper;
     private final RpmProjectBudgetItemMapper budgetItemMapper;
     private final RpmProjectBudgetMapper budgetMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
@@ -60,7 +64,12 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     public Boolean insertByBo(RpmBudgetExecutionBo bo) {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
+        RpmProject project = projectMapper.selectById(bo.getProjectId());
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
         RpmBudgetExecution add = MapstructUtils.convert(bo, RpmBudgetExecution.class);
+        RpmProjectDataScopeSync.fromProject(project, add);
         validBeforeSave(add);
         return executionMapper.insert(add) > 0;
     }
@@ -71,8 +80,13 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         RpmBudgetExecution exist = mustGetForUpdate(bo.getExecutionId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
+        RpmProject project = projectMapper.selectById(exist.getProjectId());
+        if (project == null) {
+            throw new ServiceException("项目不存在");
+        }
         RpmBudgetExecution update = MapstructUtils.convert(bo, RpmBudgetExecution.class);
         update.setProjectId(exist.getProjectId());
+        RpmProjectDataScopeSync.fromProject(project, update);
         validBeforeSave(update);
         return executionMapper.updateById(update) > 0;
     }
