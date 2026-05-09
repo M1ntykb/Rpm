@@ -1,6 +1,8 @@
 package org.dromara.rpm.domain.vo;
 
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
+import org.dromara.rpm.domain.RpmProjectChange;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -11,6 +13,7 @@ import java.util.List;
  * 项目字段变更申请 VO
  */
 @Data
+@AutoMapper(target = RpmProjectChange.class)
 public class RpmProjectChangeVo implements Serializable {
 
     @Serial

@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -35,6 +34,7 @@ import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
 import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectChangeWorkflowSupport;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,7 +62,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     private final RpmProjectChangeDecisionService changeDecisionService;
     private final RpmProjectChangeWorkflowSupport workflowSupport;
     private final IRpmProjectService projectService;
-    private final WorkflowService workflowService;
+    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @Override
     public TableDataInfo<RpmProjectChangeVo> queryPageList(RpmProjectChangeBo bo, PageQuery pageQuery) {
@@ -230,7 +230,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
     private void startChangeFlow(RpmProjectChange row, RpmProject project) {
         StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
             throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
         }

@@ -3,7 +3,7 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
@@ -77,7 +77,7 @@ class RpmProjectServiceImplWritePathLockTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private WorkflowService workflowService;
+    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;

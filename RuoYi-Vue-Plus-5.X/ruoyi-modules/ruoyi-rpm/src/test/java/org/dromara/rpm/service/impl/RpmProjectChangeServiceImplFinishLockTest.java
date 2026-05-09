@@ -1,6 +1,6 @@
 package org.dromara.rpm.service.impl;
 
-import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProjectChange;
 import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
@@ -47,7 +47,7 @@ class RpmProjectChangeServiceImplFinishLockTest {
     @Mock
     private IRpmProjectService projectService;
     @Mock
-    private WorkflowService workflowService;
+    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @InjectMocks
     private RpmProjectChangeServiceImpl changeService;

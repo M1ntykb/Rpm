@@ -1,6 +1,6 @@
 package org.dromara.rpm.service.impl;
 
-import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmAchievement;
 import org.dromara.rpm.domain.RpmBudgetExecution;
 import org.dromara.rpm.domain.RpmProject;
@@ -66,7 +66,7 @@ class RpmProjectServiceImplManageOverviewBatchTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private WorkflowService workflowService;
+    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;

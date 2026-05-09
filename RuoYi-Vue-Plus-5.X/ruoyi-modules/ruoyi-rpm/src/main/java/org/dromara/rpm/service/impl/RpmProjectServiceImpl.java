@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.excel.utils.ExcelUtil;
@@ -65,6 +64,7 @@ import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
@@ -146,7 +146,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmProjectFileMapper projectFileMapper;
     private final RpmProjectDocTypeMapper projectDocTypeMapper;
     private final IRpmApplyValidationService applyValidationService;
-    private final WorkflowService workflowService;
+    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -1200,7 +1200,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         vars.put("projectCategory", project.getProjectCategory());
         vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
         dto.setVariables(vars);
-        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
             throw new ServiceException("立项审批流程发起失败，请检查流程定义");
         }

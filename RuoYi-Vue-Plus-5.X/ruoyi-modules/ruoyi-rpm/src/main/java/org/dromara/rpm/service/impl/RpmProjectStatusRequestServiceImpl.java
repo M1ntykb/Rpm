@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -34,6 +33,7 @@ import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestWorkflowSupport;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +60,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     private final RpmProjectMapper projectMapper;
     private final RpmProjectStatusRequestWorkflowSupport workflowSupport;
     private final IRpmProjectService projectService;
-    private final WorkflowService workflowService;
+    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @Override
     public TableDataInfo<RpmProjectStatusRequestVo> queryPageList(RpmProjectStatusRequestBo bo, PageQuery pageQuery) {
@@ -250,7 +250,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
 
     private void startStatusRequestFlow(RpmProjectStatusRequest row, RpmProject project) {
         StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowService.startWorkFlow(dto);
+        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
             throw RpmApprovalErrorMessages.statusFlowStartFailed(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         }

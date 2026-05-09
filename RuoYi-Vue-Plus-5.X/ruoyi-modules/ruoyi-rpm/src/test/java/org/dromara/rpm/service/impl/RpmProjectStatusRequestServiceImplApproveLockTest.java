@@ -1,7 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
@@ -47,7 +47,7 @@ class RpmProjectStatusRequestServiceImplApproveLockTest {
     @Mock
     private IRpmProjectService projectService;
     @Mock
-    private WorkflowService workflowService;
+    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @InjectMocks
     private RpmProjectStatusRequestServiceImpl statusRequestService;

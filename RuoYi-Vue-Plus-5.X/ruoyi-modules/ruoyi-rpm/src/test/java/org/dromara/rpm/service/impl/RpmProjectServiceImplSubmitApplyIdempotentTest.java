@@ -1,7 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
@@ -64,7 +64,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private WorkflowService workflowService;
+    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
