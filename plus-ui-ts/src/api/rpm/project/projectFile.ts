@@ -13,6 +13,8 @@ export interface ProjectDocTypeVO {
 export interface ProjectFileVO {
   fileId?: string | number;
   projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
   docTypeId?: string | number;
   docTypeName?: string;
   ossId?: string | number;

@@ -14,6 +14,11 @@
 
     <description>科研项目管理（RPM）模块</description>
 
+    <properties>
+        <!-- 根 POM 默认 skipTests=true；本模块单测轻量，单独构建时默认执行 -->
+        <skipTests>false</skipTests>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.dromara</groupId>

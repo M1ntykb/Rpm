@@ -3,6 +3,7 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
@@ -21,6 +22,7 @@ import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -78,9 +82,19 @@ class RpmProjectServiceImplWritePathLockTest {
     private IRpmApplyValidationService applyValidationService;
     @Mock
     private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    @Mock
+    private RpmSlaveTransactionHelper slaveTransactionHelper;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
+
+    @BeforeEach
+    void runSlaveTxInline() {
+        lenient().doAnswer(inv -> {
+            inv.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+    }
 
     @Test
     void updateByBo_missingProject_shouldRejectAndUseLockedSelect() {

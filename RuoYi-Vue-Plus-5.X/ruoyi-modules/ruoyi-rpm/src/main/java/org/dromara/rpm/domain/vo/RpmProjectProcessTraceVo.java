@@ -32,4 +32,10 @@ public class RpmProjectProcessTraceVo implements Serializable {
 
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "operatorUserId")
     private String operatorNickName;
+
+    private Long projectId;
+
+    private String projectNo;
+
+    private String projectName;
 }

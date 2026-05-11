@@ -1,11 +1,9 @@
 package org.dromara.rpm.domain.bo;
 
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.dromara.common.core.validate.QueryGroup;
 import org.dromara.common.mybatis.core.domain.BaseEntity;
 
 import java.util.Date;
@@ -17,7 +15,7 @@ import java.util.Date;
 @EqualsAndHashCode(callSuper = true)
 public class RpmProjectTraceQueryBo extends BaseEntity {
 
-    @NotNull(message = "项目ID不能为空", groups = {QueryGroup.class})
+    /** 为空时表示权限内在研模块可读项目范围（跨项目时间线） */
     private Long projectId;
 
     private String changeType;

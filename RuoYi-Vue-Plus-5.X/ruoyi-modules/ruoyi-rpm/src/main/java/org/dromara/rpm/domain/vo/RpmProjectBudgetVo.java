@@ -23,6 +23,12 @@ public class RpmProjectBudgetVo implements Serializable {
 
     private Long projectId;
 
+    /** 列表总览：项目编号（服务层填充） */
+    private String projectNo;
+
+    /** 列表总览：项目名称（服务层填充） */
+    private String projectName;
+
     private Integer versionNo;
 
     private String budgetName;

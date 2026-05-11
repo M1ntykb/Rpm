@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -61,7 +60,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmApplyRuleBo bo) {
         validBoBeforeSave(bo, null);
-        RpmApplyRule add = MapstructUtils.convert(bo, RpmApplyRule.class);
+        RpmApplyRule add = applyRuleFromBo(bo);
         add.setProjectCategory(null);
         add.setApplyStage(null);
         if (StringUtils.isBlank(add.getStatus())) {
@@ -85,7 +84,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
             throw new ServiceException("申报规则不存在");
         }
         validBoBeforeSave(bo, exist.getRuleId());
-        RpmApplyRule update = MapstructUtils.convert(bo, RpmApplyRule.class);
+        RpmApplyRule update = applyRuleFromBo(bo);
         update.setProjectCategory(null);
         update.setApplyStage(null);
         boolean ok = ruleMapper.updateById(update) > 0;
@@ -103,6 +102,26 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
             ruleStageMapper.delete(Wrappers.<RpmApplyRuleStage>lambdaQuery().eq(RpmApplyRuleStage::getRuleId, ruleId));
         }
         return ruleMapper.deleteByIds(ids) > 0;
+    }
+
+    private static RpmApplyRule applyRuleFromBo(RpmApplyRuleBo bo) {
+        RpmApplyRule e = new RpmApplyRule();
+        e.setRuleId(bo.getRuleId());
+        e.setRuleCode(bo.getRuleCode());
+        e.setRuleName(bo.getRuleName());
+        e.setFieldCode(bo.getFieldCode());
+        e.setCheckType(bo.getCheckType());
+        e.setCheckExpr(bo.getCheckExpr());
+        e.setErrorMessage(bo.getErrorMessage());
+        e.setSortOrder(bo.getSortOrder());
+        e.setStatus(bo.getStatus());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
     }
 
     private LambdaQueryWrapper<RpmApplyRule> buildQueryWrapper(RpmApplyRuleBo bo) {

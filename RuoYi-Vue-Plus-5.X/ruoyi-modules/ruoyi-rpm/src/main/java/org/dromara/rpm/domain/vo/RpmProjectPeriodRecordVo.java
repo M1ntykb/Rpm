@@ -24,6 +24,10 @@ public class RpmProjectPeriodRecordVo implements Serializable {
 
     private Long projectId;
 
+    private String projectNo;
+
+    private String projectName;
+
     private String recordMode;
 
     @Translation(type = TransConstant.DICT_TYPE_TO_LABEL, mapper = "recordMode", other = "rpm_period_record_mode")

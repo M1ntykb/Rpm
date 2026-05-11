@@ -4,6 +4,8 @@ import { AxiosPromise } from 'axios';
 export interface ProjectMilestoneVO {
   milestoneId?: string | number;
   projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
   milestoneName?: string;
   milestoneDesc?: string;
   milestoneType?: string;

@@ -14,6 +14,9 @@ import java.util.List;
  */
 public interface IRpmAchievementCollectionService {
 
+    /** 权限内在研模块可读项目范围：成果总量、按类型汇总、最近发布日 */
+    RpmAchievementCollectionSummaryVo queryPortfolioSummary();
+
     RpmAchievementCollectionSummaryVo querySummary(Long projectId);
 
     TableDataInfo<RpmAchievementVo> queryPageList(RpmAchievementBo bo, PageQuery pageQuery);

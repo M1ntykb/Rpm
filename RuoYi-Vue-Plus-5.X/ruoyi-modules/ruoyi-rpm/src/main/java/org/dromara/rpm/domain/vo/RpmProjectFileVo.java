@@ -24,6 +24,10 @@ public class RpmProjectFileVo implements Serializable {
 
     private Long projectId;
 
+    private String projectNo;
+
+    private String projectName;
+
     private Long docTypeId;
 
     /** 类型名称（服务层填充） */

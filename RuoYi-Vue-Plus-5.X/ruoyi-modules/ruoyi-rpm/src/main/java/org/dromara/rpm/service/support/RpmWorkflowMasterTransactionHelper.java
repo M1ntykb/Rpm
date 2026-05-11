@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>若在外层从库事务中直接调用 {@link WorkflowService#startWorkFlow}，动态数据源仍可能沿用从库连接参与 Spring 事务同步，
  * 主库写失败或回滚时会将外层标为 {@code rollback-only}，客户端表现为：
  * {@code Transaction rolled back because it has been marked as rollback-only}。</p>
+ *
+ * <p>流程办结回写科研从库请使用 {@link RpmSlaveTransactionHelper}。</p>
  */
 @Component
 @RequiredArgsConstructor

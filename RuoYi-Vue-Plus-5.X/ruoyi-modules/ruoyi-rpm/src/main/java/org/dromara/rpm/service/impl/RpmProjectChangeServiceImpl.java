@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -66,9 +65,13 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
     @Override
     public TableDataInfo<RpmProjectChangeVo> queryPageList(RpmProjectChangeBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        }
         LambdaQueryWrapper<RpmProjectChange> lqw = Wrappers.lambdaQuery();
-        lqw.eq(RpmProjectChange::getProjectId, bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmProjectChange::getProjectId, bo.getProjectId());
+        }
         lqw.orderByDesc(RpmProjectChange::getApplyTime).orderByDesc(RpmProjectChange::getChangeId);
         Page<RpmProjectChangeVo> page = changeMapper.selectVoPage(pageQuery.build(), lqw);
         fillProjectInfo(page.getRecords());
@@ -80,7 +83,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     public RpmProjectChangeVo queryById(Long changeId) {
         RpmProjectChange row = mustGet(changeId);
         projectService.ensureInProgressOrCompleted(row.getProjectId());
-        RpmProjectChangeVo vo = MapstructUtils.convert(row, RpmProjectChangeVo.class);
+        RpmProjectChangeVo vo = changeEntityToVo(row);
         fillProjectInfo(List.of(vo));
         fillSnapshotDiffs(List.of(vo));
         return vo;
@@ -111,7 +114,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
 
         Date now = new Date();
-        RpmProjectChange add = MapstructUtils.convert(bo, RpmProjectChange.class);
+        RpmProjectChange add = newEntityFromSubmitBo(bo);
         add.setChangeTitle("字段变更申请：" + String.join("、", changedLabels));
         add.setBeforeSnapshot(JsonUtils.toJsonString(before));
         add.setAfterSnapshot(JsonUtils.toJsonString(after));
@@ -226,6 +229,38 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
             return;
         }
         throw RpmApprovalErrorMessages.changeSubmitterForbidden();
+    }
+
+    /**
+     * 与 {@link RpmProjectChangeBo} 上 {@code @AutoMapper} 对齐；避免 {@code MapstructUtils} 静态依赖。
+     */
+    private static RpmProjectChange newEntityFromSubmitBo(RpmProjectChangeBo bo) {
+        RpmProjectChange row = new RpmProjectChange();
+        row.setProjectId(bo.getProjectId());
+        row.setChangeContent(bo.getChangeContent());
+        row.setCreateDept(bo.getCreateDept());
+        row.setCreateBy(bo.getCreateBy());
+        row.setCreateTime(bo.getCreateTime());
+        row.setUpdateBy(bo.getUpdateBy());
+        row.setUpdateTime(bo.getUpdateTime());
+        return row;
+    }
+
+    private static RpmProjectChangeVo changeEntityToVo(RpmProjectChange row) {
+        RpmProjectChangeVo vo = new RpmProjectChangeVo();
+        vo.setChangeId(row.getChangeId());
+        vo.setProjectId(row.getProjectId());
+        vo.setChangeTitle(row.getChangeTitle());
+        vo.setChangeContent(row.getChangeContent());
+        vo.setBeforeSnapshot(row.getBeforeSnapshot());
+        vo.setAfterSnapshot(row.getAfterSnapshot());
+        vo.setChangeStatus(row.getChangeStatus());
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        vo.setApplyUserId(row.getApplyUserId());
+        vo.setApplyTime(row.getApplyTime());
+        vo.setFinishTime(row.getFinishTime());
+        vo.setRemark(row.getRemark());
+        return vo;
     }
 
     private void startChangeFlow(RpmProjectChange row, RpmProject project) {

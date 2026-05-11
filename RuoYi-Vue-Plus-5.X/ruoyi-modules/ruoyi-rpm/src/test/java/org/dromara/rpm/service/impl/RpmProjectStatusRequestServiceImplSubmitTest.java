@@ -1,7 +1,6 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
@@ -28,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -104,18 +102,7 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
         bo.setApplyReason("unit");
         bo.setStartWorkflow(false);
 
-        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class);
-             MockedStatic<MapstructUtils> mapstruct = Mockito.mockStatic(MapstructUtils.class)) {
-            mapstruct.when(() -> MapstructUtils.convert(any(RpmProjectStatusRequestBo.class), eq(RpmProjectStatusRequest.class)))
-                .thenAnswer(inv -> {
-                    RpmProjectStatusRequestBo src = inv.getArgument(0);
-                    RpmProjectStatusRequest t = new RpmProjectStatusRequest();
-                    t.setProjectId(src.getProjectId());
-                    t.setToProjectStatus(src.getToProjectStatus());
-                    t.setApplyReason(src.getApplyReason());
-                    t.setAttachmentOssIds(src.getAttachmentOssIds());
-                    return t;
-                });
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             login.when(LoginHelper::isSuperAdmin).thenReturn(true);
             login.when(LoginHelper::getUserId).thenReturn(9L);
             assertTrue(statusRequestService.submitByBo(bo));

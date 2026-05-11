@@ -33,6 +33,13 @@ public class RpmProjectBudgetManageController extends BaseController {
     private final IRpmProjectBudgetManageService budgetManageService;
 
     @SaCheckPermission("rpm:budgetManage:query")
+    @GetMapping("/dashboard")
+    public R<RpmBudgetManageDashboardVo> portfolioDashboard(
+        @RequestParam(value = "recentExecMonths", required = false) Integer recentExecMonths) {
+        return R.ok(budgetManageService.queryPortfolioDashboard(recentExecMonths));
+    }
+
+    @SaCheckPermission("rpm:budgetManage:query")
     @GetMapping("/dashboard/{projectId}")
     public R<RpmBudgetManageDashboardVo> dashboard(
         @NotNull(message = "项目不能为空") @PathVariable Long projectId,

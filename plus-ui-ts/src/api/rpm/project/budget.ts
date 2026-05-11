@@ -4,6 +4,8 @@ import { AxiosPromise } from 'axios';
 export interface ProjectBudgetVO {
   budgetId?: string | number;
   projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
   versionNo?: number;
   budgetName?: string;
   totalAmount?: number;

@@ -139,4 +139,7 @@ export interface ProjectProcessTraceVO {
   summary?: string;
   operatorUserId?: string | number;
   operatorNickName?: string;
+  projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
 }

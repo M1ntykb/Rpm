@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmProjectFile.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 360px"
             @change="handleProjectChange"
           >
@@ -17,7 +17,7 @@
         </div>
       </template>
 
-      <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
+      <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:projectFile:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
             t('rpmProjectFile.uploadMaterial')
@@ -35,10 +35,10 @@
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" :description="t('rpmProjectFile.emptySelectProject')" />
-      <template v-else>
-        <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmProjectFile.docType')" prop="docTypeName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmProjectFile.fileName')" prop="fileName" min-width="180" show-overflow-tooltip />
           <el-table-column :label="t('rpmProjectFile.file')" min-width="120">
@@ -63,11 +63,21 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      </template>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="560px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select
+            v-model="form.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+          >
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmProjectFile.docType')" prop="docTypeId">
           <el-select v-model="form.docTypeId" :placeholder="t('workflowProcessComponents.selectPh')" filterable style="width: 100%">
             <el-option-group v-for="g in docTypeGroups" :key="g.label" :label="g.label">
@@ -146,6 +156,18 @@ const initForm: ProjectFileForm = {
 const form = ref<ProjectFileForm>({ ...initForm });
 
 const rules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (form.value.projectId === undefined || form.value.projectId === null || form.value.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   docTypeId: [{ required: true, message: t('rpmProjectFile.validationDocTypeRequired'), trigger: 'change' }]
 }));
 
@@ -239,14 +261,16 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
-    const res = (await listProjectFile({
-      projectId: queryParams.projectId,
+    const q: ProjectFileQuery = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize
-    })) as { rows?: ProjectFileVO[]; total?: number };
+    };
+    if (queryParams.projectId != null && queryParams.projectId !== '') {
+      q.projectId = queryParams.projectId;
+    }
+    const res = (await listProjectFile(q)) as { rows?: ProjectFileVO[]; total?: number };
     dataList.value = res.rows || [];
     total.value = res.total ?? 0;
   } finally {
@@ -289,7 +313,9 @@ const handleUpdate = async (row?: ProjectFileVO) => {
 
 const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId) return;
+    if (!valid) return;
+    const effectivePid = queryParams.projectId ?? form.value.projectId;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
     const oid = normalizeOssId(ossIdStr.value);
     if (oid == null) {
       proxy?.$modal.msgError(t('rpmProjectFile.validationUploadRequired'));
@@ -297,7 +323,7 @@ const submitForm = () => {
     }
     buttonLoading.value = true;
     try {
-      form.value.projectId = queryParams.projectId;
+      form.value.projectId = effectivePid;
       form.value.ossId = oid;
       if (form.value.fileId) {
         await updateProjectFile(form.value);
@@ -328,8 +354,10 @@ onMounted(async () => {
   const q = route.query.projectId;
   if (q) {
     const id = Array.isArray(q) ? q[0] : q;
-    queryParams.projectId = id as string | number;
-    await getList();
+    if (id != null && String(id) !== '') {
+      queryParams.projectId = id as string | number;
+    }
   }
+  await getList();
 });
 </script>

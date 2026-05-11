@@ -8,7 +8,7 @@
             v-model="projectId"
             filterable
             clearable
-            :placeholder="t('rpmBudget.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 280px"
             @change="onProjectChange"
           >
@@ -38,7 +38,49 @@
         </div>
       </template>
 
-      <el-empty v-if="!queryParams.budgetId" :description="t('rpmBudgetItem.emptySelectProjectAndBudget')" />
+      <el-alert
+        v-if="!projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmBudgetManage.portfolioOverviewHint')"
+      />
+
+      <div v-if="!projectId" class="mb-4">
+        <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetItem.portfolioBrowseTitle') }}</div>
+        <el-table v-loading="portfolioLoading" border stripe size="small" :data="portfolioRecentBudgets">
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="140" show-overflow-tooltip />
+          <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
+          <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="120">
+            <template #default="scope">
+              {{ formatAmountYuan(Number(scope.row.totalAmount ?? 0)) }}
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
+            <template #default="scope">
+              <dict-tag v-if="scope.row.budgetStatus != null" :options="rpm_budget_status" :value="scope.row.budgetStatus" />
+              <span v-else>{{ t('rpmWorkflowHandle.empty') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('workflowTaskWait.actions')" width="120" fixed="right" align="center">
+            <template #default="scope">
+              <el-button
+                v-hasPermi="['rpm:budgetItem:list']"
+                link
+                type="primary"
+                @click="goMaintainBudgetItems(scope.row)"
+                >{{ t('rpmBudgetItem.openItemEditor') }}</el-button
+              >
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="!portfolioLoading && (!portfolioRecentBudgets || portfolioRecentBudgets.length === 0)" class="mt-2" :description="t('rpmBudgetItem.portfolioBrowseEmpty')" />
+      </div>
+
+      <el-empty v-else-if="!queryParams.budgetId" :description="t('rpmBudgetItem.emptySelectProjectAndBudget')" />
       <template v-else>
         <p class="text-gray-600 text-sm mb-2" v-html="t('rpmBudgetItem.descriptionHtml')"></p>
         <div v-loading="loading" class="min-h-[120px]">
@@ -123,6 +165,7 @@ import { useI18n } from 'vue-i18n';
 import { listProject, getProject } from '@/api/rpm/project';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
+import { getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
 import { listProjectBudgetItem, ProjectBudgetItemVO, saveProjectBudgetApplyTable } from '@/api/rpm/project/budgetItem';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import {
@@ -139,9 +182,13 @@ import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajor
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
+const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const budgetOptions = ref<ProjectBudgetVO[]>([]);
+const portfolioRecentBudgets = ref<ProjectBudgetVO[]>([]);
+const portfolioLoading = ref(false);
 const projectId = ref<string | number | undefined>(undefined);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
 const loading = ref(false);
@@ -277,6 +324,30 @@ const fetchBudgetOptions = async () => {
   budgetOptions.value = res.rows || [];
 };
 
+const loadPortfolioRecentBudgets = async () => {
+  if (projectId.value) {
+    portfolioRecentBudgets.value = [];
+    return;
+  }
+  portfolioLoading.value = true;
+  try {
+    const res = await getBudgetManagePortfolioDashboard(12);
+    portfolioRecentBudgets.value = res.data?.recentBudgets || [];
+  } catch {
+    portfolioRecentBudgets.value = [];
+  } finally {
+    portfolioLoading.value = false;
+  }
+};
+
+const goMaintainBudgetItems = (row: ProjectBudgetVO) => {
+  if (row.projectId == null || row.budgetId == null) return;
+  router.push({
+    path: '/rpm/funding/budgetItem',
+    query: { projectId: String(row.projectId), budgetId: String(row.budgetId) }
+  });
+};
+
 const onProjectChange = async () => {
   queryParams.pageNum = 1;
   queryParams.budgetId = undefined;
@@ -284,7 +355,11 @@ const onProjectChange = async () => {
   applyBudgetLines.value = [];
   currentBudgetTotalYuan.value = 0;
   resetMajorAndFilters();
-  if (!projectId.value) return;
+  if (!projectId.value) {
+    await loadPortfolioRecentBudgets();
+    return;
+  }
+  portfolioRecentBudgets.value = [];
   await refreshBudgetSaveEnabled();
   await fetchBudgetOptions();
   if (budgetOptions.value.length === 1) {
@@ -363,6 +438,8 @@ onMounted(async () => {
       currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;
       await getList();
     }
+  } else {
+    await loadPortfolioRecentBudgets();
   }
 });
 </script>

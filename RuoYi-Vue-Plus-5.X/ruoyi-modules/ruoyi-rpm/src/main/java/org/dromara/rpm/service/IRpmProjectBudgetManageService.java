@@ -11,6 +11,11 @@ import java.util.List;
 public interface IRpmProjectBudgetManageService {
 
     /**
+     * 权限内在研模块可读项目范围：跨项目经费计数、近期预算版本、按月执行汇总。
+     */
+    RpmBudgetManageDashboardVo queryPortfolioDashboard(Integer recentExecMonths);
+
+    /**
      * 单项目经费管理看板：总览、近期版本、计数类指标。
      * 读权限与预算总览一致：在研或已完结/结题归档均可查。
      */

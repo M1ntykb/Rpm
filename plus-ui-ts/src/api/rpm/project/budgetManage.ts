@@ -26,3 +26,12 @@ export const getBudgetManageDashboard = (projectId: string | number, recentExecM
     method: 'get'
   });
 };
+
+/** 经费管理：跨项目总览（无 projectId） */
+export const getBudgetManagePortfolioDashboard = (recentExecMonths?: number): AxiosPromise<BudgetManageDashboardVO> => {
+  return request({
+    url: '/rpm/project/budgetManage/dashboard',
+    params: { recentExecMonths },
+    method: 'get'
+  });
+};

@@ -14,10 +14,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $fail = 0
+$script:RpmHttpUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
 function Get-AccessToken([string]$u, [string]$p) {
     $b = @{ clientId = $ClientId; grantType = 'password'; tenantId = '000000'; username = $u; password = $p } | ConvertTo-Json -Compress
-    $r = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -ContentType 'application/json;charset=UTF-8' -Body $b -TimeoutSec 20
+    $r = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Headers @{ 'User-Agent' = $script:RpmHttpUserAgent } -ContentType 'application/json;charset=UTF-8' -Body $b -TimeoutSec 20
     if ($r.code -ne 200) { throw "login $u failed code=$($r.code) msg=$($r.msg)" }
     return [string]$r.data.access_token
 }
@@ -31,7 +32,7 @@ foreach ($pair in $Accounts) {
         Write-Host "SKIP: $_" -ForegroundColor Yellow
         continue
     }
-    $h = @{ Authorization = "Bearer $tok"; clientid = $ClientId }
+    $h = @{ Authorization = "Bearer $tok"; clientid = $ClientId; 'User-Agent' = $script:RpmHttpUserAgent }
     $uris = @(
         "/rpm/project/milestone/list?projectId=$ProjectId&pageNum=1&pageSize=5",
         "/rpm/project/budgetExecution/list?projectId=$ProjectId&pageNum=1&pageSize=5",

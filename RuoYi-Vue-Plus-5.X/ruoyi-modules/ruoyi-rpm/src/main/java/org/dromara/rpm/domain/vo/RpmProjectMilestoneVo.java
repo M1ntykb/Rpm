@@ -22,6 +22,12 @@ public class RpmProjectMilestoneVo implements Serializable {
 
     private Long projectId;
 
+    /** 列表总览展示：项目编号（服务层填充） */
+    private String projectNo;
+
+    /** 列表总览展示：项目名称（服务层填充） */
+    private String projectName;
+
     private String milestoneName;
 
     private String milestoneDesc;

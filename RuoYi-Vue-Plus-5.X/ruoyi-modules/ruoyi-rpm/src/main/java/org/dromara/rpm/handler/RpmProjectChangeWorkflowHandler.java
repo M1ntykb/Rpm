@@ -1,7 +1,6 @@
 package org.dromara.rpm.handler;
 
 import cn.hutool.core.map.MapUtil;
-import com.baomidou.dynamic.datasource.annotation.DS;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.event.ProcessEvent;
@@ -9,16 +8,15 @@ import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.service.impl.RpmProjectChangeServiceImpl;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
 /**
  * 项目字段变更申请与工作流联动
  */
-@DS("slave")
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -26,11 +24,15 @@ public class RpmProjectChangeWorkflowHandler {
 
     public static final String FLOW_CODE = "rpm_project_change";
 
+    private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final RpmProjectChangeServiceImpl projectChangeService;
 
     @EventListener(condition = "#processEvent.flowCode == 'rpm_project_change'")
-    @Transactional(rollbackFor = Exception.class)
     public void onProcessEvent(ProcessEvent processEvent) {
+        slaveTransactionHelper.runInNewSlaveTransaction(() -> handleProcessEvent(processEvent));
+    }
+
+    private void handleProcessEvent(ProcessEvent processEvent) {
         if (Boolean.TRUE.equals(processEvent.getSubmit())) {
             return;
         }

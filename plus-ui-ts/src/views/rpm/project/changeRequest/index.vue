@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmChangeRequest.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 360px"
             @change="handleProjectChange"
           >
@@ -19,7 +19,7 @@
 
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmChangeRequest.alert')" />
 
-      <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
+      <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:changeReq:add']" type="primary" plain icon="Plus" @click="openSubmit">{{
             t('rpmChangeRequest.submitApply')
@@ -27,9 +27,9 @@
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" :description="t('rpmProjectFile.emptySelectProject')" />
-      <template v-else>
-        <el-table v-loading="loading" border :data="dataList">
+      <el-table v-loading="loading" border :data="dataList">
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="220" show-overflow-tooltip />
           <el-table-column :label="t('rpmChangeRequest.changedFields')" min-width="180" show-overflow-tooltip>
             <template #default="scope">
@@ -63,11 +63,21 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      </template>
     </el-card>
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmChangeRequest.submitDialogTitle')" width="680px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="130px">
+        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select
+            v-model="submitForm.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+          >
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmChangeRequest.applyReason')" prop="changeContent">
           <el-input v-model="submitForm.changeContent" type="textarea" :rows="3" maxlength="2000" show-word-limit />
         </el-form-item>
@@ -196,6 +206,7 @@ import {
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const route = useRoute();
 const RECENT_DEPT_KEY = 'rpm_change_recent_depts';
 const RECENT_DEPT_LIMIT = 5;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -246,6 +257,18 @@ const submitForm = reactive<ProjectChangeRequestForm>({
 });
 
 const submitRules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (submitForm.projectId === undefined || submitForm.projectId === null || submitForm.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   changeContent: [{ required: true, message: t('rpmStatusRequest.validationApplyReason'), trigger: 'blur' }]
 }));
 
@@ -292,14 +315,16 @@ const loadLeaders = async (deptId?: string | number) => {
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
-    const res = await listProjectChangeRequest({
-      projectId: queryParams.projectId,
+    const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize
-    });
+    };
+    if (queryParams.projectId != null && queryParams.projectId !== '') {
+      params.projectId = queryParams.projectId;
+    }
+    const res = await listProjectChangeRequest(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
   } finally {
@@ -313,7 +338,7 @@ const handleProjectChange = () => {
 };
 
 const openSubmit = () => {
-  submitForm.projectId = queryParams.projectId;
+  submitForm.projectId = queryParams.projectId ?? undefined;
   submitForm.changeContent = undefined;
   submitForm.targetLeaderUserId = undefined;
   submitForm.targetUndertakingDeptId = undefined;
@@ -364,10 +389,12 @@ const handleLeaderChange = (val?: string | number) => {
 
 const doSubmit = () => {
   submitRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId) return;
+    if (!valid) return;
+    const pid = queryParams.projectId ?? submitForm.projectId;
+    if (pid === undefined || pid === null || pid === '') return;
     submitLoading.value = true;
     try {
-      submitForm.projectId = queryParams.projectId;
+      submitForm.projectId = pid;
       await submitProjectChangeRequest(submitForm);
       proxy?.$modal.msgSuccess(t('rpmStatusRequest.submitSuccess'));
       submitDialog.visible = false;
@@ -485,6 +512,14 @@ function flattenForDiff(input: unknown, prefix: string): Record<string, string> 
 
 onMounted(async () => {
   await Promise.all([loadProjectOptions(), loadDeptTree()]);
+  const q = route.query.projectId;
+  if (q) {
+    const id = Array.isArray(q) ? q[0] : q;
+    if (id != null && String(id) !== '') {
+      queryParams.projectId = id as string | number;
+    }
+  }
+  await getList();
 });
 
 function getDeptIdLabelMap(nodes: DeptTreeVO[], map: Map<string, string> = new Map<string, string>()): Map<string, string> {

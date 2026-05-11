@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmBudget.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 320px"
             @change="handleProjectChange"
           >
@@ -40,7 +40,7 @@
         </el-descriptions-item>
       </el-descriptions>
 
-      <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
+      <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
             t('workflowProcessDefinition.add')
@@ -69,10 +69,10 @@
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" :description="t('rpmBudget.emptySelectProject')" />
-      <template v-else>
-        <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
           <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="120" />
@@ -93,11 +93,21 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      </template>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="520px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select
+            v-model="form.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+          >
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmBudget.budgetName')" prop="budgetName">
           <el-input v-model="form.budgetName" maxlength="100" show-word-limit />
         </el-form-item>
@@ -169,6 +179,18 @@ const initForm: ProjectBudgetForm = {
 const form = ref<ProjectBudgetForm>({ ...initForm });
 
 const rules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (form.value.projectId === undefined || form.value.projectId === null || form.value.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   budgetName: [{ required: true, message: t('rpmBudget.validationBudgetNameRequired'), trigger: 'blur' }]
 }));
 
@@ -199,14 +221,16 @@ const loadOverview = async () => {
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
-    const res = await listProjectBudget({
-      projectId: queryParams.projectId,
+    const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize
-    });
+    };
+    if (queryParams.projectId != null && queryParams.projectId !== '') {
+      params.projectId = queryParams.projectId;
+    }
+    const res = await listProjectBudget(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
     await loadOverview();
@@ -219,9 +243,6 @@ const handleProjectChange = () => {
   queryParams.pageNum = 1;
   if (!queryParams.projectId) {
     budgetOverview.value = null;
-    dataList.value = [];
-    total.value = 0;
-    return;
   }
   getList();
 };
@@ -254,10 +275,12 @@ const handleUpdate = async (row?: ProjectBudgetVO) => {
 
 const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId) return;
+    if (!valid) return;
+    const effectivePid = queryParams.projectId ?? form.value.projectId;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
     buttonLoading.value = true;
     try {
-      form.value.projectId = queryParams.projectId;
+      form.value.projectId = effectivePid;
       if (form.value.budgetId) {
         await updateProjectBudget(form.value);
         proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
@@ -295,8 +318,10 @@ onMounted(async () => {
   const q = route.query.projectId;
   if (q) {
     const id = Array.isArray(q) ? q[0] : q;
-    queryParams.projectId = id as string | number;
-    await getList();
+    if (id != null && String(id) !== '') {
+      queryParams.projectId = id as string | number;
+    }
   }
+  await getList();
 });
 </script>

@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmBudgetExecution;
@@ -14,6 +13,7 @@ import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
 import org.dromara.rpm.domain.bo.RpmBudgetExecutionBo;
 import org.dromara.rpm.domain.vo.RpmBudgetExecutionVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
@@ -27,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 预算执行服务实现
@@ -43,20 +45,51 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
 
     @Override
     public TableDataInfo<RpmBudgetExecutionVo> queryPageList(RpmBudgetExecutionBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmBudgetExecution> lqw = Wrappers.<RpmBudgetExecution>lambdaQuery()
-            .eq(RpmBudgetExecution::getProjectId, bo.getProjectId())
-            .orderByDesc(RpmBudgetExecution::getOccurDate)
-            .orderByDesc(RpmBudgetExecution::getExecutionId);
+        List<Long> scopeIds = null;
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        } else {
+            scopeIds = projectService.listProjectIdsForInResearchModuleRead();
+        }
+        LambdaQueryWrapper<RpmBudgetExecution> lqw = Wrappers.<RpmBudgetExecution>lambdaQuery();
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmBudgetExecution::getProjectId, bo.getProjectId());
+        } else if (scopeIds != null) {
+            if (scopeIds.isEmpty()) {
+                lqw.apply("1 = 0");
+            } else {
+                lqw.in(RpmBudgetExecution::getProjectId, scopeIds);
+            }
+        }
+        lqw.orderByDesc(RpmBudgetExecution::getOccurDate).orderByDesc(RpmBudgetExecution::getExecutionId);
         Page<RpmBudgetExecutionVo> page = executionMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
         return TableDataInfo.build(page);
+    }
+
+    private void fillProjectInfo(List<RpmBudgetExecutionVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmBudgetExecutionVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmBudgetExecutionVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
     }
 
     @Override
     public RpmBudgetExecutionVo queryById(Long executionId) {
         RpmBudgetExecution entity = mustGet(executionId);
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
-        return MapstructUtils.convert(entity, RpmBudgetExecutionVo.class);
+        RpmBudgetExecutionVo vo = budgetExecutionToVo(entity);
+        fillProjectInfo(List.of(vo));
+        return vo;
     }
 
     @Override
@@ -68,7 +101,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
-        RpmBudgetExecution add = MapstructUtils.convert(bo, RpmBudgetExecution.class);
+        RpmBudgetExecution add = budgetExecutionFromBo(bo);
         RpmProjectDataScopeSync.fromProject(project, add);
         validBeforeSave(add);
         return executionMapper.insert(add) > 0;
@@ -84,7 +117,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
-        RpmBudgetExecution update = MapstructUtils.convert(bo, RpmBudgetExecution.class);
+        RpmBudgetExecution update = budgetExecutionFromBo(bo);
         update.setProjectId(exist.getProjectId());
         RpmProjectDataScopeSync.fromProject(project, update);
         validBeforeSave(update);
@@ -126,6 +159,39 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
             throw new ServiceException("预算执行记录不存在");
         }
         return entity;
+    }
+
+    private static RpmBudgetExecution budgetExecutionFromBo(RpmBudgetExecutionBo bo) {
+        RpmBudgetExecution e = new RpmBudgetExecution();
+        e.setExecutionId(bo.getExecutionId());
+        e.setProjectId(bo.getProjectId());
+        e.setBudgetItemId(bo.getBudgetItemId());
+        e.setAmount(bo.getAmount());
+        e.setOccurDate(bo.getOccurDate());
+        e.setVoucherNo(bo.getVoucherNo());
+        e.setSummary(bo.getSummary());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmBudgetExecutionVo budgetExecutionToVo(RpmBudgetExecution entity) {
+        RpmBudgetExecutionVo vo = new RpmBudgetExecutionVo();
+        vo.setExecutionId(entity.getExecutionId());
+        vo.setProjectId(entity.getProjectId());
+        vo.setBudgetItemId(entity.getBudgetItemId());
+        vo.setAmount(entity.getAmount());
+        vo.setOccurDate(entity.getOccurDate());
+        vo.setVoucherNo(entity.getVoucherNo());
+        vo.setSummary(entity.getSummary());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 
     private void validBeforeSave(RpmBudgetExecution entity) {

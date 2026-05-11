@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProjectBudget;
@@ -64,7 +63,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         RpmProjectBudgetItem item = mustGet(itemId);
         RpmProjectBudget budget = mustGetBudget(item.getBudgetId());
         projectService.ensureInProgressOrCompleted(budget.getProjectId());
-        return MapstructUtils.convert(item, RpmProjectBudgetItemVo.class);
+        return budgetItemToVo(item);
     }
 
     @Override
@@ -72,7 +71,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     public Boolean insertByBo(RpmProjectBudgetItemBo bo) {
         RpmProjectBudget budget = mustGetBudgetForUpdate(bo.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
-        RpmProjectBudgetItem add = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
+        RpmProjectBudgetItem add = budgetItemFromBo(bo);
         RpmProject project = projectMapper.selectById(budget.getProjectId());
         if (project != null) {
             RpmProjectDataScopeSync.fromProject(project, add);
@@ -96,7 +95,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         RpmProjectBudget budget = mustGetBudgetForUpdate(exist.getBudgetId());
         projectService.ensureInProgress(budget.getProjectId());
         RpmProject project = projectMapper.selectById(budget.getProjectId());
-        RpmProjectBudgetItem update = MapstructUtils.convert(bo, RpmProjectBudgetItem.class);
+        RpmProjectBudgetItem update = budgetItemFromBo(bo);
         update.setBudgetId(exist.getBudgetId());
         if (project != null) {
             RpmProjectDataScopeSync.fromProject(project, update);
@@ -223,6 +222,39 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         if (throwOnParent && RpmApplyBudgetSubjectRules.isExpenseParent(subjectCode)) {
             throw new ServiceException("费用大类金额由小类汇总，请使用「科研项目费用预算表」整表保存");
         }
+    }
+
+    private static RpmProjectBudgetItem budgetItemFromBo(RpmProjectBudgetItemBo bo) {
+        RpmProjectBudgetItem e = new RpmProjectBudgetItem();
+        e.setItemId(bo.getItemId());
+        e.setBudgetId(bo.getBudgetId());
+        e.setSubjectCode(bo.getSubjectCode());
+        e.setSubjectName(bo.getSubjectName());
+        e.setAmount(bo.getAmount());
+        e.setRatioPercent(bo.getRatioPercent());
+        e.setSortOrder(bo.getSortOrder());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmProjectBudgetItemVo budgetItemToVo(RpmProjectBudgetItem item) {
+        RpmProjectBudgetItemVo vo = new RpmProjectBudgetItemVo();
+        vo.setItemId(item.getItemId());
+        vo.setBudgetId(item.getBudgetId());
+        vo.setSubjectCode(item.getSubjectCode());
+        vo.setSubjectName(item.getSubjectName());
+        vo.setAmount(item.getAmount());
+        vo.setRatioPercent(item.getRatioPercent());
+        vo.setSortOrder(item.getSortOrder());
+        vo.setRemark(item.getRemark());
+        vo.setCreateTime(item.getCreateTime());
+        vo.setUpdateTime(item.getUpdateTime());
+        return vo;
     }
 
     private void validBeforeSave(RpmProjectBudgetItem entity) {

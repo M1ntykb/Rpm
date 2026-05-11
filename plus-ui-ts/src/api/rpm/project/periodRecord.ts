@@ -4,6 +4,8 @@ import { AxiosPromise } from 'axios';
 export interface PeriodRecordVO {
   recordId?: string | number;
   projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
   recordMode?: string;
   recordModeLabel?: string;
   bizYearMonth?: string;

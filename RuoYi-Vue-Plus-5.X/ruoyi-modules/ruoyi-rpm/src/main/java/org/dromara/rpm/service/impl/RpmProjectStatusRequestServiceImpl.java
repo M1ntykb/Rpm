@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -64,9 +63,13 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
 
     @Override
     public TableDataInfo<RpmProjectStatusRequestVo> queryPageList(RpmProjectStatusRequestBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        }
         LambdaQueryWrapper<RpmProjectStatusRequest> lqw = Wrappers.lambdaQuery();
-        lqw.eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId());
+        }
         lqw.orderByDesc(RpmProjectStatusRequest::getSubmitTime).orderByDesc(RpmProjectStatusRequest::getRequestId);
         Page<RpmProjectStatusRequestVo> page = requestMapper.selectVoPage(pageQuery.build(), lqw);
         fillProjectInfo(page.getRecords());
@@ -78,7 +81,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     public RpmProjectStatusRequestVo queryById(Long requestId) {
         RpmProjectStatusRequest row = mustGet(requestId);
         projectService.ensureInProgressOrCompleted(row.getProjectId());
-        RpmProjectStatusRequestVo vo = MapstructUtils.convert(row, RpmProjectStatusRequestVo.class);
+        RpmProjectStatusRequestVo vo = statusRequestEntityToVo(row);
         fillProjectInfo(List.of(vo));
         fillAttachmentOssIdList(List.of(vo));
         return vo;
@@ -108,7 +111,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         if (pending > 0) {
             throw RpmApprovalErrorMessages.statusPendingExists();
         }
-        RpmProjectStatusRequest add = MapstructUtils.convert(bo, RpmProjectStatusRequest.class);
+        RpmProjectStatusRequest add = newEntityFromSubmitBo(bo);
         add.setFromProjectStatus(from);
         add.setToProjectStatus(to);
         add.setRequestStatus(RpmProjectStatusRequestStatus.SUBMITTED);
@@ -227,6 +230,42 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
 
     private static boolean isAllowedTransition(String from, String to) {
         return RpmProjectStatusRequestTransitionRules.isAllowedTransition(from, to);
+    }
+
+    /**
+     * 与 {@link RpmProjectStatusRequestBo} 上 {@code @AutoMapper(target = RpmProjectStatusRequest.class)} 对齐的插入前实体构造（无 {@code MapstructUtils} 静态依赖）。
+     */
+    private static RpmProjectStatusRequest newEntityFromSubmitBo(RpmProjectStatusRequestBo bo) {
+        RpmProjectStatusRequest row = new RpmProjectStatusRequest();
+        row.setProjectId(bo.getProjectId());
+        row.setToProjectStatus(bo.getToProjectStatus());
+        row.setApplyReason(bo.getApplyReason());
+        row.setAttachmentOssIds(bo.getAttachmentOssIds());
+        row.setCreateDept(bo.getCreateDept());
+        row.setCreateBy(bo.getCreateBy());
+        row.setCreateTime(bo.getCreateTime());
+        row.setUpdateBy(bo.getUpdateBy());
+        row.setUpdateTime(bo.getUpdateTime());
+        return row;
+    }
+
+    private static RpmProjectStatusRequestVo statusRequestEntityToVo(RpmProjectStatusRequest row) {
+        RpmProjectStatusRequestVo vo = new RpmProjectStatusRequestVo();
+        vo.setRequestId(row.getRequestId());
+        vo.setProjectId(row.getProjectId());
+        vo.setFromProjectStatus(row.getFromProjectStatus());
+        vo.setToProjectStatus(row.getToProjectStatus());
+        vo.setApplyReason(row.getApplyReason());
+        vo.setAttachmentOssIds(row.getAttachmentOssIds());
+        vo.setRequestStatus(row.getRequestStatus());
+        vo.setApproveRemark(row.getApproveRemark());
+        vo.setSubmitUserId(row.getSubmitUserId());
+        vo.setApproveUserId(row.getApproveUserId());
+        vo.setSubmitTime(row.getSubmitTime());
+        vo.setFinishTime(row.getFinishTime());
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        vo.setRemark(row.getRemark());
+        return vo;
     }
 
     private void assertStatusRequestSubmitter(RpmProject p) {

@@ -16,6 +16,13 @@ export const getAchievementCollectionSummary = (projectId: string | number): Axi
   });
 };
 
+export const getAchievementCollectionPortfolioSummary = (): AxiosPromise<AchievementCollectionSummaryVO> => {
+  return request({
+    url: '/rpm/project/achievementCollection/portfolio/summary',
+    method: 'get'
+  });
+};
+
 export const listAchievementCollection = (query?: Record<string, any>): AxiosPromise<AchievementVO[]> => {
   return request({
     url: '/rpm/project/achievementCollection/list',

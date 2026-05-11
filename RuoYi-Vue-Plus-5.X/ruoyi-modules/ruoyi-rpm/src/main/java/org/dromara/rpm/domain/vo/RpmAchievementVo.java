@@ -22,6 +22,10 @@ public class RpmAchievementVo implements Serializable {
 
     private Long projectId;
 
+    private String projectNo;
+
+    private String projectName;
+
     private String achvType;
 
     private String achvTitle;

@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmMilestone.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 320px"
             @change="handleProjectChange"
           >
@@ -40,7 +40,7 @@
         </el-descriptions-item>
       </el-descriptions>
 
-      <el-form v-if="queryParams.projectId" :inline="true" class="mb-2">
+      <el-form :inline="true" class="mb-2">
         <el-form-item :label="t('rpmMilestone.name')">
           <el-input
             v-model="filters.milestoneName"
@@ -75,14 +75,14 @@
         </el-form-item>
       </el-form>
 
-      <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
+      <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:milestone:add']" type="primary" plain icon="Plus" :disabled="!canEdit" @click="handleAdd">{{
+          <el-button v-hasPermi="['rpm:milestone:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
             t('workflowProcessDefinition.add')
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:milestone:edit']" type="success" plain icon="Edit" :disabled="!canEdit || single" @click="handleUpdate()">{{
+          <el-button v-hasPermi="['rpm:milestone:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
             t('workflowProcessDefinition.edit')
           }}</el-button>
         </el-col>
@@ -92,17 +92,17 @@
             type="danger"
             plain
             icon="Delete"
-            :disabled="!canEdit || multiple"
+            :disabled="multiple"
             @click="handleDelete()"
             >{{ t('workflowProcessDefinition.delete') }}</el-button
           >
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" :description="t('rpmMilestone.emptySelectProject')" />
-      <template v-else>
-        <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmMilestone.nodeType')" prop="milestoneType" width="130">
             <template #default="scope">
               <dict-tag v-if="scope.row.milestoneType" :options="rpm_milestone_type" :value="scope.row.milestoneType" />
@@ -129,21 +129,31 @@
           </el-table-column>
           <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:milestone:edit']" link type="primary" :disabled="!canEdit" @click="handleUpdate(scope.row)">{{
+              <el-button v-hasPermi="['rpm:milestone:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
                 t('workflowProcessDefinition.edit')
               }}</el-button>
-              <el-button v-hasPermi="['rpm:milestone:remove']" link type="danger" :disabled="!canEdit" @click="handleDelete(scope.row)">{{
+              <el-button v-hasPermi="['rpm:milestone:remove']" link type="danger" @click="handleDelete(scope.row)">{{
                 t('workflowProcessDefinition.delete')
               }}</el-button>
             </template>
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      </template>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
+        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select
+            v-model="form.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+          >
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmMilestone.nodeType')" prop="milestoneType">
           <el-select v-model="form.milestoneType" clearable :placeholder="t('rpmMilestone.nodeTypePlaceholder')" style="width: 100%">
             <el-option v-for="d in rpm_milestone_type" :key="d.value" :label="d.label" :value="d.value" />
@@ -244,8 +254,6 @@ const total = ref(0);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);
-/** 已选项目即可维护里程碑（含已结题/归档项目的补录） */
-const canEdit = computed(() => queryParams.projectId != null && queryParams.projectId !== '');
 const formRef = ref<ElFormInstance>();
 
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
@@ -283,6 +291,18 @@ const initForm: ProjectMilestoneForm = {
 const form = ref<ProjectMilestoneForm>({ ...initForm });
 
 const rules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (form.value.projectId === undefined || form.value.projectId === null || form.value.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   milestoneName: [{ required: true, message: t('rpmMilestone.validationNameRequired'), trigger: 'blur' }],
   documentUrl: [{ max: 500, message: t('rpmMilestone.validationUrlMax'), trigger: 'blur' }]
 }));
@@ -302,10 +322,12 @@ const loadProjectOptions = async () => {
 
 const buildListQuery = () => {
   const q: Record<string, unknown> = {
-    projectId: queryParams.projectId,
     pageNum: queryParams.pageNum,
     pageSize: queryParams.pageSize
   };
+  if (queryParams.projectId != null && queryParams.projectId !== '') {
+    q.projectId = queryParams.projectId;
+  }
   if (filters.milestoneName?.trim()) {
     q.milestoneName = filters.milestoneName.trim();
   }
@@ -335,7 +357,6 @@ const loadSummary = async () => {
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
     const res = await listProjectMilestone(buildListQuery());
@@ -363,16 +384,14 @@ const resetFilters = () => {
 const handleProjectChange = async () => {
   queryParams.pageNum = 1;
   if (!queryParams.projectId) {
-    dataList.value = [];
-    total.value = 0;
     milestoneSummary.value = null;
+  } else {
     filters.milestoneName = '';
     filters.milestoneType = '';
     filters.milestoneStatus = '';
     filters.reportPeriod = '';
-    return;
   }
-  resetFilters();
+  await getList();
 };
 
 const handleSelectionChange = (selection: ProjectMilestoneVO[]) => {
@@ -406,10 +425,12 @@ const handleUpdate = async (row?: ProjectMilestoneVO) => {
 
 const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId) return;
+    if (!valid) return;
+    const effectivePid = queryParams.projectId ?? form.value.projectId;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
     buttonLoading.value = true;
     try {
-      form.value.projectId = queryParams.projectId;
+      form.value.projectId = effectivePid;
       if (form.value.milestoneId) {
         await updateProjectMilestone(form.value);
         proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
@@ -446,8 +467,8 @@ onMounted(async () => {
     if (Number.isFinite(n) && n > 0) {
       queryParams.projectId = n;
       queryParams.pageNum = 1;
-      await getList();
     }
   }
+  await getList();
 });
 </script>

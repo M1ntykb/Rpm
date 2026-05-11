@@ -1,7 +1,6 @@
 package org.dromara.rpm.handler;
 
 import cn.hutool.core.map.MapUtil;
-import com.baomidou.dynamic.datasource.annotation.DS;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.event.ProcessEvent;
@@ -13,9 +12,9 @@ import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.Map;
@@ -25,7 +24,6 @@ import java.util.Map;
  * <p>
  * 流程编码固定为 {@value #FLOW_CODE}，业务主键为申请主键 {@code request_id}（字符串），与 warm-flow 实例 {@code business_id} 一致。
  */
-@DS("slave")
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -33,15 +31,16 @@ public class RpmProjectStatusRequestWorkflowHandler {
 
     public static final String FLOW_CODE = "rpm_project_status_request";
 
+    private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final RpmProjectStatusRequestMapper requestMapper;
     private final IRpmProjectService projectService;
 
-    /**
-     * 与 {@link org.dromara.rpm.service.impl.RpmProjectServiceImpl#handleProjectApprovalEvent} 一致：同步处理，保证与办件事务内顺序一致。
-     */
     @EventListener(condition = "#processEvent.flowCode == 'rpm_project_status_request'")
-    @Transactional(rollbackFor = Exception.class)
     public void onProcessEvent(ProcessEvent processEvent) {
+        slaveTransactionHelper.runInNewSlaveTransaction(() -> handleProcessEvent(processEvent));
+    }
+
+    private void handleProcessEvent(ProcessEvent processEvent) {
         if (Boolean.TRUE.equals(processEvent.getSubmit())) {
             return;
         }

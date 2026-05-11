@@ -138,7 +138,9 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
+      projectPortfolio: { title: '项目组合', desc: '在研与归档项目总览、里程碑与材料' },
       applyBudget: { title: '申报预算', desc: '推荐先在项目申报中维护预算草案' },
+      projectBudget: { title: '项目预算', desc: '在研阶段维护预算版本与科目明细' },
       budgetExecution: { title: '预算执行', desc: '在研阶段登记预算执行流水' },
       budgetManage: { title: '经费看板', desc: '按月归集、分析并导出经费数据' },
       applyPlan: { title: '申报计划', desc: '发布、截止、停用计划' },
@@ -229,7 +231,14 @@ export default {
         milestoneDetail: '进度里程碑',
         processTrace: '流程留痕',
         statusLog: '变更履历',
-        exportDetail: '导出详情'
+        exportDetail: '导出详情',
+        budgetManage: '经费看板',
+        achievementCollection: '成果归集',
+        changeRequest: '字段变更',
+        budget: '项目预算',
+        budgetItem: '预算明细',
+        budgetExecution: '预算执行',
+        projectMaterial: '项目材料'
       },
       metrics: {
         milestones: { title: '里程碑（已完成/总数）' },
@@ -925,6 +934,12 @@ export default {
     flowProgress: '流程进度',
     backNav: '返回'
   },
+  /** RPM · 列表页公共文案 */
+  rpmCommon: {
+    filterProjectOptional: '筛选项目（可选，不选显示权限内全部）',
+    ownerProject: '所属项目',
+    validationProjectRequired: '请选择所属项目'
+  },
   /** RPM · 项目状态变更申请页 */
   rpmStatusRequest: {
     title: '项目状态变更申请',
@@ -1057,6 +1072,9 @@ export default {
     budgetVersionPlaceholder: '选择预算版本',
     saveBudgetTable: '保存预算表',
     emptySelectProjectAndBudget: '请先选择项目与预算主表',
+    portfolioBrowseTitle: '近期预算版本（跨项目，可选中后进入明细编辑）',
+    portfolioBrowseEmpty: '暂无可展示的近期预算版本。可先在「项目预算」中维护版本，或筛选具体项目后编辑明细表。',
+    openItemEditor: '维护明细',
     descriptionHtml:
       '预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零），或通过<strong>多选</strong>勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款 I 行、不含大类汇总行）。',
     enableMajor: '填报本类',
@@ -1199,7 +1217,9 @@ export default {
     statusLog: '结构化履历',
     approvalTrace: '审批留痕',
     operator: '操作人：',
-    emptyData: '暂无留痕数据'
+    emptyData: '暂无留痕数据',
+    portfolioAlert: '未选项目时展示权限内各项目的流程与留痕（按时间混合排序，默认最多 300 条）。筛选项目后仅看该项目。',
+    projectLabel: '所属项目'
   },
   /** RPM · 成果归集 */
   rpmAchievementCollection: {
@@ -1213,9 +1233,13 @@ export default {
     metricTypeCountDesc: '已覆盖成果类别数量',
     metricLatestPublish: '最近发布日期',
     metricLatestPublishDesc: '最新成果发布时间',
+    metricTotalDescPortfolio: '权限内在研模块可读范围内各项目成果总数',
+    metricTypeCountDescPortfolio: '上述范围内已出现的成果类别数量',
+    metricLatestPublishDescPortfolio: '全范围内最近一条带发布日期的成果时间',
     byTypeSummary: '按类型汇总',
     exportCollection: '导出归集表',
-    goRegister: '去成果登记维护'
+    goRegister: '去成果登记维护',
+    portfolioOverviewHint: '未选项目时为跨项目总览；指标与列表均为权限内在研模块可读范围。筛选项目后查看单项目归集与导出。'
   },
   /** RPM · 经费管理总览 */
   rpmBudgetManage: {
@@ -1240,7 +1264,8 @@ export default {
     recentExecutionSummary: '近 {n} 个月预算执行汇总（按发生日期）',
     executedAmountYuan: '执行额(元)',
     cumulativeExecutedAmountYuan: '累计执行额(元)',
-    yearCumulativeExecutedAmountYuan: '当年累计执行额(元)'
+    yearCumulativeExecutedAmountYuan: '当年累计执行额(元)',
+    portfolioOverviewHint: '未选项目时为跨项目经费总览（版本数、执行笔数、明细行数、按月汇总均为权限内聚合）。筛选项目后显示单项目总览并可导出该项目报表。'
   },
   /** 通用 · 用户选择弹窗 */
   userSelect: {

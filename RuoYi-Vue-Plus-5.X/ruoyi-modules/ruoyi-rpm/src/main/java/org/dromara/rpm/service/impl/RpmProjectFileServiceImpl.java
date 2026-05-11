@@ -6,15 +6,16 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProjectDocType;
 import org.dromara.rpm.domain.RpmProjectFile;
 import org.dromara.rpm.domain.bo.RpmProjectFileBo;
 import org.dromara.rpm.domain.vo.RpmProjectFileVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
 import org.dromara.rpm.mapper.RpmProjectFileMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectFileService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 项目材料附件
@@ -36,16 +38,30 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
 
     private final RpmProjectFileMapper fileMapper;
     private final RpmProjectDocTypeMapper docTypeMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
     public TableDataInfo<RpmProjectFileVo> queryPageList(RpmProjectFileBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmProjectFile> lqw = Wrappers.<RpmProjectFile>lambdaQuery()
-            .eq(RpmProjectFile::getProjectId, bo.getProjectId())
-            .orderByDesc(RpmProjectFile::getCreateTime)
-            .orderByDesc(RpmProjectFile::getFileId);
+        List<Long> scopeIds = null;
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        } else {
+            scopeIds = projectService.listProjectIdsForInResearchModuleRead();
+        }
+        LambdaQueryWrapper<RpmProjectFile> lqw = Wrappers.<RpmProjectFile>lambdaQuery();
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmProjectFile::getProjectId, bo.getProjectId());
+        } else if (scopeIds != null) {
+            if (scopeIds.isEmpty()) {
+                lqw.apply("1 = 0");
+            } else {
+                lqw.in(RpmProjectFile::getProjectId, scopeIds);
+            }
+        }
+        lqw.orderByDesc(RpmProjectFile::getCreateTime).orderByDesc(RpmProjectFile::getFileId);
         Page<RpmProjectFileVo> page = fileMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
         fillDocTypeNames(page.getRecords());
         return TableDataInfo.build(page);
     }
@@ -54,9 +70,26 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     public RpmProjectFileVo queryById(Long fileId) {
         RpmProjectFile entity = mustGet(fileId);
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
-        RpmProjectFileVo vo = MapstructUtils.convert(entity, RpmProjectFileVo.class);
+        RpmProjectFileVo vo = projectFileToVo(entity);
+        fillProjectInfo(List.of(vo));
         fillDocTypeNames(List.of(vo));
         return vo;
+    }
+
+    private void fillProjectInfo(List<RpmProjectFileVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectFileVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmProjectFileVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
     }
 
     @Override
@@ -64,7 +97,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureProjectFileWritable(bo.getProjectId());
         validDocType(bo.getDocTypeId());
-        RpmProjectFile add = MapstructUtils.convert(bo, RpmProjectFile.class);
+        RpmProjectFile add = projectFileFromBo(bo);
         return fileMapper.insert(add) > 0;
     }
 
@@ -74,7 +107,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureProjectFileWritable(exist.getProjectId());
         validDocType(bo.getDocTypeId());
-        RpmProjectFile update = MapstructUtils.convert(bo, RpmProjectFile.class);
+        RpmProjectFile update = projectFileFromBo(bo);
         update.setProjectId(exist.getProjectId());
         return fileMapper.updateById(update) > 0;
     }
@@ -92,6 +125,35 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
             }
         }
         return fileMapper.deleteByIds(ids) > 0;
+    }
+
+    private static RpmProjectFile projectFileFromBo(RpmProjectFileBo bo) {
+        RpmProjectFile e = new RpmProjectFile();
+        e.setFileId(bo.getFileId());
+        e.setProjectId(bo.getProjectId());
+        e.setDocTypeId(bo.getDocTypeId());
+        e.setOssId(bo.getOssId());
+        e.setFileName(bo.getFileName());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmProjectFileVo projectFileToVo(RpmProjectFile entity) {
+        RpmProjectFileVo vo = new RpmProjectFileVo();
+        vo.setFileId(entity.getFileId());
+        vo.setProjectId(entity.getProjectId());
+        vo.setDocTypeId(entity.getDocTypeId());
+        vo.setOssId(entity.getOssId());
+        vo.setFileName(entity.getFileName());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 
     private RpmProjectFile mustGet(Long fileId) {

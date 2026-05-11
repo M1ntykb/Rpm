@@ -6,13 +6,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProjectPeriodRecord;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodRecordMapper;
 import org.dromara.rpm.service.IRpmProjectPeriodRecordService;
 import org.dromara.rpm.service.IRpmProjectService;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 项目月度/阶段填报
@@ -33,34 +36,65 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     private static final String MODE_PHASE = "PHASE";
 
     private final RpmProjectPeriodRecordMapper recordMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
     public TableDataInfo<RpmProjectPeriodRecordVo> queryPageList(RpmProjectPeriodRecordBo bo, PageQuery pageQuery) {
-        // 需求：月度/阶段填报模块仅对在研项目开放（禁止查询已结题/归档项目）
-        projectService.ensureNotCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmProjectPeriodRecord> lqw = Wrappers.<RpmProjectPeriodRecord>lambdaQuery()
-            .eq(RpmProjectPeriodRecord::getProjectId, bo.getProjectId())
-            .orderByDesc(RpmProjectPeriodRecord::getReportDate)
+        List<Long> scopeIds = null;
+        if (bo.getProjectId() != null) {
+            projectService.ensureNotCompleted(bo.getProjectId());
+        } else {
+            scopeIds = projectService.listProjectIdsForOngoingBusinessRead();
+        }
+        LambdaQueryWrapper<RpmProjectPeriodRecord> lqw = Wrappers.<RpmProjectPeriodRecord>lambdaQuery();
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmProjectPeriodRecord::getProjectId, bo.getProjectId());
+        } else if (scopeIds != null) {
+            if (scopeIds.isEmpty()) {
+                lqw.apply("1 = 0");
+            } else {
+                lqw.in(RpmProjectPeriodRecord::getProjectId, scopeIds);
+            }
+        }
+        lqw.orderByDesc(RpmProjectPeriodRecord::getReportDate)
             .orderByDesc(RpmProjectPeriodRecord::getCreateTime)
             .orderByDesc(RpmProjectPeriodRecord::getRecordId);
         Page<RpmProjectPeriodRecordVo> page = recordMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
         return TableDataInfo.build(page);
     }
 
     @Override
     public RpmProjectPeriodRecordVo queryById(Long recordId) {
         RpmProjectPeriodRecord entity = mustGet(recordId);
-        // 需求：月度/阶段填报模块仅对在研项目开放（禁止查询已结题/归档项目）
         projectService.ensureNotCompleted(entity.getProjectId());
-        return MapstructUtils.convert(entity, RpmProjectPeriodRecordVo.class);
+        RpmProjectPeriodRecordVo vo = periodRecordToVo(entity);
+        fillProjectInfo(List.of(vo));
+        return vo;
+    }
+
+    private void fillProjectInfo(List<RpmProjectPeriodRecordVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectPeriodRecordVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmProjectPeriodRecordVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
     }
 
     @Override
     public Boolean insertByBo(RpmProjectPeriodRecordBo bo) {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
-        RpmProjectPeriodRecord add = MapstructUtils.convert(bo, RpmProjectPeriodRecord.class);
+        RpmProjectPeriodRecord add = periodRecordFromBo(bo);
         validBeforeSave(add, null);
         return recordMapper.insert(add) > 0;
     }
@@ -70,7 +104,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
         RpmProjectPeriodRecord exist = mustGet(bo.getRecordId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
-        RpmProjectPeriodRecord update = MapstructUtils.convert(bo, RpmProjectPeriodRecord.class);
+        RpmProjectPeriodRecord update = periodRecordFromBo(bo);
         update.setProjectId(exist.getProjectId());
         validBeforeSave(update, bo.getRecordId());
         return recordMapper.updateById(update) > 0;
@@ -89,6 +123,43 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
             }
         }
         return recordMapper.deleteByIds(ids) > 0;
+    }
+
+    private static RpmProjectPeriodRecord periodRecordFromBo(RpmProjectPeriodRecordBo bo) {
+        RpmProjectPeriodRecord e = new RpmProjectPeriodRecord();
+        e.setRecordId(bo.getRecordId());
+        e.setProjectId(bo.getProjectId());
+        e.setRecordMode(bo.getRecordMode());
+        e.setBizYearMonth(bo.getBizYearMonth());
+        e.setPhaseName(bo.getPhaseName());
+        e.setReportDate(bo.getReportDate());
+        e.setProgressSummary(bo.getProgressSummary());
+        e.setEquipmentUsage(bo.getEquipmentUsage());
+        e.setPersonnelNote(bo.getPersonnelNote());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmProjectPeriodRecordVo periodRecordToVo(RpmProjectPeriodRecord entity) {
+        RpmProjectPeriodRecordVo vo = new RpmProjectPeriodRecordVo();
+        vo.setRecordId(entity.getRecordId());
+        vo.setProjectId(entity.getProjectId());
+        vo.setRecordMode(entity.getRecordMode());
+        vo.setBizYearMonth(entity.getBizYearMonth());
+        vo.setPhaseName(entity.getPhaseName());
+        vo.setReportDate(entity.getReportDate());
+        vo.setProgressSummary(entity.getProgressSummary());
+        vo.setEquipmentUsage(entity.getEquipmentUsage());
+        vo.setPersonnelNote(entity.getPersonnelNote());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 
     private RpmProjectPeriodRecord mustGet(Long recordId) {

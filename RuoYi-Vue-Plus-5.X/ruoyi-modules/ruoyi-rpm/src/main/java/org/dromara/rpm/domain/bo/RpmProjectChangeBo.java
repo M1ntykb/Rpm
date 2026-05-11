@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.dromara.common.core.validate.AddGroup;
-import org.dromara.common.core.validate.QueryGroup;
 import org.dromara.common.mybatis.core.domain.BaseEntity;
 import org.dromara.rpm.domain.RpmProjectChange;
 
@@ -21,7 +20,7 @@ import java.util.Date;
 @AutoMapper(target = RpmProjectChange.class, reverseConvertGenerate = false)
 public class RpmProjectChangeBo extends BaseEntity {
 
-    @NotNull(message = "项目不能为空", groups = {AddGroup.class, QueryGroup.class})
+    @NotNull(message = "项目不能为空", groups = {AddGroup.class})
     private Long projectId;
 
     @NotBlank(message = "申请说明不能为空", groups = {AddGroup.class})

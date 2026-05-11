@@ -149,6 +149,34 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.getManageOverviewBatch(projectIds));
     }
 
+    /**
+     * 流程留痕时间线：projectId 为空时为权限内在研模块可读范围跨项目聚合（默认最多 300 条，可用 maxRows 调整）。
+     */
+    @SaCheckPermission("rpm:project:query")
+    @GetMapping("/processTrace/list")
+    public R<List<RpmProjectProcessTraceVo>> listProcessTraceByQuery(
+        @RequestParam(value = "projectId", required = false) Long projectId,
+        @RequestParam(value = "changeType", required = false) String changeType,
+        @RequestParam(value = "traceType", required = false) String traceType,
+        @RequestParam(value = "operatorUserId", required = false) Long operatorUserId,
+        @RequestParam(value = "operateTimeBegin", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeBegin,
+        @RequestParam(value = "operateTimeEnd", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") Date operateTimeEnd,
+        @RequestParam(value = "maxRows", required = false) Integer maxRows) {
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setChangeType(changeType);
+        bo.setTraceType(traceType);
+        bo.setOperatorUserId(operatorUserId);
+        bo.setOperateTimeBegin(operateTimeBegin);
+        bo.setOperateTimeEnd(operateTimeEnd);
+        if (maxRows == null && projectId == null) {
+            bo.setMaxRows(300);
+        } else {
+            bo.setMaxRows(maxRows);
+        }
+        return R.ok(rpmProjectService.listProcessTrace(bo));
+    }
+
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/{projectId}/processTrace/list")
     public R<List<RpmProjectProcessTraceVo>> listProcessTrace(

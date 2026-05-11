@@ -5,6 +5,8 @@ export interface BudgetExecutionVO {
   executionId?: string | number;
   budgetItemId?: string | number;
   projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
   amount?: number;
   occurDate?: string;
   voucherNo?: string;

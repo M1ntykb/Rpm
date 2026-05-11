@@ -42,18 +42,41 @@ function OrDefault($value, $defaultValue) {
     return $value
 }
 
+# Windows PowerShell 5.x: Invoke-RestMethod 常把 UTF-8 响应误读为系统代码页，导致中文 msg 乱码、子串断言失败。统一用 WebClient + UTF-8。
+function New-WebClientUtf8([hashtable] $headers) {
+    $wc = New-Object System.Net.WebClient
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    # 后端登录会解析 User-Agent；空或缺失可能导致 Hutool NPE
+    try { $wc.Headers.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36") } catch { $wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36") }
+    if ($null -ne $headers) {
+        foreach ($k in $headers.Keys) {
+            $v = [string]$headers[$k]
+            try { $wc.Headers.Set($k, $v) } catch { $wc.Headers.Add($k, $v) }
+        }
+    }
+    return $wc
+}
+
 function Invoke-JsonPost([string] $uri, [hashtable] $obj) {
     $json = $obj | ConvertTo-Json -Compress -Depth 8
-    return Invoke-RestMethod -Uri $uri -Method Post -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 60
+    $wc = New-WebClientUtf8 @{}
+    try { $wc.Headers.Set("Content-Type", "application/json; charset=utf-8") } catch { $wc.Headers.Add("Content-Type", "application/json; charset=utf-8") }
+    $text = $wc.UploadString($uri, "POST", $json)
+    return $text | ConvertFrom-Json
 }
 
 function Invoke-JsonPostWithHeaders([string] $uri, [hashtable] $headers, [hashtable] $obj) {
     $json = $obj | ConvertTo-Json -Compress -Depth 8
-    return Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType "application/json;charset=UTF-8" -Body $json -TimeoutSec 60
+    $wc = New-WebClientUtf8 $headers
+    try { $wc.Headers.Set("Content-Type", "application/json; charset=utf-8") } catch { $wc.Headers.Add("Content-Type", "application/json; charset=utf-8") }
+    $text = $wc.UploadString($uri, "POST", $json)
+    return $text | ConvertFrom-Json
 }
 
 function Invoke-JsonGet([string] $uri, [hashtable] $headers) {
-    return Invoke-RestMethod -Uri $uri -Method Get -Headers $headers -TimeoutSec 60
+    $wc = New-WebClientUtf8 $headers
+    $text = $wc.DownloadString($uri)
+    return $text | ConvertFrom-Json
 }
 
 function Assert-True([bool] $cond, [string] $msg) {
@@ -74,6 +97,14 @@ function Assert-BizFailureContains($resp, [string] $stepName, [string] $substrin
     $msg = [string](OrDefault $resp.msg "")
     Assert-True (-not [string]::IsNullOrWhiteSpace($msg)) "$stepName empty failure msg"
     Assert-True ($msg.Contains($substring)) "$stepName msg mismatch. need='$substring' actual='$msg'"
+    Write-Host ("  PASS: " + $stepName + " code=" + $code) -ForegroundColor Green
+}
+
+# 优先用业务码断言（与 RpmApprovalErrorMessages 一致），避免 Windows PowerShell 5.x 对中文 msg 的编码问题。
+function Assert-BizFailureCode($resp, [string] $stepName, [int] $expectedCode) {
+    Assert-True ($null -ne $resp) "$stepName empty response"
+    $code = [int](OrDefault $resp.code -1)
+    Assert-True ($code -eq $expectedCode) "$stepName expected business code $expectedCode but got $code (msg=$($resp.msg))"
     Write-Host ("  PASS: " + $stepName + " code=" + $code) -ForegroundColor Green
 }
 
@@ -141,7 +172,7 @@ try {
     }
     Write-Step ("POST " + $BaseUrl + "/rpm/project/statusRequest (S2-E2E-05)")
     $r05 = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/statusRequest") $authHeaders $body05
-    Assert-BizFailureContains $r05 "S2-E2E-05 forbidden target" "不允许申请变更为"
+    Assert-BizFailureCode $r05 "S2-E2E-05 forbidden target" 520104
 
     # S2-E2E-06: IN_PROGRESS -> COMPLETED not in transition whitelist
     $body06 = @{
@@ -152,7 +183,7 @@ try {
     }
     Write-Step ("POST " + $BaseUrl + "/rpm/project/statusRequest (S2-E2E-06)")
     $r06 = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/statusRequest") $authHeaders $body06
-    Assert-BizFailureContains $r06 "S2-E2E-06 transition not allowed" "组合不在允许的变更范围内"
+    Assert-BizFailureCode $r06 "S2-E2E-06 transition not allowed" 520105
 
     # S2-E2E-07: change request with no effective field deltas (all targets null => after == before)
     $body07 = @{
@@ -162,7 +193,7 @@ try {
     }
     Write-Step ("POST " + $BaseUrl + "/rpm/project/changeRequest (S2-E2E-07)")
     $r07 = Invoke-JsonPostWithHeaders ($BaseUrl + "/rpm/project/changeRequest") $authHeaders $body07
-    Assert-BizFailureContains $r07 "S2-E2E-07 no effective diff" "未检测到有效字段变化"
+    Assert-BizFailureCode $r07 "S2-E2E-07 no effective diff" 520108
 
     Write-Step "Done. exit 0. (S2-E2E-05/06/07 HTTP OK)"
     exit 0

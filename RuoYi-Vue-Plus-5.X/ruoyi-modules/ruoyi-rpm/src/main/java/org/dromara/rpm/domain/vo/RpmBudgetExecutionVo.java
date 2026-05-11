@@ -23,6 +23,10 @@ public class RpmBudgetExecutionVo implements Serializable {
 
     private Long projectId;
 
+    private String projectNo;
+
+    private String projectName;
+
     private Long budgetItemId;
 
     private BigDecimal amount;

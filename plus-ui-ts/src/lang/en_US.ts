@@ -139,7 +139,9 @@ export default {
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
       applyProject: { title: 'Project Application', desc: 'Create and submit draft/formal applications' },
+      projectPortfolio: { title: 'Project Portfolio', desc: 'In-progress and archived overview, milestones, files' },
       applyBudget: { title: 'Apply Budget', desc: 'Start with budget drafting in project application' },
+      projectBudget: { title: 'Project Budget', desc: 'Maintain budget versions and line items in execution' },
       budgetExecution: { title: 'Budget Execution', desc: 'Record in-progress budget execution transactions' },
       budgetManage: { title: 'Budget Dashboard', desc: 'Aggregate monthly execution and export reports' },
       applyPlan: { title: 'Application Plans', desc: 'Publish, close, and disable plans' },
@@ -225,7 +227,14 @@ export default {
         milestoneDetail: 'Milestone Progress',
         processTrace: 'Process Trace',
         statusLog: 'Status Change Log',
-        exportDetail: 'Export Details'
+        exportDetail: 'Export Details',
+        budgetManage: 'Budget dashboard',
+        achievementCollection: 'Achievement collection',
+        changeRequest: 'Field change',
+        budget: 'Project budget',
+        budgetItem: 'Budget items',
+        budgetExecution: 'Budget execution',
+        projectMaterial: 'Project materials'
       },
       metrics: {
         milestones: { title: 'Milestones (Completed / Total)' },
@@ -942,6 +951,12 @@ export default {
     flowProgress: 'Progress',
     backNav: 'Back'
   },
+  /** RPM · shared RPM list UI strings */
+  rpmCommon: {
+    filterProjectOptional: 'Filter by project (optional; empty = all in your permission scope)',
+    ownerProject: 'Project',
+    validationProjectRequired: 'Please select a project'
+  },
   /** RPM · project status request page */
   rpmStatusRequest: {
     title: 'Project status change request',
@@ -1076,6 +1091,9 @@ export default {
     budgetVersionPlaceholder: 'Select budget version',
     saveBudgetTable: 'Save budget table',
     emptySelectProjectAndBudget: 'Please select a project and budget header first',
+    portfolioBrowseTitle: 'Recent budget versions (cross-project; pick one to edit line items)',
+    portfolioBrowseEmpty: 'No recent budget versions to show. Create versions under Project Budget first, or filter a project to edit the detail table.',
+    openItemEditor: 'Edit items',
     descriptionHtml:
       'Amounts are entered in <strong>ten-thousand yuan</strong> (consistent with the <strong>project application form</strong>). You can disable an entire major block (set to zero), or <strong>multi-select</strong> budget items to fill (including "Other"); if none selected, all items in the block are shown. "Other" rows allow custom subject names. Parent rows are auto-summed from child rows and are read-only. After saving, the budget header total is mapped from <strong>expense subtotal (yuan)</strong> (excluding grant section I and parent summary rows).',
     enableMajor: 'Enable this major',
@@ -1220,7 +1238,10 @@ export default {
     statusLog: 'Structured history',
     approvalTrace: 'Approval trace',
     operator: 'Operator: ',
-    emptyData: 'No trace data'
+    emptyData: 'No trace data',
+    portfolioAlert:
+      'Without a selected project, traces from all in-scope projects are merged (time-desc, default max 300 rows). Filter by project to narrow down.',
+    projectLabel: 'Project'
   },
   /** RPM · achievement collection */
   rpmAchievementCollection: {
@@ -1234,9 +1255,14 @@ export default {
     metricTypeCountDesc: 'Number of covered categories',
     metricLatestPublish: 'Latest publish date',
     metricLatestPublishDesc: 'Most recent achievement publish time',
+    metricTotalDescPortfolio: 'Total achievements across in-scope projects you can read',
+    metricTypeCountDescPortfolio: 'Number of achievement categories represented in that scope',
+    metricLatestPublishDescPortfolio: 'Latest publish date among achievements with a publish date in scope',
     byTypeSummary: 'Summary by type',
     exportCollection: 'Export collection',
-    goRegister: 'Go to achievement registry'
+    goRegister: 'Go to achievement registry',
+    portfolioOverviewHint:
+      'Without a selected project, metrics and the table aggregate achievements across your permission scope. Select a project for single-project export and drill-down.'
   },
   /** RPM · budget management dashboard */
   rpmBudgetManage: {
@@ -1261,7 +1287,9 @@ export default {
     recentExecutionSummary: 'Budget execution summary in recent {n} months (by occurrence date)',
     executedAmountYuan: 'Executed (yuan)',
     cumulativeExecutedAmountYuan: 'Cumulative executed (yuan)',
-    yearCumulativeExecutedAmountYuan: 'YTD cumulative executed (yuan)'
+    yearCumulativeExecutedAmountYuan: 'YTD cumulative executed (yuan)',
+    portfolioOverviewHint:
+      'Without a selected project, counts and monthly rollups aggregate across your permission scope. Select a project for single-project overview and per-project exports.'
   },
   /** Common · User picker dialog */
   userSelect: {

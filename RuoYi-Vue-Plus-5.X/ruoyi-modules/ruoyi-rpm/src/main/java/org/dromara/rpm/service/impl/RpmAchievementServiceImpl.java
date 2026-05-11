@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -16,7 +15,9 @@ import org.dromara.rpm.domain.bo.RpmAchievementBo;
 import org.dromara.rpm.domain.vo.RpmAchievementCollectionExportVo;
 import org.dromara.rpm.domain.vo.RpmAchievementStatsVo;
 import org.dromara.rpm.domain.vo.RpmAchievementVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmAchievementService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 项目成果服务实现
@@ -40,13 +42,20 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         "PAPER", "PATENT", "SOFTWARE_COPYRIGHT", "BOOK", "AWARD", "STANDARD", "OTHER");
 
     private final RpmAchievementMapper achievementMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
     public TableDataInfo<RpmAchievementVo> queryPageList(RpmAchievementBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo);
+        List<Long> scopeIds = null;
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        } else {
+            scopeIds = projectService.listProjectIdsForInResearchModuleRead();
+        }
+        LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo, bo.getProjectId() == null ? scopeIds : null);
         Page<RpmAchievementVo> page = achievementMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -54,7 +63,25 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     public RpmAchievementVo queryById(Long achievementId) {
         RpmAchievement entity = mustGet(achievementId);
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
-        return MapstructUtils.convert(entity, RpmAchievementVo.class);
+        RpmAchievementVo vo = achievementToVo(entity);
+        fillProjectInfo(List.of(vo));
+        return vo;
+    }
+
+    private void fillProjectInfo(List<RpmAchievementVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmAchievementVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmAchievementVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
     }
 
     @Override
@@ -89,7 +116,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
             throw new ServiceException("项目ID不能为空");
         }
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo);
+        LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo, null);
         List<RpmAchievement> achievements = achievementMapper.selectList(lqw);
         RpmAchievementStatsVo stats = buildStatsByList(bo.getProjectId(), achievements);
         List<RpmAchievementCollectionExportVo> rows = new ArrayList<>();
@@ -132,7 +159,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     public Boolean insertByBo(RpmAchievementBo bo) {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
-        RpmAchievement add = MapstructUtils.convert(bo, RpmAchievement.class);
+        RpmAchievement add = achievementFromBo(bo);
         validBeforeSave(add);
         return achievementMapper.insert(add) > 0;
     }
@@ -142,7 +169,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         RpmAchievement exist = mustGet(bo.getAchievementId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
-        RpmAchievement update = MapstructUtils.convert(bo, RpmAchievement.class);
+        RpmAchievement update = achievementFromBo(bo);
         update.setProjectId(exist.getProjectId());
         validBeforeSave(update);
         return achievementMapper.updateById(update) > 0;
@@ -163,14 +190,63 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         return achievementMapper.deleteByIds(ids) > 0;
     }
 
-    private LambdaQueryWrapper<RpmAchievement> buildQueryWrapper(RpmAchievementBo bo) {
+    private LambdaQueryWrapper<RpmAchievement> buildQueryWrapper(RpmAchievementBo bo, List<Long> scopedProjectIds) {
         LambdaQueryWrapper<RpmAchievement> lqw = Wrappers.lambdaQuery();
-        lqw.eq(RpmAchievement::getProjectId, bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmAchievement::getProjectId, bo.getProjectId());
+        } else if (scopedProjectIds != null) {
+            if (scopedProjectIds.isEmpty()) {
+                lqw.apply("1 = 0");
+            } else {
+                lqw.in(RpmAchievement::getProjectId, scopedProjectIds);
+            }
+        }
         lqw.eq(StringUtils.isNotBlank(bo.getAchvType()), RpmAchievement::getAchvType, bo.getAchvType());
         lqw.like(StringUtils.isNotBlank(bo.getAchvTitle()), RpmAchievement::getAchvTitle, bo.getAchvTitle());
         lqw.orderByDesc(RpmAchievement::getPublishDate)
             .orderByDesc(RpmAchievement::getAchievementId);
         return lqw;
+    }
+
+    private static RpmAchievement achievementFromBo(RpmAchievementBo bo) {
+        RpmAchievement e = new RpmAchievement();
+        e.setAchievementId(bo.getAchievementId());
+        e.setProjectId(bo.getProjectId());
+        e.setAchvType(bo.getAchvType());
+        e.setAchvTitle(bo.getAchvTitle());
+        e.setAchvNo(bo.getAchvNo());
+        e.setAchvLevel(bo.getAchvLevel());
+        e.setPublishOrg(bo.getPublishOrg());
+        e.setPublishDate(bo.getPublishDate());
+        e.setAuthors(bo.getAuthors());
+        e.setMainOssId(bo.getMainOssId());
+        e.setExtraOssIds(bo.getExtraOssIds());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmAchievementVo achievementToVo(RpmAchievement entity) {
+        RpmAchievementVo vo = new RpmAchievementVo();
+        vo.setAchievementId(entity.getAchievementId());
+        vo.setProjectId(entity.getProjectId());
+        vo.setAchvType(entity.getAchvType());
+        vo.setAchvTitle(entity.getAchvTitle());
+        vo.setAchvNo(entity.getAchvNo());
+        vo.setAchvLevel(entity.getAchvLevel());
+        vo.setPublishOrg(entity.getPublishOrg());
+        vo.setPublishDate(entity.getPublishDate());
+        vo.setAuthors(entity.getAuthors());
+        vo.setMainOssId(entity.getMainOssId());
+        vo.setExtraOssIds(entity.getExtraOssIds());
+        vo.setRemark(entity.getRemark());
+        vo.setCreateTime(entity.getCreateTime());
+        vo.setUpdateTime(entity.getUpdateTime());
+        return vo;
     }
 
     private RpmAchievement mustGet(Long achievementId) {

@@ -132,6 +132,18 @@ public interface IRpmProjectService {
     void applyApprovedProjectStatusChange(Long projectId, String fromStatus, String toStatus, String reason);
 
     /**
+     * 当前用户数据权限下，可查询在研模块列表（里程碑等）的项目主键集合。
+     * 口径与 {@link #ensureInProgressOrCompleted(Long)} 对单项目的可读状态一致。
+     */
+    List<Long> listProjectIdsForInResearchModuleRead();
+
+    /**
+     * 当前用户数据权限下，月度/阶段填报等「未结题终态」模块列表可用的项目主键。
+     * 口径与 {@link #ensureNotCompleted(Long)} 一致（排除 COMPLETED/CLOSED/ARCHIVED）。
+     */
+    List<Long> listProjectIdsForOngoingBusinessRead();
+
+    /**
      * 首页概览统计
      */
     RpmDashboardSummaryVo getDashboardSummary();

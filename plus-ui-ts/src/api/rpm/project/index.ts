@@ -137,3 +137,12 @@ export const listProjectProcessTrace = (projectId: string | number): AxiosPromis
     method: 'get'
   });
 };
+
+/** 流程留痕：不传 projectId 时为权限内跨项目聚合（后端默认 maxRows=300） */
+export const listProjectProcessTraceQuery = (params?: Record<string, unknown>): AxiosPromise<ProjectProcessTraceVO[]> => {
+  return request({
+    url: '/rpm/project/processTrace/list',
+    method: 'get',
+    params
+  });
+};

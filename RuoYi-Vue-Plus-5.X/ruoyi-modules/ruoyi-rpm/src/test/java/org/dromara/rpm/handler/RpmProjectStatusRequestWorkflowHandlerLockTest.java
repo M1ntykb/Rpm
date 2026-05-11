@@ -6,6 +6,8 @@ import org.dromara.rpm.domain.RpmProjectStatusRequest;
 import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +16,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,12 +30,22 @@ import static org.mockito.Mockito.when;
 class RpmProjectStatusRequestWorkflowHandlerLockTest {
 
     @Mock
+    private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
     private RpmProjectStatusRequestMapper requestMapper;
     @Mock
     private IRpmProjectService projectService;
 
     @InjectMocks
     private RpmProjectStatusRequestWorkflowHandler handler;
+
+    @BeforeEach
+    void runSlaveTxInline() {
+        lenient().doAnswer(inv -> {
+            inv.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+    }
 
     @Test
     void onProcessEvent_whenRequestAlreadyFinished_shouldLockThenNoUpdate() {

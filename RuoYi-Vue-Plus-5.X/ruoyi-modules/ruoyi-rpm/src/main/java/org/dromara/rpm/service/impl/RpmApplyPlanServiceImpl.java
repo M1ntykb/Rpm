@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -47,7 +46,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
                 .eq(RpmApplyPlan::getPlanStatus, "1")
                 .orderByDesc(RpmApplyPlan::getPlanYear)
                 .orderByDesc(RpmApplyPlan::getPlanId));
-        return MapstructUtils.convert(list, RpmApplyPlanVo.class);
+        return list.stream().map(RpmApplyPlanServiceImpl::applyPlanToVo).toList();
     }
 
     @Override
@@ -64,7 +63,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
 
     @Override
     public Boolean insertByBo(RpmApplyPlanBo bo) {
-        RpmApplyPlan add = MapstructUtils.convert(bo, RpmApplyPlan.class);
+        RpmApplyPlan add = applyPlanFromBo(bo);
         validEntityBeforeSave(add, null, true);
         if (StringUtils.isBlank(add.getPlanStatus())) {
             add.setPlanStatus("0");
@@ -86,7 +85,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         if (exist == null) {
             throw new ServiceException("申报计划不存在");
         }
-        RpmApplyPlan update = MapstructUtils.convert(bo, RpmApplyPlan.class);
+        RpmApplyPlan update = applyPlanFromBo(bo);
         if (update.getPublishTime() == null) {
             update.setPublishTime(exist.getPublishTime());
         }
@@ -158,6 +157,57 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         }
         plan.setPlanStatus(PLAN_DRAFT);
         return applyPlanMapper.updateById(plan) > 0;
+    }
+
+    private static RpmApplyPlan applyPlanFromBo(RpmApplyPlanBo bo) {
+        RpmApplyPlan e = new RpmApplyPlan();
+        e.setPlanId(bo.getPlanId());
+        e.setPlanName(bo.getPlanName());
+        e.setPlanYear(bo.getPlanYear());
+        e.setPlanCode(bo.getPlanCode());
+        e.setProjectCategory(bo.getProjectCategory());
+        e.setUndertakingDeptId(bo.getUndertakingDeptId());
+        e.setPublishTime(bo.getPublishTime());
+        e.setApplyStartTime(bo.getApplyStartTime());
+        e.setApplyEndTime(bo.getApplyEndTime());
+        e.setPlanStatus(bo.getPlanStatus());
+        e.setCanPreApply(bo.getCanPreApply());
+        e.setCanFormalApply(bo.getCanFormalApply());
+        e.setAnnualBudgetLimit(bo.getAnnualBudgetLimit());
+        e.setSingleBudgetLimit(bo.getSingleBudgetLimit());
+        e.setGuideContent(bo.getGuideContent());
+        e.setAttachmentOssIds(bo.getAttachmentOssIds());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmApplyPlanVo applyPlanToVo(RpmApplyPlan plan) {
+        RpmApplyPlanVo vo = new RpmApplyPlanVo();
+        vo.setPlanId(plan.getPlanId());
+        vo.setPlanName(plan.getPlanName());
+        vo.setPlanYear(plan.getPlanYear());
+        vo.setPlanCode(plan.getPlanCode());
+        vo.setProjectCategory(plan.getProjectCategory());
+        vo.setUndertakingDeptId(plan.getUndertakingDeptId());
+        vo.setPublishTime(plan.getPublishTime());
+        vo.setApplyStartTime(plan.getApplyStartTime());
+        vo.setApplyEndTime(plan.getApplyEndTime());
+        vo.setPlanStatus(plan.getPlanStatus());
+        vo.setCanPreApply(plan.getCanPreApply());
+        vo.setCanFormalApply(plan.getCanFormalApply());
+        vo.setAnnualBudgetLimit(plan.getAnnualBudgetLimit());
+        vo.setSingleBudgetLimit(plan.getSingleBudgetLimit());
+        vo.setGuideContent(plan.getGuideContent());
+        vo.setAttachmentOssIds(plan.getAttachmentOssIds());
+        vo.setRemark(plan.getRemark());
+        vo.setCreateTime(plan.getCreateTime());
+        vo.setUpdateTime(plan.getUpdateTime());
+        return vo;
     }
 
     private LambdaQueryWrapper<RpmApplyPlan> buildQueryWrapper(RpmApplyPlanBo bo) {

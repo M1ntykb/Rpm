@@ -24,7 +24,7 @@ public class RpmProjectMilestoneBo extends BaseEntity {
     @NotNull(message = "里程碑主键不能为空", groups = {EditGroup.class})
     private Long milestoneId;
 
-    @NotNull(message = "项目ID不能为空", groups = {QueryGroup.class, AddGroup.class, EditGroup.class})
+    @NotNull(message = "项目ID不能为空", groups = {AddGroup.class, EditGroup.class})
     private Long projectId;
 
     @NotBlank(message = "里程碑名称不能为空", groups = {AddGroup.class, EditGroup.class})

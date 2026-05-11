@@ -10,7 +10,6 @@ import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.excel.utils.ExcelUtil;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -44,8 +43,8 @@ import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectExportVo;
-import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
+import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
@@ -64,6 +63,7 @@ import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
@@ -115,6 +115,12 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String APPROVAL_RESULT_REJECT = "2";
     private static final int TRACE_MAX_ROWS_UPPER_BOUND = 5000;
 
+    /**
+     * 与 {@link #allowsInResearchBusinessRead(String)} 一致：可查在研业务读路径（里程碑列表等）的项目状态集合。
+     */
+    private static final Set<String> IN_RESEARCH_BUSINESS_READ_STATUSES = Set.of(
+        "PREPARING", "APPROVING", "CHANGING", "IN_PROGRESS", "COMPLETED", "CLOSED", "ARCHIVED", "SUSPENDED", "PENDING_ACCEPTANCE");
+
     /** 单机内避免并发下重复 project_no；多实例部署建议库表唯一约束 + 重试或序列表。 */
     private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
 
@@ -147,6 +153,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmProjectDocTypeMapper projectDocTypeMapper;
     private final IRpmApplyValidationService applyValidationService;
     private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmSlaveTransactionHelper slaveTransactionHelper;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -273,7 +280,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
                 .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd())
                 .orderByDesc(RpmProjectStatusLog::getOperateTime));
-        List<RpmProjectStatusLogVo> rows = MapstructUtils.convert(list, RpmProjectStatusLogVo.class);
+        List<RpmProjectStatusLogVo> rows = list.stream().map(RpmProjectServiceImpl::statusLogEntityToVo).toList();
         Integer maxRows = normalizeTraceMaxRows(bo.getMaxRows());
         if (maxRows != null && rows.size() > maxRows) {
             rows = rows.subList(0, maxRows);
@@ -317,18 +324,35 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     public List<RpmProjectProcessTraceVo> listProcessTrace(RpmProjectTraceQueryBo bo) {
         Long projectId = bo.getProjectId();
-        ensureTraceReadable(projectId);
-        List<RpmProjectStatusLog> logs = statusLogMapper.selectList(
-            Wrappers.<RpmProjectStatusLog>lambdaQuery()
-                .eq(RpmProjectStatusLog::getProjectId, projectId)
-                .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
-                .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
-                .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
-                .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd()));
-        List<RpmProjectApproval> approvals = projectApprovalMapper.selectList(
-            Wrappers.<RpmProjectApproval>lambdaQuery()
-                .eq(RpmProjectApproval::getProjectId, projectId)
-                .in(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_PRE, APPROVAL_STAGE_FORMAL));
+        List<Long> scopeIds = null;
+        if (projectId != null) {
+            ensureTraceReadable(projectId);
+        } else {
+            scopeIds = listProjectIdsForInResearchModuleRead();
+            if (scopeIds.isEmpty()) {
+                return List.of();
+            }
+        }
+        var logQ = Wrappers.<RpmProjectStatusLog>lambdaQuery()
+            .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
+            .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
+            .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
+            .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd());
+        if (projectId != null) {
+            logQ.eq(RpmProjectStatusLog::getProjectId, projectId);
+        } else {
+            logQ.in(RpmProjectStatusLog::getProjectId, scopeIds);
+        }
+        List<RpmProjectStatusLog> logs = statusLogMapper.selectList(logQ);
+
+        var apprQ = Wrappers.<RpmProjectApproval>lambdaQuery()
+            .in(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_PRE, APPROVAL_STAGE_FORMAL);
+        if (projectId != null) {
+            apprQ.eq(RpmProjectApproval::getProjectId, projectId);
+        } else {
+            apprQ.in(RpmProjectApproval::getProjectId, scopeIds);
+        }
+        List<RpmProjectApproval> approvals = projectApprovalMapper.selectList(apprQ);
 
         List<RpmProjectProcessTraceVo> merged = new ArrayList<>(logs.size() + approvals.size());
         for (RpmProjectStatusLog log : logs) {
@@ -367,7 +391,35 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (maxRows != null && merged.size() > maxRows) {
             merged = merged.subList(0, maxRows);
         }
+        fillProcessTraceProjectInfo(merged);
         return merged;
+    }
+
+    private void fillProcessTraceProjectInfo(List<RpmProjectProcessTraceVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectProcessTraceVo::getProjectId).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        List<RpmProjectVo> projects = baseMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = new HashMap<>(projects.size() * 2);
+        for (RpmProjectVo p : projects) {
+            if (p.getProjectId() != null) {
+                map.put(p.getProjectId(), p);
+            }
+        }
+        for (RpmProjectProcessTraceVo vo : rows) {
+            if (vo.getProjectId() == null) {
+                continue;
+            }
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectNo(p.getProjectNo());
+                vo.setProjectName(p.getProjectName());
+            }
+        }
     }
 
     private static Integer normalizeTraceMaxRows(Integer maxRows) {
@@ -410,6 +462,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static RpmProjectProcessTraceVo toStatusLogTrace(RpmProjectStatusLog log) {
         RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
         vo.setTraceType(TRACE_TYPE_STATUS_LOG);
+        vo.setProjectId(log.getProjectId());
         vo.setRefId(log.getLogId());
         vo.setOccurTime(log.getOperateTime());
         String type = StringUtils.blankToDefault(log.getChangeType(), "变更");
@@ -434,6 +487,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static RpmProjectProcessTraceVo toApprovalTrace(RpmProjectApproval approval) {
         RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
         vo.setTraceType(TRACE_TYPE_APPROVAL);
+        vo.setProjectId(approval.getProjectId());
         vo.setRefId(approval.getApprovalId());
         vo.setOccurTime(approval.getApprovalTime());
         String title = StringUtils.isNotBlank(approval.getApprovalTitle())
@@ -519,6 +573,69 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         ExcelUtil.exportExcel(rows, "科研项目申报", RpmProjectExportVo.class, response);
     }
 
+    /**
+     * 与 {@link RpmProjectBo} 上 {@code @AutoMapper(target = RpmProject.class)} 对齐；无 {@code MapstructUtils} 静态依赖。
+     */
+    private static RpmProject projectFromBo(RpmProjectBo bo) {
+        RpmProject p = new RpmProject();
+        p.setProjectId(bo.getProjectId());
+        p.setProjectNo(bo.getProjectNo());
+        p.setProjectName(bo.getProjectName());
+        p.setProjectCategory(bo.getProjectCategory());
+        p.setSubjectAttribute(bo.getSubjectAttribute());
+        p.setApplyStatus(bo.getApplyStatus());
+        p.setProjectStatus(bo.getProjectStatus());
+        p.setLeaderUserId(bo.getLeaderUserId());
+        p.setApplicantUserId(bo.getApplicantUserId());
+        p.setApplicantName(bo.getApplicantName());
+        p.setUndertakingDeptId(bo.getUndertakingDeptId());
+        p.setReportingUnit(bo.getReportingUnit());
+        p.setPlanStartDate(bo.getPlanStartDate());
+        p.setPlanEndDate(bo.getPlanEndDate());
+        p.setApplyFillDate(bo.getApplyFillDate());
+        p.setActualStartDate(bo.getActualStartDate());
+        p.setActualEndDate(bo.getActualEndDate());
+        p.setResearchSummary(bo.getResearchSummary());
+        p.setBackgroundNecessity(bo.getBackgroundNecessity());
+        p.setResearchFoundation(bo.getResearchFoundation());
+        p.setProgressPlan(bo.getProgressPlan());
+        p.setExpectedTarget(bo.getExpectedTarget());
+        p.setTechnicalRoute(bo.getTechnicalRoute());
+        p.setInnovationPoints(bo.getInnovationPoints());
+        p.setExpectedBenefits(bo.getExpectedBenefits());
+        p.setKeywords(bo.getKeywords());
+        p.setTotalBudgetAmount(bo.getTotalBudgetAmount());
+        p.setAppliedBudgetAmount(bo.getAppliedBudgetAmount());
+        p.setFlowInstanceId(bo.getFlowInstanceId());
+        p.setPreApplyTime(bo.getPreApplyTime());
+        p.setFormalApplyTime(bo.getFormalApplyTime());
+        p.setApprovePassTime(bo.getApprovePassTime());
+        p.setVersion(bo.getVersion());
+        p.setRemark(bo.getRemark());
+        p.setApplyAttachmentOssIds(bo.getApplyAttachmentOssIds());
+        p.setCreateDept(bo.getCreateDept());
+        p.setCreateBy(bo.getCreateBy());
+        p.setCreateTime(bo.getCreateTime());
+        p.setUpdateBy(bo.getUpdateBy());
+        p.setUpdateTime(bo.getUpdateTime());
+        return p;
+    }
+
+    private static RpmProjectStatusLogVo statusLogEntityToVo(RpmProjectStatusLog e) {
+        RpmProjectStatusLogVo vo = new RpmProjectStatusLogVo();
+        vo.setLogId(e.getLogId());
+        vo.setProjectId(e.getProjectId());
+        vo.setChangeType(e.getChangeType());
+        vo.setFieldCode(e.getFieldCode());
+        vo.setBeforeValue(e.getBeforeValue());
+        vo.setAfterValue(e.getAfterValue());
+        vo.setChangeReason(e.getChangeReason());
+        vo.setOperatorId(e.getOperatorId());
+        vo.setOperateTime(e.getOperateTime());
+        vo.setRemark(e.getRemark());
+        return vo;
+    }
+
     private LambdaQueryWrapper<RpmProject> buildQueryWrapper(RpmProjectBo bo) {
         LambdaQueryWrapper<RpmProject> lqw = Wrappers.lambdaQuery();
         lqw.like(StringUtils.isNotBlank(bo.getProjectNo()), RpmProject::getProjectNo, bo.getProjectNo());
@@ -552,7 +669,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmProjectBo bo) {
-        RpmProject add = MapstructUtils.convert(bo, RpmProject.class);
+        RpmProject add = projectFromBo(bo);
         validEntityBeforeSave(add, true);
         add.setApplyStatus(APPLY_DRAFT);
         if (StringUtils.isBlank(add.getProjectStatus())) {
@@ -578,7 +695,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             throw new ServiceException("项目不存在");
         }
         assertEditable(exist);
-        RpmProject update = MapstructUtils.convert(bo, RpmProject.class);
+        RpmProject update = projectFromBo(bo);
         validEntityBeforeSave(update, false);
         update.setApplyStatus(exist.getApplyStatus());
         update.setProjectStatus(exist.getProjectStatus());
@@ -782,8 +899,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     /** 已完结/结题/归档：禁止申报与在研业务写入 */
+    private static final Set<String> TERMINAL_FOR_BUSINESS_WRITE_STATUSES = Set.of("COMPLETED", "CLOSED", "ARCHIVED");
+
     private static boolean isTerminalForBusinessWrite(String projectStatus) {
-        return "COMPLETED".equals(projectStatus) || "CLOSED".equals(projectStatus) || "ARCHIVED".equals(projectStatus);
+        return projectStatus != null && TERMINAL_FOR_BUSINESS_WRITE_STATUSES.contains(projectStatus);
     }
 
     /**
@@ -791,11 +910,29 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 含筹备、立项审批中(待审批)、变更审批中，与各模块项目下拉及「待审批」口径统一。
      */
     private static boolean allowsInResearchBusinessRead(String projectStatus) {
-        return "PREPARING".equals(projectStatus) || "APPROVING".equals(projectStatus)
-            || "CHANGING".equals(projectStatus)
-            || "IN_PROGRESS".equals(projectStatus) || "COMPLETED".equals(projectStatus)
-            || "CLOSED".equals(projectStatus) || "ARCHIVED".equals(projectStatus)
-            || "SUSPENDED".equals(projectStatus) || "PENDING_ACCEPTANCE".equals(projectStatus);
+        return projectStatus != null && IN_RESEARCH_BUSINESS_READ_STATUSES.contains(projectStatus);
+    }
+
+    @Override
+    public List<Long> listProjectIdsForInResearchModuleRead() {
+        return baseMapper.selectVoList(Wrappers.<RpmProject>lambdaQuery()
+                .in(RpmProject::getProjectStatus, IN_RESEARCH_BUSINESS_READ_STATUSES))
+            .stream()
+            .map(RpmProjectVo::getProjectId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    }
+
+    @Override
+    public List<Long> listProjectIdsForOngoingBusinessRead() {
+        return baseMapper.selectVoList(Wrappers.<RpmProject>lambdaQuery()
+                .notIn(RpmProject::getProjectStatus, TERMINAL_FOR_BUSINESS_WRITE_STATUSES))
+            .stream()
+            .map(RpmProjectVo::getProjectId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
     }
 
     /**
@@ -1244,8 +1381,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @EventListener(condition = "#processEvent.flowCode == '" + FLOW_CODE_PROJECT_APPROVAL + "'")
-    @Transactional(rollbackFor = Exception.class)
     public void handleProjectApprovalEvent(ProcessEvent processEvent) {
+        slaveTransactionHelper.runInNewSlaveTransaction(() -> handleProjectApprovalEventOnSlave(processEvent));
+    }
+
+    private void handleProjectApprovalEventOnSlave(ProcessEvent processEvent) {
         Long projectId = Long.valueOf(processEvent.getBusinessId());
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {

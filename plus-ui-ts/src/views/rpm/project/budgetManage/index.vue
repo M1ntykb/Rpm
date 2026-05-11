@@ -15,7 +15,7 @@
             v-model="projectId"
             filterable
             clearable
-            :placeholder="t('rpmBudgetManage.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 420px"
             @change="handleProjectChange"
           >
@@ -29,7 +29,16 @@
         </div>
       </template>
 
-      <template v-if="projectId && dashboard">
+      <el-alert
+        v-if="!projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmBudgetManage.portfolioOverviewHint')"
+      />
+
+      <template v-if="dashboard">
         <el-row :gutter="12" class="mb-3">
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
@@ -54,7 +63,7 @@
           </el-col>
         </el-row>
 
-        <el-descriptions :title="t('rpmBudgetManage.overviewTitle')" :column="3" border size="small" class="mb-3">
+        <el-descriptions v-if="projectId && dashboard.overview" :title="t('rpmBudgetManage.overviewTitle')" :column="3" border size="small" class="mb-3">
           <el-descriptions-item :label="t('rpmBudget.selectedVersion')">
             {{
               dashboard.overview?.versionNo != null ? `${t('rpmBudget.versionPrefix')}${dashboard.overview.versionNo}` : t('rpmWorkflowHandle.empty')
@@ -77,23 +86,50 @@
         </el-descriptions>
 
         <div class="mb-3 action-panel">
-          <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudget">{{ t('rpmBudgetManage.goBudget') }}</el-button>
-          <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">{{
-            t('rpmBudgetManage.goBudgetItem')
-          }}</el-button>
-          <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goBudgetExecution">{{
-            t('rpmBudgetManage.goBudgetExecution')
-          }}</el-button>
-          <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportBudgetCollection">{{
-            t('rpmBudgetManage.exportBudgetCollection')
-          }}</el-button>
-          <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportMonthlyExecutionCollection">
-            {{ t('rpmBudgetManage.exportMonthlyCollection') }}
-          </el-button>
+          <template v-if="projectId">
+            <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudget">{{ t('rpmBudgetManage.goBudget') }}</el-button>
+            <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">{{
+              t('rpmBudgetManage.goBudgetItem')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goBudgetExecution">{{
+              t('rpmBudgetManage.goBudgetExecution')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportBudgetCollection">{{
+              t('rpmBudgetManage.exportBudgetCollection')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budget:export']" type="warning" plain icon="Download" @click="exportMonthlyExecutionCollection">
+              {{ t('rpmBudgetManage.exportMonthlyCollection') }}
+            </el-button>
+          </template>
+          <template v-else>
+            <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="router.push({ path: '/rpm/funding/budget' })">{{
+              t('rpmBudgetManage.goBudget')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="router.push({ path: '/rpm/funding/budgetItem' })">{{
+              t('rpmBudgetManage.goBudgetItem')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="router.push({ path: '/rpm/funding/budgetExecution' })">{{
+              t('rpmBudgetManage.goBudgetExecution')
+            }}</el-button>
+          </template>
         </div>
 
         <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetManage.recentBudgetVersions') }}</div>
-        <el-table border stripe :data="dashboard.recentBudgets || []" size="small">
+        <el-table v-loading="dashboardLoading" border stripe :data="dashboard.recentBudgets || []" size="small">
+          <el-table-column
+            v-if="!projectId"
+            :label="t('projectManage.tableColumns.projectNo')"
+            prop="projectNo"
+            min-width="120"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            v-if="!projectId"
+            :label="t('projectManage.tableColumns.projectName')"
+            prop="projectName"
+            min-width="140"
+            show-overflow-tooltip
+          />
           <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
           <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="140">
@@ -109,7 +145,7 @@
         </el-table>
 
         <div class="text-sm text-gray-600 mb-2 mt-4">{{ t('rpmBudgetManage.recentExecutionSummary', { n: recentExecMonths }) }}</div>
-        <el-table border stripe :data="dashboard.monthlyExecutionSummaries || []" size="small">
+        <el-table v-loading="dashboardLoading" border stripe :data="dashboard.monthlyExecutionSummaries || []" size="small">
           <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
           <el-table-column :label="t('rpmBudgetManage.executedAmountYuan')" width="160">
             <template #default="scope">
@@ -128,7 +164,8 @@
           </el-table-column>
         </el-table>
       </template>
-      <el-empty v-else :description="t('rpmProjectFile.emptySelectProject')" />
+      <div v-else-if="dashboardLoading" class="min-h-[200px]" v-loading="true" />
+      <el-empty v-else :description="t('rpmCommon.filterProjectOptional')" />
     </el-card>
   </div>
 </template>
@@ -138,7 +175,7 @@ import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import { BudgetManageDashboardVO, getBudgetManageDashboard } from '@/api/rpm/project/budgetManage';
+import { BudgetManageDashboardVO, getBudgetManageDashboard, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
@@ -148,6 +185,7 @@ const router = useRouter();
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>();
 const dashboard = ref<BudgetManageDashboardVO | null>(null);
+const dashboardLoading = ref(false);
 const recentExecMonths = ref<number>(12);
 
 const formatAmount = (value?: number | string | null) => {
@@ -172,15 +210,19 @@ const loadProjectOptions = async () => {
 };
 
 const loadDashboard = async () => {
-  if (!projectId.value) {
-    dashboard.value = null;
-    return;
-  }
+  dashboardLoading.value = true;
   try {
-    const res = await getBudgetManageDashboard(projectId.value, recentExecMonths.value);
-    dashboard.value = res.data || null;
+    if (!projectId.value) {
+      const res = await getBudgetManagePortfolioDashboard(recentExecMonths.value);
+      dashboard.value = res.data || null;
+    } else {
+      const res = await getBudgetManageDashboard(projectId.value, recentExecMonths.value);
+      dashboard.value = res.data || null;
+    }
   } catch {
     dashboard.value = null;
+  } finally {
+    dashboardLoading.value = false;
   }
 };
 
@@ -222,6 +264,7 @@ const exportMonthlyExecutionCollection = () => {
 
 onMounted(async () => {
   await loadProjectOptions();
+  await loadDashboard();
 });
 </script>
 

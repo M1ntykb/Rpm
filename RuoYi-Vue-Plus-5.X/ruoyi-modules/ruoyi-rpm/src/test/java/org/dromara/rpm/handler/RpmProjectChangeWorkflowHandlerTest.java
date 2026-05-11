@@ -4,6 +4,8 @@ import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.service.impl.RpmProjectChangeServiceImpl;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +21,8 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,10 +35,20 @@ import static org.mockito.Mockito.when;
 class RpmProjectChangeWorkflowHandlerTest {
 
     @Mock
+    private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
     private RpmProjectChangeServiceImpl projectChangeService;
 
     @InjectMocks
     private RpmProjectChangeWorkflowHandler handler;
+
+    @BeforeEach
+    void runSlaveTxInline() {
+        lenient().doAnswer(inv -> {
+            inv.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+    }
 
     @Test
     void submitNode_shouldNotCallFinish() {

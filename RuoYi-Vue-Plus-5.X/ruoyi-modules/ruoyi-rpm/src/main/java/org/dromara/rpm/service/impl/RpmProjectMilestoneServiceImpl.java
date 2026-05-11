@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -13,6 +12,8 @@ import org.dromara.rpm.domain.RpmProjectMilestone;
 import org.dromara.rpm.domain.bo.RpmProjectMilestoneBo;
 import org.dromara.rpm.domain.vo.RpmProjectMilestoneSummaryVo;
 import org.dromara.rpm.domain.vo.RpmProjectMilestoneVo;
+import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.service.IRpmProjectMilestoneService;
 import org.dromara.rpm.service.IRpmProjectService;
@@ -25,6 +26,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 项目里程碑服务实现
@@ -34,13 +36,20 @@ import java.util.Map;
 public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneService {
 
     private final RpmProjectMilestoneMapper milestoneMapper;
+    private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
     @Override
     public TableDataInfo<RpmProjectMilestoneVo> queryPageList(RpmProjectMilestoneBo bo, PageQuery pageQuery) {
-        projectService.ensureInProgressOrCompleted(bo.getProjectId());
-        LambdaQueryWrapper<RpmProjectMilestone> lqw = buildQueryWrapper(bo);
+        List<Long> scopeIds = null;
+        if (bo.getProjectId() != null) {
+            projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        } else {
+            scopeIds = projectService.listProjectIdsForInResearchModuleRead();
+        }
+        LambdaQueryWrapper<RpmProjectMilestone> lqw = buildQueryWrapper(bo, bo.getProjectId() == null ? scopeIds : null);
         Page<RpmProjectMilestoneVo> page = milestoneMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -48,7 +57,9 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     public RpmProjectMilestoneVo queryById(Long milestoneId) {
         RpmProjectMilestone milestone = mustGet(milestoneId);
         projectService.ensureInProgressOrCompleted(milestone.getProjectId());
-        return MapstructUtils.convert(milestone, RpmProjectMilestoneVo.class);
+        RpmProjectMilestoneVo vo = milestoneToVo(milestone);
+        fillProjectInfo(List.of(vo));
+        return vo;
     }
 
     @Override
@@ -94,7 +105,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     @Override
     public Boolean insertByBo(RpmProjectMilestoneBo bo) {
         projectService.ensureInProgress(bo.getProjectId());
-        RpmProjectMilestone add = MapstructUtils.convert(bo, RpmProjectMilestone.class);
+        RpmProjectMilestone add = milestoneFromBo(bo);
         validBeforeSave(add);
         if (StringUtils.isBlank(add.getMilestoneStatus())) {
             add.setMilestoneStatus("0");
@@ -109,7 +120,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     public Boolean updateByBo(RpmProjectMilestoneBo bo) {
         RpmProjectMilestone exist = mustGet(bo.getMilestoneId());
         projectService.ensureInProgress(exist.getProjectId());
-        RpmProjectMilestone update = MapstructUtils.convert(bo, RpmProjectMilestone.class);
+        RpmProjectMilestone update = milestoneFromBo(bo);
         update.setProjectId(exist.getProjectId());
         validBeforeSave(update);
         return milestoneMapper.updateById(update) > 0;
@@ -129,9 +140,33 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
         return milestoneMapper.deleteByIds(ids) > 0;
     }
 
-    private LambdaQueryWrapper<RpmProjectMilestone> buildQueryWrapper(RpmProjectMilestoneBo bo) {
+    private void fillProjectInfo(List<RpmProjectMilestoneVo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Long> ids = rows.stream().map(RpmProjectMilestoneVo::getProjectId).distinct().toList();
+        List<RpmProjectVo> projects = projectMapper.selectVoByIds(ids);
+        Map<Long, RpmProjectVo> map = projects.stream().collect(Collectors.toMap(RpmProjectVo::getProjectId, v -> v, (a, b) -> a));
+        for (RpmProjectMilestoneVo vo : rows) {
+            RpmProjectVo p = map.get(vo.getProjectId());
+            if (p != null) {
+                vo.setProjectName(p.getProjectName());
+                vo.setProjectNo(p.getProjectNo());
+            }
+        }
+    }
+
+    private LambdaQueryWrapper<RpmProjectMilestone> buildQueryWrapper(RpmProjectMilestoneBo bo, List<Long> scopedProjectIds) {
         LambdaQueryWrapper<RpmProjectMilestone> lqw = Wrappers.lambdaQuery();
-        lqw.eq(RpmProjectMilestone::getProjectId, bo.getProjectId());
+        if (bo.getProjectId() != null) {
+            lqw.eq(RpmProjectMilestone::getProjectId, bo.getProjectId());
+        } else if (scopedProjectIds != null) {
+            if (scopedProjectIds.isEmpty()) {
+                lqw.apply("1 = 0");
+            } else {
+                lqw.in(RpmProjectMilestone::getProjectId, scopedProjectIds);
+            }
+        }
         lqw.like(StringUtils.isNotBlank(bo.getMilestoneName()), RpmProjectMilestone::getMilestoneName, bo.getMilestoneName());
         lqw.eq(StringUtils.isNotBlank(bo.getMilestoneStatus()), RpmProjectMilestone::getMilestoneStatus, bo.getMilestoneStatus());
         lqw.eq(StringUtils.isNotBlank(bo.getMilestoneType()), RpmProjectMilestone::getMilestoneType, bo.getMilestoneType());
@@ -140,6 +175,51 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
             .orderByDesc(RpmProjectMilestone::getPlanDate)
             .orderByDesc(RpmProjectMilestone::getCreateTime);
         return lqw;
+    }
+
+    private static RpmProjectMilestone milestoneFromBo(RpmProjectMilestoneBo bo) {
+        RpmProjectMilestone e = new RpmProjectMilestone();
+        e.setMilestoneId(bo.getMilestoneId());
+        e.setProjectId(bo.getProjectId());
+        e.setMilestoneName(bo.getMilestoneName());
+        e.setMilestoneDesc(bo.getMilestoneDesc());
+        e.setMilestoneType(bo.getMilestoneType());
+        e.setReportPeriod(bo.getReportPeriod());
+        e.setPlanDate(bo.getPlanDate());
+        e.setActualDate(bo.getActualDate());
+        e.setMilestoneStatus(bo.getMilestoneStatus());
+        e.setCompletionNote(bo.getCompletionNote());
+        e.setDocumentUrl(bo.getDocumentUrl());
+        e.setAttachmentOssIds(bo.getAttachmentOssIds());
+        e.setSortOrder(bo.getSortOrder());
+        e.setRemark(bo.getRemark());
+        e.setCreateDept(bo.getCreateDept());
+        e.setCreateBy(bo.getCreateBy());
+        e.setCreateTime(bo.getCreateTime());
+        e.setUpdateBy(bo.getUpdateBy());
+        e.setUpdateTime(bo.getUpdateTime());
+        return e;
+    }
+
+    private static RpmProjectMilestoneVo milestoneToVo(RpmProjectMilestone milestone) {
+        RpmProjectMilestoneVo vo = new RpmProjectMilestoneVo();
+        vo.setMilestoneId(milestone.getMilestoneId());
+        vo.setProjectId(milestone.getProjectId());
+        vo.setMilestoneName(milestone.getMilestoneName());
+        vo.setMilestoneDesc(milestone.getMilestoneDesc());
+        vo.setMilestoneType(milestone.getMilestoneType());
+        vo.setReportPeriod(milestone.getReportPeriod());
+        vo.setPlanDate(milestone.getPlanDate());
+        vo.setActualDate(milestone.getActualDate());
+        vo.setMilestoneStatus(milestone.getMilestoneStatus());
+        vo.setCompletionNote(milestone.getCompletionNote());
+        vo.setDocumentUrl(milestone.getDocumentUrl());
+        vo.setAttachmentOssIds(milestone.getAttachmentOssIds());
+        vo.setSortOrder(milestone.getSortOrder());
+        vo.setRemark(milestone.getRemark());
+        vo.setCreateTime(milestone.getCreateTime());
+        vo.setUpdateTime(milestone.getUpdateTime());
+        return vo;
     }
 
     private RpmProjectMilestone mustGet(Long milestoneId) {

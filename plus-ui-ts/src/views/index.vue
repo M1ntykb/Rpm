@@ -87,11 +87,25 @@ const stats = ref([
 const quickEntries = [
   { key: 'applyProject', titleKey: 'dashboard.quickEntries.applyProject.title', descKey: 'dashboard.quickEntries.applyProject.desc', path: '/rpm/project', perm: 'rpm:project:list' },
   {
+    key: 'projectPortfolio',
+    titleKey: 'dashboard.quickEntries.projectPortfolio.title',
+    descKey: 'dashboard.quickEntries.projectPortfolio.desc',
+    path: '/rpm/projectManage',
+    perm: 'rpm:project:list'
+  },
+  {
     key: 'applyBudget',
     titleKey: 'dashboard.quickEntries.applyBudget.title',
     descKey: 'dashboard.quickEntries.applyBudget.desc',
     path: '/rpm/project',
     perm: 'rpm:project:list'
+  },
+  {
+    key: 'projectBudget',
+    titleKey: 'dashboard.quickEntries.projectBudget.title',
+    descKey: 'dashboard.quickEntries.projectBudget.desc',
+    path: '/rpm/funding/budget',
+    perm: 'rpm:budget:list'
   },
   {
     key: 'budgetExecution',
@@ -111,14 +125,14 @@ const quickEntries = [
     key: 'applyPlan',
     titleKey: 'dashboard.quickEntries.applyPlan.title',
     descKey: 'dashboard.quickEntries.applyPlan.desc',
-    path: 'http://localhost/rpm/applyPlan',
+    path: '/rpm/applyPlan',
     perm: 'rpm:plan:list'
   },
   {
     key: 'applyRule',
     titleKey: 'dashboard.quickEntries.applyRule.title',
     descKey: 'dashboard.quickEntries.applyRule.desc',
-    path: 'http://localhost/rpm/applyRule',
+    path: '/rpm/applyRule',
     perm: 'rpm:rule:list'
   },
   { key: 'orgUsers', titleKey: 'dashboard.quickEntries.orgUsers.title', descKey: 'dashboard.quickEntries.orgUsers.desc', path: '/system/user', perm: 'system:user:list' }

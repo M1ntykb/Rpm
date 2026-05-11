@@ -34,6 +34,12 @@ public class RpmAchievementCollectionController extends BaseController {
     private final IRpmAchievementCollectionService achievementCollectionService;
 
     @SaCheckPermission("rpm:achievementCollection:query")
+    @GetMapping("/portfolio/summary")
+    public R<RpmAchievementCollectionSummaryVo> summaryPortfolio() {
+        return R.ok(achievementCollectionService.queryPortfolioSummary());
+    }
+
+    @SaCheckPermission("rpm:achievementCollection:query")
     @GetMapping("/summary/{projectId}")
     public R<RpmAchievementCollectionSummaryVo> summary(
         @NotNull(message = "项目不能为空") @PathVariable Long projectId) {

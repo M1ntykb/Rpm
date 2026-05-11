@@ -15,7 +15,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmAchievementCollection.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 420px"
             @change="handleProjectChange"
           >
@@ -24,38 +24,55 @@
         </div>
       </template>
 
-      <template v-if="queryParams.projectId">
-        <el-row :gutter="12" class="mb-3" v-if="collectionSummary">
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmAchievementCollection.portfolioOverviewHint')"
+      />
+
+      <template v-if="collectionSummary">
+        <el-row :gutter="12" class="mb-3">
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
               <div class="metric-title">{{ t('rpmAchievementCollection.metricTotal') }}</div>
               <div class="metric-value">{{ collectionSummary.stats?.totalCount ?? 0 }}</div>
-              <div class="metric-desc">{{ t('rpmAchievementCollection.metricTotalDesc') }}</div>
+              <div class="metric-desc">{{
+                queryParams.projectId ? t('rpmAchievementCollection.metricTotalDesc') : t('rpmAchievementCollection.metricTotalDescPortfolio')
+              }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
               <div class="metric-title">{{ t('rpmAchievementCollection.metricTypeCount') }}</div>
               <div class="metric-value">{{ collectionSummary.stats?.byType?.length ?? 0 }}</div>
-              <div class="metric-desc">{{ t('rpmAchievementCollection.metricTypeCountDesc') }}</div>
+              <div class="metric-desc">{{
+                queryParams.projectId ? t('rpmAchievementCollection.metricTypeCountDesc') : t('rpmAchievementCollection.metricTypeCountDescPortfolio')
+              }}</div>
             </el-card>
           </el-col>
           <el-col :xs="24" :sm="8">
             <el-card shadow="never" class="metric-card">
               <div class="metric-title">{{ t('rpmAchievementCollection.metricLatestPublish') }}</div>
               <div class="metric-value metric-date">{{ collectionSummary.lastPublishDate || t('rpmWorkflowHandle.empty') }}</div>
-              <div class="metric-desc">{{ t('rpmAchievementCollection.metricLatestPublishDesc') }}</div>
+              <div class="metric-desc">{{
+                queryParams.projectId
+                  ? t('rpmAchievementCollection.metricLatestPublishDesc')
+                  : t('rpmAchievementCollection.metricLatestPublishDescPortfolio')
+              }}</div>
             </el-card>
           </el-col>
         </el-row>
 
-        <div v-if="collectionSummary" class="mb-3">
+        <div class="mb-3">
           <div class="flex flex-wrap items-center gap-2 mb-2">
             <span class="text-gray-600">{{ t('rpmAchievementCollection.byTypeSummary') }}</span>
             <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ collectionSummary.stats?.totalCount ?? 0 }}</el-tag>
-            <template v-for="t in collectionSummary.stats?.byType || []" :key="t.achvType || ''">
-              <dict-tag :options="rpm_achv_type" :value="t.achvType" />
-              <span class="text-gray-500">× {{ t.count ?? 0 }}</span>
+            <template v-for="tc in collectionSummary.stats?.byType || []" :key="tc.achvType || ''">
+              <dict-tag :options="rpm_achv_type" :value="tc.achvType" />
+              <span class="text-gray-500">× {{ tc.count ?? 0 }}</span>
             </template>
           </div>
           <el-descriptions v-if="collectionSummary.lastPublishDate" :column="1" border size="small" class="max-w-xl">
@@ -83,6 +100,20 @@
         </el-row>
 
         <el-table v-loading="loading" border stripe :data="dataList">
+          <el-table-column
+            v-if="!queryParams.projectId"
+            :label="t('projectManage.tableColumns.projectNo')"
+            prop="projectNo"
+            min-width="120"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            v-if="!queryParams.projectId"
+            :label="t('projectManage.tableColumns.projectName')"
+            prop="projectName"
+            min-width="140"
+            show-overflow-tooltip
+          />
           <el-table-column :label="t('rpmAchievement.achvTitle')" prop="achvTitle" min-width="180" show-overflow-tooltip />
           <el-table-column :label="t('rpmAchievement.achvType')" prop="achvType" width="120">
             <template #default="scope">
@@ -94,7 +125,8 @@
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </template>
-      <el-empty v-else :description="t('rpmProjectFile.emptySelectProject')" />
+      <div v-else-if="summaryLoading" class="min-h-[160px]" v-loading="true" />
+      <el-empty v-else :description="t('rpmCommon.filterProjectOptional')" />
     </el-card>
   </div>
 </template>
@@ -104,7 +136,12 @@ import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import { AchievementCollectionSummaryVO, getAchievementCollectionSummary, listAchievementCollection } from '@/api/rpm/project/achievementCollection';
+import {
+  AchievementCollectionSummaryVO,
+  getAchievementCollectionPortfolioSummary,
+  getAchievementCollectionSummary,
+  listAchievementCollection
+} from '@/api/rpm/project/achievementCollection';
 import type { AchievementVO } from '@/api/rpm/project/achievement';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -114,6 +151,7 @@ const router = useRouter();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const collectionSummary = ref<AchievementCollectionSummaryVO | null>(null);
+const summaryLoading = ref(false);
 const dataList = ref<AchievementVO[]>([]);
 const loading = ref(false);
 const total = ref(0);
@@ -138,27 +176,33 @@ const loadProjectOptions = async () => {
 };
 
 const loadSummary = async () => {
-  if (!queryParams.projectId) {
-    collectionSummary.value = null;
-    return;
-  }
+  summaryLoading.value = true;
   try {
-    const res = await getAchievementCollectionSummary(queryParams.projectId);
-    collectionSummary.value = res.data || null;
+    if (!queryParams.projectId) {
+      const res = await getAchievementCollectionPortfolioSummary();
+      collectionSummary.value = res.data || null;
+    } else {
+      const res = await getAchievementCollectionSummary(queryParams.projectId);
+      collectionSummary.value = res.data || null;
+    }
   } catch {
     collectionSummary.value = null;
+  } finally {
+    summaryLoading.value = false;
   }
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
-    const res = await listAchievementCollection({
-      projectId: queryParams.projectId,
+    const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize
-    });
+    };
+    if (queryParams.projectId != null && queryParams.projectId !== '') {
+      params.projectId = queryParams.projectId;
+    }
+    const res = await listAchievementCollection(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
     await loadSummary();
@@ -169,12 +213,6 @@ const getList = async () => {
 
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
-  if (!queryParams.projectId) {
-    collectionSummary.value = null;
-    dataList.value = [];
-    total.value = 0;
-    return;
-  }
   getList();
 };
 
@@ -188,11 +226,17 @@ const handleExportCollection = () => {
 };
 
 const goAchievementRegister = () => {
-  if (!queryParams.projectId) return;
-  router.push({ path: '/rpm/achv/achievement', query: { projectId: String(queryParams.projectId) } });
+  if (queryParams.projectId) {
+    router.push({ path: '/rpm/achv/achievement', query: { projectId: String(queryParams.projectId) } });
+    return;
+  }
+  router.push({ path: '/rpm/achv/achievement' });
 };
 
-onMounted(loadProjectOptions);
+onMounted(async () => {
+  await loadProjectOptions();
+  await getList();
+});
 </script>
 
 <style scoped>

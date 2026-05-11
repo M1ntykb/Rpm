@@ -8,7 +8,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmStatusRequest.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 360px"
             @change="handleProjectChange"
           >
@@ -19,7 +19,7 @@
 
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmStatusRequest.alert')" />
 
-      <el-row v-if="queryParams.projectId" :gutter="10" class="mb8">
+      <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:statusReq:add']" type="primary" plain icon="Plus" @click="openSubmit">{{
             t('rpmStatusRequest.submitApply')
@@ -27,9 +27,9 @@
         </el-col>
       </el-row>
 
-      <el-empty v-if="!queryParams.projectId" :description="t('rpmStatusRequest.emptySelectProject')" />
-      <template v-else>
-        <el-table v-loading="loading" border :data="dataList">
+      <el-table v-loading="loading" border :data="dataList">
+          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmStatusRequest.targetStatus')" prop="toProjectStatus" width="120">
             <template #default="scope">
               <dict-tag :options="rpm_project_status" :value="scope.row.toProjectStatus" />
@@ -64,11 +64,21 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
-      </template>
     </el-card>
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmStatusRequest.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
+        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select
+            v-model="submitForm.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+          >
+            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmStatusRequest.targetStatus')" prop="toProjectStatus">
           <el-select v-model="submitForm.toProjectStatus" :placeholder="t('rpmStatusRequest.targetStatusPlaceholder')" style="width: 100%">
             <el-option v-for="d in targetProjectStatusOptions" :key="d.value" :label="d.label" :value="d.value" />
@@ -116,6 +126,7 @@ import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusReque
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const route = useRoute();
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status') ?? { rpm_project_status: [] });
 
 const forbiddenTargetSet = new Set<string>(RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET);
@@ -151,6 +162,18 @@ const submitForm = reactive<StatusRequestForm>({
 });
 
 const submitRules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (submitForm.projectId === undefined || submitForm.projectId === null || submitForm.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   toProjectStatus: [{ required: true, message: t('rpmStatusRequest.validationTargetStatus'), trigger: 'change' }],
   applyReason: [{ required: true, message: t('rpmStatusRequest.validationApplyReason'), trigger: 'blur' }]
 }));
@@ -185,14 +208,16 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
-  if (!queryParams.projectId) return;
   loading.value = true;
   try {
-    const res = await listStatusRequest({
-      projectId: queryParams.projectId,
+    const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
       pageSize: queryParams.pageSize
-    });
+    };
+    if (queryParams.projectId != null && queryParams.projectId !== '') {
+      params.projectId = queryParams.projectId;
+    }
+    const res = await listStatusRequest(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
   } finally {
@@ -206,7 +231,7 @@ const handleProjectChange = () => {
 };
 
 const openSubmit = () => {
-  submitForm.projectId = queryParams.projectId;
+  submitForm.projectId = queryParams.projectId ?? undefined;
   submitForm.toProjectStatus = undefined;
   submitForm.applyReason = undefined;
   submitDialog.visible = true;
@@ -215,10 +240,12 @@ const openSubmit = () => {
 
 const doSubmit = () => {
   submitRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId) return;
+    if (!valid) return;
+    const pid = queryParams.projectId ?? submitForm.projectId;
+    if (pid === undefined || pid === null || pid === '') return;
     submitLoading.value = true;
     try {
-      submitForm.projectId = queryParams.projectId;
+      submitForm.projectId = pid;
       await submitStatusRequest(submitForm);
       proxy?.$modal.msgSuccess(t('rpmStatusRequest.submitSuccess'));
       submitDialog.visible = false;
@@ -253,5 +280,15 @@ const doApprove = async () => {
   }
 };
 
-onMounted(loadProjectOptions);
+onMounted(async () => {
+  await loadProjectOptions();
+  const q = route.query.projectId;
+  if (q) {
+    const id = Array.isArray(q) ? q[0] : q;
+    if (id != null && String(id) !== '') {
+      queryParams.projectId = id as string | number;
+    }
+  }
+  await getList();
+});
 </script>

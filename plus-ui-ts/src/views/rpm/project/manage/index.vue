@@ -281,6 +281,27 @@
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace(detail!)">
               {{ t('projectManage.drawer.actions.processTrace') }}
             </el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goDrawerBudgetManage">{{
+              t('projectManage.drawer.actions.budgetManage')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goDrawerAchievementCollection">{{
+              t('projectManage.drawer.actions.achievementCollection')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:changeReq:query']" type="primary" plain @click="goDrawerChangeRequest">{{
+              t('projectManage.drawer.actions.changeRequest')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goDrawerBudget">{{
+              t('projectManage.drawer.actions.budget')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goDrawerBudgetItem">{{
+              t('projectManage.drawer.actions.budgetItem')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goDrawerBudgetExecution">{{
+              t('projectManage.drawer.actions.budgetExecution')
+            }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile(detail!)">{{
+              t('projectManage.drawer.actions.projectMaterial')
+            }}</el-button>
             <el-button v-if="detail?.projectId" type="primary" plain icon="Memo" @click="openStatusLog">{{
               t('projectManage.drawer.actions.statusLog')
             }}</el-button>
@@ -684,6 +705,42 @@ const goProjectFile = (row: ProjectVO) => {
 const goProcessTrace = (row: ProjectVO) => {
   if (!row.projectId) return;
   router.push({ path: '/rpm/processTrace', query: { projectId: String(row.projectId) } });
+};
+
+const goDrawerBudgetManage = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/budgetManage', query: { projectId: String(id) } });
+};
+
+const goDrawerAchievementCollection = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(id) } });
+};
+
+const goDrawerChangeRequest = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/changeRequest/index', query: { projectId: String(id) } });
+};
+
+const goDrawerBudget = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/budget', query: { projectId: String(id) } });
+};
+
+const goDrawerBudgetItem = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/budgetItem', query: { projectId: String(id) } });
+};
+
+const goDrawerBudgetExecution = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/budgetExecution', query: { projectId: String(id) } });
 };
 
 const openDetail = async (row: ProjectVO) => {

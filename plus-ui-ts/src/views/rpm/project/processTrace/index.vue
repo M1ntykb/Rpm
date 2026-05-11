@@ -8,7 +8,7 @@
             v-model="projectId"
             filterable
             clearable
-            :placeholder="t('rpmProjectFile.projectPlaceholder')"
+            :placeholder="t('rpmCommon.filterProjectOptional')"
             style="width: 420px"
             @change="handleProjectChange"
           >
@@ -17,11 +17,15 @@
         </div>
       </template>
 
-      <el-empty v-if="!projectId" :description="t('rpmProjectFile.emptySelectProject')" />
-      <div v-else v-loading="loading">
+      <el-alert v-if="!projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.portfolioAlert')" />
+
+      <div v-loading="loading">
         <el-timeline v-if="traceList.length">
-          <el-timeline-item v-for="row in traceList" :key="row.traceType + '-' + row.refId" :timestamp="row.occurTime || '-'" placement="top">
+          <el-timeline-item v-for="row in traceList" :key="row.traceType + '-' + row.refId + '-' + (row.projectId ?? '')" :timestamp="row.occurTime || '-'" placement="top">
             <el-card shadow="never" class="trace-card">
+              <div v-if="!projectId && (row.projectNo || row.projectName)" class="text-xs text-gray-500 mb-1">
+                {{ t('rpmProcessTrace.projectLabel') }}：{{ row.projectNo || '' }} {{ row.projectName || '' }}
+              </div>
               <div class="flex flex-wrap items-center gap-2 mb-1">
                 <el-tag v-if="row.traceType === 'STATUS_LOG'" type="info" size="small">{{ t('rpmProcessTrace.statusLog') }}</el-tag>
                 <el-tag v-else-if="row.traceType === 'APPROVAL'" type="warning" size="small">{{ t('rpmProcessTrace.approvalTrace') }}</el-tag>
@@ -41,7 +45,7 @@
 
 <script setup name="RpmProjectProcessTrace" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { listProject, listProjectProcessTrace } from '@/api/rpm/project';
+import { listProject, listProjectProcessTrace, listProjectProcessTraceQuery } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 
@@ -66,14 +70,15 @@ const loadProjectOptions = async () => {
 };
 
 const loadTrace = async () => {
-  if (!projectId.value) {
-    traceList.value = [];
-    return;
-  }
   loading.value = true;
   try {
-    const res = await listProjectProcessTrace(projectId.value);
-    traceList.value = res.data || [];
+    if (projectId.value === undefined || projectId.value === null || projectId.value === '') {
+      const res = await listProjectProcessTraceQuery({});
+      traceList.value = res.data || [];
+    } else {
+      const res = await listProjectProcessTrace(projectId.value);
+      traceList.value = res.data || [];
+    }
   } finally {
     loading.value = false;
   }
@@ -89,8 +94,8 @@ onMounted(async () => {
   if (q) {
     const id = Array.isArray(q) ? q[0] : q;
     projectId.value = id as string | number;
-    await loadTrace();
   }
+  await loadTrace();
 });
 </script>
 
