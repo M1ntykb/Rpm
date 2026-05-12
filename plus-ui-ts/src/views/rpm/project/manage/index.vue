@@ -290,6 +290,9 @@
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:changeReq:query']" type="primary" plain @click="goDrawerChangeRequest">{{
               t('projectManage.drawer.actions.changeRequest')
             }}</el-button>
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:statusReq:list']" type="primary" plain @click="goDrawerStatusRequest">{{
+              t('projectManage.drawer.actions.statusRequest')
+            }}</el-button>
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goDrawerBudget">{{
               t('projectManage.drawer.actions.budget')
             }}</el-button>
@@ -716,13 +719,19 @@ const goDrawerBudgetManage = () => {
 const goDrawerAchievementCollection = () => {
   const id = detail.value?.projectId;
   if (!id) return;
-  router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(id) } });
+  router.push({ path: '/rpm/achievementCollection', query: { projectId: String(id) } });
 };
 
 const goDrawerChangeRequest = () => {
   const id = detail.value?.projectId;
   if (!id) return;
   router.push({ path: '/rpm/changeRequest/index', query: { projectId: String(id) } });
+};
+
+const goDrawerStatusRequest = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/statusRequest', query: { projectId: String(id) } });
 };
 
 const goDrawerBudget = () => {

@@ -20,7 +20,24 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmMilestone.portfolioOverviewHint')"
+      />
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.alert')" />
+
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:periodRecord:list']" type="primary" plain @click="goPeriodRecord">{{
+          t('rpmMilestone.goPeriodRecord')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+          t('rpmMilestone.goProjectManage')
+        }}</el-button>
+      </div>
 
       <el-descriptions
         v-if="queryParams.projectId && milestoneSummary"
@@ -457,6 +474,14 @@ const handleDelete = async (row?: ProjectMilestoneVO) => {
 const openProjectProgressDetail = () => {
   if (!queryParams.projectId) return;
   router.push({ path: '/rpm/milestoneDetail', query: { projectId: String(queryParams.projectId) } });
+};
+
+const goPeriodRecord = () => {
+  router.push({ path: '/rpm/periodRecord' });
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
 };
 
 onMounted(async () => {

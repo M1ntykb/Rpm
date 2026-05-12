@@ -235,6 +235,7 @@ export default {
         budgetManage: '经费看板',
         achievementCollection: '成果归集',
         changeRequest: '字段变更',
+        statusRequest: '状态变更申请',
         budget: '项目预算',
         budgetItem: '预算明细',
         budgetExecution: '预算执行',
@@ -975,6 +976,10 @@ export default {
     projectPlaceholder: '选择项目',
     detailPage: '本项目进度详情页',
     alert: '用于过程留痕：在研阶段可登记报告、中期检查、结题材料等节点；项目结题或归档后仍可补充、修正里程碑记录，便于后续补档与检索。',
+    portfolioOverviewHint:
+      '未选项目时列表为跨项目汇总（权限内在研模块可读范围）；筛选项目后可查看顶部进度概览，并使用「本项目进度详情页」进入单项目里程碑详情与结题相关入口。',
+    goPeriodRecord: '去月度 / 阶段填报',
+    goProjectManage: '去项目管理',
     overviewTitle: '进度概览',
     totalNodes: '节点总数',
     completed: '已完成',
@@ -1018,6 +1023,9 @@ export default {
   /** RPM · 项目里程碑详情页 */
   rpmMilestoneDetail: {
     missingProjectId: '缺少项目参数 projectId，请从「项目管理」或「项目里程碑」入口进入',
+    missingProjectIdHint:
+      '本页按项目展示里程碑记录与结题相关入口。请在地址栏携带 ?projectId=项目主键，或从「项目管理」组合列表进入某项目，或在「项目进度与里程碑」中选中项目后打开「本项目进度详情页」。',
+    goMilestoneList: '去项目进度与里程碑',
     backProjectManage: '返回项目管理',
     editMilestones: '维护里程碑记录',
     projectBasicInfo: '项目基本信息',
@@ -1064,7 +1072,8 @@ export default {
     totalAmountYuanShort: '总额(元)',
     dialogAdd: '新增预算',
     dialogEdit: '修改预算',
-    validationBudgetNameRequired: '预算名称不能为空'
+    validationBudgetNameRequired: '预算名称不能为空',
+    goBudgetManage: '去经费看板'
   },
   /** RPM · 项目预算明细 */
   rpmBudgetItem: {
@@ -1098,6 +1107,7 @@ export default {
     summaryTitle: '成果归集',
     totalCount: '合计',
     exportCollection: '导出归集',
+    goCollection: '去成果归集',
     achvTitle: '成果名称',
     achvType: '类型',
     achvNo: '登记号/编号',
@@ -1142,6 +1152,10 @@ export default {
   rpmPeriodRecord: {
     title: '月度 / 阶段填报',
     alert: '项目下拉包含筹备、待审批、在研、暂停、待验收等未结题项目；已完结、结题或归档的项目不在此列表中。',
+    portfolioOverviewHint:
+      '未选项目时列表为跨项目汇总（权限内、与上方项目下拉一致的未结题项目范围）；筛选项目后列表聚焦于该项目填报记录。',
+    goMilestone: '去项目进度与里程碑',
+    goProjectManage: '去项目管理',
     addRecord: '新增填报',
     type: '类型',
     recordMode: '填报类型',

@@ -17,7 +17,22 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmPeriodRecord.portfolioOverviewHint')"
+      />
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmPeriodRecord.alert')" />
+
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:milestone:list']" type="primary" plain @click="goMilestone">{{ t('rpmPeriodRecord.goMilestone') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+          t('rpmPeriodRecord.goProjectManage')
+        }}</el-button>
+      </div>
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
@@ -151,6 +166,7 @@ import {
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const { rpm_period_record_mode } = toRefs<any>(proxy?.useDict('rpm_period_record_mode'));
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -330,6 +346,14 @@ const handleDelete = async (row?: PeriodRecordVO) => {
   await delPeriodRecord(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+};
+
+const goMilestone = () => {
+  router.push({ path: '/rpm/milestone' });
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
 };
 
 onMounted(async () => {

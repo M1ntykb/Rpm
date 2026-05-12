@@ -227,10 +227,10 @@ const handleExportCollection = () => {
 
 const goAchievementRegister = () => {
   if (queryParams.projectId) {
-    router.push({ path: '/rpm/achv/achievement', query: { projectId: String(queryParams.projectId) } });
+    router.push({ path: '/rpm/achievement', query: { projectId: String(queryParams.projectId) } });
     return;
   }
-  router.push({ path: '/rpm/achv/achievement' });
+  router.push({ path: '/rpm/achievement' });
 };
 
 onMounted(async () => {

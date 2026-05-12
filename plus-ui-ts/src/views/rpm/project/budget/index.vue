@@ -17,6 +17,45 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmBudgetManage.portfolioOverviewHint')"
+      />
+
+      <el-row v-if="!queryParams.projectId && portfolioStrip" :gutter="12" class="mb-3">
+        <el-col :xs="24" :sm="8">
+          <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
+            <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricBudgetVersions') }}</div>
+            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.budgetVersionCount ?? 0 }}</div>
+            <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricBudgetVersionsDesc') }}</div>
+          </div>
+        </el-col>
+        <el-col :xs="24" :sm="8">
+          <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
+            <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricExecutionRecords') }}</div>
+            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.executionRecordCount ?? 0 }}</div>
+            <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricExecutionRecordsDesc') }}</div>
+          </div>
+        </el-col>
+        <el-col :xs="24" :sm="8">
+          <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
+            <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricCurrentItemRows') }}</div>
+            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.currentVersionItemCount ?? 0 }}</div>
+            <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricCurrentItemRowsDesc') }}</div>
+          </div>
+        </el-col>
+      </el-row>
+
+      <div v-if="!queryParams.projectId" class="mb-3">
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{
+          t('rpmBudget.goBudgetManage')
+        }}</el-button>
+      </div>
+
       <el-descriptions
         v-if="queryParams.projectId && budgetOverview"
         :title="t('rpmBudget.overviewTitle')"
@@ -130,6 +169,7 @@
 
 <script setup name="RpmProjectBudget" lang="ts">
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -144,14 +184,18 @@ import {
   ProjectBudgetVO,
   updateProjectBudget
 } from '@/api/rpm/project/budget';
+import { BudgetManageDashboardVO, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const router = useRouter();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
 const route = useRoute();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const budgetOverview = ref<BudgetOverviewVO | null>(null);
+/** 未选项目时：经费看板跨项目聚合（需 rpm:budgetManage:query，失败则静默） */
+const portfolioStrip = ref<BudgetManageDashboardVO | null>(null);
 const dataList = ref<ProjectBudgetVO[]>([]);
 const loading = ref(false);
 const buttonLoading = ref(false);
@@ -220,6 +264,23 @@ const loadOverview = async () => {
   }
 };
 
+const loadPortfolioStrip = async () => {
+  portfolioStrip.value = null;
+  if (queryParams.projectId != null && queryParams.projectId !== '') {
+    return;
+  }
+  try {
+    const res = await getBudgetManagePortfolioDashboard(12);
+    portfolioStrip.value = res.data ?? null;
+  } catch {
+    portfolioStrip.value = null;
+  }
+};
+
+const goBudgetManage = () => {
+  router.push({ path: '/rpm/funding/budgetManage' });
+};
+
 const getList = async () => {
   loading.value = true;
   try {
@@ -233,7 +294,7 @@ const getList = async () => {
     const res = await listProjectBudget(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
-    await loadOverview();
+    await Promise.all([loadOverview(), loadPortfolioStrip()]);
   } finally {
     loading.value = false;
   }

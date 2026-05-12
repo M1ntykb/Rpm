@@ -231,6 +231,7 @@ export default {
         budgetManage: 'Budget dashboard',
         achievementCollection: 'Achievement collection',
         changeRequest: 'Field change',
+        statusRequest: 'Status change request',
         budget: 'Project budget',
         budgetItem: 'Budget items',
         budgetExecution: 'Budget execution',
@@ -993,6 +994,10 @@ export default {
     detailPage: 'Open project progress detail page',
     alert:
       'Used for process traceability: during in-research stage, you can register reports, mid-term checks, and closure materials. After project closure or archival, milestone records can still be supplemented and corrected for follow-up filing and retrieval.',
+    portfolioOverviewHint:
+      'Without a selected project, the table shows a cross-project view within your readable in-research scope. After filtering a project, use the header overview and “Open project progress detail page” for single-project detail and closure-related actions.',
+    goPeriodRecord: 'Go to monthly / phase report',
+    goProjectManage: 'Go to project management',
     overviewTitle: 'Progress overview',
     totalNodes: 'Total nodes',
     completed: 'Completed',
@@ -1036,6 +1041,9 @@ export default {
   /** RPM · project milestone detail page */
   rpmMilestoneDetail: {
     missingProjectId: 'Missing projectId. Please enter from Project Management or Project Milestones.',
+    missingProjectIdHint:
+      'This page shows milestone records and closure-related actions for one project. Use ?projectId=<id> in the URL, open a project from Project Management, or pick a project in Project progress & milestones and use “Open project progress detail page”.',
+    goMilestoneList: 'Go to project progress and milestones',
     backProjectManage: 'Back to Project Management',
     editMilestones: 'Maintain milestone records',
     projectBasicInfo: 'Project basic info',
@@ -1083,7 +1091,8 @@ export default {
     totalAmountYuanShort: 'Total (yuan)',
     dialogAdd: 'Add budget',
     dialogEdit: 'Edit budget',
-    validationBudgetNameRequired: 'Budget name is required'
+    validationBudgetNameRequired: 'Budget name is required',
+    goBudgetManage: 'Go to funding dashboard'
   },
   /** RPM · project budget items */
   rpmBudgetItem: {
@@ -1117,6 +1126,7 @@ export default {
     summaryTitle: 'Achievement summary',
     totalCount: 'Total',
     exportCollection: 'Export collection',
+    goCollection: 'Achievement collection',
     achvTitle: 'Achievement title',
     achvType: 'Type',
     achvNo: 'Registration No. / Code',
@@ -1162,6 +1172,10 @@ export default {
     title: 'Monthly / phase report',
     alert:
       'Project dropdown includes non-closed projects such as Preparing, Pending Approval, In Progress, Suspended, and Pending Acceptance; completed/closed/archived projects are excluded.',
+    portfolioOverviewHint:
+      'Without a selected project, the table aggregates records across projects within the same scope as the dropdown above. After filtering a project, the list focuses on that project.',
+    goMilestone: 'Go to project progress and milestones',
+    goProjectManage: 'Go to project management',
     addRecord: 'Add report',
     type: 'Type',
     recordMode: 'Report mode',

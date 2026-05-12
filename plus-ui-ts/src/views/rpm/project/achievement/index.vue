@@ -17,12 +17,30 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmAchievementCollection.portfolioOverviewHint')"
+      />
+
       <div v-if="queryParams.projectId && achievementStats" class="mb-3 flex flex-wrap items-center gap-2">
         <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>
         <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ achievementStats.totalCount ?? 0 }}</el-tag>
-        <template v-for="t in achievementStats.byType || []" :key="t.achvType || ''">
-          <dict-tag :options="rpm_achv_type" :value="t.achvType" />
-          <span class="text-gray-500">× {{ t.count ?? 0 }}</span>
+        <template v-for="tc in achievementStats.byType || []" :key="tc.achvType || ''">
+          <dict-tag :options="rpm_achv_type" :value="tc.achvType" />
+          <span class="text-gray-500">× {{ tc.count ?? 0 }}</span>
+        </template>
+      </div>
+
+      <div v-else-if="portfolioSummary?.stats" class="mb-3 flex flex-wrap items-center gap-2">
+        <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>
+        <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ portfolioSummary.stats.totalCount ?? 0 }}</el-tag>
+        <template v-for="tc in portfolioSummary.stats.byType || []" :key="tc.achvType || ''">
+          <dict-tag :options="rpm_achv_type" :value="tc.achvType" />
+          <span class="text-gray-500">× {{ tc.count ?? 0 }}</span>
         </template>
       </div>
 
@@ -52,6 +70,11 @@
             @click="handleExportCollection"
             >{{ t('rpmAchievement.exportCollection') }}</el-button
           >
+        </el-col>
+        <el-col :span="1.5">
+          <el-button v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goAchievementCollection">{{
+            t('rpmAchievement.goCollection')
+          }}</el-button>
         </el-col>
       </el-row>
 
@@ -145,14 +168,18 @@ import {
   listAchievement,
   updateAchievement
 } from '@/api/rpm/project/achievement';
+import { AchievementCollectionSummaryVO, getAchievementCollectionPortfolioSummary } from '@/api/rpm/project/achievementCollection';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
 const route = useRoute();
+const router = useRouter();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const achievementStats = ref<AchievementStatsVO | null>(null);
+/** 未选项目时与成果归集同一套跨项目汇总（需具备 achievementCollection:query 时由接口返回；无权限则静默为空） */
+const portfolioSummary = ref<AchievementCollectionSummaryVO | null>(null);
 const dataList = ref<AchievementVO[]>([]);
 const loading = ref(false);
 const buttonLoading = ref(false);
@@ -215,16 +242,27 @@ const loadProjectOptions = async () => {
 };
 
 const loadStats = async () => {
-  if (!queryParams.projectId) {
-    achievementStats.value = null;
+  if (queryParams.projectId) {
+    portfolioSummary.value = null;
+    try {
+      const res = await getAchievementStats(queryParams.projectId);
+      achievementStats.value = res.data || null;
+    } catch {
+      achievementStats.value = null;
+    }
     return;
   }
+  achievementStats.value = null;
   try {
-    const res = await getAchievementStats(queryParams.projectId);
-    achievementStats.value = res.data || null;
+    const res = await getAchievementCollectionPortfolioSummary();
+    portfolioSummary.value = res.data || null;
   } catch {
-    achievementStats.value = null;
+    portfolioSummary.value = null;
   }
+};
+
+const goAchievementCollection = () => {
+  router.push({ path: '/rpm/achievementCollection' });
 };
 
 const getList = async () => {
@@ -248,9 +286,6 @@ const getList = async () => {
 
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
-  if (!queryParams.projectId) {
-    achievementStats.value = null;
-  }
   getList();
 };
 

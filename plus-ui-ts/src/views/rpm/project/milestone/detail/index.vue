@@ -1,8 +1,14 @@
 <template>
   <div class="p-2">
     <el-card v-if="!projectId" shadow="never">
+      <el-alert type="info" show-icon :closable="false" class="mb-4" :title="t('rpmMilestoneDetail.missingProjectIdHint')" />
       <el-empty :description="t('rpmMilestoneDetail.missingProjectId')">
-        <el-button type="primary" @click="goManage">{{ t('rpmMilestoneDetail.backProjectManage') }}</el-button>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <el-button type="primary" @click="goManage">{{ t('rpmMilestoneDetail.backProjectManage') }}</el-button>
+          <el-button v-hasPermi="['rpm:milestone:list']" plain type="primary" @click="goMilestoneList">{{
+            t('rpmMilestoneDetail.goMilestoneList')
+          }}</el-button>
+        </div>
       </el-empty>
     </el-card>
 
@@ -353,6 +359,10 @@ const goBack = () => {
 
 const goManage = () => {
   router.push('/rpm/projectManage');
+};
+
+const goMilestoneList = () => {
+  router.push({ path: '/rpm/milestone' });
 };
 
 const goEditMilestones = () => {
