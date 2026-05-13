@@ -964,6 +964,10 @@ export default {
     projectPlaceholder: 'Select a project (no draft/closed/archived; target cannot be Preparing/Approving)',
     alert:
       'Any non-draft and non-closed/non-archived project can apply (including preparing/approving/changing). Target status cannot be "Preparing" or "Approving". Only one pending request is allowed each time; approval is handled by the research admin and written to project status history after approval.',
+    portfolioOverviewHint:
+      'Without a selected project, the table lists status change requests across projects within the same scope as the dropdown above. Filter by project to focus on that project. Use Process traces to review status and approvals.',
+    goProjectManage: 'Go to project management',
+    goProcessTrace: 'Go to process traces',
     submitApply: 'Submit request',
     emptySelectProject: 'Please select a project first',
     targetStatus: 'Target status',
@@ -1092,7 +1096,8 @@ export default {
     dialogAdd: 'Add budget',
     dialogEdit: 'Edit budget',
     validationBudgetNameRequired: 'Budget name is required',
-    goBudgetManage: 'Go to funding dashboard'
+    goBudgetManage: 'Go to funding dashboard',
+    goProjectBudget: 'Go to project budget'
   },
   /** RPM · project budget items */
   rpmBudgetItem: {
@@ -1144,6 +1149,10 @@ export default {
   rpmProjectFile: {
     title: 'Project materials',
     projectPlaceholder: 'Select project',
+    portfolioOverviewHint:
+      'Without a selected project, the table lists materials across projects within your readable in-research scope. After filtering, rows and uploads default to that project. Use Process traces for a timeline of changes and approvals.',
+    goProjectManage: 'Go to project management',
+    goProcessTrace: 'Go to process traces',
     uploadMaterial: 'Upload material',
     emptySelectProject: 'Please select a project first',
     docType: 'Material type',
@@ -1214,6 +1223,7 @@ export default {
     detailFallback: 'Detail',
     validationAmountRequired: 'Amount is required',
     validationDateRequired: 'Date is required',
+    goBudgetItem: 'Go to budget details',
     dialogAdd: 'Add budget execution',
     dialogEdit: 'Edit budget execution'
   },
@@ -1223,6 +1233,10 @@ export default {
     projectPlaceholder: 'Select project (includes pending approval; submission still follows in-research rules)',
     alert:
       'Used to submit field-level change requests (total budget, leader, undertaking department, planned end date, progress plan). After approval, project fields are updated automatically and recorded in change history.',
+    portfolioOverviewHint:
+      'Without a selected project, the table lists field change requests across projects within your readable in-research scope. Filter by project to focus on that project. Use Process traces to review the approval timeline.',
+    goProjectManage: 'Go to project management',
+    goProcessTrace: 'Go to process traces',
     submitApply: 'Submit request',
     changeTitle: 'Title',
     changedFields: 'Changed fields',
@@ -1255,6 +1269,8 @@ export default {
     emptyData: 'No trace data',
     portfolioAlert:
       'Without a selected project, traces from all in-scope projects are merged (time-desc, default max 300 rows). Filter by project to narrow down.',
+    goProjectManage: 'Go to project management',
+    goProjectFile: 'Go to project materials',
     projectLabel: 'Project'
   },
   /** RPM · achievement collection */
@@ -1275,6 +1291,7 @@ export default {
     byTypeSummary: 'Summary by type',
     exportCollection: 'Export collection',
     goRegister: 'Go to achievement registry',
+    goProjectManage: 'Go to project management',
     portfolioOverviewHint:
       'Without a selected project, metrics and the table aggregate achievements across your permission scope. Select a project for single-project export and drill-down.'
   },
@@ -1295,6 +1312,7 @@ export default {
     goBudget: 'Maintain budget versions',
     goBudgetItem: 'Maintain budget items',
     goBudgetExecution: 'Register budget execution',
+    goProjectManage: 'Go to project management',
     exportBudgetCollection: 'Export budget collection',
     exportMonthlyCollection: 'Export monthly collection',
     recentBudgetVersions: 'Recent budget versions (latest 10)',

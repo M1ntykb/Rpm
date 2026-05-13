@@ -17,6 +17,19 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmProjectFile.portfolioOverviewHint')"
+      />
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProjectFile.goProjectManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace">{{ t('rpmProjectFile.goProcessTrace') }}</el-button>
+      </div>
+
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:projectFile:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
@@ -123,6 +136,7 @@ import {
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const docTypeOptions = ref<ProjectDocTypeVO[]>([]);
@@ -281,6 +295,14 @@ const getList = async () => {
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
   getList();
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
+};
+
+const goProcessTrace = () => {
+  router.push({ path: '/rpm/processTrace' });
 };
 
 const handleSelectionChange = (selection: ProjectFileVO[]) => {

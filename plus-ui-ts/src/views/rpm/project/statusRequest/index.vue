@@ -17,7 +17,20 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmStatusRequest.portfolioOverviewHint')"
+      />
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmStatusRequest.alert')" />
+
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmStatusRequest.goProjectManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace">{{ t('rpmStatusRequest.goProcessTrace') }}</el-button>
+      </div>
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
@@ -127,6 +140,7 @@ import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusReque
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status') ?? { rpm_project_status: [] });
 
 const forbiddenTargetSet = new Set<string>(RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET);
@@ -228,6 +242,14 @@ const getList = async () => {
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
   getList();
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
+};
+
+const goProcessTrace = () => {
+  router.push({ path: '/rpm/processTrace' });
 };
 
 const openSubmit = () => {

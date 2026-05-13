@@ -46,6 +46,10 @@
         class="mb-3"
         :title="t('rpmBudgetManage.portfolioOverviewHint')"
       />
+      <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
+      </div>
 
       <div v-if="!projectId" class="mb-4">
         <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetItem.portfolioBrowseTitle') }}</div>
@@ -346,6 +350,14 @@ const goMaintainBudgetItems = (row: ProjectBudgetVO) => {
     path: '/rpm/funding/budgetItem',
     query: { projectId: String(row.projectId), budgetId: String(row.budgetId) }
   });
+};
+
+const goBudgetManage = () => {
+  router.push({ path: '/rpm/funding/budgetManage' });
+};
+
+const goBudgetList = () => {
+  router.push({ path: '/rpm/funding/budget' });
 };
 
 const onProjectChange = async () => {

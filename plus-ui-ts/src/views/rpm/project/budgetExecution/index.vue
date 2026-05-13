@@ -17,6 +17,20 @@
         </div>
       </template>
 
+      <el-alert
+        v-if="!queryParams.projectId"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmBudgetManage.portfolioOverviewHint')"
+      />
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">{{ t('rpmBudgetExecution.goBudgetItem') }}</el-button>
+      </div>
+
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:budgetExec:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
@@ -144,6 +158,7 @@ import { getProjectBudgetItem, listProjectBudgetItem, ProjectBudgetItemVO } from
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dialogBudgetOptions = ref<ProjectBudgetVO[]>([]);
@@ -324,6 +339,18 @@ const handleProjectChange = () => {
   budgetItemLabelMap.value = new Map();
   queryParams.pageNum = 1;
   getList();
+};
+
+const goBudgetManage = () => {
+  router.push({ path: '/rpm/funding/budgetManage' });
+};
+
+const goBudgetList = () => {
+  router.push({ path: '/rpm/funding/budget' });
+};
+
+const goBudgetItem = () => {
+  router.push({ path: '/rpm/funding/budgetItem' });
 };
 
 const handleSelectionChange = (selection: BudgetExecutionVO[]) => {

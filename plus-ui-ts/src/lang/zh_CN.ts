@@ -947,6 +947,10 @@ export default {
     projectPlaceholder: '选择项目（非草稿、非结题/归档；目标状态不可选筹备/立项审批中）',
     alert:
       '非草稿且未结题/归档的项目均可发起（含筹备、立项审批中、变更审批中等）。目标状态不可选「筹备」「立项审批中」。每次仅可有一条待审批申请；审批由科研管理员办理，通过后写入项目状态履历。',
+    portfolioOverviewHint:
+      '未选项目时列表为跨项目状态变更申请汇总（权限内、与上方项目下拉一致范围）；筛选项目后列表聚焦该项目。可与「流程留痕」对照查看状态与审批记录。',
+    goProjectManage: '去项目管理',
+    goProcessTrace: '去流程留痕',
     submitApply: '提交申请',
     emptySelectProject: '请先选择项目',
     targetStatus: '目标状态',
@@ -1073,7 +1077,8 @@ export default {
     dialogAdd: '新增预算',
     dialogEdit: '修改预算',
     validationBudgetNameRequired: '预算名称不能为空',
-    goBudgetManage: '去经费看板'
+    goBudgetManage: '去经费看板',
+    goProjectBudget: '去项目预算'
   },
   /** RPM · 项目预算明细 */
   rpmBudgetItem: {
@@ -1125,6 +1130,10 @@ export default {
   rpmProjectFile: {
     title: '项目材料',
     projectPlaceholder: '选择项目',
+    portfolioOverviewHint:
+      '未选项目时列表为跨项目汇总（权限内在研模块可读范围）；筛选项目后列表与上传默认归属该项目。可与「流程留痕」对照查阅变更与审批时间线。',
+    goProjectManage: '去项目管理',
+    goProcessTrace: '去流程留痕',
     uploadMaterial: '上传材料',
     emptySelectProject: '请先选择项目',
     docType: '材料类型',
@@ -1194,6 +1203,7 @@ export default {
     detailFallback: '明细',
     validationAmountRequired: '金额不能为空',
     validationDateRequired: '日期不能为空',
+    goBudgetItem: '去预算明细',
     dialogAdd: '新增预算执行',
     dialogEdit: '修改预算执行'
   },
@@ -1202,6 +1212,10 @@ export default {
     title: '项目字段变更申请',
     projectPlaceholder: '选择项目（含待审批；提交仍须满足在研等业务规则）',
     alert: '用于发起字段级变更申请（预算总额、负责人、承担部门、计划截止日期、任务安排）。审批通过后自动写入项目字段并留痕到变更履历。',
+    portfolioOverviewHint:
+      '未选项目时列表为跨项目字段变更申请汇总（权限内在研等范围内可读）；筛选项目后列表聚焦该项目的申请记录。可与「流程留痕」对照查看审批时间线。',
+    goProjectManage: '去项目管理',
+    goProcessTrace: '去流程留痕',
     submitApply: '提交申请',
     changeTitle: '标题',
     changedFields: '变更字段',
@@ -1233,6 +1247,8 @@ export default {
     operator: '操作人：',
     emptyData: '暂无留痕数据',
     portfolioAlert: '未选项目时展示权限内各项目的流程与留痕（按时间混合排序，默认最多 300 条）。筛选项目后仅看该项目。',
+    goProjectManage: '去项目管理',
+    goProjectFile: '去项目材料',
     projectLabel: '所属项目'
   },
   /** RPM · 成果归集 */
@@ -1253,6 +1269,7 @@ export default {
     byTypeSummary: '按类型汇总',
     exportCollection: '导出归集表',
     goRegister: '去成果登记维护',
+    goProjectManage: '去项目管理',
     portfolioOverviewHint: '未选项目时为跨项目总览；指标与列表均为权限内在研模块可读范围。筛选项目后查看单项目归集与导出。'
   },
   /** RPM · 经费管理总览 */
@@ -1272,6 +1289,7 @@ export default {
     goBudget: '维护预算版本',
     goBudgetItem: '维护预算明细',
     goBudgetExecution: '登记预算执行',
+    goProjectManage: '去项目管理',
     exportBudgetCollection: '导出经费归集',
     exportMonthlyCollection: '导出按月归集',
     recentBudgetVersions: '近期预算版本（最多 10 条，倒序）',

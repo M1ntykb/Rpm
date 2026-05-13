@@ -211,6 +211,36 @@ Topiam IAM/IDaaS身份管理平台 - https://www.topiam.cn/ <br>
 - **数据库**：全新初始化执行 `script/sql/rpm_research_project.sql` 即可；若库中已是旧版 `rpm_project_member`（仅 `user_id`+角色），请再执行 `script/sql/rpm_project_member_decl_fields_patch.sql`。
 - **详细交接**：见 `docs/rpm_session_handoff.md`。
 
+### RPM 联调顺序（环境基线 + 门禁）
+
+1. 主库（如 `ry_vue_5.x`）按需执行：`script/sql/rpm_workflow_task_permission_patch.sql` → `rpm_role_permission_bind_patch.sql` → `rpm_permission_consistency_check.sql`（只读核验）。
+2. **P0 门禁**（密码用环境变量，勿写入仓库）：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+$env:RPM_MYSQL_PWD = '<主库密码>'
+.\script\shell\rpm_p0_guard.ps1 -BaseUrl 'http://127.0.0.1:8080' -MysqlDb 'ry_vue_5.x' -SlaveDb 'rpm_research_project'
+```
+
+后端未启动时仅验证数据库可加上 `-SkipHttp`。可选 `-Phase1RoleGate`（须先灌种子用户，见 `docs/rpm_lifecycle_acceptance.md` §2.3）。
+
+运行打包后的 `ruoyi-admin.jar` 时须使用 **JDK 21+**（与 Maven 编译一致）。若系统默认 Java 较旧，请显式指定，例如：`D:\Jdk\graalvm-jdk-21.0.10+8.1\bin\java.exe -jar ruoyi-admin\target\ruoyi-admin.jar --spring.profiles.active=dev`。
+
+3. **阶段二 HTTP 脚本**（须 dev 明文登录、流程已发布）：`rpm_phase2_e2e_submit_http.ps1`、`rpm_phase2_e2e_workflow_http.ps1`、`rpm_phase2_e2e_change_workflow_http.ps1`，说明见 `docs/rpm_lifecycle_acceptance.md` §7.4～§7.5.1。
+
+### RPM 单测（注意根工程默认跳过测试）
+
+根 `pom.xml` 中 `skipTests` 默认为 `true`。跑 `ruoyi-rpm` 单测时请显式关闭跳过，并带上反应堆依赖，避免本地仓库中旧的 `ruoyi-workflow` 与源码不一致导致编译失败：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试类名" "-Dsurefire.failIfNoSpecifiedTests=false"
+```
+
+### RPM 演示账号（与库一致方可登录）
+
+以 `docs/rpm_session_handoff.md`「演示账号」为准；常见为 `rpm_specialist` / `rpm_manager` / `rpm_admin`，密码以你环境 `sys_user` 为准（交接文档示例曾为 `123456`）。若文档与库口令不一致，请在角色管理或用户管理中统一后再做 HTTP 冒烟。
+
 
 
 

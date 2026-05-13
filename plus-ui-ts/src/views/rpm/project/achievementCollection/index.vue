@@ -33,6 +33,13 @@
         :title="t('rpmAchievementCollection.portfolioOverviewHint')"
       />
 
+      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmAchievementCollection.goProjectManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:achievement:list']" type="primary" plain @click="goAchievementRegister">{{
+          t('rpmAchievementCollection.goRegister')
+        }}</el-button>
+      </div>
+
       <template v-if="collectionSummary">
         <el-row :gutter="12" class="mb-3">
           <el-col :xs="24" :sm="8">
@@ -214,6 +221,10 @@ const getList = async () => {
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
   getList();
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
 };
 
 const handleExportCollection = () => {

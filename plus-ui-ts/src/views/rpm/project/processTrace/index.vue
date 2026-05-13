@@ -19,6 +19,11 @@
 
       <el-alert v-if="!projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.portfolioAlert')" />
 
+      <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProcessTrace.goProjectManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile">{{ t('rpmProcessTrace.goProjectFile') }}</el-button>
+      </div>
+
       <div v-loading="loading">
         <el-timeline v-if="traceList.length">
           <el-timeline-item v-for="row in traceList" :key="row.traceType + '-' + row.refId + '-' + (row.projectId ?? '')" :timestamp="row.occurTime || '-'" placement="top">
@@ -50,6 +55,7 @@ import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projec
 import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 
 const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>(undefined);
@@ -86,6 +92,14 @@ const loadTrace = async () => {
 
 const handleProjectChange = () => {
   loadTrace();
+};
+
+const goProjectManage = () => {
+  router.push({ path: '/rpm/projectManage' });
+};
+
+const goProjectFile = () => {
+  router.push({ path: '/rpm/projectFile' });
 };
 
 onMounted(async () => {
