@@ -48,7 +48,13 @@
         show-icon
         :closable="false"
         :title="t('workflowTaskWait.rpmApprovalFlowHint')"
-      />
+      >
+        <div class="text-sm mt-1">
+          <el-link v-hasPermi="['rpm:approval:list']" type="primary" :underline="false" @click="goApprovalManage">
+            {{ t('workflowTaskWait.goApprovalManage') }}
+          </el-link>
+        </div>
+      </el-alert>
       <el-alert
         class="mb-3"
         type="warning"
@@ -106,6 +112,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import { pageByTaskWait, pageByAllTaskWait } from '@/api/workflow/task';
 import { TaskQuery, FlowTaskVO } from '@/api/workflow/task/types';
 import workflowCommon from '@/api/workflow/workflowCommon';
@@ -118,6 +125,7 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
 const route = useRoute();
+const router = useRouter();
 const RPM_PROJECT_APPROVAL_FLOW_CODE = 'rpm_project_approval';
 
 const userSelectRef = ref<InstanceType<typeof UserSelect>>();
@@ -136,6 +144,10 @@ const canViewAllTasks = computed(() => {
   return (useUserStore().permissions || []).includes('workflow:task:monitor');
 });
 const isRpmApprovalFlow = computed(() => (queryParams.value.flowCode || '').trim() === RPM_PROJECT_APPROVAL_FLOW_CODE);
+
+const goApprovalManage = () => {
+  router.push({ path: '/rpm/approval/manage' });
+};
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,

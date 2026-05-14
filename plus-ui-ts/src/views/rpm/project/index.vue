@@ -521,7 +521,7 @@
             <el-divider content-position="left">{{ t('projectApply.budget.divider') }}</el-divider>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <p class="text-gray-500 text-xs mb-0 flex-1 min-w-[200px]">
-                <span v-html="t('projectApply.budget.descriptionHtml')"></span>
+                <span class="text-gray-500 text-xs">{{ t('projectApply.budget.descriptionHtml') }}</span>
               </p>
               <el-button
                 v-if="form.projectId"

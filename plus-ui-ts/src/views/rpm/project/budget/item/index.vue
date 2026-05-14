@@ -86,7 +86,7 @@
 
       <el-empty v-else-if="!queryParams.budgetId" :description="t('rpmBudgetItem.emptySelectProjectAndBudget')" />
       <template v-else>
-        <p class="text-gray-600 text-sm mb-2" v-html="t('rpmBudgetItem.descriptionHtml')"></p>
+        <p class="text-gray-600 text-sm mb-2">{{ t('rpmBudgetItem.descriptionHtml') }}</p>
         <div v-loading="loading" class="min-h-[120px]">
           <div v-for="block in APPLY_BUDGET_MAJOR_BLOCKS" :key="block.key" class="mb-4 rounded border border-[var(--el-border-color-lighter)] p-3">
             <div class="flex flex-wrap items-center gap-3 mb-2">

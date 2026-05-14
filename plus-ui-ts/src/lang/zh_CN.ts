@@ -445,7 +445,7 @@ export default {
     budget: {
       divider: '科研项目费用预算表',
       descriptionHtml:
-        '按<strong>大类</strong>分区：开关可关闭整类（金额清零）；多选下拉勾选<strong>要填报的预算小项</strong>（含「其他」行），未选时展示该块全部行；「其他」行可修改费用项目名称。',
+        '按「大类」分区：开关可关闭整类（金额清零）；多选下拉勾选「要填报的预算小项」（含「其他」行），未选时展示该块全部行；「其他」行可修改费用项目名称。',
       exportButton: '导出预算表（Excel）',
       switch: { activeText: '填报本类', inactiveText: '不填报' },
       childSelect: { placeholder: '多选预算小项（不选则展示本类全部）' },
@@ -575,6 +575,13 @@ export default {
   },
   /** 审批管理（项目立项等） */
   rpmApproval: {
+    pageGuide: {
+      title: '正式申报办理路径说明',
+      line1:
+        '「办理渠道」为流程中心（待办）时：请在「我的任务 → 我的待办」中打开 flowCode=rpm_project_approval 的任务办理；本页「审批」通常不再作为主路径。',
+      line2: '「办理渠道」为审批管理页时：科研管理员可优先在本页使用「审批」办理；流程恢复后也可切换为待办路径。',
+      linkTodo: '打开立项审批待办列表'
+    },
     alerts: {
       gotoTodo: '该项目已发起立项工作流，请到「我的任务 → 我的待办」办理；超级管理员仍可使用本页「审批」兜底。',
       adminFallback: '已关联流程实例，建议优先在流程中心办理；当前账号可使用本页兜底审批。',
@@ -664,6 +671,7 @@ export default {
   workflowTaskWait: {
     selectApplicant: '选择申请人',
     rpmApprovalFlowHint: '当前为立项审批待办视图（flowCode=rpm_project_approval）。若列表为空，请返回「审批管理」核对办理渠道或流程发布状态。',
+    goApprovalManage: '前往审批管理',
     scopeHintMineOnly: '当前账号仅可查看本人待办；如需查看全部任务，请联系管理员分配 workflow:task:monitor 权限。',
     scopeHintWithMonitor: '当前账号已具备任务监控权限，可在「仅本人/全部任务」之间切换排查审批分流问题。',
     taskName: '任务名称',
@@ -1090,7 +1098,7 @@ export default {
     portfolioBrowseEmpty: '暂无可展示的近期预算版本。可先在「项目预算」中维护版本，或筛选具体项目后编辑明细表。',
     openItemEditor: '维护明细',
     descriptionHtml:
-      '预算额以<strong>万元</strong>录入（与<strong>项目申报表</strong>一致）；按大类分区可关闭整类（清零），或通过<strong>多选</strong>勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为<strong>支出费用合计（元）</strong>（不含专项拨款 I 行、不含大类汇总行）。',
+      '预算额以「万元」录入（与「项目申报表」一致）；按大类分区可关闭整类（清零），或通过「多选」勾选要填报的预算小项（含「其他」行），不选则展示该块全部行；「其他」行可修改费用项目名称。大类行由小类自动汇总，不可手填。保存后主表「预算总额」为「支出费用合计（元）」（不含专项拨款 I 行、不含大类汇总行）。',
     enableMajor: '填报本类',
     disableMajor: '不填报',
     childSelectPlaceholder: '多选预算小项（不选则展示本类全部）',

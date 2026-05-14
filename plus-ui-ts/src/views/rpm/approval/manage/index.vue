@@ -28,6 +28,19 @@
       </div>
     </transition>
 
+    <el-alert type="info" show-icon :closable="false" class="mb-[10px]">
+      <template #title>{{ t('rpmApproval.pageGuide.title') }}</template>
+      <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
+        <p>{{ t('rpmApproval.pageGuide.line1') }}</p>
+        <p>{{ t('rpmApproval.pageGuide.line2') }}</p>
+        <div class="mt-2">
+          <el-link v-hasPermi="['workflow:task:list']" type="primary" :underline="false" @click="goFormalApprovalTodo">
+            {{ t('rpmApproval.pageGuide.linkTodo') }}
+          </el-link>
+        </div>
+      </div>
+    </el-alert>
+
     <el-card shadow="hover">
       <template #header>
         <el-row :gutter="10" class="mb8">
@@ -398,13 +411,17 @@ const handleOpenApprove = (row: ApprovalManageVO) => {
   approveDialog.title = t('rpmApproval.dialog.approveTitleWithProject', { name: row.projectName || dash.value });
 };
 
-const handleGoTodo = (_row: ApprovalManageVO) => {
+const goFormalApprovalTodo = () => {
   router.push({
     path: '/task/taskWaiting',
     query: {
       flowCode: FORMAL_PROJECT_APPROVAL_FLOW_CODE
     }
   });
+};
+
+const handleGoTodo = (_row: ApprovalManageVO) => {
+  goFormalApprovalTodo();
 };
 
 const submitApprove = () => {

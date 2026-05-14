@@ -14,6 +14,7 @@
 -- 8. rpm_project_doc_type_design_supplement_patch.sql — 仅当 7 未包含三类新类型时补 INSERT IGNORE
 --
 -- 「表完整性」核对：与当前 ruoyi-rpm 实体 + 预留表共 24 张（见 docs/rpm_session_handoff.md）
+-- 主库菜单 / 工作流 / 角色绑定建议顺序见同目录 rpm_main_safe_bootstrap_order.sql
 -- ============================================================================================
 
 SELECT 'rpm_slave_safe_patches_order.sql is documentation only; use SOURCE on files listed above.' AS hint;

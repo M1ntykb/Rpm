@@ -458,7 +458,7 @@ export default {
     budget: {
       divider: 'Budget Table for Research Projects',
       descriptionHtml:
-        'Partition by <strong>major categories</strong>: switches can disable entire category (amounts cleared); use <strong>multi-select</strong> to choose which budget lines to fill (including “Other” lines); leave empty to show all lines in the block. “Other” lines allow editing the expense item name.',
+        'Partition by major categories: switches can disable entire category (amounts cleared); use multi-select to choose which budget lines to fill (including “Other” lines); leave empty to show all lines in the block. “Other” lines allow editing the expense item name.',
       exportButton: 'Export Budget Table (Excel)',
       switch: { activeText: 'Fill In This Category', inactiveText: 'Do Not Fill' },
       childSelect: { placeholder: 'Multi-select budget lines (empty = show all in this block)' },
@@ -588,6 +588,14 @@ export default {
   },
   /** Project approval management */
   rpmApproval: {
+    pageGuide: {
+      title: 'Formal application handling paths',
+      line1:
+        'When the handling channel is Workflow center (to-do): use My Tasks → My To-Do with flowCode=rpm_project_approval; Approve on this page is usually not the primary path.',
+      line2:
+        'When the channel is Approval page: rpm_admin may approve here first; once workflows are healthy you can still switch to the to-do path.',
+      linkTodo: 'Open formal approval to-do list'
+    },
     alerts: {
       gotoTodo:
         'This project has a formal approval workflow. Please handle it under My Tasks → My To-Do. Super admins may still use Approve on this page as a fallback.',
@@ -679,6 +687,7 @@ export default {
     selectApplicant: 'Select applicant',
     rpmApprovalFlowHint:
       'You are viewing formal approval to-dos (flowCode=rpm_project_approval). If no task appears, return to Approval Management to verify channel and process publish status.',
+    goApprovalManage: 'Go to Approval Management',
     scopeHintMineOnly:
       'This account can view only personal to-dos. To inspect all tasks, request the workflow:task:monitor permission from an administrator.',
     scopeHintWithMonitor: 'This account has monitor permission and can switch between Mine only / All tasks for approval triage.',
@@ -1109,7 +1118,7 @@ export default {
     portfolioBrowseEmpty: 'No recent budget versions to show. Create versions under Project Budget first, or filter a project to edit the detail table.',
     openItemEditor: 'Edit items',
     descriptionHtml:
-      'Amounts are entered in <strong>ten-thousand yuan</strong> (consistent with the <strong>project application form</strong>). You can disable an entire major block (set to zero), or <strong>multi-select</strong> budget items to fill (including "Other"); if none selected, all items in the block are shown. "Other" rows allow custom subject names. Parent rows are auto-summed from child rows and are read-only. After saving, the budget header total is mapped from <strong>expense subtotal (yuan)</strong> (excluding grant section I and parent summary rows).',
+      'Amounts are entered in ten-thousand yuan (consistent with the project application form). You can disable an entire major block (set to zero), or multi-select budget items to fill (including "Other"); if none selected, all items in the block are shown. "Other" rows allow custom subject names. Parent rows are auto-summed from child rows and are read-only. After saving, the budget header total is mapped from expense subtotal in yuan (excluding grant section I and parent summary rows).',
     enableMajor: 'Enable this major',
     disableMajor: 'Disable this major',
     childSelectPlaceholder: 'Select multiple budget items (empty means all in this major)',
