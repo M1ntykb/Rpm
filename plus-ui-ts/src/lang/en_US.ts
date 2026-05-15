@@ -128,42 +128,200 @@ export default {
     bannerTitle: 'Research Project Management System',
     bannerDesc:
       'Focus on project application, approval workflows, and in-progress management, offering a clear and lightweight operations workspace.',
-    quickAccessHeader: 'Quick Access',
-    recentItemsHeader: 'Recent Items',
-    trendTitle: 'Trend (Initiated Projects / Budget Execution Amount)',
-    last6Months: 'Last 6 Months',
-    last12Months: 'Last 12 Months',
-    last24Months: 'Last 24 Months',
+    quickAccessHeader: 'Quick access',
+    recentItemsHeader: 'Recent items',
+    trendTitle: 'Trend (initiated projects / budget execution amount)',
+    last6Months: 'Last 6 months',
+    last12Months: 'Last 12 months',
+    last24Months: 'Last 24 months',
     loading: 'Loading...',
     current: 'Current',
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
-      applyProject: { title: 'Project Application', desc: 'Create and submit draft/formal applications' },
-      projectPortfolio: { title: 'Project Portfolio', desc: 'In-progress and archived overview, milestones, files' },
-      applyBudget: { title: 'Apply Budget', desc: 'Start with budget drafting in project application' },
-      projectBudget: { title: 'Project Budget', desc: 'Maintain budget versions and line items in execution' },
-      budgetExecution: { title: 'Budget Execution', desc: 'Record in-progress budget execution transactions' },
-      budgetManage: { title: 'Budget Dashboard', desc: 'Aggregate monthly execution and export reports' },
-      applyPlan: { title: 'Application Plans', desc: 'Publish, close, and disable plans' },
-      applyRule: { title: 'Application Rules', desc: 'Maintain category-based validation' },
-      orgUsers: { title: 'Organizations & Users', desc: 'Maintain departments and leaders' }
+      applyProject: { title: 'Project application', desc: 'Create and submit draft/formal applications' },
+      projectPortfolio: { title: 'Project portfolio', desc: 'In-progress and archived overview, milestones, files' },
+      applyBudget: { title: 'Application budget', desc: 'Same entry as project application; enter pre-approval budget in each project Edit dialog (Budget section)' },
+      projectBudget: { title: 'Project budget', desc: 'After approval, maintain versioned budgets and lines; open Research Funding in the sidebar and filter by project' },
+      budgetExecution: { title: 'Budget execution', desc: 'After approval, record execution entries aligned with budget line items' },
+      budgetManage: { title: 'Budget dashboard', desc: 'Monthly rollups across projects, analytics, and exports (Funding Management / Budget Dashboard)' },
+      applyPlan: { title: 'Application plans', desc: 'Publish, close, or disable plans; keep windows aligned with application rules (categories/stages)' },
+      applyRule: { title: 'Application rules', desc: 'Maintain field checks for draft/formal submit; align with plan windows and categories' },
+      orgUsers: { title: 'Organizations and users', desc: 'Maintain departments and leaders' }
     },
     stats: {
-      totalProjects: { label: 'Total Projects', tip: 'Includes drafts, applications, and in-progress' },
-      pendingApproval: { label: 'Pending Approvals', tip: 'Formal applications waiting for approval' },
-      inProgress: { label: 'In-Progress Projects', tip: 'Enter execution after approval' },
-      newThisMonth: { label: 'New This Month', tip: 'Statistics scope can be extended by department' },
-      budgetExecutionTotal: { label: 'Budget Execution Total', tip: 'Cumulative executed amount (yuan)' },
-      achievementsTotal: { label: 'Total Achievements', tip: 'Papers, patents, software copyrights, etc.' },
-      milestonesTotal: { label: 'Milestone Total', tip: 'Cumulative project milestone count' },
-      overdueMilestones: { label: 'Overdue Milestones', tip: 'Planned dates passed but not completed' }
+      totalProjects: { label: 'Total projects', tip: 'Includes drafts, applications, and in-progress' },
+      pendingApproval: { label: 'Pending approvals', tip: 'Formal applications waiting for approval' },
+      inProgress: { label: 'In-progress projects', tip: 'Enter execution after approval' },
+      newThisMonth: { label: 'New this month', tip: 'Statistics scope can be extended by department' },
+      budgetExecutionTotal: { label: 'Budget execution total', tip: 'Cumulative executed amount (yuan)' },
+      achievementsTotal: { label: 'Total achievements', tip: 'Papers, patents, software copyrights, etc.' },
+      milestonesTotal: { label: 'Milestone total', tip: 'Cumulative project milestone count' },
+      overdueMilestones: { label: 'Overdue milestones', tip: 'Planned dates passed but not completed' }
     },
     chart: {
-      legendInitiated: 'Initiated Projects',
-      legendBudgetExecution: 'Budget Execution',
-      axisInitiated: 'Initiated Projects',
-      axisBudgetExecution: 'Budget Execution'
+      legendInitiated: 'Initiated projects',
+      legendBudgetExecution: 'Budget execution',
+      axisInitiated: 'Initiated projects',
+      axisBudgetExecution: 'Budget execution'
     }
+  },
+  /** Application plan admin page */
+  rpmApplyPlan: {
+    navHint: {
+      title: 'How this page connects to the rest',
+      body: 'Publishing or changing plans updates submission windows and selectable plans on Project Application. Keep plans aligned with Application Rules (category/stage checks) to reduce avoidable rejections.',
+      linkProject: 'Go to project application',
+      linkRule: 'Go to application rules',
+      linkPortfolio: 'Go to project portfolio'
+    },
+    search: {
+      planName: 'Plan name',
+      planYear: 'Year',
+      planStatus: 'Plan status',
+      projectCategory: 'Project category',
+      fuzzy: 'Keyword',
+      all: 'All',
+      search: 'Search',
+      reset: 'Reset'
+    },
+    actions: { add: 'Add', edit: 'Edit', delete: 'Delete' },
+    table: {
+      planName: 'Plan name',
+      planYear: 'Year',
+      planCode: 'Code',
+      category: 'Category',
+      status: 'Status',
+      applyWindow: 'Application window',
+      canPreApply: 'Pre-apply',
+      canFormalApply: 'Formal apply',
+      actions: 'Actions',
+      tipEdit: 'Edit',
+      tipPublish: 'Publish',
+      tipClose: 'Close',
+      tipDisable: 'Disable',
+      tipReopenDraft: 'Restore draft',
+      tipDelete: 'Delete',
+      btnPublish: 'Publish',
+      btnClose: 'Close',
+      btnDisable: 'Disable',
+      btnReopenDraft: 'Restore draft'
+    },
+    form: {
+      planName: 'Plan name',
+      planYear: 'Plan year',
+      planCode: 'Plan code',
+      planCodePh: 'Unique per tenant; optional',
+      projectCategory: 'Project category',
+      undertakingDept: 'Dept scope',
+      undertakingDeptPh: 'Empty = all tenants',
+      selectPlaceholder: 'Select',
+      planStatus: 'Plan status',
+      canPreApply: 'Allow pre-application',
+      canFormalApply: 'Allow formal application',
+      yes: 'Yes',
+      no: 'No',
+      applyStart: 'Apply start',
+      applyEnd: 'Apply end',
+      applyStartPh: 'Start time',
+      applyEndPh: 'End time',
+      annualBudgetLimit: 'Annual budget cap',
+      singleBudgetLimit: 'Per-project budget cap',
+      guideContent: 'Application guide',
+      attachmentOssIds: 'Attachment OSS IDs',
+      attachmentOssIdsPh: 'Comma-separated OSS IDs',
+      remark: 'Remark'
+    },
+    dialog: { ok: 'OK', cancel: 'Cancel' },
+    dialogTitle: { add: 'New application plan', edit: 'Edit application plan' },
+    rules: {
+      planName: 'Plan name is required',
+      planYear: 'Plan year is required',
+      projectCategory: 'Project category is required',
+      applyStartTime: 'Apply start time is required',
+      applyEndTime: 'Apply end time is required'
+    },
+    confirm: {
+      delete: 'Delete the selected application plan(s)?',
+      publish: 'Publish this plan? Projects may submit within the configured window.',
+      close: 'Close this plan? Submissions will no longer be allowed.',
+      disable: 'Disable this plan? Submissions will not be allowed.',
+      reopenDraft: 'Restore this plan to draft status?'
+    },
+    msg: {
+      addOk: 'Created successfully',
+      updateOk: 'Updated successfully',
+      deleteOk: 'Deleted successfully',
+      published: 'Published',
+      closed: 'Closed',
+      disabled: 'Disabled',
+      draftRestored: 'Restored to draft'
+    }
+  },
+  /** Application rule admin page */
+  rpmApplyRule: {
+    navHint: {
+      title: 'How this page connects to the rest',
+      body: 'Rules run when users submit pre-formal and formal applications. Cross-check Application Plans (time windows and categories) to reduce front-line submission failures.',
+      linkProject: 'Go to project application',
+      linkPlan: 'Go to application plans',
+      linkPortfolio: 'Go to project portfolio'
+    },
+    search: {
+      ruleName: 'Rule name',
+      ruleCode: 'Rule code',
+      projectCategory: 'Project category',
+      applyStage: 'Apply stage',
+      status: 'Status',
+      fuzzy: 'Keyword',
+      all: 'All',
+      search: 'Search',
+      reset: 'Reset'
+    },
+    actions: { add: 'Add', edit: 'Edit', delete: 'Delete' },
+    table: {
+      ruleCode: 'Rule code',
+      ruleName: 'Rule name',
+      category: 'Category',
+      stage: 'Stage',
+      fieldCode: 'Field code',
+      checkType: 'Check type',
+      checkExpr: 'Expression',
+      sortOrder: 'Sort',
+      status: 'Status',
+      actions: 'Actions',
+      tipEdit: 'Edit',
+      tipDelete: 'Delete',
+      emptyCell: '—'
+    },
+    form: {
+      ruleCode: 'Rule code',
+      ruleName: 'Rule name',
+      projectCategories: 'Project categories',
+      applyStages: 'Apply stages',
+      fieldCode: 'Field code',
+      fieldCodePh: 'e.g. expected_target, total_budget_amount',
+      checkType: 'Check type',
+      checkExpr: 'Check expression',
+      checkExprPh: 'e.g. 1~1000000, regex, enum values',
+      errorMessage: 'Error message',
+      sortOrder: 'Sort order',
+      status: 'Status',
+      remark: 'Remark',
+      selectPlaceholder: 'Select'
+    },
+    dialog: { ok: 'OK', cancel: 'Cancel' },
+    dialogTitle: { add: 'New application rule', edit: 'Edit application rule' },
+    rules: {
+      ruleCode: 'Rule code is required',
+      ruleName: 'Rule name is required',
+      projectCategories: 'Project category is required',
+      applyStages: 'Apply stage is required',
+      fieldCode: 'Field code is required',
+      checkType: 'Check type is required',
+      errorMessage: 'Error message is required'
+    },
+    confirm: { delete: 'Delete the selected application rule(s)?' },
+    msg: { addOk: 'Created successfully', updateOk: 'Updated successfully', deleteOk: 'Deleted successfully' }
   },
   projectManage: {
     hero: {
@@ -339,11 +497,13 @@ export default {
     },
     fundingGuide: {
       title: 'Funding entry points',
-      body: 'This page is for application workflow and stage tracking. Fill application budget inside the Edit dialog (Budget section). After approval, maintain versioned budgets and execution lines from Research Funding in the sidebar, or use the shortcuts below. For cross-project monthly rollups and exports, open Budget Dashboard.',
+      body: 'This page is for application workflow and stage tracking. Fill application budget inside the Edit dialog (Budget section). After approval, maintain versioned budgets and execution lines from Research Funding in the sidebar, or use the shortcuts below. For cross-project monthly rollups and exports, open Budget Dashboard. With menu permissions, use Application Plans/Rules below to tune windows and validation.',
       linkPortfolio: 'Project portfolio',
       linkBudget: 'Project budget',
       linkBudgetExecution: 'Budget execution',
-      linkDashboard: 'Budget dashboard'
+      linkDashboard: 'Budget dashboard',
+      linkApplyPlan: 'Application plans',
+      linkApplyRule: 'Application rules'
     },
     tableColumns: {
       projectNo: 'Project No.',

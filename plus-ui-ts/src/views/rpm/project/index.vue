@@ -77,6 +77,12 @@
           <el-link v-hasPermi="['rpm:budgetManage:query']" type="primary" :underline="false" @click="goFundingDashboard">
             {{ t('projectApply.fundingGuide.linkDashboard') }}
           </el-link>
+          <el-link v-hasPermi="['rpm:plan:list']" type="primary" :underline="false" @click="goApplyPlan">
+            {{ t('projectApply.fundingGuide.linkApplyPlan') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:rule:list']" type="primary" :underline="false" @click="goApplyRule">
+            {{ t('projectApply.fundingGuide.linkApplyRule') }}
+          </el-link>
         </div>
       </div>
     </el-alert>
@@ -662,6 +668,8 @@ const goProjectPortfolio = () => router.push('/rpm/projectManage');
 const goFundingBudget = () => router.push({ path: '/rpm/funding/budget' });
 const goFundingBudgetExecution = () => router.push({ path: '/rpm/funding/budgetExecution' });
 const goFundingDashboard = () => router.push({ path: '/rpm/funding/budgetManage' });
+const goApplyPlan = () => router.push({ path: '/rpm/applyPlan' });
+const goApplyRule = () => router.push({ path: '/rpm/applyRule' });
 const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
 );

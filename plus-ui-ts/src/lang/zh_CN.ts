@@ -139,12 +139,12 @@ export default {
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
       projectPortfolio: { title: '项目组合', desc: '在研与归档项目总览、里程碑与材料' },
-      applyBudget: { title: '申报预算', desc: '推荐先在项目申报中维护预算草案' },
-      projectBudget: { title: '项目预算', desc: '在研阶段维护预算版本与科目明细' },
-      budgetExecution: { title: '预算执行', desc: '在研阶段登记预算执行流水' },
-      budgetManage: { title: '经费看板', desc: '按月归集、分析并导出经费数据' },
-      applyPlan: { title: '申报计划', desc: '发布、截止、停用计划' },
-      applyRule: { title: '申报规则', desc: '维护分类差异化校验' },
+      applyBudget: { title: '申报预算', desc: '同「项目申报」入口；立项前申报经费请在项目「编辑」弹窗的预算分区填写' },
+      projectBudget: { title: '项目预算', desc: '立项在研后维护版本化预算与科目；可从侧栏「科研经费」进入并筛选项目' },
+      budgetExecution: { title: '预算执行', desc: '立项在研后登记单笔执行流水；与「项目预算」科目对应' },
+      budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出；对应侧栏「经费管理 / 经费看板」' },
+      applyPlan: { title: '申报计划', desc: '维护申报起止与计划状态；与「申报规则」类别/阶段保持一致' },
+      applyRule: { title: '申报规则', desc: '维护预/正式申报字段校验；与「申报计划」时间窗及类别对齐' },
       orgUsers: { title: '组织与用户', desc: '维护部门与负责人' }
     },
     stats: {
@@ -163,6 +163,164 @@ export default {
       axisInitiated: '立项数',
       axisBudgetExecution: '预算执行额'
     }
+  },
+  /** 申报计划维护页（运营） */
+  rpmApplyPlan: {
+    navHint: {
+      title: '与本系统其他页面的关系',
+      body: '在此发布或调整计划后，「项目申报」中的提交窗口与可选计划将随之变化。请与「申报规则」中的类别、阶段校验保持一致，减少申报期被规则误拒。',
+      linkProject: '去项目申报',
+      linkRule: '去申报规则',
+      linkPortfolio: '去项目组合'
+    },
+    search: {
+      planName: '计划名称',
+      planYear: '年度',
+      planStatus: '计划状态',
+      projectCategory: '项目类别',
+      fuzzy: '模糊查询',
+      all: '全部',
+      search: '搜索',
+      reset: '重置'
+    },
+    actions: { add: '新增', edit: '修改', delete: '删除' },
+    table: {
+      planName: '计划名称',
+      planYear: '年度',
+      planCode: '编号',
+      category: '类别',
+      status: '状态',
+      applyWindow: '申报起止',
+      canPreApply: '预申报',
+      canFormalApply: '正式申报',
+      actions: '操作',
+      tipEdit: '修改',
+      tipPublish: '发布',
+      tipClose: '截止',
+      tipDisable: '停用',
+      tipReopenDraft: '恢复草稿',
+      tipDelete: '删除',
+      btnPublish: '发布',
+      btnClose: '截止',
+      btnDisable: '停用',
+      btnReopenDraft: '恢复草稿'
+    },
+    form: {
+      planName: '计划名称',
+      planYear: '计划年度',
+      planCode: '计划编号',
+      planCodePh: '租户内唯一，可空',
+      projectCategory: '项目类别',
+      undertakingDept: '限定部门',
+      undertakingDeptPh: '空表示全租户',
+      selectPlaceholder: '请选择',
+      planStatus: '计划状态',
+      canPreApply: '允许预申报',
+      canFormalApply: '允许正式申报',
+      yes: '是',
+      no: '否',
+      applyStart: '申报开始',
+      applyEnd: '申报截止',
+      applyStartPh: '开始时间',
+      applyEndPh: '截止时间',
+      annualBudgetLimit: '年度预算上限',
+      singleBudgetLimit: '单项目预算上限',
+      guideContent: '申报指南',
+      attachmentOssIds: '附件OSS ID',
+      attachmentOssIdsPh: '多个 OSS ID 逗号分隔',
+      remark: '备注'
+    },
+    dialog: { ok: '确定', cancel: '取消' },
+    dialogTitle: { add: '新增申报计划', edit: '修改申报计划' },
+    rules: {
+      planName: '计划名称不能为空',
+      planYear: '计划年度不能为空',
+      projectCategory: '项目类别不能为空',
+      applyStartTime: '申报开始时间不能为空',
+      applyEndTime: '申报截止时间不能为空'
+    },
+    confirm: {
+      delete: '是否确认删除选中的申报计划？',
+      publish: '确认发布该申报计划？发布后项目可按窗口提交。',
+      close: '确认截止该申报计划？截止后不再允许提交。',
+      disable: '确认停用该申报计划？停用后不允许提交。',
+      reopenDraft: '确认将该申报计划恢复为草稿？'
+    },
+    msg: {
+      addOk: '新增成功',
+      updateOk: '修改成功',
+      deleteOk: '删除成功',
+      published: '已发布',
+      closed: '已截止',
+      disabled: '已停用',
+      draftRestored: '已恢复为草稿'
+    }
+  },
+  /** 申报规则维护页（运营） */
+  rpmApplyRule: {
+    navHint: {
+      title: '与本系统其他页面的关系',
+      body: '规则在项目预申报、正式申报提交时执行。请对照「申报计划」的时间窗与适用类别维护，减少一线填报驳回。',
+      linkProject: '去项目申报',
+      linkPlan: '去申报计划',
+      linkPortfolio: '去项目组合'
+    },
+    search: {
+      ruleName: '规则名称',
+      ruleCode: '规则编码',
+      projectCategory: '项目类别',
+      applyStage: '适用阶段',
+      status: '状态',
+      fuzzy: '模糊查询',
+      all: '全部',
+      search: '搜索',
+      reset: '重置'
+    },
+    actions: { add: '新增', edit: '修改', delete: '删除' },
+    table: {
+      ruleCode: '规则编码',
+      ruleName: '规则名称',
+      category: '类别',
+      stage: '阶段',
+      fieldCode: '字段编码',
+      checkType: '校验类型',
+      checkExpr: '表达式',
+      sortOrder: '排序',
+      status: '状态',
+      actions: '操作',
+      tipEdit: '修改',
+      tipDelete: '删除',
+      emptyCell: '—'
+    },
+    form: {
+      ruleCode: '规则编码',
+      ruleName: '规则名称',
+      projectCategories: '项目类别',
+      applyStages: '适用阶段',
+      fieldCode: '字段编码',
+      fieldCodePh: '如 expected_target、total_budget_amount',
+      checkType: '校验类型',
+      checkExpr: '校验表达式',
+      checkExprPh: '如 1~1000000、正则、枚举值等',
+      errorMessage: '错误提示',
+      sortOrder: '排序',
+      status: '状态',
+      remark: '备注',
+      selectPlaceholder: '请选择'
+    },
+    dialog: { ok: '确定', cancel: '取消' },
+    dialogTitle: { add: '新增申报规则', edit: '修改申报规则' },
+    rules: {
+      ruleCode: '规则编码不能为空',
+      ruleName: '规则名称不能为空',
+      projectCategories: '项目类别不能为空',
+      applyStages: '适用阶段不能为空',
+      fieldCode: '字段编码不能为空',
+      checkType: '校验类型不能为空',
+      errorMessage: '错误提示不能为空'
+    },
+    confirm: { delete: '是否确认删除选中的申报规则？' },
+    msg: { addOk: '新增成功', updateOk: '修改成功', deleteOk: '删除成功' }
   },
   projectManage: {
     hero: {
@@ -358,11 +516,13 @@ export default {
     },
     fundingGuide: {
       title: '经费入口说明',
-      body: '本页用于「项目申报」与阶段跟踪。立项前的申报经费请在「编辑」弹窗内的预算分区填写。立项在研后维护版本化预算、登记执行，请从侧栏「科研经费」进入，或点击下方快捷入口。跨项目按月归集与导出汇总表请打开「经费看板」。',
+      body: '本页用于「项目申报」与阶段跟踪。立项前的申报经费请在「编辑」弹窗内的预算分区填写。立项在研后维护版本化预算、登记执行，请从侧栏「科研经费」进入，或点击下方快捷入口。跨项目按月归集与导出汇总表请打开「经费看板」。具备菜单权限时，可通过下方「申报计划」「申报规则」维护申报窗口与校验。',
       linkPortfolio: '项目组合',
       linkBudget: '项目预算',
       linkBudgetExecution: '预算执行',
-      linkDashboard: '经费看板'
+      linkDashboard: '经费看板',
+      linkApplyPlan: '申报计划',
+      linkApplyRule: '申报规则'
     },
     tableColumns: {
       projectNo: '项目编号',
