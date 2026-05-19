@@ -5,13 +5,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
-import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBatchSaveBo;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemBo;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetItemLineBatchBo;
@@ -22,6 +21,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectBudgetItemService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,11 +117,11 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         if (isValid) {
             List<RpmProjectBudgetItem> list = itemMapper.selectByIds(ids);
             if (list.size() != ids.size()) {
-                throw new ServiceException("预算明细不存在或已删除");
+                throw RpmBudgetErrorMessages.itemDeletePartialMissing();
             }
             for (RpmProjectBudgetItem item : list) {
                 if (RpmApplyBudgetSubjectRules.isTemplateSubjectCode(item.getSubjectCode())) {
-                    throw new ServiceException("标准预算表行不可删除：" + item.getSubjectName());
+                    throw RpmBudgetErrorMessages.itemTemplateRowDeleteForbidden(item.getSubjectName());
                 }
                 RpmProjectBudget budget = mustGetBudgetForUpdate(item.getBudgetId());
                 projectService.ensureInProgress(budget.getProjectId());
@@ -145,7 +145,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         Map<String, RpmProjectBudgetItemLineBatchBo> incomingByCode = new LinkedHashMap<>();
         for (RpmProjectBudgetItemLineBatchBo line : bo.getItems()) {
             if (!RpmApplyBudgetSubjectRules.isTemplateSubjectCode(line.getSubjectCode())) {
-                throw new ServiceException("非法预算科目编码：" + line.getSubjectCode());
+                throw RpmBudgetErrorMessages.itemIllegalSubjectCode(line.getSubjectCode());
             }
             incomingByCode.put(line.getSubjectCode(), line);
         }
@@ -177,7 +177,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
             row.setSubjectName(displayName);
             BigDecimal amt = inc != null && inc.getAmount() != null ? inc.getAmount() : BigDecimal.ZERO;
             if (amt.compareTo(BigDecimal.ZERO) < 0) {
-                throw new ServiceException("预算金额不能为负数：" + tr.name());
+                throw RpmBudgetErrorMessages.itemNegativeAmount(tr.name());
             }
             if (RpmApplyBudgetSubjectRules.isExpenseParent(code)) {
                 row.setAmount(BigDecimal.ZERO);
@@ -198,7 +198,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
             if (row.getItemId() != null) {
                 RpmProjectBudgetItem db = itemMapper.selectByIdForUpdate(row.getItemId());
                 if (db == null || !bo.getBudgetId().equals(db.getBudgetId())) {
-                    throw new ServiceException("预算明细不存在或已变更");
+                    throw RpmBudgetErrorMessages.itemStaleOrMissing();
                 }
                 db.setSubjectCode(row.getSubjectCode());
                 db.setSubjectName(row.getSubjectName());
@@ -220,7 +220,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
 
     private void rejectParentLineMutation(String subjectCode, boolean throwOnParent) {
         if (throwOnParent && RpmApplyBudgetSubjectRules.isExpenseParent(subjectCode)) {
-            throw new ServiceException("费用大类金额由小类汇总，请使用「科研项目费用预算表」整表保存");
+            throw RpmBudgetErrorMessages.itemParentLineMutation();
         }
     }
 
@@ -259,14 +259,14 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
 
     private void validBeforeSave(RpmProjectBudgetItem entity) {
         if (entity.getAmount() == null || entity.getAmount().compareTo(BigDecimal.ZERO) < 0) {
-            throw new ServiceException("预算金额不能为空且不能小于0");
+            throw RpmBudgetErrorMessages.itemAmountInvalid();
         }
     }
 
     private RpmProjectBudgetItem mustGet(Long itemId) {
         RpmProjectBudgetItem item = itemMapper.selectById(itemId);
         if (item == null) {
-            throw new ServiceException("预算明细不存在");
+            throw RpmBudgetErrorMessages.itemNotFound();
         }
         return item;
     }
@@ -274,7 +274,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     private RpmProjectBudgetItem mustGetForUpdate(Long itemId) {
         RpmProjectBudgetItem item = itemMapper.selectByIdForUpdate(itemId);
         if (item == null) {
-            throw new ServiceException("预算明细不存在");
+            throw RpmBudgetErrorMessages.itemNotFound();
         }
         return item;
     }
@@ -282,7 +282,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     private RpmProjectBudget mustGetBudget(Long budgetId) {
         RpmProjectBudget budget = budgetMapper.selectById(budgetId);
         if (budget == null) {
-            throw new ServiceException("预算主表不存在");
+            throw RpmBudgetErrorMessages.budgetNotFound();
         }
         return budget;
     }
@@ -290,7 +290,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
     private RpmProjectBudget mustGetBudgetForUpdate(Long budgetId) {
         RpmProjectBudget budget = budgetMapper.selectByIdForUpdate(budgetId);
         if (budget == null) {
-            throw new ServiceException("预算主表不存在");
+            throw RpmBudgetErrorMessages.budgetNotFound();
         }
         return budget;
     }

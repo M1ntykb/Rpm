@@ -262,7 +262,7 @@ const loadStats = async () => {
 };
 
 const goAchievementCollection = () => {
-  router.push({ path: '/rpm/achievementCollection' });
+  router.push({ path: '/rpm/achv/achievementCollection' });
 };
 
 const getList = async () => {

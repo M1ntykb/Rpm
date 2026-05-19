@@ -1,10 +1,10 @@
 package org.dromara.rpm.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmBudgetExecution;
@@ -20,6 +20,8 @@ import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmBudgetExecutionService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
  */
 @RequiredArgsConstructor
 @Service
+@DS("slave")
 public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService {
 
     private final RpmBudgetExecutionMapper executionMapper;
@@ -95,13 +98,14 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmBudgetExecutionBo bo) {
+        RpmBudgetExecution add = budgetExecutionFromBo(bo);
+        validateAmountAndOccurDate(add);
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmProject project = projectMapper.selectById(bo.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
-        RpmBudgetExecution add = budgetExecutionFromBo(bo);
         RpmProjectDataScopeSync.fromProject(project, add);
         validBeforeSave(add);
         return executionMapper.insert(add) > 0;
@@ -115,10 +119,11 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         projectService.ensureNotCompleted(exist.getProjectId());
         RpmProject project = projectMapper.selectById(exist.getProjectId());
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         RpmBudgetExecution update = budgetExecutionFromBo(bo);
         update.setProjectId(exist.getProjectId());
+        validateAmountAndOccurDate(update);
         RpmProjectDataScopeSync.fromProject(project, update);
         validBeforeSave(update);
         return executionMapper.updateById(update) > 0;
@@ -129,13 +134,13 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
             if (ids.stream().anyMatch(java.util.Objects::isNull)) {
-                throw new ServiceException("预算执行记录不存在或已删除");
+                throw RpmBudgetErrorMessages.executionDeletePartialMissing();
             }
             java.util.Map<Long, RpmBudgetExecution> lockedById = new java.util.HashMap<>();
             ids.stream().distinct().sorted().forEach(id -> lockedById.put(id, mustGetForUpdate(id)));
             List<RpmBudgetExecution> list = ids.stream().map(lockedById::get).toList();
             if (list.stream().anyMatch(java.util.Objects::isNull)) {
-                throw new ServiceException("预算执行记录不存在或已删除");
+                throw RpmBudgetErrorMessages.executionDeletePartialMissing();
             }
             for (RpmBudgetExecution entity : list) {
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
@@ -148,7 +153,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     private RpmBudgetExecution mustGet(Long executionId) {
         RpmBudgetExecution entity = executionMapper.selectById(executionId);
         if (entity == null) {
-            throw new ServiceException("预算执行记录不存在");
+            throw RpmBudgetErrorMessages.executionNotFound();
         }
         return entity;
     }
@@ -156,7 +161,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     private RpmBudgetExecution mustGetForUpdate(Long executionId) {
         RpmBudgetExecution entity = executionMapper.selectByIdForUpdate(executionId);
         if (entity == null) {
-            throw new ServiceException("预算执行记录不存在");
+            throw RpmBudgetErrorMessages.executionNotFound();
         }
         return entity;
     }
@@ -194,24 +199,28 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         return vo;
     }
 
-    private void validBeforeSave(RpmBudgetExecution entity) {
+    private static void validateAmountAndOccurDate(RpmBudgetExecution entity) {
         if (entity.getAmount() == null || entity.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new ServiceException("发生金额必须大于0");
+            throw RpmBudgetErrorMessages.executionAmountInvalid();
         }
         if (entity.getOccurDate() == null) {
-            throw new ServiceException("发生日期不能为空");
+            throw RpmBudgetErrorMessages.executionOccurDateRequired();
         }
+    }
+
+    private void validBeforeSave(RpmBudgetExecution entity) {
+        validateAmountAndOccurDate(entity);
         if (entity.getBudgetItemId() != null) {
             RpmProjectBudgetItem item = budgetItemMapper.selectByIdForUpdate(entity.getBudgetItemId());
             if (item == null) {
-                throw new ServiceException("关联预算明细不存在");
+                throw RpmBudgetErrorMessages.executionBudgetItemNotFound();
             }
             RpmProjectBudget budget = budgetMapper.selectByIdForUpdate(item.getBudgetId());
             if (budget == null) {
-                throw new ServiceException("关联预算主表不存在");
+                throw RpmBudgetErrorMessages.budgetNotFound();
             }
             if (!budget.getProjectId().equals(entity.getProjectId())) {
-                throw new ServiceException("预算执行关联的预算明细不属于当前项目");
+                throw RpmBudgetErrorMessages.executionItemProjectMismatch();
             }
             // 预算执行总额不得超过预算明细金额（更新时排除当前记录自身金额）
             List<Object> sumResult = executionMapper.selectObjs(
@@ -233,7 +242,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
             BigDecimal itemAmount = item.getAmount() == null ? BigDecimal.ZERO : item.getAmount();
             BigDecimal afterSum = currentSum.add(entity.getAmount());
             if (afterSum.compareTo(itemAmount) > 0) {
-                throw new ServiceException("预算执行累计金额超出预算明细额度，当前明细可执行余额不足");
+                throw RpmBudgetErrorMessages.executionItemBalanceExceeded();
             }
         }
     }

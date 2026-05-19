@@ -5,7 +5,9 @@ import org.dromara.rpm.domain.bo.RpmBudgetExecutionBo;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
+import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +44,7 @@ class RpmBudgetExecutionServiceImplLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> executionService.updateByBo(bo));
 
-        assertEquals("预算执行记录不存在", ex.getMessage());
+        assertEquals(RpmBudgetErrorMessages.CODE_EXECUTION_NOT_FOUND, ex.getCode());
         verify(executionMapper).selectByIdForUpdate(19L);
     }
 }

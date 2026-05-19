@@ -7,6 +7,7 @@ import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,7 +52,7 @@ class RpmProjectApplyBudgetServiceImplLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> applyBudgetService.saveApplyBudget(bo));
 
-        assertEquals("项目不存在", ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
         verify(projectMapper).selectByIdForUpdate(projectId);
     }
 }

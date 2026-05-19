@@ -719,7 +719,7 @@ const goDrawerBudgetManage = () => {
 const goDrawerAchievementCollection = () => {
   const id = detail.value?.projectId;
   if (!id) return;
-  router.push({ path: '/rpm/achievementCollection', query: { projectId: String(id) } });
+  router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(id) } });
 };
 
 const goDrawerChangeRequest = () => {

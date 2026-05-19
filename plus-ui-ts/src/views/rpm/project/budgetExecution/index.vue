@@ -119,6 +119,9 @@
           >
             <el-option v-for="it in dialogBudgetItemOptions" :key="it.itemId" :label="budgetItemOptionLabel(it)" :value="it.itemId!" />
           </el-select>
+          <div v-if="dialogBudgetId && dialogBudgetItemOptions.length === 0" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
+            {{ t('rpmBudgetExecution.budgetItemExecutableHint') }}
+          </div>
         </el-form-item>
         <el-form-item :label="t('rpmBudgetExecution.voucherNo')" prop="voucherNo">
           <el-input v-model="form.voucherNo" maxlength="64" />
@@ -154,6 +157,7 @@ import {
 } from '@/api/rpm/project/budgetExecution';
 import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
 import { getProjectBudgetItem, listProjectBudgetItem, ProjectBudgetItemVO } from '@/api/rpm/project/budgetItem';
+import { isExecutableBudgetItemSubjectCode } from '@/api/rpm/project/applyBudget/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -287,7 +291,7 @@ const onFormProjectChange = async () => {
 
 const loadDialogBudgetItems = async (budgetId: string | number) => {
   const res = await listProjectBudgetItem({ budgetId, pageNum: 1, pageSize: 500 });
-  dialogBudgetItemOptions.value = res.rows || [];
+  dialogBudgetItemOptions.value = (res.rows || []).filter((it) => isExecutableBudgetItemSubjectCode(it.subjectCode));
 };
 
 const onDialogBudgetChange = async (budgetId: string | number | undefined | null) => {

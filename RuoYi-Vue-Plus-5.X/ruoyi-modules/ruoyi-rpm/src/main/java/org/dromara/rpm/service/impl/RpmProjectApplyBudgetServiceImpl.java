@@ -3,7 +3,6 @@ package org.dromara.rpm.service.impl;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.excel.utils.ExcelUtil;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectBudget;
@@ -20,6 +19,8 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectApplyBudgetService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,7 +131,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
     public void exportApplyBudget(Long projectId, HttpServletResponse response) {
         RpmProjectVo project = projectService.queryById(projectId);
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         RpmProjectApplyBudgetVo budget = getApplyBudget(projectId);
         List<RpmApplyBudgetExportVo> rows = new ArrayList<>();
@@ -159,7 +160,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
         projectService.ensureApplyBudgetWritable(bo.getProjectId());
         RpmProject lockedProject = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (lockedProject == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
 
         validateApplyBudgetItems(bo.getItems());
@@ -171,7 +172,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
         for (RpmProjectApplyBudgetLineSaveBo line : bo.getItems()) {
             BigDecimal amt = line.getAmount() == null ? BigDecimal.ZERO : line.getAmount();
             if (amt.compareTo(BigDecimal.ZERO) < 0) {
-                throw new ServiceException("预算金额不能为负数：" + line.getSubjectName());
+                throw RpmBudgetErrorMessages.itemNegativeAmount(line.getSubjectName());
             }
             if (isExpenseLineCode(line.getSubjectCode())) {
                 if (!EXPENSE_PARENT_SUBJECT_CODES.contains(line.getSubjectCode())) {
@@ -204,7 +205,7 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             budgetMapper.insert(budget);
         } else {
             if ("2".equals(budget.getBudgetStatus())) {
-                throw new ServiceException("该申报预算版本已锁定，无法修改");
+                throw RpmBudgetErrorMessages.applyBudgetLocked();
             }
             itemMapper.delete(Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budget.getBudgetId()));
             budget.setTotalAmount(sumExpense);
@@ -234,13 +235,13 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
 
     private static void validateApplyBudgetItems(List<RpmProjectApplyBudgetLineSaveBo> items) {
         if (items == null || items.isEmpty()) {
-            throw new ServiceException("预算明细不能为空");
+            throw RpmBudgetErrorMessages.applyBudgetItemsEmpty();
         }
         Map<String, Integer> codeCount = new LinkedHashMap<>();
         for (RpmProjectApplyBudgetLineSaveBo item : items) {
             String code = item.getSubjectCode();
             if (!RpmApplyBudgetSubjectRules.isTemplateSubjectCode(code)) {
-                throw new ServiceException("非法预算科目编码：" + code);
+                throw RpmBudgetErrorMessages.itemIllegalSubjectCode(code);
             }
             codeCount.merge(code, 1, Integer::sum);
         }
@@ -251,14 +252,14 @@ public class RpmProjectApplyBudgetServiceImpl implements IRpmProjectApplyBudgetS
             }
         }
         if (!duplicated.isEmpty()) {
-            throw new ServiceException("预算科目编码重复：" + String.join(",", duplicated));
+            throw RpmBudgetErrorMessages.applyBudgetDuplicateSubject(String.join(",", duplicated));
         }
         if (codeCount.size() != RpmApplyBudgetSubjectRules.TEMPLATE_SUBJECT_CODES.size()) {
-            throw new ServiceException("预算明细缺少模板科目，请刷新页面后重试");
+            throw RpmBudgetErrorMessages.applyBudgetTemplateIncomplete();
         }
         for (String code : RpmApplyBudgetSubjectRules.TEMPLATE_SUBJECT_CODES) {
             if (!codeCount.containsKey(code)) {
-                throw new ServiceException("预算明细缺少模板科目：" + code);
+                throw RpmBudgetErrorMessages.applyBudgetTemplateMissing(code);
             }
         }
     }

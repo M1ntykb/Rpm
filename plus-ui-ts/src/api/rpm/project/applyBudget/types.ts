@@ -80,6 +80,14 @@ export function isApplyBudgetCustomSubjectRow(subjectCode?: string): boolean {
   return subjectCode.endsWith('_OTHER');
 }
 
+/** 预算执行可关联的明细行：排除费用大类汇总行与专项拨款 I 行 */
+export function isExecutableBudgetItemSubjectCode(subjectCode?: string): boolean {
+  if (!subjectCode) return false;
+  if (subjectCode.startsWith('I')) return false;
+  if (APPLY_BUDGET_EXPENSE_PARENT_CODES.has(subjectCode)) return false;
+  return true;
+}
+
 /** 申报表预算「大类」分区（与纸质表顺序一致） */
 export interface ApplyBudgetMajorBlock {
   key: string;

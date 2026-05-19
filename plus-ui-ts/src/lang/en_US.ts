@@ -1387,6 +1387,7 @@ export default {
     linkedBudgetPlaceholder: 'Select budget version first (optional)',
     budgetItem: 'Budget item',
     budgetItemPlaceholder: 'Select item under the chosen budget (optional)',
+    budgetItemExecutableHint: 'Only executable leaf subjects are listed (excludes parent category totals and grant lines)',
     voucherNo: 'Voucher No.',
     summary: 'Summary',
     detailFallback: 'Detail',
@@ -1395,6 +1396,33 @@ export default {
     goBudgetItem: 'Go to budget details',
     dialogAdd: 'Add budget execution',
     dialogEdit: 'Edit budget execution'
+  },
+  /** RPM · budget domain business error codes (5202xx) */
+  rpmBudgetError: {
+    itemParentLineMutation:
+      'Parent expense category amounts are rolled up from child lines. Save the full budget table; do not submit parent lines individually.',
+    itemAmountInvalid: 'Budget amount is required and cannot be less than 0',
+    itemNotFound: 'Budget line item not found',
+    budgetNotFound: 'Budget record not found',
+    itemTemplateRowDeleteForbidden: 'Standard template budget rows cannot be deleted',
+    itemStaleOrMissing: 'Budget line item is missing or changed. Refresh and try again.',
+    itemIllegalSubjectCode: 'Invalid budget subject code',
+    itemNegativeAmount: 'Budget amount cannot be negative',
+    itemDeletePartialMissing: 'Some budget line items are missing or already deleted',
+    executionNotFound: 'Budget execution record not found',
+    executionDeletePartialMissing: 'Some budget execution records are missing or already deleted',
+    executionAmountInvalid: 'Execution amount must be greater than 0',
+    executionOccurDateRequired: 'Occurrence date is required',
+    executionBudgetItemNotFound: 'Linked budget line item not found',
+    executionItemProjectMismatch: 'The linked budget line item does not belong to this project',
+    executionItemBalanceExceeded: 'Cumulative execution exceeds the budget line limit; insufficient remaining balance',
+    budgetDeletePartialMissing: 'Some budget records are missing or already deleted',
+    budgetStatusInvalid: 'Invalid budget status',
+    applyBudgetLocked: 'This application budget version is locked and cannot be edited',
+    applyBudgetItemsEmpty: 'Budget line items cannot be empty',
+    applyBudgetDuplicateSubject: 'Duplicate budget subject code',
+    applyBudgetTemplateIncomplete: 'Budget lines are missing template subjects. Refresh the page and try again.',
+    applyBudgetTemplateMissing: 'Budget lines are missing a required template subject'
   },
   /** RPM · project field change request */
   rpmChangeRequest: {

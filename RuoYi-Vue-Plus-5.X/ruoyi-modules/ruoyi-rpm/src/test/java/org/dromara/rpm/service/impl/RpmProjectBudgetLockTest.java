@@ -7,6 +7,7 @@ import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,7 +49,7 @@ class RpmProjectBudgetLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> budgetService.updateByBo(bo));
 
-        assertEquals("预算记录不存在", ex.getMessage());
+        assertEquals(RpmBudgetErrorMessages.CODE_BUDGET_NOT_FOUND, ex.getCode());
         verify(budgetMapper).selectByIdForUpdate(12L);
     }
 
@@ -62,7 +63,8 @@ class RpmProjectBudgetLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> budgetItemService.updateByBo(bo));
 
-        assertEquals("预算明细不存在", ex.getMessage());
+        assertEquals(RpmBudgetErrorMessages.CODE_ITEM_NOT_FOUND, ex.getCode());
+        assertEquals(RpmBudgetErrorMessages.ITEM_NOT_FOUND, ex.getMessage());
         verify(itemMapper).selectByIdForUpdate(18L);
     }
 }

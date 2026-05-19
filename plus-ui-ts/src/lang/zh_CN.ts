@@ -1274,6 +1274,32 @@ export default {
     grantTotalPrefix: '专项拨款合计（万元）：',
     saveSuccess: '保存成功'
   },
+  /** RPM · 经费域业务错误码（5202xx，与后端 RpmBudgetErrorMessages 对齐） */
+  rpmBudgetError: {
+    itemParentLineMutation: '费用大类金额由小类汇总，请使用「保存预算表」整表保存，勿对大类行单独提交',
+    itemAmountInvalid: '预算金额不能为空且不能小于 0',
+    itemNotFound: '预算明细不存在',
+    budgetNotFound: '预算主表不存在',
+    itemTemplateRowDeleteForbidden: '标准预算表行不可删除',
+    itemStaleOrMissing: '预算明细不存在或已变更，请刷新后重试',
+    itemIllegalSubjectCode: '非法预算科目编码',
+    itemNegativeAmount: '预算金额不能为负数',
+    itemDeletePartialMissing: '部分预算明细不存在或已删除',
+    executionNotFound: '预算执行记录不存在',
+    executionDeletePartialMissing: '部分预算执行记录不存在或已删除',
+    executionAmountInvalid: '发生金额必须大于 0',
+    executionOccurDateRequired: '发生日期不能为空',
+    executionBudgetItemNotFound: '关联预算明细不存在',
+    executionItemProjectMismatch: '预算执行关联的预算明细不属于当前项目',
+    executionItemBalanceExceeded: '预算执行累计金额超出预算明细额度，当前明细可执行余额不足',
+    budgetDeletePartialMissing: '部分预算记录不存在或已删除',
+    budgetStatusInvalid: '预算状态无效',
+    applyBudgetLocked: '该申报预算版本已锁定，无法修改',
+    applyBudgetItemsEmpty: '预算明细不能为空',
+    applyBudgetDuplicateSubject: '预算科目编码重复',
+    applyBudgetTemplateIncomplete: '预算明细缺少模板科目，请刷新页面后重试',
+    applyBudgetTemplateMissing: '预算明细缺少指定模板科目'
+  },
   /** RPM · 成果登记 */
   rpmAchievement: {
     title: '成果登记',
@@ -1366,6 +1392,7 @@ export default {
     linkedBudgetPlaceholder: '先选预算版本（可选）',
     budgetItem: '预算明细',
     budgetItemPlaceholder: '选在对应预算下的科目（可选）',
+    budgetItemExecutableHint: '仅展示可执行的叶子科目（不含费用大类汇总行与专项拨款行）',
     voucherNo: '凭证号',
     summary: '摘要',
     detailFallback: '明细',
