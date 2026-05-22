@@ -25,6 +25,8 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
 import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
+import org.dromara.rpm.service.support.RpmBudgetHrSyncService;
+import org.dromara.rpm.service.support.RpmBudgetVersionRules;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,6 +53,7 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     private final RpmBudgetExecutionMapper executionMapper;
     private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
+    private final RpmBudgetHrSyncService budgetHrSyncService;
 
     @Override
     public TableDataInfo<RpmProjectBudgetVo> queryPageList(RpmProjectBudgetBo bo, PageQuery pageQuery) {
@@ -169,21 +173,18 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     @Override
     public Boolean insertByBo(RpmProjectBudgetBo bo) {
         projectService.ensureInProgress(bo.getProjectId());
+        ensureNoDraftExists(bo.getProjectId());
         RpmProject project = projectMapper.selectById(bo.getProjectId());
         if (project == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
         RpmProjectBudget add = projectBudgetFromBo(bo);
         RpmProjectDataScopeSync.fromProject(project, add);
+        add.setBudgetStatus(RpmBudgetVersionRules.STATUS_DRAFT);
         validBeforeSave(add);
-        if (add.getVersionNo() == null) {
-            add.setVersionNo(nextVersionNo(add.getProjectId()));
-        }
+        add.setVersionNo(nextVersionNo(add.getProjectId()));
         if (add.getTotalAmount() == null) {
             add.setTotalAmount(BigDecimal.ZERO);
-        }
-        if (add.getBudgetStatus() == null) {
-            add.setBudgetStatus("0");
         }
         return budgetMapper.insert(add) > 0;
     }
@@ -192,6 +193,7 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateByBo(RpmProjectBudgetBo bo) {
         RpmProjectBudget exist = mustGetForUpdate(bo.getBudgetId());
+        RpmBudgetVersionRules.ensureDraft(exist);
         projectService.ensureInProgress(exist.getProjectId());
         RpmProject project = projectMapper.selectById(exist.getProjectId());
         if (project == null) {
@@ -202,6 +204,8 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
         RpmProjectDataScopeSync.fromProject(project, update);
         update.setVersionNo(exist.getVersionNo());
         update.setTotalAmount(exist.getTotalAmount());
+        update.setBudgetStatus(exist.getBudgetStatus());
+        update.setLockTime(exist.getLockTime());
         validBeforeSave(update);
         return budgetMapper.updateById(update) > 0;
     }
@@ -221,6 +225,7 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
             }
             for (RpmProjectBudget budget : list) {
                 projectService.ensureInProgress(budget.getProjectId());
+                RpmBudgetVersionRules.ensureDraftForDelete(budget);
             }
         }
         boolean ok = budgetMapper.deleteByIds(ids) > 0;
@@ -230,6 +235,95 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
             }
         }
         return ok;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitVersion(Long budgetId) {
+        RpmProjectBudget budget = mustGetForUpdate(budgetId);
+        projectService.ensureInProgress(budget.getProjectId());
+        RpmBudgetVersionRules.ensureDraft(budget);
+        long itemCount = itemMapper.selectCount(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery().eq(RpmProjectBudgetItem::getBudgetId, budgetId));
+        if (itemCount < 1) {
+            throw RpmBudgetErrorMessages.budgetSubmitItemsEmpty();
+        }
+        budget.setBudgetStatus(RpmBudgetVersionRules.STATUS_SUBMITTED);
+        return budgetMapper.updateById(budget) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean lockVersion(Long budgetId) {
+        RpmProjectBudget budget = mustGetForUpdate(budgetId);
+        projectService.ensureInProgress(budget.getProjectId());
+        RpmBudgetVersionRules.ensureSubmitted(budget);
+        budgetHrSyncService.syncLeaderOnLockIfEnabled(budget.getProjectId());
+        RpmProject project = projectMapper.selectById(budget.getProjectId());
+        if (project != null) {
+            RpmProjectDataScopeSync.fromProject(project, budget);
+        }
+        budget.setBudgetStatus(RpmBudgetVersionRules.STATUS_LOCKED);
+        budget.setLockTime(new Date());
+        return budgetMapper.updateById(budget) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long reviseVersion(Long budgetId) {
+        RpmProjectBudget source = mustGetForUpdate(budgetId);
+        projectService.ensureInProgress(source.getProjectId());
+        RpmBudgetVersionRules.ensureLocked(source);
+        ensureNoDraftExists(source.getProjectId());
+
+        RpmProject project = projectMapper.selectById(source.getProjectId());
+        if (project == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+
+        RpmProjectBudget draft = new RpmProjectBudget();
+        draft.setProjectId(source.getProjectId());
+        draft.setVersionNo(nextVersionNo(source.getProjectId()));
+        draft.setBudgetName(source.getBudgetName());
+        draft.setTotalAmount(source.getTotalAmount() == null ? BigDecimal.ZERO : source.getTotalAmount());
+        draft.setBudgetStatus(RpmBudgetVersionRules.STATUS_DRAFT);
+        draft.setRemark(source.getRemark());
+        RpmProjectDataScopeSync.fromProject(project, draft);
+        budgetMapper.insert(draft);
+
+        List<RpmProjectBudgetItem> sourceItems = itemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery()
+                .eq(RpmProjectBudgetItem::getBudgetId, budgetId)
+                .orderByAsc(RpmProjectBudgetItem::getSortOrder)
+                .orderByDesc(RpmProjectBudgetItem::getItemId));
+        for (RpmProjectBudgetItem src : sourceItems) {
+            RpmProjectBudgetItem copy = new RpmProjectBudgetItem();
+            copy.setBudgetId(draft.getBudgetId());
+            copy.setSubjectCode(src.getSubjectCode());
+            copy.setSubjectName(src.getSubjectName());
+            copy.setAmount(src.getAmount());
+            copy.setRatioPercent(src.getRatioPercent());
+            copy.setSortOrder(src.getSortOrder());
+            copy.setRemark(src.getRemark());
+            RpmProjectDataScopeSync.fromProject(project, copy);
+            itemMapper.insert(copy);
+        }
+
+        source.setBudgetStatus(RpmBudgetVersionRules.STATUS_OBSOLETE);
+        budgetMapper.updateById(source);
+        return draft.getBudgetId();
+    }
+
+    private void ensureNoDraftExists(Long projectId) {
+        if (projectId == null) {
+            return;
+        }
+        Long draftCount = budgetMapper.selectCount(Wrappers.<RpmProjectBudget>lambdaQuery()
+            .eq(RpmProjectBudget::getProjectId, projectId)
+            .eq(RpmProjectBudget::getBudgetStatus, RpmBudgetVersionRules.STATUS_DRAFT));
+        if (draftCount != null && draftCount > 0) {
+            throw RpmBudgetErrorMessages.budgetDraftAlreadyExists();
+        }
     }
 
     private static RpmProjectBudget projectBudgetFromBo(RpmProjectBudgetBo bo) {

@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.dromara.rpm.domain.RpmApplyPlan;
 import org.dromara.rpm.domain.bo.RpmApplyPlanBo;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
@@ -37,7 +38,7 @@ class RpmApplyPlanServiceImplLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> applyPlanService.updateByBo(bo));
 
-        assertEquals("申报计划不存在", ex.getMessage());
+        assertEquals(RpmApplyConfigErrorMessages.CODE_PLAN_NOT_FOUND, ex.getCode());
         verify(applyPlanMapper).selectByIdForUpdate(9L);
     }
 
@@ -50,7 +51,7 @@ class RpmApplyPlanServiceImplLockTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> applyPlanService.publishPlan(3L));
 
-        assertEquals("仅草稿/停用状态可发布", ex.getMessage());
+        assertEquals(RpmApplyConfigErrorMessages.CODE_PLAN_PUBLISH_STATUS_INVALID, ex.getCode());
         verify(applyPlanMapper).selectByIdForUpdate(3L);
     }
 }

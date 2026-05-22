@@ -9,6 +9,7 @@ import org.dromara.rpm.domain.RpmProjectPeriodRecord;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 /**
  * 项目月度/阶段填报 VO
@@ -46,6 +47,12 @@ public class RpmProjectPeriodRecordVo implements Serializable {
     private String personnelNote;
 
     private String remark;
+
+    /** 人员工时明细（详情接口填充） */
+    private List<RpmProjectPeriodPersonnelVo> personnelLines;
+
+    /** 设备使用明细（详情接口填充） */
+    private List<RpmProjectPeriodEquipmentVo> equipmentLines;
 
     private Date createTime;
 

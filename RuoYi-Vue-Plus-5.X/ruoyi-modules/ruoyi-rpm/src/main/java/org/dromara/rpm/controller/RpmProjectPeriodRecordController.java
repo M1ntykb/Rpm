@@ -13,13 +13,23 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.common.excel.utils.ExcelUtil;
+import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
+import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
+import org.dromara.rpm.domain.bo.RpmProjectTimesheetQueryBo;
+import org.dromara.rpm.domain.vo.RpmProjectPeriodEquipmentVo;
+import org.dromara.rpm.domain.vo.RpmProjectPeriodPersonnelVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
+import org.dromara.rpm.domain.vo.RpmProjectTimesheetReportVo;
+import org.dromara.rpm.domain.vo.RpmProjectTimesheetRowVo;
 import org.dromara.rpm.service.IRpmProjectPeriodRecordService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -37,6 +47,20 @@ public class RpmProjectPeriodRecordController extends BaseController {
     @GetMapping("/list")
     public TableDataInfo<RpmProjectPeriodRecordVo> list(@Validated(QueryGroup.class) RpmProjectPeriodRecordBo bo, PageQuery pageQuery) {
         return periodRecordService.queryPageList(bo, pageQuery);
+    }
+
+    @SaCheckPermission("rpm:periodRecord:query")
+    @GetMapping("/timesheet/report")
+    public R<RpmProjectTimesheetReportVo> timesheetReport(RpmProjectTimesheetQueryBo bo, PageQuery pageQuery) {
+        return R.ok(periodRecordService.queryTimesheetReport(bo, pageQuery));
+    }
+
+    @Log(title = "工时报表", businessType = BusinessType.EXPORT)
+    @SaCheckPermission("rpm:periodRecord:query")
+    @PostMapping("/timesheet/export")
+    public void exportTimesheet(RpmProjectTimesheetQueryBo bo, HttpServletResponse response) {
+        List<RpmProjectTimesheetRowVo> rows = periodRecordService.listTimesheetExportRows(bo);
+        ExcelUtil.exportExcel(rows, "工时报表", RpmProjectTimesheetRowVo.class, response);
     }
 
     @SaCheckPermission("rpm:periodRecord:query")
@@ -66,5 +90,35 @@ public class RpmProjectPeriodRecordController extends BaseController {
     @DeleteMapping("/{recordIds}")
     public R<Void> remove(@PathVariable Long[] recordIds) {
         return toAjax(periodRecordService.deleteWithValidByIds(Arrays.asList(recordIds), true));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:query")
+    @GetMapping("/{recordId}/personnel/list")
+    public R<List<RpmProjectPeriodPersonnelVo>> listPersonnel(@NotNull @PathVariable Long recordId) {
+        return R.ok(periodRecordService.listPersonnelLines(recordId));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:edit")
+    @Log(title = "月度阶段填报-人员工时", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PutMapping("/{recordId}/personnel")
+    public R<Void> savePersonnel(@NotNull @PathVariable Long recordId,
+                                   @RequestBody List<RpmProjectPeriodPersonnelLineBo> lines) {
+        return toAjax(periodRecordService.savePersonnelLines(recordId, lines));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:query")
+    @GetMapping("/{recordId}/equipment/list")
+    public R<List<RpmProjectPeriodEquipmentVo>> listEquipment(@NotNull @PathVariable Long recordId) {
+        return R.ok(periodRecordService.listEquipmentLines(recordId));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:edit")
+    @Log(title = "月度阶段填报-设备使用", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PutMapping("/{recordId}/equipment")
+    public R<Void> saveEquipment(@NotNull @PathVariable Long recordId,
+                                  @RequestBody List<RpmProjectPeriodEquipmentLineBo> lines) {
+        return toAjax(periodRecordService.saveEquipmentLines(recordId, lines));
     }
 }

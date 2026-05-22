@@ -3,6 +3,7 @@ package org.dromara.rpm.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
@@ -20,6 +21,7 @@ import org.dromara.rpm.mapper.RpmApplyValidateLogMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
+import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -36,6 +38,7 @@ import java.util.regex.Pattern;
  */
 @RequiredArgsConstructor
 @Service
+@DS("slave")
 public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService {
 
     private static final String STAGE_PRE = "1";
@@ -62,12 +65,12 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
             Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, project.getProjectId()));
         if (pa == null) {
             saveLog(project, applyStage, "1", 1, null, "未关联申报计划");
-            throw new ServiceException("请先选择并保存申报计划后再提交");
+            throw RpmApplyConfigErrorMessages.validationPlanNotSelected();
         }
         RpmApplyPlan plan = applyPlanMapper.selectById(pa.getPlanId());
         if (plan == null) {
             saveLog(project, applyStage, "1", 1, null, "申报计划不存在");
-            throw new ServiceException("申报计划不存在或已删除");
+            throw RpmApplyConfigErrorMessages.validationPlanMissing();
         }
 
         List<Map<String, String>> fails = new ArrayList<>();
@@ -79,7 +82,7 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
             String detail = JsonUtils.toJsonString(fails);
             saveLog(project, applyStage, "1", fails.size(), detail, null);
             String msg = fails.stream().map(m -> m.get("message")).filter(Objects::nonNull).findFirst().orElse("申报校验未通过");
-            throw new ServiceException(msg + "（共 " + fails.size() + " 项未通过，详见校验日志）");
+            throw RpmApplyConfigErrorMessages.validationFailed(msg, fails.size());
         }
         saveLog(project, applyStage, "0", 0, "[]", null);
         return pa;

@@ -1,6 +1,8 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
@@ -91,7 +93,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     void missingProject_shouldThrow() {
         when(baseMapper.selectById(PID)).thenReturn(null);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureEligibleForStatusRequest(PID));
-        assertEquals("项目不存在", ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
     }
 
     @Test
@@ -101,7 +103,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("IN_PROGRESS");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureEligibleForStatusRequest(PID));
-        assertEquals("草稿项目不可发起状态变更申请", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_STATUS_REQUEST_DRAFT, ex.getCode());
     }
 
     @Test
@@ -111,7 +113,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("COMPLETED");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureEligibleForStatusRequest(PID));
-        assertEquals("项目已结题/归档，不再受理状态变更申请", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_STATUS_REQUEST_TERMINAL, ex.getCode());
     }
 
     @Test
@@ -154,7 +156,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     void ensureInProgress_missingProject_shouldThrow() {
         when(baseMapper.selectById(PID)).thenReturn(null);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureInProgress(PID));
-        assertEquals("项目不存在", ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
     }
 
     @Test
@@ -163,7 +165,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("SUSPENDED");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureInProgress(PID));
-        assertEquals("当前项目未进入在研状态，无法执行在研业务操作", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_NOT_IN_PROGRESS, ex.getCode());
     }
 
     @Test
@@ -178,7 +180,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     void ensureNotCompleted_missingProject_shouldThrow() {
         when(baseMapper.selectById(PID)).thenReturn(null);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureNotCompleted(PID));
-        assertEquals("项目不存在", ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
     }
 
     @Test
@@ -187,7 +189,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("COMPLETED");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureNotCompleted(PID));
-        assertEquals("项目已完结，禁止新增/修改/删除在研业务数据", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_IN_RESEARCH_WRITE_FORBIDDEN, ex.getCode());
     }
 
     @Test
@@ -202,7 +204,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     void ensureInProgressOrCompleted_missingProject_shouldThrow() {
         when(baseMapper.selectById(PID)).thenReturn(null);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureInProgressOrCompleted(PID));
-        assertEquals("项目不存在", ex.getMessage());
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
     }
 
     @Test
@@ -211,7 +213,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("UNKNOWN_STATUS");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureInProgressOrCompleted(PID));
-        assertEquals("当前项目状态不可查询在研业务数据", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_IN_RESEARCH_READ_FORBIDDEN, ex.getCode());
     }
 
     @Test
@@ -286,7 +288,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         p.setProjectStatus("CLOSED");
         when(baseMapper.selectById(PID)).thenReturn(p);
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureNotCompleted(PID));
-        assertEquals("项目已完结，禁止新增/修改/删除在研业务数据", ex.getMessage());
+        assertEquals(RpmProjectGuardErrorMessages.CODE_IN_RESEARCH_WRITE_FORBIDDEN, ex.getCode());
     }
 
     @Test
@@ -294,6 +296,16 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
         RpmProject p = new RpmProject();
         p.setProjectStatus("ARCHIVED");
         when(baseMapper.selectById(PID)).thenReturn(p);
-        assertThrows(ServiceException.class, () -> projectService.ensureNotCompleted(PID));
+        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureNotCompleted(PID));
+        assertEquals(RpmProjectGuardErrorMessages.CODE_IN_RESEARCH_WRITE_FORBIDDEN, ex.getCode());
+    }
+
+    @Test
+    void ensureProjectFileWritable_archived_shouldThrow520711() {
+        RpmProject p = new RpmProject();
+        p.setProjectStatus("ARCHIVED");
+        when(baseMapper.selectById(PID)).thenReturn(p);
+        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.ensureProjectFileWritable(PID));
+        assertEquals(RpmProjectGuardErrorMessages.CODE_PROJECT_FILE_WRITE_FORBIDDEN, ex.getCode());
     }
 }

@@ -62,9 +62,14 @@ import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
+import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
+import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
@@ -88,6 +93,7 @@ import java.time.Year;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
@@ -154,6 +160,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final IRpmApplyValidationService applyValidationService;
     private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
     private final RpmSlaveTransactionHelper slaveTransactionHelper;
+    private final ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -173,7 +180,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public RpmProjectManageOverviewVo getManageOverview(Long projectId) {
         RpmProject project = baseMapper.selectById(projectId);
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         RpmProjectManageOverviewVo vo = new RpmProjectManageOverviewVo();
         vo.setProjectId(projectId);
@@ -361,6 +368,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         for (RpmProjectApproval approval : approvals) {
             merged.add(toApprovalTrace(approval));
         }
+        RpmProcessTraceWorkflowSupport workflowSupport = processTraceWorkflowSupportProvider.getIfAvailable();
+        if (workflowSupport != null) {
+            Map<Long, Long> instanceToProject = collectFlowInstanceIdsForTrace(projectId, scopeIds);
+            merged.addAll(workflowSupport.listWorkflowTraces(instanceToProject));
+        }
         merged.sort(Comparator
             .comparing(RpmProjectProcessTraceVo::getOccurTime, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(RpmProjectProcessTraceVo::getRefId, Comparator.nullsLast(Comparator.reverseOrder())));
@@ -393,6 +405,64 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         fillProcessTraceProjectInfo(merged);
         return merged;
+    }
+
+    private Map<Long, Long> collectFlowInstanceIdsForTrace(Long projectId, List<Long> scopeIds) {
+        Map<Long, Long> instanceToProject = new LinkedHashMap<>();
+        if (projectId != null) {
+            putFlowInstance(instanceToProject, baseMapper.selectById(projectId));
+            projectStatusRequestMapper.selectList(
+                    Wrappers.<RpmProjectStatusRequest>lambdaQuery()
+                        .eq(RpmProjectStatusRequest::getProjectId, projectId)
+                        .isNotNull(RpmProjectStatusRequest::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
+            projectChangeMapper.selectList(
+                    Wrappers.<RpmProjectChange>lambdaQuery()
+                        .eq(RpmProjectChange::getProjectId, projectId)
+                        .isNotNull(RpmProjectChange::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
+            projectApprovalMapper.selectList(
+                    Wrappers.<RpmProjectApproval>lambdaQuery()
+                        .eq(RpmProjectApproval::getProjectId, projectId)
+                        .isNotNull(RpmProjectApproval::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
+        } else if (scopeIds != null && !scopeIds.isEmpty()) {
+            baseMapper.selectList(
+                    Wrappers.<RpmProject>lambdaQuery()
+                        .in(RpmProject::getProjectId, scopeIds)
+                        .isNotNull(RpmProject::getFlowInstanceId))
+                .forEach(row -> putFlowInstance(instanceToProject, row));
+            projectStatusRequestMapper.selectList(
+                    Wrappers.<RpmProjectStatusRequest>lambdaQuery()
+                        .in(RpmProjectStatusRequest::getProjectId, scopeIds)
+                        .isNotNull(RpmProjectStatusRequest::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            projectChangeMapper.selectList(
+                    Wrappers.<RpmProjectChange>lambdaQuery()
+                        .in(RpmProjectChange::getProjectId, scopeIds)
+                        .isNotNull(RpmProjectChange::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            projectApprovalMapper.selectList(
+                    Wrappers.<RpmProjectApproval>lambdaQuery()
+                        .in(RpmProjectApproval::getProjectId, scopeIds)
+                        .isNotNull(RpmProjectApproval::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+        }
+        return instanceToProject;
+    }
+
+    private static void putFlowInstance(Map<Long, Long> map, RpmProject project) {
+        if (project == null) {
+            return;
+        }
+        putFlowInstanceId(map, project.getFlowInstanceId(), project.getProjectId());
+    }
+
+    private static void putFlowInstanceId(Map<Long, Long> map, Long instanceId, Long projectId) {
+        if (instanceId == null || projectId == null) {
+            return;
+        }
+        map.putIfAbsent(instanceId, projectId);
     }
 
     private void fillProcessTraceProjectInfo(List<RpmProjectProcessTraceVo> rows) {
@@ -454,7 +524,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private void ensureTraceReadable(Long projectId) {
         RpmProject project = baseMapper.selectById(projectId);
         if (project == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         ensureInProgressOrCompleted(projectId);
     }
@@ -692,7 +762,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Boolean updateByBo(RpmProjectBo bo) {
         RpmProject exist = baseMapper.selectByIdForUpdate(bo.getProjectId());
         if (exist == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         assertEditable(exist);
         RpmProject update = projectFromBo(bo);
@@ -850,7 +920,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         LoginUser loginUser = LoginHelper.getLoginUser();
         if (loginUser == null) {
-            throw new ServiceException("未登录");
+            throw RpmApprovalErrorMessages.notLoggedIn();
         }
         Set<String> roles = loginUser.getRolePermission();
         if (roles != null && (roles.contains("rpm_admin") || roles.contains("rpm_manager"))) {
@@ -860,7 +930,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (Objects.equals(uid, p.getLeaderUserId()) || Objects.equals(uid, p.getCreateBy())) {
             return;
         }
-        throw new ServiceException("仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请");
+        throw RpmProjectLifecycleErrorMessages.closureSubmitterForbidden();
     }
 
     /**
@@ -879,7 +949,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         for (String code : CLOSURE_REQUIRED_DOC_TYPE_CODES) {
             if (!byCode.containsKey(code)) {
-                throw new ServiceException("结题申请前请先在「项目材料类型」中配置编码 " + code + "（或执行材料类型补数脚本后重试）");
+                throw RpmProjectLifecycleErrorMessages.closureDocTypeMissing(code);
             }
         }
         List<String> missing = new ArrayList<>(CLOSURE_REQUIRED_DOC_TYPE_CODES.size());
@@ -894,7 +964,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             }
         }
         if (!missing.isEmpty()) {
-            throw new ServiceException("结题申请前请先在「项目材料」中上传：" + String.join("、", missing));
+            throw RpmProjectLifecycleErrorMessages.closureFilesMissing(String.join("、", missing));
         }
     }
 
@@ -940,10 +1010,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      */
     private void assertEditable(RpmProject exist) {
         if (isTerminalForBusinessWrite(exist.getProjectStatus())) {
-            throw new ServiceException("项目已完结，禁止修改项目信息");
+            throw RpmProjectLifecycleErrorMessages.infoWriteCompleted();
         }
         if (APPLY_FORMAL.equals(exist.getApplyStatus())) {
-            throw new ServiceException("已进入正式申报阶段，请先撤回或走变更流程后再修改");
+            throw RpmProjectLifecycleErrorMessages.infoWriteFormal();
         }
     }
 
@@ -951,7 +1021,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (StringUtils.isNotBlank(entity.getProjectCategory())) {
             String c = entity.getProjectCategory().toUpperCase();
             if (!c.equals("A") && !c.equals("B") && !c.equals("C") && !c.equals("O")) {
-                throw new ServiceException("项目类别仅支持 A、B、C、O(其他)");
+                throw RpmProjectLifecycleErrorMessages.projectCategoryInvalid();
             }
             entity.setProjectCategory(c);
         }
@@ -962,7 +1032,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
             if (ids.stream().anyMatch(Objects::isNull)) {
-                throw new ServiceException("无权删除所选项目或数据已不存在");
+                throw RpmProjectLifecycleErrorMessages.deleteForbidden();
             }
             // 按主键排序后依次加锁，降低批量删除与并发状态变更的死锁概率
             List<Long> lockOrder = ids.stream().distinct().sorted().toList();
@@ -970,17 +1040,17 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             for (Long id : lockOrder) {
                 RpmProject row = baseMapper.selectByIdForUpdate(id);
                 if (row == null) {
-                    throw new ServiceException("无权删除所选项目或数据已不存在");
+                    throw RpmProjectLifecycleErrorMessages.deleteForbidden();
                 }
                 lockedById.put(id, row);
             }
             List<RpmProject> list = ids.stream().map(lockedById::get).toList();
             if (list.size() != ids.size() || list.stream().anyMatch(Objects::isNull)) {
-                throw new ServiceException("无权删除所选项目或数据已不存在");
+                throw RpmProjectLifecycleErrorMessages.deleteForbidden();
             }
             for (RpmProject p : list) {
                 if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
-                    throw new ServiceException("仅草稿状态的项目可删除，项目：" + p.getProjectName());
+                    throw RpmProjectLifecycleErrorMessages.deleteDraftOnly(p.getProjectName());
                 }
             }
         }
@@ -999,13 +1069,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Boolean submitPreApply(Long projectId) {
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
-            throw new ServiceException("项目已完结，禁止再次提交预申报");
+            throw RpmProjectLifecycleErrorMessages.preApplyCompleted();
         }
         if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
-            throw new ServiceException("仅草稿可提交预申报");
+            throw RpmProjectLifecycleErrorMessages.preApplyDraftOnly();
         }
         RpmProjectApply pa = applyValidationService.validatePreApply(p);
         String before = p.getApplyStatus();
@@ -1024,13 +1094,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Boolean submitFormalApply(Long projectId) {
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
-            throw new ServiceException("项目已完结，禁止再次提交正式申报");
+            throw RpmProjectLifecycleErrorMessages.formalApplyCompleted();
         }
         if (!APPLY_PRE.equals(p.getApplyStatus())) {
-            throw new ServiceException("请先完成预申报后再提交正式申报");
+            throw RpmProjectLifecycleErrorMessages.formalApplyPreRequired();
         }
         RpmProjectApply pa = applyValidationService.validateFormalApply(p);
         String beforeApply = p.getApplyStatus();
@@ -1059,24 +1129,24 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Boolean submitComplete(Long projectId) {
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
-            throw new ServiceException("仅在研状态项目允许申请完结");
+            throw RpmProjectLifecycleErrorMessages.completeInProgressOnly();
         }
         assertClosureSubmitOperator(p);
 
         long milestoneCount = milestoneMapper.selectCount(
             Wrappers.<RpmProjectMilestone>lambdaQuery().eq(RpmProjectMilestone::getProjectId, projectId));
         if (milestoneCount == 0) {
-            throw new ServiceException("项目尚未设置里程碑，不能申请完结");
+            throw RpmProjectLifecycleErrorMessages.completeMilestoneMissing();
         }
         long unfinishedMilestoneCount = milestoneMapper.selectCount(
             Wrappers.<RpmProjectMilestone>lambdaQuery()
                 .eq(RpmProjectMilestone::getProjectId, projectId)
                 .ne(RpmProjectMilestone::getMilestoneStatus, "2"));
         if (unfinishedMilestoneCount > 0) {
-            throw new ServiceException("存在未完成里程碑，不能申请完结");
+            throw RpmProjectLifecycleErrorMessages.completeMilestoneIncomplete();
         }
         // 结题申请前置：须至少有一条「结题/验收报告」类且已完成的里程碑（与里程碑节点类型字典 FINAL_CLOSURE 对齐）
         long closureReportDone = milestoneMapper.selectCount(
@@ -1085,13 +1155,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .eq(RpmProjectMilestone::getMilestoneType, "FINAL_CLOSURE")
                 .eq(RpmProjectMilestone::getMilestoneStatus, "2"));
         if (closureReportDone == 0) {
-            throw new ServiceException("请先登记并完成「结题/验收报告」类里程碑后，再申请项目完结（结题）");
+            throw RpmProjectLifecycleErrorMessages.completeClosureMilestoneRequired();
         }
 
         long achievementCount = achievementMapper.selectCount(
             Wrappers.<RpmAchievement>lambdaQuery().eq(RpmAchievement::getProjectId, projectId));
         if (achievementCount == 0) {
-            throw new ServiceException("项目成果为空，不能申请完结");
+            throw RpmProjectLifecycleErrorMessages.completeAchievementEmpty();
         }
 
         List<Object> sumResult = budgetExecutionMapper.selectObjs(
@@ -1104,7 +1174,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         BigDecimal projectBudget = p.getTotalBudgetAmount() == null ? BigDecimal.ZERO : p.getTotalBudgetAmount();
         if (totalExecAmount.compareTo(projectBudget) > 0) {
-            throw new ServiceException("预算执行总额超出项目预算，不能申请完结");
+            throw RpmProjectLifecycleErrorMessages.completeBudgetExceeded();
         }
 
         assertClosureRequiredProjectFiles(projectId, p);
@@ -1125,10 +1195,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureInProgress(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
-            throw new ServiceException("当前项目未进入在研状态，无法执行在研业务操作");
+            throw RpmProjectGuardErrorMessages.notInProgress();
         }
     }
 
@@ -1136,10 +1206,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureInProgressOrCompleted(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!allowsInResearchBusinessRead(p.getProjectStatus())) {
-            throw new ServiceException("当前项目状态不可查询在研业务数据");
+            throw RpmProjectGuardErrorMessages.inResearchReadForbidden();
         }
     }
 
@@ -1147,10 +1217,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureNotCompleted(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
-            throw new ServiceException("项目已完结，禁止新增/修改/删除在研业务数据");
+            throw RpmProjectGuardErrorMessages.inResearchWriteForbidden();
         }
     }
 
@@ -1158,13 +1228,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureEligibleForStatusRequest(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (APPLY_DRAFT.equals(p.getApplyStatus())) {
-            throw new ServiceException("草稿项目不可发起状态变更申请");
+            throw RpmProjectGuardErrorMessages.statusRequestDraft();
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
-            throw new ServiceException("项目已结题/归档，不再受理状态变更申请");
+            throw RpmProjectGuardErrorMessages.statusRequestTerminal();
         }
     }
 
@@ -1173,13 +1243,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void applyApprovedProjectStatusChange(Long projectId, String fromStatus, String toStatus, String reason) {
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (!fromStatus.equals(p.getProjectStatus())) {
-            throw new ServiceException("项目状态已变化，无法完成本次变更，请刷新后重审");
+            throw RpmProjectGuardErrorMessages.statusApplyStale();
         }
         if (!isAllowedProjectStatusTransition(fromStatus, toStatus)) {
-            throw new ServiceException("不允许的状态变更路径");
+            throw RpmProjectGuardErrorMessages.statusTransitionInvalid();
         }
         String before = p.getProjectStatus();
         p.setProjectStatus(toStatus);
@@ -1339,7 +1409,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         dto.setVariables(vars);
         StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
-            throw new ServiceException("立项审批流程发起失败，请检查流程定义");
+            throw RpmProjectLifecycleErrorMessages.approvalFlowStartFailed();
         }
         project.setFlowInstanceId(ret.getProcessInstanceId());
     }
@@ -1426,14 +1496,14 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureApplyBudgetReadable(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
-            throw new ServiceException("项目已完结，无法查看申报经费预算");
+            throw RpmProjectGuardErrorMessages.applyBudgetReadCompleted();
         }
         if (!"PREPARING".equals(p.getProjectStatus()) && !"APPROVING".equals(p.getProjectStatus())
             && !"IN_PROGRESS".equals(p.getProjectStatus())) {
-            throw new ServiceException("仅筹备、立项审批中或在研项目可查看申报经费预算");
+            throw RpmProjectGuardErrorMessages.applyBudgetReadStage();
         }
     }
 
@@ -1442,10 +1512,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         ensureApplyBudgetReadable(projectId);
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         if (APPLY_FORMAL.equals(p.getApplyStatus())) {
-            throw new ServiceException("已进入正式申报阶段，申报经费预算不可修改");
+            throw RpmProjectGuardErrorMessages.applyBudgetWriteFormal();
         }
     }
 
@@ -1453,11 +1523,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void ensureProjectFileWritable(Long projectId) {
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
-            throw new ServiceException("项目不存在");
+            throw RpmApprovalErrorMessages.projectNotFound();
         }
         String ps = p.getProjectStatus();
         if ("CLOSED".equals(ps) || "ARCHIVED".equals(ps)) {
-            throw new ServiceException("已结题或归档项目不可上传、修改或删除项目材料");
+            throw RpmProjectGuardErrorMessages.projectFileWriteForbidden();
         }
     }
 
@@ -1516,7 +1586,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 retry++;
                 candidate = prefix + String.format("%05d", cnt + retry + 1);
             }
-            throw new ServiceException("项目编号生成失败，请稍后重试");
+            throw RpmApprovalErrorMessages.projectNoGenerateFailed();
         }
     }
 }

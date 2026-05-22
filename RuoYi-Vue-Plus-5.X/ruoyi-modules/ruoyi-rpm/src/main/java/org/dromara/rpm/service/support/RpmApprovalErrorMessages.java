@@ -76,6 +76,12 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_CHANGE_FLOW_START_FAILED = 520125;
     /** 手工审批时，申请已绑定流程实例（应去流程中心办理）。 */
     public static final int CODE_MANUAL_APPROVAL_FORBIDDEN_BY_FLOW = 520126;
+    /** 变更快照 JSON 解析失败。 */
+    public static final int CODE_CHANGE_SNAPSHOT_PARSE_FAILED = 520127;
+    /** 仅科研管理员可审批状态变更申请。 */
+    public static final int CODE_STATUS_CHANGE_APPROVE_FORBIDDEN = 520128;
+    /** 仅科研管理员可审批字段变更申请。 */
+    public static final int CODE_CHANGE_APPROVE_FORBIDDEN = 520129;
 
     public static final String ONLY_SUBMITTED_CAN_APPROVE = "仅待审批的申请可办理";
     public static final String STATUS_SNAPSHOT_MISMATCH = "项目当前状态与申请快照不一致，无法审批，请先撤销或等待业务处理完成";
@@ -103,6 +109,9 @@ public final class RpmApprovalErrorMessages {
     public static final String STATUS_FLOW_START_FAILED_PREFIX = "状态变更审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String CHANGE_FLOW_START_FAILED_PREFIX = "字段变更审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String MANUAL_APPROVAL_FORBIDDEN_BY_FLOW = "该申请已关联工作流，请在流程中心办理待办；超级管理员仍可在此强制审批";
+    public static final String CHANGE_SNAPSHOT_PARSE_FAILED = "快照解析失败：{}";
+    public static final String STATUS_CHANGE_APPROVE_FORBIDDEN = "仅科研管理员可审批状态变更申请";
+    public static final String CHANGE_APPROVE_FORBIDDEN = "仅科研管理员可审批字段变更申请";
 
     public static ServiceException onlySubmittedCanApprove() {
         return new ServiceException(ONLY_SUBMITTED_CAN_APPROVE, CODE_ONLY_SUBMITTED_CAN_APPROVE);
@@ -206,5 +215,19 @@ public final class RpmApprovalErrorMessages {
 
     public static ServiceException manualApprovalForbiddenByFlow() {
         return new ServiceException(MANUAL_APPROVAL_FORBIDDEN_BY_FLOW, CODE_MANUAL_APPROVAL_FORBIDDEN_BY_FLOW);
+    }
+
+    public static ServiceException changeSnapshotParseFailed(String detail) {
+        return new ServiceException(
+            CHANGE_SNAPSHOT_PARSE_FAILED.replace("{}", detail),
+            CODE_CHANGE_SNAPSHOT_PARSE_FAILED);
+    }
+
+    public static ServiceException statusChangeApproveForbidden() {
+        return new ServiceException(STATUS_CHANGE_APPROVE_FORBIDDEN, CODE_STATUS_CHANGE_APPROVE_FORBIDDEN);
+    }
+
+    public static ServiceException changeApproveForbidden() {
+        return new ServiceException(CHANGE_APPROVE_FORBIDDEN, CODE_CHANGE_APPROVE_FORBIDDEN);
     }
 }

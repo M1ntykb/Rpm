@@ -79,6 +79,30 @@
         </el-descriptions-item>
       </el-descriptions>
 
+      <el-alert
+        v-if="queryParams.projectId && hrLeaderStatus"
+        class="mb-3"
+        :type="hrLeaderStatus.leaderMatched ? 'success' : 'warning'"
+        :closable="false"
+        show-icon
+      >
+        <template #title>
+          {{ t('rpmBudget.hrLeaderTitle') }} · {{ hrLeaderStatus.providerType || '-' }}
+          <el-tag v-if="hrLeaderStatus.leaderMatched" size="small" type="success" class="ml-2">{{ t('rpmBudget.hrLeaderMatched') }}</el-tag>
+          <el-tag v-else size="small" type="warning" class="ml-2">{{ t('rpmBudget.hrLeaderMismatch') }}</el-tag>
+        </template>
+        <div class="text-sm">
+          {{ t('rpmBudget.hrProjectLeader') }}{{ hrLeaderStatus.projectLeaderNickName || hrLeaderStatus.projectLeaderUserId || '-' }}
+          · {{ t('rpmBudget.hrMasterLeader') }}{{ hrLeaderStatus.hrLeaderNickName || hrLeaderStatus.hrLeaderUserId || '-' }}
+        </div>
+        <div v-if="hrLeaderStatus.hintMessage" class="text-xs text-[var(--el-text-color-secondary)] mt-1">{{ hrLeaderStatus.hintMessage }}</div>
+        <div class="mt-2">
+          <el-button v-hasPermi="['rpm:budget:edit']" type="primary" plain size="small" :loading="hrSyncLoading" @click="handleHrLeaderSync">
+            {{ t('rpmBudget.hrLeaderSync') }}
+          </el-button>
+        </div>
+      </el-alert>
+
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
@@ -86,12 +110,27 @@
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+          <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single || !canEditSelected" @click="handleUpdate()">{{
             t('workflowProcessDefinition.edit')
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+          <el-button v-hasPermi="['rpm:budget:edit']" type="primary" plain icon="Upload" :disabled="!canSubmitSelected" @click="handleSubmit()">{{
+            t('rpmBudget.actionSubmit')
+          }}</el-button>
+        </el-col>
+        <el-col :span="1.5">
+          <el-button v-hasPermi="['rpm:budget:edit']" type="warning" plain icon="Lock" :disabled="!canLockSelected" @click="handleLock()">{{
+            t('rpmBudget.actionLock')
+          }}</el-button>
+        </el-col>
+        <el-col :span="1.5">
+          <el-button v-hasPermi="['rpm:budget:edit']" type="info" plain icon="CopyDocument" :disabled="!canReviseSelected" @click="handleRevise()">{{
+            t('rpmBudget.actionRevise')
+          }}</el-button>
+        </el-col>
+        <el-col :span="1.5">
+          <el-button v-hasPermi="['rpm:budget:remove']" type="danger" plain icon="Delete" :disabled="multiple || !canDeleteSelected" @click="handleDelete()">{{
             t('workflowProcessDefinition.delete')
           }}</el-button>
         </el-col>
@@ -108,7 +147,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-loading="loading || versionActionLoading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
@@ -120,14 +159,48 @@
               <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
             </template>
           </el-table-column>
-          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
+          <el-table-column :label="t('workflowTaskWait.actions')" width="280" fixed="right">
             <template #default="scope">
-              <el-button v-hasPermi="['rpm:budget:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-                t('workflowProcessDefinition.edit')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:budget:remove']" link type="danger" @click="handleDelete(scope.row)">{{
-                t('workflowProcessDefinition.delete')
-              }}</el-button>
+              <el-button
+                v-if="scope.row.budgetStatus === '0'"
+                v-hasPermi="['rpm:budget:edit']"
+                link
+                type="primary"
+                @click="handleUpdate(scope.row)"
+                >{{ t('workflowProcessDefinition.edit') }}</el-button
+              >
+              <el-button
+                v-if="scope.row.budgetStatus === '0'"
+                v-hasPermi="['rpm:budget:edit']"
+                link
+                type="primary"
+                @click="handleSubmit(scope.row)"
+                >{{ t('rpmBudget.actionSubmit') }}</el-button
+              >
+              <el-button
+                v-if="scope.row.budgetStatus === '1'"
+                v-hasPermi="['rpm:budget:edit']"
+                link
+                type="warning"
+                @click="handleLock(scope.row)"
+                >{{ t('rpmBudget.actionLock') }}</el-button
+              >
+              <el-button
+                v-if="scope.row.budgetStatus === '2'"
+                v-hasPermi="['rpm:budget:edit']"
+                link
+                type="info"
+                @click="handleRevise(scope.row)"
+                >{{ t('rpmBudget.actionRevise') }}</el-button
+              >
+              <el-button
+                v-if="scope.row.budgetStatus === '0'"
+                v-hasPermi="['rpm:budget:remove']"
+                link
+                type="danger"
+                @click="handleDelete(scope.row)"
+                >{{ t('workflowProcessDefinition.delete') }}</el-button
+              >
             </template>
           </el-table-column>
         </el-table>
@@ -150,10 +223,9 @@
         <el-form-item :label="t('rpmBudget.budgetName')" prop="budgetName">
           <el-input v-model="form.budgetName" maxlength="100" show-word-limit />
         </el-form-item>
-        <el-form-item :label="t('rpmMilestone.status')" prop="budgetStatus">
-          <el-select v-model="form.budgetStatus" style="width: 100%">
-            <el-option v-for="d in rpm_budget_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
+        <el-form-item v-if="form.budgetId" :label="t('rpmMilestone.status')">
+          <dict-tag :options="rpm_budget_status" :value="form.budgetStatus" />
+          <div class="mt-1 text-xs text-[var(--el-text-color-secondary)]">{{ t('rpmBudget.statusReadonlyHint') }}</div>
         </el-form-item>
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
@@ -178,10 +250,16 @@ import {
   BudgetOverviewVO,
   delProjectBudget,
   getBudgetOverview,
+  getBudgetHrLeaderStatus,
   getProjectBudget,
   listProjectBudget,
+  lockProjectBudget,
   ProjectBudgetForm,
   ProjectBudgetVO,
+  BudgetHrLeaderStatusVO,
+  reviseProjectBudget,
+  submitProjectBudget,
+  syncBudgetHrLeader,
   updateProjectBudget
 } from '@/api/rpm/project/budget';
 import { BudgetManageDashboardVO, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
@@ -201,8 +279,22 @@ const loading = ref(false);
 const buttonLoading = ref(false);
 const total = ref(0);
 const ids = ref<Array<string | number>>([]);
+const selectedRows = ref<ProjectBudgetVO[]>([]);
 const single = ref(true);
 const multiple = ref(true);
+const versionActionLoading = ref(false);
+const hrLeaderStatus = ref<BudgetHrLeaderStatusVO | null>(null);
+const hrSyncLoading = ref(false);
+
+const selectedOne = computed(() => (selectedRows.value.length === 1 ? selectedRows.value[0] : null));
+const canEditSelected = computed(() => selectedOne.value?.budgetStatus === '0');
+const canSubmitSelected = computed(() => selectedOne.value?.budgetStatus === '0');
+const canLockSelected = computed(() => selectedOne.value?.budgetStatus === '1');
+const canReviseSelected = computed(() => selectedOne.value?.budgetStatus === '2');
+const canDeleteSelected = computed(() => {
+  if (selectedRows.value.length === 0) return false;
+  return selectedRows.value.every((r) => r.budgetStatus === '0');
+});
 const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 
@@ -254,6 +346,7 @@ const loadProjectOptions = async () => {
 const loadOverview = async () => {
   if (!queryParams.projectId) {
     budgetOverview.value = null;
+    hrLeaderStatus.value = null;
     return;
   }
   try {
@@ -261,6 +354,33 @@ const loadOverview = async () => {
     budgetOverview.value = res.data || null;
   } catch {
     budgetOverview.value = null;
+  }
+  await loadHrLeaderStatus();
+};
+
+const loadHrLeaderStatus = async () => {
+  if (!queryParams.projectId) {
+    hrLeaderStatus.value = null;
+    return;
+  }
+  try {
+    const res = await getBudgetHrLeaderStatus(queryParams.projectId);
+    hrLeaderStatus.value = res.data || null;
+  } catch {
+    hrLeaderStatus.value = null;
+  }
+};
+
+const handleHrLeaderSync = async () => {
+  if (!queryParams.projectId) return;
+  hrSyncLoading.value = true;
+  try {
+    await syncBudgetHrLeader(queryParams.projectId);
+    proxy?.$modal.msgSuccess(t('rpmBudget.hrLeaderSyncSuccess'));
+    await loadHrLeaderStatus();
+    await getList();
+  } finally {
+    hrSyncLoading.value = false;
   }
 };
 
@@ -304,11 +424,13 @@ const handleProjectChange = () => {
   queryParams.pageNum = 1;
   if (!queryParams.projectId) {
     budgetOverview.value = null;
+    hrLeaderStatus.value = null;
   }
   getList();
 };
 
 const handleSelectionChange = (selection: ProjectBudgetVO[]) => {
+  selectedRows.value = selection;
   ids.value = selection.map((r) => r.budgetId!);
   single.value = selection.length !== 1;
   multiple.value = !selection.length;
@@ -343,10 +465,14 @@ const submitForm = () => {
     try {
       form.value.projectId = effectivePid;
       if (form.value.budgetId) {
-        await updateProjectBudget(form.value);
+        const payload = { ...form.value };
+        delete payload.budgetStatus;
+        await updateProjectBudget(payload);
         proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
-        await addProjectBudget(form.value);
+        const payload = { ...form.value };
+        delete payload.budgetStatus;
+        await addProjectBudget(payload);
         proxy?.$modal.msgSuccess(t('rpmMilestone.addSuccess'));
       }
       dialog.visible = false;
@@ -358,11 +484,59 @@ const submitForm = () => {
 };
 
 const handleDelete = async (row?: ProjectBudgetVO) => {
+  const targets = row ? [row] : selectedRows.value;
+  if (targets.some((r) => r.budgetStatus !== '0')) {
+    return;
+  }
   const _ids = row?.budgetId ?? ids.value;
   await proxy?.$modal.confirm(t('rpmMilestone.deleteConfirm'));
   await delProjectBudget(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+};
+
+const resolveBudgetId = (row?: ProjectBudgetVO) => row?.budgetId ?? selectedOne.value?.budgetId;
+
+const handleSubmit = async (row?: ProjectBudgetVO) => {
+  const budgetId = resolveBudgetId(row);
+  if (!budgetId) return;
+  await proxy?.$modal.confirm(t('rpmBudget.confirmSubmit'));
+  versionActionLoading.value = true;
+  try {
+    await submitProjectBudget(budgetId);
+    proxy?.$modal.msgSuccess(t('rpmBudget.submitSuccess'));
+    await getList();
+  } finally {
+    versionActionLoading.value = false;
+  }
+};
+
+const handleLock = async (row?: ProjectBudgetVO) => {
+  const budgetId = resolveBudgetId(row);
+  if (!budgetId) return;
+  await proxy?.$modal.confirm(t('rpmBudget.confirmLock'));
+  versionActionLoading.value = true;
+  try {
+    await lockProjectBudget(budgetId);
+    proxy?.$modal.msgSuccess(t('rpmBudget.lockSuccess'));
+    await getList();
+  } finally {
+    versionActionLoading.value = false;
+  }
+};
+
+const handleRevise = async (row?: ProjectBudgetVO) => {
+  const budgetId = resolveBudgetId(row);
+  if (!budgetId) return;
+  await proxy?.$modal.confirm(t('rpmBudget.confirmRevise'));
+  versionActionLoading.value = true;
+  try {
+    await reviseProjectBudget(budgetId);
+    proxy?.$modal.msgSuccess(t('rpmBudget.reviseSuccess'));
+    await getList();
+  } finally {
+    versionActionLoading.value = false;
+  }
 };
 
 const handleExportCollection = () => {

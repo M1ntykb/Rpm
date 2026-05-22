@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -20,6 +19,7 @@ import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmAchievementService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmAchievementErrorMessages;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -113,7 +113,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     @Override
     public List<RpmAchievementCollectionExportVo> buildCollectionExport(RpmAchievementBo bo) {
         if (bo == null || bo.getProjectId() == null) {
-            throw new ServiceException("项目ID不能为空");
+            throw RpmAchievementErrorMessages.projectIdRequired();
         }
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         LambdaQueryWrapper<RpmAchievement> lqw = buildQueryWrapper(bo, null);
@@ -180,7 +180,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         if (isValid) {
             List<RpmAchievement> list = achievementMapper.selectByIds(ids);
             if (list.size() != ids.size()) {
-                throw new ServiceException("成果记录不存在或已删除");
+                throw RpmAchievementErrorMessages.deletePartialMissing();
             }
             for (RpmAchievement entity : list) {
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
@@ -252,22 +252,22 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     private RpmAchievement mustGet(Long achievementId) {
         RpmAchievement entity = achievementMapper.selectById(achievementId);
         if (entity == null) {
-            throw new ServiceException("成果记录不存在");
+            throw RpmAchievementErrorMessages.notFound();
         }
         return entity;
     }
 
     private void validBeforeSave(RpmAchievement entity) {
         if (StringUtils.isBlank(entity.getAchvType())) {
-            throw new ServiceException("成果类型不能为空");
+            throw RpmAchievementErrorMessages.typeRequired();
         }
         String type = entity.getAchvType().toUpperCase();
         if (!ALLOWED_TYPES.contains(type)) {
-            throw new ServiceException("成果类型无效，请使用字典：PAPER/PATENT/SOFTWARE_COPYRIGHT/BOOK/AWARD/STANDARD/OTHER");
+            throw RpmAchievementErrorMessages.typeInvalid();
         }
         entity.setAchvType(type);
         if (entity.getPublishDate() != null && entity.getPublishDate().after(new Date())) {
-            throw new ServiceException("成果日期不能晚于当前日期");
+            throw RpmAchievementErrorMessages.publishDateFuture();
         }
     }
 }

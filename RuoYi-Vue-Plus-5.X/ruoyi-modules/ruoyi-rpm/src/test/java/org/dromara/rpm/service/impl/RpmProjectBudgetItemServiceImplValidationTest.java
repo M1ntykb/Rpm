@@ -85,6 +85,7 @@ class RpmProjectBudgetItemServiceImplValidationTest {
         RpmProjectBudget budget = new RpmProjectBudget();
         budget.setBudgetId(BUDGET_ID);
         budget.setProjectId(PROJECT_ID);
+        budget.setBudgetStatus("0");
         when(budgetMapper.selectByIdForUpdate(BUDGET_ID)).thenReturn(budget);
         doNothing().when(projectService).ensureInProgress(PROJECT_ID);
         when(projectMapper.selectById(PROJECT_ID)).thenReturn(new RpmProject());

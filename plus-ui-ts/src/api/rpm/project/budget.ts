@@ -79,3 +79,62 @@ export const delProjectBudget = (budgetIds: string | number | Array<string | num
     method: 'delete'
   });
 };
+
+export const submitProjectBudget = (budgetId: string | number) => {
+  return request({
+    url: '/rpm/project/budget/' + budgetId + '/submit',
+    method: 'post'
+  });
+};
+
+export const lockProjectBudget = (budgetId: string | number) => {
+  return request({
+    url: '/rpm/project/budget/' + budgetId + '/lock',
+    method: 'post'
+  });
+};
+
+export const reviseProjectBudget = (budgetId: string | number): AxiosPromise<number> => {
+  return request({
+    url: '/rpm/project/budget/' + budgetId + '/revise',
+    method: 'post'
+  });
+};
+
+export interface BudgetHrLeaderStatusVO {
+  projectId?: string | number;
+  providerType?: string;
+  configured?: boolean;
+  available?: boolean;
+  projectLeaderUserId?: string | number;
+  projectLeaderNickName?: string;
+  hrLeaderUserId?: string | number;
+  hrLeaderNickName?: string;
+  leaderMatched?: boolean;
+  hintMessage?: string;
+}
+
+export interface BudgetHrLeaderSyncResultVO {
+  projectId?: string | number;
+  synced?: boolean;
+  previousLeaderUserId?: string | number;
+  newLeaderUserId?: string | number;
+  draftBudgetVersionsUpdated?: number;
+  hintMessage?: string;
+}
+
+export const getBudgetHrLeaderStatus = (projectId: string | number): AxiosPromise<BudgetHrLeaderStatusVO> => {
+  return request({
+    url: '/rpm/project/budget/hrLeader/status',
+    method: 'get',
+    params: { projectId }
+  });
+};
+
+export const syncBudgetHrLeader = (projectId: string | number): AxiosPromise<BudgetHrLeaderSyncResultVO> => {
+  return request({
+    url: '/rpm/project/budget/hrLeader/sync',
+    method: 'post',
+    params: { projectId }
+  });
+};

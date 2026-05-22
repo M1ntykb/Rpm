@@ -15,10 +15,13 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmProjectBudgetBo;
+import org.dromara.rpm.domain.vo.RpmBudgetHrLeaderStatusVo;
+import org.dromara.rpm.domain.vo.RpmBudgetHrLeaderSyncResultVo;
 import org.dromara.rpm.domain.vo.RpmBudgetCollectionExportVo;
 import org.dromara.rpm.domain.vo.RpmBudgetOverviewVo;
 import org.dromara.rpm.domain.vo.RpmProjectBudgetVo;
 import org.dromara.rpm.service.IRpmProjectBudgetService;
+import org.dromara.rpm.service.support.RpmBudgetHrSyncService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 public class RpmProjectBudgetController extends BaseController {
 
     private final IRpmProjectBudgetService budgetService;
+    private final RpmBudgetHrSyncService budgetHrSyncService;
 
     @SaCheckPermission("rpm:budget:list")
     @GetMapping("/list")
@@ -58,6 +62,20 @@ public class RpmProjectBudgetController extends BaseController {
         HttpServletResponse response) {
         List<RpmBudgetCollectionExportVo> list = budgetService.buildCollectionExport(projectId);
         ExcelUtil.exportExcel(list, "经费归集", RpmBudgetCollectionExportVo.class, response);
+    }
+
+    @SaCheckPermission("rpm:budget:query")
+    @GetMapping("/hrLeader/status")
+    public R<RpmBudgetHrLeaderStatusVo> hrLeaderStatus(@NotNull(message = "项目不能为空") @RequestParam Long projectId) {
+        return R.ok(budgetHrSyncService.queryLeaderStatus(projectId));
+    }
+
+    @SaCheckPermission("rpm:budget:edit")
+    @Log(title = "预算人事同步", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/hrLeader/sync")
+    public R<RpmBudgetHrLeaderSyncResultVo> hrLeaderSync(@NotNull(message = "项目不能为空") @RequestParam Long projectId) {
+        return R.ok(budgetHrSyncService.syncLeaderFromHr(projectId));
     }
 
     @SaCheckPermission("rpm:budget:query")
@@ -87,5 +105,29 @@ public class RpmProjectBudgetController extends BaseController {
     @DeleteMapping("/{budgetIds}")
     public R<Void> remove(@PathVariable Long[] budgetIds) {
         return toAjax(budgetService.deleteWithValidByIds(Arrays.asList(budgetIds), true));
+    }
+
+    @SaCheckPermission("rpm:budget:edit")
+    @Log(title = "项目预算版本", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{budgetId}/submit")
+    public R<Void> submit(@NotNull(message = "主键不能为空") @PathVariable Long budgetId) {
+        return toAjax(budgetService.submitVersion(budgetId));
+    }
+
+    @SaCheckPermission("rpm:budget:edit")
+    @Log(title = "项目预算版本", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{budgetId}/lock")
+    public R<Void> lock(@NotNull(message = "主键不能为空") @PathVariable Long budgetId) {
+        return toAjax(budgetService.lockVersion(budgetId));
+    }
+
+    @SaCheckPermission("rpm:budget:edit")
+    @Log(title = "项目预算版本", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/{budgetId}/revise")
+    public R<Long> revise(@NotNull(message = "主键不能为空") @PathVariable Long budgetId) {
+        return R.ok(budgetService.reviseVersion(budgetId));
     }
 }

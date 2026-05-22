@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
@@ -93,7 +94,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitPreApply(PID));
 
-        assertEquals("仅草稿可提交预申报", ex.getMessage());
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_PRE_APPLY_DRAFT_ONLY, ex.getCode());
         verify(baseMapper).selectByIdForUpdate(PID);
     }
 
@@ -106,7 +107,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitFormalApply(PID));
 
-        assertEquals("请先完成预申报后再提交正式申报", ex.getMessage());
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_FORMAL_APPLY_PRE_REQUIRED, ex.getCode());
         verify(baseMapper).selectByIdForUpdate(PID);
     }
 
@@ -119,7 +120,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
 
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitFormalApply(PID));
 
-        assertEquals("项目已完结，禁止再次提交正式申报", ex.getMessage());
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_FORMAL_APPLY_COMPLETED, ex.getCode());
         verify(baseMapper).selectByIdForUpdate(PID);
     }
 }

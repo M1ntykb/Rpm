@@ -41,6 +41,10 @@ $trace = Invoke-RestMethod -Uri "$BaseUrl/rpm/project/$ProjectId/processTrace/li
 if (Assert-Ok "GET /rpm/project/{id}/processTrace/list" $trace) {
     $cnt = if ($trace.data) { @($trace.data).Count } else { 0 }
     Write-Host "  processTrace rows=$cnt"
+    if ($trace.data) {
+        $byType = @($trace.data) | Group-Object traceType | ForEach-Object { "$($_.Name)=$($_.Count)" }
+        if ($byType) { Write-Host "  processTrace types: $($byType -join ', ')" }
+    }
 }
 
 $closure = Invoke-RestMethod -Uri "$BaseUrl/rpm/project/closure/$ProjectId" -Headers $h -TimeoutSec 30

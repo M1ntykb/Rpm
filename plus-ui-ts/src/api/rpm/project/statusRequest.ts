@@ -15,6 +15,7 @@ export interface StatusRequestVO {
   approveRemark?: string;
   submitTime?: string;
   finishTime?: string;
+  flowInstanceId?: string | number;
 }
 
 export interface StatusRequestForm {

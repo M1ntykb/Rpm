@@ -17,7 +17,7 @@ public class RpmProjectProcessTraceVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** STATUS_LOG | APPROVAL */
+    /** STATUS_LOG | APPROVAL | WORKFLOW_TASK */
     private String traceType;
 
     private Long refId;
@@ -38,4 +38,10 @@ public class RpmProjectProcessTraceVo implements Serializable {
     private String projectNo;
 
     private String projectName;
+
+    /** WORKFLOW_TASK：Warm-Flow 实例 ID，用于前端跳转流程图 */
+    private Long flowInstanceId;
+
+    /** WORKFLOW_TASK：是否运行中待办节点 */
+    private Boolean workflowWaiting;
 }

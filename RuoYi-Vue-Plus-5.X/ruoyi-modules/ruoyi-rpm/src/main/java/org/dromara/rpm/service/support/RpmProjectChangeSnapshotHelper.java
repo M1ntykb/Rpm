@@ -1,7 +1,6 @@
 package org.dromara.rpm.service.support;
 
 import lombok.Data;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.rpm.domain.RpmProject;
@@ -44,7 +43,7 @@ public class RpmProjectChangeSnapshotHelper {
     public Snapshot parseSnapshot(String json, String failMsg) {
         Snapshot snap = JsonUtils.parseObject(json, Snapshot.class);
         if (snap == null) {
-            throw new ServiceException(failMsg);
+            throw RpmApprovalErrorMessages.changeSnapshotParseFailed(failMsg);
         }
         return snap;
     }

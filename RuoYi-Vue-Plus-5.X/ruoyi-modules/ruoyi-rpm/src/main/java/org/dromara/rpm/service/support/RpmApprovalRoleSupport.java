@@ -14,7 +14,15 @@ public final class RpmApprovalRoleSupport {
     private RpmApprovalRoleSupport() {
     }
 
-    public static void assertRpmAdminApprover(String failMessage) {
+    public static void assertRpmAdminForStatusChangeApprove() {
+        assertRpmAdmin(RpmApprovalErrorMessages.statusChangeApproveForbidden());
+    }
+
+    public static void assertRpmAdminForChangeApprove() {
+        assertRpmAdmin(RpmApprovalErrorMessages.changeApproveForbidden());
+    }
+
+    private static void assertRpmAdmin(ServiceException forbidden) {
         if (LoginHelper.isSuperAdmin()) {
             return;
         }
@@ -24,8 +32,7 @@ public final class RpmApprovalRoleSupport {
         }
         Set<String> roles = loginUser.getRolePermission();
         if (roles == null || !roles.contains("rpm_admin")) {
-            throw new ServiceException(failMessage);
+            throw forbidden;
         }
     }
 }
-

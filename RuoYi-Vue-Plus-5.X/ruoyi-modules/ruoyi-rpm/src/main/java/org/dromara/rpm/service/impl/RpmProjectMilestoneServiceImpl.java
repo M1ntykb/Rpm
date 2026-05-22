@@ -1,10 +1,10 @@
 package org.dromara.rpm.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -17,6 +17,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.service.IRpmProjectMilestoneService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmMilestoneErrorMessages;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
  */
 @RequiredArgsConstructor
 @Service
+@DS("slave")
 public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneService {
 
     private final RpmProjectMilestoneMapper milestoneMapper;
@@ -131,7 +133,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
         if (isValid) {
             List<RpmProjectMilestone> list = milestoneMapper.selectByIds(ids);
             if (list.size() != ids.size()) {
-                throw new ServiceException("里程碑不存在或已删除");
+                throw RpmMilestoneErrorMessages.deletePartialMissing();
             }
             for (RpmProjectMilestone ms : list) {
                 projectService.ensureInProgress(ms.getProjectId());
@@ -225,25 +227,25 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     private RpmProjectMilestone mustGet(Long milestoneId) {
         RpmProjectMilestone milestone = milestoneMapper.selectById(milestoneId);
         if (milestone == null) {
-            throw new ServiceException("里程碑不存在");
+            throw RpmMilestoneErrorMessages.notFound();
         }
         return milestone;
     }
 
     private void validBeforeSave(RpmProjectMilestone entity) {
         if (entity.getPlanDate() != null && entity.getActualDate() != null && entity.getActualDate().before(entity.getPlanDate())) {
-            throw new ServiceException("实际完成日期不能早于计划完成日期");
+            throw RpmMilestoneErrorMessages.actualBeforePlan();
         }
         if (StringUtils.isNotBlank(entity.getMilestoneStatus())) {
             String status = entity.getMilestoneStatus();
             if (!"0".equals(status) && !"1".equals(status) && !"2".equals(status) && !"3".equals(status)) {
-                throw new ServiceException("里程碑状态仅支持 0/1/2/3");
+                throw RpmMilestoneErrorMessages.statusInvalid();
             }
             if ("2".equals(status) && entity.getActualDate() == null) {
-                throw new ServiceException("里程碑状态为已完成时，实际完成日期不能为空");
+                throw RpmMilestoneErrorMessages.completedRequiresActualDate();
             }
             if (!"2".equals(status) && entity.getActualDate() != null) {
-                throw new ServiceException("仅里程碑状态为已完成时允许填写实际完成日期");
+                throw RpmMilestoneErrorMessages.actualDateOnlyWhenCompleted();
             }
         }
     }

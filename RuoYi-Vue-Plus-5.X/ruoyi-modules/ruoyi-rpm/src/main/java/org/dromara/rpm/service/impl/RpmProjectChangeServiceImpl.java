@@ -146,7 +146,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectChangeApproveBo bo) {
-        RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批字段变更申请");
+        RpmApprovalRoleSupport.assertRpmAdminForChangeApprove();
         RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {

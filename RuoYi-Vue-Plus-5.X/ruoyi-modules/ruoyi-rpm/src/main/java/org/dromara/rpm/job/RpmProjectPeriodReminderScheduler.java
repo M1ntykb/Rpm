@@ -3,8 +3,6 @@ package org.dromara.rpm.job;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.sse.dto.SseMessageDto;
-import org.dromara.common.sse.utils.SseMessageUtils;
 import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectMember;
@@ -14,6 +12,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodRemindLogMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodRecordMapper;
+import org.dromara.rpm.message.RpmMessageDispatchService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -51,6 +50,7 @@ public class RpmProjectPeriodReminderScheduler {
     private final RpmProjectPeriodRecordMapper recordMapper;
     private final RpmProjectMemberMapper memberMapper;
     private final RpmProjectPeriodRemindLogMapper remindLogMapper;
+    private final RpmMessageDispatchService messageDispatchService;
 
     /**
      * 首次提醒：默认每月 5 日 09:00（生产）。
@@ -71,8 +71,8 @@ public class RpmProjectPeriodReminderScheduler {
     }
 
     private void doRemind(int remindSeq) {
-        if (!SseMessageUtils.isEnable()) {
-            log.info("[periodRemind] SSE未开启，跳过提醒。remindSeq={}", remindSeq);
+        if (!messageDispatchService.isPeriodRemindEnabled()) {
+            log.info("[periodRemind] 无可用消息通道，跳过提醒。remindSeq={}", remindSeq);
             return;
         }
 
@@ -167,10 +167,7 @@ public class RpmProjectPeriodReminderScheduler {
             String message = buildMessage(p, bizYearMonth, remindSeq, projectId);
             try {
                 if (!userIdList.isEmpty()) {
-                    SseMessageDto dto = new SseMessageDto();
-                    dto.setUserIds(userIdList);
-                    dto.setMessage(message);
-                    SseMessageUtils.publishMessage(dto);
+                    messageDispatchService.dispatchPeriodRemind(userIdList, message);
                 }
 
                 // 无论是否成功投递到用户（也可能用户未在线），都先写入日志避免重复轰炸

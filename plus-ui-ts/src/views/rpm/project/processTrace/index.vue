@@ -14,6 +14,23 @@
           >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
+          <template v-if="projectId && flowInstanceOptions.length">
+            <el-select
+              v-model="selectedFlowInstanceId"
+              :placeholder="t('rpmProcessTrace.flowInstancePlaceholder')"
+              style="width: 280px"
+            >
+              <el-option
+                v-for="opt in flowInstanceOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+            <el-button type="primary" plain :disabled="!selectedFlowInstanceId" @click="openFlowChart(selectedFlowInstanceId!)">
+              {{ t('rpmProcessTrace.viewFlowChart') }}
+            </el-button>
+          </template>
         </div>
       </template>
 
@@ -34,23 +51,36 @@
               <div class="flex flex-wrap items-center gap-2 mb-1">
                 <el-tag v-if="row.traceType === 'STATUS_LOG'" type="info" size="small">{{ t('rpmProcessTrace.statusLog') }}</el-tag>
                 <el-tag v-else-if="row.traceType === 'APPROVAL'" type="warning" size="small">{{ t('rpmProcessTrace.approvalTrace') }}</el-tag>
+                <el-tag v-else-if="row.traceType === 'WORKFLOW_TASK'" type="success" size="small">{{ t('rpmProcessTrace.workflowTask') }}</el-tag>
                 <el-tag v-else size="small">{{ row.traceType || '-' }}</el-tag>
                 <span class="font-medium">{{ row.title || '-' }}</span>
               </div>
               <div v-if="row.summary" class="text-sm text-gray-600 whitespace-pre-wrap">{{ row.summary }}</div>
-              <div v-if="row.operatorNickName" class="text-xs text-gray-500 mt-2">{{ t('rpmProcessTrace.operator') }}{{ row.operatorNickName }}</div>
+              <div v-if="row.operatorNickName" class="text-xs text-gray-500 mt-2">
+                {{ row.workflowWaiting ? t('rpmProcessTrace.pendingAssignee') : t('rpmProcessTrace.operator') }}{{ row.operatorNickName }}
+              </div>
+              <div v-if="row.traceType === 'WORKFLOW_TASK' && row.flowInstanceId" class="mt-2">
+                <el-button link type="primary" @click="openFlowChart(row.flowInstanceId)">{{ t('rpmProcessTrace.viewFlowChart') }}</el-button>
+              </div>
             </el-card>
           </el-timeline-item>
         </el-timeline>
         <el-empty v-else :description="t('rpmProcessTrace.emptyData')" />
       </div>
     </el-card>
+
+    <el-dialog v-model="flowChartVisible" :title="t('rpmProcessTrace.flowChartTitle')" width="85%" destroy-on-close append-to-body>
+      <flow-chart v-if="flowChartInsId" :ins-id="flowChartInsId" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProjectProcessTrace" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { listProject, listProjectProcessTrace, listProjectProcessTraceQuery } from '@/api/rpm/project';
+import FlowChart from '@/components/Process/flowChart.vue';
+import { listProject, getProject, listProjectProcessTrace, listProjectProcessTraceQuery } from '@/api/rpm/project';
+import { listProjectChangeRequest } from '@/api/rpm/project/changeRequest';
+import { listStatusRequest } from '@/api/rpm/project/statusRequest';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 
@@ -61,6 +91,58 @@ const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>(undefined);
 const traceList = ref<ProjectProcessTraceVO[]>([]);
 const loading = ref(false);
+const flowChartVisible = ref(false);
+const flowChartInsId = ref<string | number | null>(null);
+const flowInstanceOptions = ref<{ label: string; value: string | number }[]>([]);
+const selectedFlowInstanceId = ref<string | number | undefined>(undefined);
+
+const openFlowChart = (instanceId: string | number) => {
+  flowChartInsId.value = instanceId;
+  flowChartVisible.value = true;
+};
+
+const loadFlowInstanceOptions = async (pid: string | number) => {
+  flowInstanceOptions.value = [];
+  selectedFlowInstanceId.value = undefined;
+  const seen = new Set<string>();
+  const options: { label: string; value: string | number }[] = [];
+  const pushInstance = (instanceId: string | number | undefined | null, label: string) => {
+    if (instanceId === undefined || instanceId === null || instanceId === '') {
+      return;
+    }
+    const key = String(instanceId);
+    if (seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    options.push({ label, value: instanceId });
+  };
+
+  try {
+    const projectRes = await getProject(pid);
+    pushInstance(projectRes.data?.flowInstanceId, t('rpmProcessTrace.flowInstanceProject'));
+    const [statusRes, changeRes] = await Promise.all([
+      listStatusRequest({ projectId: pid, pageNum: 1, pageSize: 100 }),
+      listProjectChangeRequest({ projectId: pid, pageNum: 1, pageSize: 100 })
+    ]);
+    for (const row of statusRes.rows || []) {
+      pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceStatusRequest', { id: row.requestId }));
+    }
+    for (const row of changeRes.rows || []) {
+      pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceChange', { id: row.changeId }));
+    }
+    for (const row of traceList.value) {
+      if (row.traceType === 'WORKFLOW_TASK') {
+        pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceTrace', { id: row.refId }));
+      }
+    }
+  } finally {
+    flowInstanceOptions.value = options;
+    if (options.length === 1) {
+      selectedFlowInstanceId.value = options[0].value;
+    }
+  }
+};
 
 const loadProjectOptions = async () => {
   const res = await listProject({
@@ -79,11 +161,15 @@ const loadTrace = async () => {
   loading.value = true;
   try {
     if (projectId.value === undefined || projectId.value === null || projectId.value === '') {
+      traceList.value = [];
+      flowInstanceOptions.value = [];
+      selectedFlowInstanceId.value = undefined;
       const res = await listProjectProcessTraceQuery({});
       traceList.value = res.data || [];
     } else {
       const res = await listProjectProcessTrace(projectId.value);
       traceList.value = res.data || [];
+      await loadFlowInstanceOptions(projectId.value);
     }
   } finally {
     loading.value = false;

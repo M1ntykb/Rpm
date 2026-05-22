@@ -57,6 +57,25 @@ public final class RpmBudgetErrorMessages {
     /** 预算状态非法。 */
     public static final int CODE_BUDGET_STATUS_INVALID = 520221;
 
+    // --- 预算版本流 (520240~520249) ---
+
+    /** 仅草稿可编辑。 */
+    public static final int CODE_BUDGET_NOT_DRAFT = 520240;
+    /** 状态流转非法。 */
+    public static final int CODE_BUDGET_TRANSITION_INVALID = 520241;
+    /** 提交须至少一条明细。 */
+    public static final int CODE_BUDGET_SUBMIT_ITEMS_EMPTY = 520242;
+    /** 仅已锁定版本可变更修订。 */
+    public static final int CODE_BUDGET_REVISE_NOT_LOCKED = 520243;
+    /** 该项目已有草稿版本。 */
+    public static final int CODE_BUDGET_DRAFT_ALREADY_EXISTS = 520244;
+    /** 非草稿版本不可删除。 */
+    public static final int CODE_BUDGET_NOT_DRAFT_FOR_DELETE = 520245;
+    /** 人事主数据提供者不可用。 */
+    public static final int CODE_HR_PROVIDER_UNAVAILABLE = 520246;
+    /** 人事主数据未解析到项目负责人。 */
+    public static final int CODE_HR_LEADER_NOT_RESOLVED = 520247;
+
     // --- 申报预算 (520230~520239) ---
 
     /** 申报预算版本已锁定。 */
@@ -92,6 +111,16 @@ public final class RpmBudgetErrorMessages {
 
     public static final String BUDGET_DELETE_PARTIAL_MISSING = "预算记录不存在或已删除";
     public static final String BUDGET_STATUS_INVALID = "预算状态仅支持 0/1/2/3";
+
+    public static final String BUDGET_NOT_DRAFT = "仅草稿状态的预算版本可编辑";
+    public static final String BUDGET_TRANSITION_INVALID = "当前预算状态不允许该操作";
+    public static final String BUDGET_SUBMIT_ITEMS_EMPTY = "提交预算版本须至少一条明细";
+    public static final String BUDGET_REVISE_NOT_LOCKED = "仅已锁定版本可发起变更修订";
+    public static final String BUDGET_DRAFT_ALREADY_EXISTS = "该项目已有草稿预算版本，请先处理后再新建或修订";
+    public static final String BUDGET_NOT_DRAFT_FOR_DELETE = "仅草稿状态的预算版本可删除";
+
+    public static final String HR_PROVIDER_UNAVAILABLE = "人事主数据提供者不可用，请检查 rpm.hr 配置";
+    public static final String HR_LEADER_NOT_RESOLVED = "人事主数据未解析到项目负责人";
 
     public static final String APPLY_BUDGET_LOCKED = "该申报预算版本已锁定，无法修改";
     public static final String APPLY_BUDGET_ITEMS_EMPTY = "预算明细不能为空";
@@ -175,6 +204,38 @@ public final class RpmBudgetErrorMessages {
 
     public static ServiceException budgetStatusInvalid() {
         return new ServiceException(BUDGET_STATUS_INVALID, CODE_BUDGET_STATUS_INVALID);
+    }
+
+    public static ServiceException budgetNotDraft() {
+        return new ServiceException(BUDGET_NOT_DRAFT, CODE_BUDGET_NOT_DRAFT);
+    }
+
+    public static ServiceException budgetTransitionInvalid() {
+        return new ServiceException(BUDGET_TRANSITION_INVALID, CODE_BUDGET_TRANSITION_INVALID);
+    }
+
+    public static ServiceException budgetSubmitItemsEmpty() {
+        return new ServiceException(BUDGET_SUBMIT_ITEMS_EMPTY, CODE_BUDGET_SUBMIT_ITEMS_EMPTY);
+    }
+
+    public static ServiceException budgetReviseNotLocked() {
+        return new ServiceException(BUDGET_REVISE_NOT_LOCKED, CODE_BUDGET_REVISE_NOT_LOCKED);
+    }
+
+    public static ServiceException budgetDraftAlreadyExists() {
+        return new ServiceException(BUDGET_DRAFT_ALREADY_EXISTS, CODE_BUDGET_DRAFT_ALREADY_EXISTS);
+    }
+
+    public static ServiceException budgetNotDraftForDelete() {
+        return new ServiceException(BUDGET_NOT_DRAFT_FOR_DELETE, CODE_BUDGET_NOT_DRAFT_FOR_DELETE);
+    }
+
+    public static ServiceException hrProviderUnavailable() {
+        return new ServiceException(HR_PROVIDER_UNAVAILABLE, CODE_HR_PROVIDER_UNAVAILABLE);
+    }
+
+    public static ServiceException hrLeaderNotResolved() {
+        return new ServiceException(HR_LEADER_NOT_RESOLVED, CODE_HR_LEADER_NOT_RESOLVED);
     }
 
     public static ServiceException applyBudgetLocked() {

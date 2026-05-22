@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -19,6 +18,7 @@ import org.dromara.rpm.mapper.RpmApplyRuleCategoryMapper;
 import org.dromara.rpm.mapper.RpmApplyRuleMapper;
 import org.dromara.rpm.mapper.RpmApplyRuleStageMapper;
 import org.dromara.rpm.service.IRpmApplyRuleService;
+import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -81,7 +81,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
     public Boolean updateByBo(RpmApplyRuleBo bo) {
         RpmApplyRule exist = ruleMapper.selectByIdForUpdate(bo.getRuleId());
         if (exist == null) {
-            throw new ServiceException("申报规则不存在");
+            throw RpmApplyConfigErrorMessages.ruleNotFound();
         }
         validBoBeforeSave(bo, exist.getRuleId());
         RpmApplyRule update = applyRuleFromBo(bo);
@@ -143,18 +143,18 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
         if (StringUtils.isNotBlank(bo.getCheckType())) {
             String t = bo.getCheckType().toUpperCase();
             if (!CHECK_TYPES.contains(t)) {
-                throw new ServiceException("校验类型无效，允许：" + CHECK_TYPES);
+                throw RpmApplyConfigErrorMessages.ruleCheckTypeInvalid();
             }
             bo.setCheckType(t);
         }
         Set<String> cats = normalizeCategories(bo.getProjectCategories());
         if (cats.isEmpty()) {
-            throw new ServiceException("项目类别不能为空");
+            throw RpmApplyConfigErrorMessages.ruleCategoryRequired();
         }
         bo.setProjectCategories(new ArrayList<>(cats));
         Set<String> stages = normalizeStages(bo.getApplyStages());
         if (stages.isEmpty()) {
-            throw new ServiceException("适用阶段不能为空");
+            throw RpmApplyConfigErrorMessages.ruleStageRequired();
         }
         bo.setApplyStages(new ArrayList<>(stages));
         if (StringUtils.isNotBlank(bo.getRuleCode())) {
@@ -162,7 +162,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
                 .eq(RpmApplyRule::getRuleCode, bo.getRuleCode())
                 .ne(excludeRuleId != null, RpmApplyRule::getRuleId, excludeRuleId));
             if (cnt > 0) {
-                throw new ServiceException("规则编码已存在：" + bo.getRuleCode());
+                throw RpmApplyConfigErrorMessages.ruleCodeDuplicate(bo.getRuleCode());
             }
         }
     }
@@ -178,7 +178,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
             }
             String up = c.trim().toUpperCase();
             if (!"A".equals(up) && !"B".equals(up) && !"C".equals(up) && !"O".equals(up)) {
-                throw new ServiceException("项目类别仅支持 A、B、C、O(其他)");
+                throw RpmApplyConfigErrorMessages.ruleCategoryInvalid();
             }
             set.add(up);
         }
@@ -196,7 +196,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
             }
             String v = s.trim();
             if (!"1".equals(v) && !"2".equals(v)) {
-                throw new ServiceException("适用阶段仅支持 1（预申报）或 2（正式申报）");
+                throw RpmApplyConfigErrorMessages.ruleStageInvalid();
             }
             set.add(v);
         }

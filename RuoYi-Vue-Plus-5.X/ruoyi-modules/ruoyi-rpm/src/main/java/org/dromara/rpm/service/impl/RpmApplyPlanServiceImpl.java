@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
@@ -16,6 +15,7 @@ import org.dromara.rpm.domain.vo.RpmApplyPlanVo;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.service.IRpmApplyPlanService;
+import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -83,7 +83,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     public Boolean updateByBo(RpmApplyPlanBo bo) {
         RpmApplyPlan exist = applyPlanMapper.selectByIdForUpdate(bo.getPlanId());
         if (exist == null) {
-            throw new ServiceException("申报计划不存在");
+            throw RpmApplyConfigErrorMessages.planNotFound();
         }
         RpmApplyPlan update = applyPlanFromBo(bo);
         if (update.getPublishTime() == null) {
@@ -102,7 +102,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
                 long cnt = projectApplyMapper.selectCount(
                     Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getPlanId, planId));
                 if (cnt > 0) {
-                    throw new ServiceException("计划已被项目引用，无法删除，计划ID：" + planId);
+                    throw RpmApplyConfigErrorMessages.planDeleteReferenced(planId);
                 }
             }
         }
@@ -114,10 +114,10 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     public Boolean publishPlan(Long planId) {
         RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_DISABLED.equals(plan.getPlanStatus()))) {
-            throw new ServiceException("仅草稿/停用状态可发布");
+            throw RpmApplyConfigErrorMessages.planPublishStatusInvalid();
         }
         if (plan.getApplyStartTime() == null || plan.getApplyEndTime() == null) {
-            throw new ServiceException("请先维护申报时间窗口后再发布");
+            throw RpmApplyConfigErrorMessages.planPublishWindowRequired();
         }
         plan.setPlanStatus(PLAN_PUBLISHED);
         if (plan.getPublishTime() == null) {
@@ -131,7 +131,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     public Boolean closePlan(Long planId) {
         RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!PLAN_PUBLISHED.equals(plan.getPlanStatus())) {
-            throw new ServiceException("仅已发布状态可截止");
+            throw RpmApplyConfigErrorMessages.planCloseStatusInvalid();
         }
         plan.setPlanStatus(PLAN_CLOSED);
         return applyPlanMapper.updateById(plan) > 0;
@@ -142,7 +142,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     public Boolean disablePlan(Long planId) {
         RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!(PLAN_DRAFT.equals(plan.getPlanStatus()) || PLAN_PUBLISHED.equals(plan.getPlanStatus()))) {
-            throw new ServiceException("仅草稿/已发布状态可停用");
+            throw RpmApplyConfigErrorMessages.planDisableStatusInvalid();
         }
         plan.setPlanStatus(PLAN_DISABLED);
         return applyPlanMapper.updateById(plan) > 0;
@@ -153,7 +153,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     public Boolean reopenDraft(Long planId) {
         RpmApplyPlan plan = mustGetForUpdate(planId);
         if (!PLAN_DISABLED.equals(plan.getPlanStatus())) {
-            throw new ServiceException("仅停用状态可恢复为草稿");
+            throw RpmApplyConfigErrorMessages.planReopenStatusInvalid();
         }
         plan.setPlanStatus(PLAN_DRAFT);
         return applyPlanMapper.updateById(plan) > 0;
@@ -223,7 +223,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     private RpmApplyPlan mustGet(Long planId) {
         RpmApplyPlan plan = applyPlanMapper.selectById(planId);
         if (plan == null) {
-            throw new ServiceException("申报计划不存在");
+            throw RpmApplyConfigErrorMessages.planNotFound();
         }
         return plan;
     }
@@ -231,7 +231,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     private RpmApplyPlan mustGetForUpdate(Long planId) {
         RpmApplyPlan plan = applyPlanMapper.selectByIdForUpdate(planId);
         if (plan == null) {
-            throw new ServiceException("申报计划不存在");
+            throw RpmApplyConfigErrorMessages.planNotFound();
         }
         return plan;
     }
@@ -240,20 +240,20 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         if (StringUtils.isNotBlank(entity.getProjectCategory())) {
             String c = entity.getProjectCategory().toUpperCase();
             if (!c.equals("A") && !c.equals("B") && !c.equals("C") && !c.equals("O")) {
-                throw new ServiceException("项目类别仅支持 A、B、C、O(其他)");
+                throw RpmApplyConfigErrorMessages.planCategoryInvalid();
             }
             entity.setProjectCategory(c);
         }
         if (entity.getApplyStartTime() != null && entity.getApplyEndTime() != null
             && entity.getApplyEndTime().before(entity.getApplyStartTime())) {
-            throw new ServiceException("申报截止时间不能早于开始时间");
+            throw RpmApplyConfigErrorMessages.planEndBeforeStart();
         }
         if (StringUtils.isNotBlank(entity.getPlanCode())) {
             long cnt = applyPlanMapper.selectCount(Wrappers.<RpmApplyPlan>lambdaQuery()
                 .eq(RpmApplyPlan::getPlanCode, entity.getPlanCode())
                 .ne(excludePlanId != null, RpmApplyPlan::getPlanId, excludePlanId));
             if (cnt > 0) {
-                throw new ServiceException("计划编号已存在：" + entity.getPlanCode());
+                throw RpmApplyConfigErrorMessages.planCodeDuplicate(entity.getPlanCode());
             }
         }
     }

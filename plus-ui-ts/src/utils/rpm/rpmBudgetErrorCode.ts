@@ -2,7 +2,7 @@ import i18n from '@/lang';
 
 /** 与后端 {@code RpmBudgetErrorMessages} 对齐（5202xx）。 */
 export const RPM_BUDGET_ERROR_CODE_MIN = 520201;
-export const RPM_BUDGET_ERROR_CODE_MAX = 520239;
+export const RPM_BUDGET_ERROR_CODE_MAX = 520249;
 
 export const RpmBudgetErrorCode = {
   ITEM_PARENT_LINE_MUTATION: 520201,
@@ -27,7 +27,15 @@ export const RpmBudgetErrorCode = {
   APPLY_BUDGET_ITEMS_EMPTY: 520231,
   APPLY_BUDGET_DUPLICATE_SUBJECT: 520232,
   APPLY_BUDGET_TEMPLATE_INCOMPLETE: 520233,
-  APPLY_BUDGET_TEMPLATE_MISSING: 520234
+  APPLY_BUDGET_TEMPLATE_MISSING: 520234,
+  BUDGET_NOT_DRAFT: 520240,
+  BUDGET_TRANSITION_INVALID: 520241,
+  BUDGET_SUBMIT_ITEMS_EMPTY: 520242,
+  BUDGET_REVISE_NOT_LOCKED: 520243,
+  BUDGET_DRAFT_ALREADY_EXISTS: 520244,
+  BUDGET_NOT_DRAFT_FOR_DELETE: 520245,
+  HR_PROVIDER_UNAVAILABLE: 520246,
+  HR_LEADER_NOT_RESOLVED: 520247
 } as const;
 
 const CODE_TO_I18N_KEY: Record<number, string> = {
@@ -53,7 +61,15 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   [RpmBudgetErrorCode.APPLY_BUDGET_ITEMS_EMPTY]: 'rpmBudgetError.applyBudgetItemsEmpty',
   [RpmBudgetErrorCode.APPLY_BUDGET_DUPLICATE_SUBJECT]: 'rpmBudgetError.applyBudgetDuplicateSubject',
   [RpmBudgetErrorCode.APPLY_BUDGET_TEMPLATE_INCOMPLETE]: 'rpmBudgetError.applyBudgetTemplateIncomplete',
-  [RpmBudgetErrorCode.APPLY_BUDGET_TEMPLATE_MISSING]: 'rpmBudgetError.applyBudgetTemplateMissing'
+  [RpmBudgetErrorCode.APPLY_BUDGET_TEMPLATE_MISSING]: 'rpmBudgetError.applyBudgetTemplateMissing',
+  [RpmBudgetErrorCode.BUDGET_NOT_DRAFT]: 'rpmBudgetError.budgetNotDraft',
+  [RpmBudgetErrorCode.BUDGET_TRANSITION_INVALID]: 'rpmBudgetError.budgetTransitionInvalid',
+  [RpmBudgetErrorCode.BUDGET_SUBMIT_ITEMS_EMPTY]: 'rpmBudgetError.budgetSubmitItemsEmpty',
+  [RpmBudgetErrorCode.BUDGET_REVISE_NOT_LOCKED]: 'rpmBudgetError.budgetReviseNotLocked',
+  [RpmBudgetErrorCode.BUDGET_DRAFT_ALREADY_EXISTS]: 'rpmBudgetError.budgetDraftAlreadyExists',
+  [RpmBudgetErrorCode.BUDGET_NOT_DRAFT_FOR_DELETE]: 'rpmBudgetError.budgetNotDraftForDelete',
+  [RpmBudgetErrorCode.HR_PROVIDER_UNAVAILABLE]: 'rpmBudgetError.hrProviderUnavailable',
+  [RpmBudgetErrorCode.HR_LEADER_NOT_RESOLVED]: 'rpmBudgetError.hrLeaderNotResolved'
 };
 
 export function isRpmBudgetErrorCode(code: unknown): code is number {

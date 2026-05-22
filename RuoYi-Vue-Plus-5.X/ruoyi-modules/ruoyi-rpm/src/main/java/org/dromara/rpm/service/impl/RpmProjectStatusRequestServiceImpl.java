@@ -142,7 +142,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectStatusRequestApproveBo bo) {
-        RpmApprovalRoleSupport.assertRpmAdminApprover("仅科研管理员可审批状态变更申请");
+        RpmApprovalRoleSupport.assertRpmAdminForStatusChangeApprove();
         RpmProjectStatusRequest req = mustGetForUpdate(bo.getRequestId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {

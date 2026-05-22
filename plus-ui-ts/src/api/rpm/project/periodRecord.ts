@@ -1,6 +1,23 @@
 import request from '@/utils/request';
 import { AxiosPromise } from 'axios';
 
+export interface PeriodRecordPersonnelLine {
+  lineId?: string | number;
+  personName?: string;
+  roleTitle?: string;
+  workHours?: number;
+  workContent?: string;
+  sortOrder?: number;
+}
+
+export interface PeriodRecordEquipmentLine {
+  lineId?: string | number;
+  equipmentName?: string;
+  usageHours?: number;
+  usageDesc?: string;
+  sortOrder?: number;
+}
+
 export interface PeriodRecordVO {
   recordId?: string | number;
   projectId?: string | number;
@@ -15,6 +32,8 @@ export interface PeriodRecordVO {
   equipmentUsage?: string;
   personnelNote?: string;
   remark?: string;
+  personnelLines?: PeriodRecordPersonnelLine[];
+  equipmentLines?: PeriodRecordEquipmentLine[];
   createTime?: string;
   updateTime?: string;
 }
@@ -56,4 +75,47 @@ export const updatePeriodRecord = (data: PeriodRecordForm) => {
 
 export const delPeriodRecord = (recordId: string | number | Array<string | number>) => {
   return request({ url: '/rpm/project/periodRecord/' + recordId, method: 'delete' });
+};
+
+export const savePeriodRecordPersonnel = (recordId: string | number, lines: PeriodRecordPersonnelLine[]) => {
+  return request({ url: '/rpm/project/periodRecord/' + recordId + '/personnel', method: 'put', data: lines });
+};
+
+export const savePeriodRecordEquipment = (recordId: string | number, lines: PeriodRecordEquipmentLine[]) => {
+  return request({ url: '/rpm/project/periodRecord/' + recordId + '/equipment', method: 'put', data: lines });
+};
+
+export interface TimesheetQuery {
+  projectId?: string | number;
+  bizYearMonthBegin?: string;
+  bizYearMonthEnd?: string;
+  personName?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+export interface TimesheetRow {
+  lineId?: string | number;
+  recordId?: string | number;
+  projectId?: string | number;
+  projectNo?: string;
+  projectName?: string;
+  recordModeLabel?: string;
+  bizYearMonth?: string;
+  phaseName?: string;
+  personName?: string;
+  roleTitle?: string;
+  workHours?: number;
+  workContent?: string;
+}
+
+export interface TimesheetReport {
+  rows?: TimesheetRow[];
+  total?: number;
+  totalWorkHours?: number;
+  distinctPersonCount?: number;
+}
+
+export const getTimesheetReport = (query: TimesheetQuery) => {
+  return request({ url: '/rpm/project/periodRecord/timesheet/report', method: 'get', params: query });
 };

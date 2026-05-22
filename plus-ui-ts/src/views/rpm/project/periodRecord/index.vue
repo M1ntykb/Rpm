@@ -29,6 +29,7 @@
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:milestone:list']" type="primary" plain @click="goMilestone">{{ t('rpmPeriodRecord.goMilestone') }}</el-button>
+        <el-button v-hasPermi="['rpm:periodRecord:list']" type="primary" plain @click="goTimesheetReport">{{ t('rpmPeriodRecord.goTimesheetReport') }}</el-button>
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
           t('rpmPeriodRecord.goProjectManage')
         }}</el-button>
@@ -80,7 +81,7 @@
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="640px" append-to-body destroy-on-close>
+    <el-dialog v-model="dialog.visible" :title="dialog.title" width="860px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
           <el-select
@@ -129,6 +130,65 @@
             :placeholder="t('rpmPeriodRecord.progressPlaceholder')"
           />
         </el-form-item>
+        <el-form-item :label="t('rpmPeriodRecord.detailTabPersonnel')">
+          <div class="w-full">
+            <el-button type="primary" plain icon="Plus" class="mb-2" @click="addPersonnelLine">{{ t('rpmPeriodRecord.addPersonnelLine') }}</el-button>
+            <el-table :data="personnelLines" border size="small">
+              <el-table-column :label="t('rpmPeriodRecord.personName')" min-width="100">
+                <template #default="scope">
+                  <el-input v-model="scope.row.personName" maxlength="64" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.roleTitle')" min-width="100">
+                <template #default="scope">
+                  <el-input v-model="scope.row.roleTitle" maxlength="64" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.workHours')" width="110">
+                <template #default="scope">
+                  <el-input-number v-model="scope.row.workHours" :min="0.01" :precision="2" :controls="false" class="w-full" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.workContent')" min-width="140">
+                <template #default="scope">
+                  <el-input v-model="scope.row.workContent" maxlength="500" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.lineActions')" width="70" align="center">
+                <template #default="scope">
+                  <el-button link type="danger" @click="removePersonnelLine(scope.$index)">{{ t('workflowProcessDefinition.delete') }}</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-form-item>
+        <el-form-item :label="t('rpmPeriodRecord.detailTabEquipment')">
+          <div class="w-full">
+            <el-button type="primary" plain icon="Plus" class="mb-2" @click="addEquipmentLine">{{ t('rpmPeriodRecord.addEquipmentLine') }}</el-button>
+            <el-table :data="equipmentLines" border size="small">
+              <el-table-column :label="t('rpmPeriodRecord.equipmentName')" min-width="120">
+                <template #default="scope">
+                  <el-input v-model="scope.row.equipmentName" maxlength="128" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.usageHours')" width="110">
+                <template #default="scope">
+                  <el-input-number v-model="scope.row.usageHours" :min="0" :precision="2" :controls="false" class="w-full" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.usageDesc')" min-width="160">
+                <template #default="scope">
+                  <el-input v-model="scope.row.usageDesc" maxlength="500" />
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('rpmPeriodRecord.lineActions')" width="70" align="center">
+                <template #default="scope">
+                  <el-button link type="danger" @click="removeEquipmentLine(scope.$index)">{{ t('workflowProcessDefinition.delete') }}</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.equipmentUsage')" prop="equipmentUsage">
           <el-input v-model="form.equipmentUsage" type="textarea" :rows="2" maxlength="2000" show-word-limit />
         </el-form-item>
@@ -157,9 +217,13 @@ import {
   delPeriodRecord,
   getPeriodRecord,
   listPeriodRecord,
+  PeriodRecordEquipmentLine,
   PeriodRecordForm,
+  PeriodRecordPersonnelLine,
   PeriodRecordQuery,
   PeriodRecordVO,
+  savePeriodRecordEquipment,
+  savePeriodRecordPersonnel,
   updatePeriodRecord
 } from '@/api/rpm/project/periodRecord';
 
@@ -200,6 +264,8 @@ const initForm: PeriodRecordForm = {
 };
 
 const form = ref<PeriodRecordForm>({ ...initForm });
+const personnelLines = ref<PeriodRecordPersonnelLine[]>([]);
+const equipmentLines = ref<PeriodRecordEquipmentLine[]>([]);
 
 const rules = computed(() => ({
   projectId: [
@@ -293,7 +359,62 @@ const handleSelectionChange = (selection: PeriodRecordVO[]) => {
 
 const resetForm = () => {
   form.value = { ...initForm, projectId: queryParams.projectId };
+  personnelLines.value = [];
+  equipmentLines.value = [];
   formRef.value?.resetFields();
+};
+
+const addPersonnelLine = () => {
+  personnelLines.value.push({ personName: '', roleTitle: '', workHours: 8, workContent: '' });
+};
+
+const removePersonnelLine = (index: number) => {
+  personnelLines.value.splice(index, 1);
+};
+
+const addEquipmentLine = () => {
+  equipmentLines.value.push({ equipmentName: '', usageHours: undefined, usageDesc: '' });
+};
+
+const removeEquipmentLine = (index: number) => {
+  equipmentLines.value.splice(index, 1);
+};
+
+const resolveRecordIdAfterSave = async (effectivePid: string | number): Promise<string | number | undefined> => {
+  if (form.value.recordId) {
+    return form.value.recordId;
+  }
+  const listRes = (await listPeriodRecord({ projectId: effectivePid, pageNum: 1, pageSize: 50 })) as {
+    rows?: PeriodRecordVO[];
+  };
+  const rows = listRes.rows || [];
+  return rows.find((r) => {
+    if (r.recordMode !== form.value.recordMode) return false;
+    if (form.value.recordMode === 'MONTHLY') {
+      return r.bizYearMonth === form.value.bizYearMonth;
+    }
+    return r.phaseName === form.value.phaseName;
+  })?.recordId;
+};
+
+const saveDetailLines = async (recordId: string | number) => {
+  const personnelPayload = personnelLines.value
+    .filter((line) => line.personName?.trim())
+    .map((line) => ({
+      personName: line.personName?.trim(),
+      roleTitle: line.roleTitle?.trim(),
+      workHours: line.workHours,
+      workContent: line.workContent?.trim()
+    }));
+  const equipmentPayload = equipmentLines.value
+    .filter((line) => line.equipmentName?.trim())
+    .map((line) => ({
+      equipmentName: line.equipmentName?.trim(),
+      usageHours: line.usageHours,
+      usageDesc: line.usageDesc?.trim()
+    }));
+  await savePeriodRecordPersonnel(recordId, personnelPayload);
+  await savePeriodRecordEquipment(recordId, equipmentPayload);
 };
 
 const handleAdd = () => {
@@ -305,8 +426,10 @@ const handleAdd = () => {
 const handleUpdate = async (row?: PeriodRecordVO) => {
   resetForm();
   const id = row?.recordId ?? ids.value[0];
-  const res = (await getPeriodRecord(id)) as { data?: PeriodRecordForm };
+  const res = (await getPeriodRecord(id)) as { data?: PeriodRecordVO };
   Object.assign(form.value, res.data || {});
+  personnelLines.value = (res.data?.personnelLines || []).map((line) => ({ ...line }));
+  equipmentLines.value = (res.data?.equipmentLines || []).map((line) => ({ ...line }));
   dialog.visible = true;
   dialog.title = t('rpmPeriodRecord.dialogEdit');
 };
@@ -327,9 +450,14 @@ const submitForm = () => {
       }
       if (form.value.recordId) {
         await updatePeriodRecord(form.value);
+        await saveDetailLines(form.value.recordId);
         proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
       } else {
         await addPeriodRecord(form.value);
+        const newId = await resolveRecordIdAfterSave(effectivePid);
+        if (newId) {
+          await saveDetailLines(newId);
+        }
         proxy?.$modal.msgSuccess(t('rpmBudgetItem.saveSuccess'));
       }
       dialog.visible = false;
@@ -354,6 +482,11 @@ const goMilestone = () => {
 
 const goProjectManage = () => {
   router.push({ path: '/rpm/projectManage' });
+};
+
+const goTimesheetReport = () => {
+  const q = queryParams.projectId ? { projectId: String(queryParams.projectId) } : {};
+  router.push({ path: '/rpm/timesheetReport', query: q });
 };
 
 onMounted(async () => {

@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
-import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProjectDocType;
@@ -18,6 +17,7 @@ import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectFileService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmProjectFileErrorMessages;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
@@ -117,7 +117,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
         if (isValid) {
             List<RpmProjectFile> list = fileMapper.selectByIds(ids);
             if (list.size() != ids.size()) {
-                throw new ServiceException("附件不存在或已删除");
+                throw RpmProjectFileErrorMessages.deletePartialMissing();
             }
             for (RpmProjectFile entity : list) {
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
@@ -159,7 +159,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     private RpmProjectFile mustGet(Long fileId) {
         RpmProjectFile entity = fileMapper.selectById(fileId);
         if (entity == null) {
-            throw new ServiceException("附件不存在");
+            throw RpmProjectFileErrorMessages.notFound();
         }
         return entity;
     }
@@ -167,7 +167,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     private void validDocType(Long docTypeId) {
         RpmProjectDocType t = docTypeMapper.selectById(docTypeId);
         if (t == null || !"0".equals(t.getStatus())) {
-            throw new ServiceException("材料类型无效或已停用");
+            throw RpmProjectFileErrorMessages.docTypeInvalid();
         }
     }
 

@@ -142,4 +142,6 @@ export interface ProjectProcessTraceVO {
   projectId?: string | number;
   projectNo?: string;
   projectName?: string;
+  flowInstanceId?: string | number;
+  workflowWaiting?: boolean;
 }

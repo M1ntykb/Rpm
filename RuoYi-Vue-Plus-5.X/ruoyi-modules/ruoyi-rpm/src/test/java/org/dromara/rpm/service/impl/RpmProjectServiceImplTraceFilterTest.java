@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
@@ -13,12 +14,14 @@ import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
+import org.dromara.rpm.mapper.RpmProjectChangeMapper;
 import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
 import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
+import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.Date;
 import java.util.List;
@@ -73,6 +77,12 @@ class RpmProjectServiceImplTraceFilterTest {
     private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
+    private RpmProjectChangeMapper projectChangeMapper;
+    @Mock
+    private RpmProjectStatusRequestMapper projectStatusRequestMapper;
+    @Mock
+    private ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
@@ -83,6 +93,9 @@ class RpmProjectServiceImplTraceFilterTest {
             inv.getArgument(0, Runnable.class).run();
             return null;
         }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+        lenient().when(projectChangeMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(projectStatusRequestMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(processTraceWorkflowSupportProvider.getIfAvailable()).thenReturn(null);
     }
 
     @Test
@@ -243,5 +256,35 @@ class RpmProjectServiceImplTraceFilterTest {
 
         assertEquals(1, traces.size());
         assertEquals(32L, traces.get(0).getRefId());
+    }
+
+    @Test
+    void listProcessTrace_workflowTaskFilter_shouldKeepWorkflowOnly() {
+        long projectId = 1006L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+        when(statusLogMapper.selectList(any())).thenReturn(List.of());
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProcessTraceWorkflowSupport workflowSupport = org.mockito.Mockito.mock(RpmProcessTraceWorkflowSupport.class);
+        when(processTraceWorkflowSupportProvider.getIfAvailable()).thenReturn(workflowSupport);
+
+        RpmProjectProcessTraceVo workflowRow = new RpmProjectProcessTraceVo();
+        workflowRow.setTraceType(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK);
+        workflowRow.setRefId(801L);
+        workflowRow.setProjectId(projectId);
+        workflowRow.setOccurTime(new Date());
+        when(workflowSupport.listWorkflowTraces(any())).thenReturn(List.of(workflowRow));
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK);
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK, traces.get(0).getTraceType());
     }
 }

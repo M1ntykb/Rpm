@@ -22,6 +22,7 @@ import org.dromara.rpm.service.IRpmProjectBudgetItemService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
 import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
+import org.dromara.rpm.service.support.RpmBudgetVersionRules;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -292,6 +293,7 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         if (budget == null) {
             throw RpmBudgetErrorMessages.budgetNotFound();
         }
+        RpmBudgetVersionRules.ensureDraft(budget);
         return budget;
     }
 

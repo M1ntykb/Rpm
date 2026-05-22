@@ -14,6 +14,7 @@ export interface ProjectChangeRequestVO {
   applyTime?: string;
   finishTime?: string;
   remark?: string;
+  flowInstanceId?: string | number;
   snapshotDiffs?: ProjectChangeDiffItemVO[];
 }
 

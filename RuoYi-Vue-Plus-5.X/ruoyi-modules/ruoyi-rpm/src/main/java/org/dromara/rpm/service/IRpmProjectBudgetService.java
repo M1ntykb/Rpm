@@ -34,4 +34,13 @@ public interface IRpmProjectBudgetService {
     Boolean updateByBo(RpmProjectBudgetBo bo);
 
     Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid);
+
+    /** 草稿 → 已提交（须至少一条明细） */
+    Boolean submitVersion(Long budgetId);
+
+    /** 已提交 → 已锁定 */
+    Boolean lockVersion(Long budgetId);
+
+    /** 已锁定 → 作废旧版并复制出新草稿，返回新版本 ID */
+    Long reviseVersion(Long budgetId);
 }
