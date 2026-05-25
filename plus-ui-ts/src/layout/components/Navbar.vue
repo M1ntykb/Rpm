@@ -55,7 +55,7 @@
       <div class="avatar-container">
         <el-dropdown class="right-menu-item hover-effect" trigger="click" @command="handleCommand">
           <div class="avatar-wrapper">
-            <img :src="userStore.avatar" class="user-avatar" />
+            <img :src="userStore.avatar" class="user-avatar" @error="handleAvatarLoadError" />
             <el-icon><caret-bottom /></el-icon>
           </div>
           <template #dropdown>
@@ -106,6 +106,20 @@ const dynamic = ref(false);
 const tenantEnabled = ref(true);
 // 搜索菜单
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
+const avatarUrlRetried = ref(false);
+
+/** 头像预签名过期时重新 getInfo 刷新 URL */
+const handleAvatarLoadError = async () => {
+  if (avatarUrlRetried.value) {
+    return;
+  }
+  avatarUrlRetried.value = true;
+  try {
+    await userStore.refreshAvatar();
+  } catch {
+    // ignore
+  }
+};
 
 const openSearchMenu = () => {
   searchMenuRef.value?.openSearch();

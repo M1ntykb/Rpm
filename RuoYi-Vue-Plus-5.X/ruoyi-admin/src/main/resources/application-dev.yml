@@ -280,6 +280,8 @@ captcha:
 --- # OSS 上传超时（秒）：网络异常时快速失败，避免接口长时间阻塞
 oss:
   upload-subscribe-timeout-seconds: 20
+  # MinIO/私有桶预签名 URL 有效期（秒），供头像与附件在浏览器 img/预览中访问
+  presign-duration-seconds: 86400
 
 --- # RPM：月度填报提醒（开发环境每分钟联调；上线/联调完成后请删除本段或改回生产 cron）
 rpm:

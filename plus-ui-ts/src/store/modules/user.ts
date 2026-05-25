@@ -77,6 +77,11 @@ export const useUserStore = defineStore('user', () => {
     avatar.value = value;
   };
 
+  /** MinIO 预签名 URL 过期时，重新拉取用户信息以刷新头像地址 */
+  const refreshAvatar = async (): Promise<void> => {
+    await getInfo();
+  };
+
   return {
     userId,
     deptId,
@@ -91,6 +96,7 @@ export const useUserStore = defineStore('user', () => {
     login,
     getInfo,
     logout,
-    setAvatar
+    setAvatar,
+    refreshAvatar
   };
 });

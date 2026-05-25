@@ -1,6 +1,6 @@
 <template>
   <div class="user-info-head" @click="editCropper()">
-    <img :src="options.img" title="点击上传头像" class="img-circle img-lg" />
+    <img :src="options.img" title="点击上传头像" class="img-circle img-lg" @error="handleAvatarLoadError" />
     <el-dialog v-model="open" :title="title" width="800px" append-to-body @opened="modalOpened" @close="closeDialog">
       <el-row>
         <el-col :xs="24" :md="12" :style="{ height: '350px' }">
@@ -82,6 +82,21 @@ const visible = ref(false);
 const title = ref('修改头像');
 
 const cropper = ref<any>({});
+const avatarUrlRetried = ref(false);
+
+/** 预签名 URL 过期时刷新头像（仅重试一次，避免死循环） */
+const handleAvatarLoadError = async () => {
+  if (avatarUrlRetried.value) {
+    return;
+  }
+  avatarUrlRetried.value = true;
+  try {
+    await userStore.refreshAvatar();
+    options.img = userStore.avatar;
+  } catch {
+    // 保持默认占位，由用户重新上传
+  }
+};
 //图片裁剪数据
 const options = reactive<Options>({
   img: userStore.avatar,
@@ -140,7 +155,8 @@ const uploadImg = async () => {
       const res = await uploadAvatar(formData);
       open.value = false;
       options.img = res.data.imgUrl;
-      userStore.setAvatar(options.img);
+      userStore.setAvatar(res.data.imgUrl);
+      avatarUrlRetried.value = false;
       proxy?.$modal.msgSuccess('修改成功');
       visible.value = false;
     } catch (error: any) {

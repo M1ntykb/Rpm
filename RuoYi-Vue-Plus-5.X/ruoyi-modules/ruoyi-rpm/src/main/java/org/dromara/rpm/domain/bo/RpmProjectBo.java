@@ -1,11 +1,9 @@
 package org.dromara.rpm.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.dromara.common.core.validate.AddGroup;
 import org.dromara.common.core.validate.EditGroup;
 import org.dromara.common.mybatis.core.domain.BaseEntity;
 import org.dromara.rpm.domain.RpmProject;
@@ -27,10 +25,9 @@ public class RpmProjectBo extends BaseEntity {
 
     private String projectNo;
 
-    @NotBlank(message = "项目名称不能为空", groups = {AddGroup.class, EditGroup.class})
+    /** 草稿阶段允许为空，提交预/正式申报时由 {@link org.dromara.rpm.service.IRpmApplyValidationService} 校验 */
     private String projectName;
 
-    @NotBlank(message = "项目类别不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectCategory;
 
     private String subjectAttribute;
@@ -39,14 +36,12 @@ public class RpmProjectBo extends BaseEntity {
 
     private String projectStatus;
 
-    @NotNull(message = "负责人不能为空", groups = {AddGroup.class, EditGroup.class})
     private Long leaderUserId;
 
     private Long applicantUserId;
 
     private String applicantName;
 
-    @NotNull(message = "承担部门不能为空", groups = {AddGroup.class, EditGroup.class})
     private Long undertakingDeptId;
 
     private String reportingUnit;

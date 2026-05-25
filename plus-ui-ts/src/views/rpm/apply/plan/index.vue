@@ -215,7 +215,8 @@
           </el-col>
           <el-col :span="24">
             <el-form-item :label="t('rpmApplyPlan.form.attachmentOssIds')" prop="attachmentOssIds">
-              <el-input v-model="form.attachmentOssIds" :placeholder="t('rpmApplyPlan.form.attachmentOssIdsPh')" />
+              <FileUpload v-model="form.attachmentOssIds" :limit="10" :file-size="20" />
+              <div class="text-gray-400 text-xs mt-1">{{ t('rpmApplyPlan.form.attachmentOssIdsHelp') }}</div>
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -254,6 +255,7 @@ import { ApplyPlanForm, ApplyPlanQuery, ApplyPlanVO } from '@/api/rpm/apply/plan
 import { DeptTreeVO } from '@/api/system/dept/types';
 import { deptTreeSelect } from '@/api/system/user';
 import type { FormRules } from 'element-plus';
+import FileUpload from '@/components/FileUpload/index.vue';
 
 const { t } = useI18n();
 const router = useRouter();

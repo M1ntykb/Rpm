@@ -1,0 +1,262 @@
+package org.dromara.rpm.service.support.applyform;
+
+import org.dromara.common.core.utils.StringUtils;
+import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 华北有色《科技研发项目申报表》docx 样表（与系统申报弹窗字段对齐）文本解析。
+ */
+public final class RpmApplyFormTemplateParser {
+
+    private static final String TEMPLATE_NAME = "华北有色科技研发项目申报表(docx)";
+
+    private static final Pattern REPORTING_UNIT_WITH_DATE = Pattern.compile(
+        "填报单位[：:]\\s*(.+?)\\s+(\\d{4}年\\d{1,2}月\\d{1,2}日)");
+    private static final Pattern REPORTING_UNIT_BUDGET = Pattern.compile(
+        "填报单位[：:]\\s*(.+?)\\s+金额单位");
+    private static final Pattern PROJECT_NAME = Pattern.compile("项目名称\\s*([^项目负责人\\s]{2,120}?)\\s*项目负责人");
+    private static final Pattern LEADER_NAME = Pattern.compile("项目负责人\\s*([^项目总经费\\s]{2,20})\\s*项目总经费");
+    private static final Pattern TOTAL_BUDGET_WAN = Pattern.compile("项目总经费[（(]万元[）)]\\s*([\\d.]+)?\\s*申请经费");
+    private static final Pattern APPLIED_BUDGET_WAN = Pattern.compile("申请经费[（(]万元[）)]\\s*([\\d.]+)?\\s*计划起止时间");
+    private static final Pattern PLAN_PERIOD = Pattern.compile("计划起止时间\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
+
+    private record SectionRule(String fieldKey, String startKeyword, String endKeyword) {
+    }
+
+    private static final List<SectionRule> SECTIONS = List.of(
+        new SectionRule("backgroundNecessity", "项目研究的主要目的、意义和必要性", "项目研究工作基础及条件"),
+        new SectionRule("researchFoundation", "项目研究工作基础及条件", "项目进度安排"),
+        new SectionRule("progressPlan", "项目进度安排", "研究目标"),
+        new SectionRule("expectedTarget", "研究目标", "主要研究开发内容"),
+        new SectionRule("researchSummary", "主要研究开发内容", "项目创新点及拟解决的关键技术问题"),
+        new SectionRule("innovationPoints", "项目创新点及拟解决的关键技术问题", "研究方法和工艺技术路线"),
+        new SectionRule("technicalRoute", "研究方法和工艺技术路线", "预期的经济、社会效益分析及成果应用、产业化衔接情况"),
+        new SectionRule("expectedBenefits", "预期的经济、社会效益分析及成果应用、产业化衔接情况", "项目组主要成员情况")
+    );
+
+    private RpmApplyFormTemplateParser() {
+    }
+
+    public static RpmApplyFormParseVo parse(String rawText) {
+        return parse(rawText, null);
+    }
+
+    public static RpmApplyFormParseVo parse(String rawText, List<RpmProjectMemberBo> tableMembers) {
+        RpmApplyFormParseVo vo = new RpmApplyFormParseVo();
+        vo.setTemplateName(TEMPLATE_NAME);
+        if (StringUtils.isBlank(rawText)) {
+            vo.getParseNotes().add("文档文本为空，无法识别");
+            return vo;
+        }
+        String text = normalize(rawText);
+
+        parseReportingUnit(text, vo);
+
+        Matcher pn = PROJECT_NAME.matcher(text);
+        if (pn.find()) {
+            vo.setProjectName(StringUtils.trim(pn.group(1)));
+        }
+
+        Matcher leader = LEADER_NAME.matcher(text);
+        if (leader.find()) {
+            vo.setLeaderName(StringUtils.trim(leader.group(1)));
+        }
+
+        Matcher totalWan = TOTAL_BUDGET_WAN.matcher(text);
+        if (totalWan.find() && StringUtils.isNotBlank(totalWan.group(1))) {
+            vo.setTotalBudgetWan(new BigDecimal(totalWan.group(1).trim()));
+        }
+
+        Matcher appliedWan = APPLIED_BUDGET_WAN.matcher(text);
+        if (appliedWan.find() && StringUtils.isNotBlank(appliedWan.group(1))) {
+            vo.setAppliedBudgetWan(new BigDecimal(appliedWan.group(1).trim()));
+        }
+
+        Matcher period = PLAN_PERIOD.matcher(text);
+        if (period.find()) {
+            vo.setPlanStartDate(yearMonthToStart(period.group(1), period.group(2)));
+            vo.setPlanEndDate(yearMonthToEnd(period.group(3), period.group(4)));
+        }
+
+        for (SectionRule rule : SECTIONS) {
+            String content = extractSection(text, rule.startKeyword(), rule.endKeyword());
+            applySection(vo, rule.fieldKey(), content);
+        }
+
+        if (tableMembers != null && !tableMembers.isEmpty()) {
+            vo.setMemberList(tableMembers);
+        } else {
+            parseMembers(text, vo);
+        }
+        fillRecognizedFields(vo);
+        if (vo.getRecognizedFields().values().stream().noneMatch(Boolean::booleanValue)) {
+            vo.getParseNotes().add("未匹配到已知模板字段，请确认附件为华北有色 docx 申报表样表");
+        }
+        return vo;
+    }
+
+    private static void applySection(RpmApplyFormParseVo vo, String fieldKey, String content) {
+        if (StringUtils.isBlank(content)) {
+            return;
+        }
+        switch (fieldKey) {
+            case "backgroundNecessity" -> vo.setBackgroundNecessity(content);
+            case "researchFoundation" -> vo.setResearchFoundation(content);
+            case "progressPlan" -> vo.setProgressPlan(content);
+            case "expectedTarget" -> vo.setExpectedTarget(content);
+            case "researchSummary" -> vo.setResearchSummary(content);
+            case "innovationPoints" -> vo.setInnovationPoints(content);
+            case "technicalRoute" -> vo.setTechnicalRoute(content);
+            case "expectedBenefits" -> vo.setExpectedBenefits(content);
+            default -> {
+            }
+        }
+    }
+
+    private static String extractSection(String text, String startKeyword, String endKeyword) {
+        int idx = text.indexOf(startKeyword);
+        if (idx < 0) {
+            return null;
+        }
+        int colon = indexColon(text, idx + startKeyword.length(), Math.min(idx + startKeyword.length() + 160, text.length()));
+        if (colon < 0) {
+            return null;
+        }
+        int contentStart = colon + 1;
+        int end = StringUtils.isNotBlank(endKeyword) ? text.indexOf(endKeyword, contentStart) : text.length();
+        if (end < 0) {
+            end = text.length();
+        }
+        return trimSection(text.substring(contentStart, end));
+    }
+
+    private static int indexColon(String text, int from, int to) {
+        for (int i = from; i < to; i++) {
+            char c = text.charAt(i);
+            if (c == '：' || c == ':') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void parseReportingUnit(String text, RpmApplyFormParseVo vo) {
+        Matcher reporting = REPORTING_UNIT_WITH_DATE.matcher(text);
+        if (reporting.find()) {
+            vo.setReportingUnit(trimReportingUnit(reporting.group(1)));
+            vo.setApplyFillDate(parseChineseDate(reporting.group(2)));
+            return;
+        }
+        Matcher budget = REPORTING_UNIT_BUDGET.matcher(text);
+        if (budget.find()) {
+            vo.setReportingUnit(trimReportingUnit(budget.group(1)));
+        }
+    }
+
+    private static String trimReportingUnit(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        return StringUtils.trim(raw.replaceAll("\\s{2,}", " "));
+    }
+
+    private static void parseMembers(String text, RpmApplyFormParseVo vo) {
+        int start = text.indexOf("项目组主要成员情况");
+        if (start < 0) {
+            return;
+        }
+        int end = text.indexOf("科研项目费用预算表", start);
+        if (end < 0) {
+            end = text.indexOf("科研项目资金概算表", start);
+        }
+        if (end < 0) {
+            end = text.length();
+        }
+        String block = text.substring(start, end);
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseMemberBlock(block);
+        vo.setMemberList(members);
+        if (members.isEmpty()) {
+            vo.getParseNotes().add("未解析到项目组成员行，请手工核对成员表");
+        }
+    }
+
+    private static void fillRecognizedFields(RpmApplyFormParseVo vo) {
+        Map<String, Boolean> map = new LinkedHashMap<>();
+        map.put("projectName", StringUtils.isNotBlank(vo.getProjectName()));
+        map.put("reportingUnit", StringUtils.isNotBlank(vo.getReportingUnit()));
+        map.put("applyFillDate", StringUtils.isNotBlank(vo.getApplyFillDate()));
+        map.put("leaderName", StringUtils.isNotBlank(vo.getLeaderName()));
+        map.put("planStartDate", StringUtils.isNotBlank(vo.getPlanStartDate()));
+        map.put("planEndDate", StringUtils.isNotBlank(vo.getPlanEndDate()));
+        map.put("totalBudgetWan", vo.getTotalBudgetWan() != null);
+        map.put("appliedBudgetWan", vo.getAppliedBudgetWan() != null);
+        map.put("backgroundNecessity", StringUtils.isNotBlank(vo.getBackgroundNecessity()));
+        map.put("researchFoundation", StringUtils.isNotBlank(vo.getResearchFoundation()));
+        map.put("progressPlan", StringUtils.isNotBlank(vo.getProgressPlan()));
+        map.put("expectedTarget", StringUtils.isNotBlank(vo.getExpectedTarget()));
+        map.put("researchSummary", StringUtils.isNotBlank(vo.getResearchSummary()));
+        map.put("innovationPoints", StringUtils.isNotBlank(vo.getInnovationPoints()));
+        map.put("technicalRoute", StringUtils.isNotBlank(vo.getTechnicalRoute()));
+        map.put("expectedBenefits", StringUtils.isNotBlank(vo.getExpectedBenefits()));
+        map.put("memberList", vo.getMemberList() != null && !vo.getMemberList().isEmpty());
+        vo.setRecognizedFields(map);
+    }
+
+    private static String normalize(String text) {
+        return text.replace('\r', ' ').replace('\n', ' ').replaceAll("\\s{2,}", " ").trim();
+    }
+
+    private static String trimSection(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        if (t.startsWith("（") || t.startsWith("(")) {
+            int close = Math.max(t.indexOf('）'), t.indexOf(')'));
+            if (close > 0 && close < 120) {
+                t = t.substring(close + 1).trim();
+            }
+        }
+        return t;
+    }
+
+    private static String parseChineseDate(String s) {
+        Matcher m = Pattern.compile("(\\d{4})年(\\d{1,2})月(\\d{1,2})日").matcher(s);
+        if (!m.find()) {
+            return null;
+        }
+        LocalDate d = LocalDate.of(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+        return d.format(DateTimeFormatter.ISO_LOCAL_DATE);
+    }
+
+    private static String yearMonthToStart(String year, String month) {
+        YearMonth ym = YearMonth.of(Integer.parseInt(year), Integer.parseInt(month));
+        return ym.atDay(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
+    }
+
+    private static String yearMonthToEnd(String year, String month) {
+        YearMonth ym = YearMonth.of(Integer.parseInt(year), Integer.parseInt(month));
+        return ym.atEndOfMonth().format(DateTimeFormatter.ISO_LOCAL_DATE);
+    }
+
+    /** 万元 -> 元（与前端 BUDGET_YUAN_PER_WAN 一致） */
+    public static BigDecimal wanToYuan(BigDecimal wan) {
+        if (wan == null) {
+            return null;
+        }
+        return wan.multiply(BigDecimal.valueOf(10_000)).setScale(2, RoundingMode.HALF_UP);
+    }
+}

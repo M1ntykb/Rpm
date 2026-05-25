@@ -15,6 +15,10 @@
 
 .EXAMPLE
   .\script\shell\rpm_integration_acceptance.ps1 -IncludeBuild
+
+.EXAMPLE
+  $env:RPM_MYSQL_PWD = '123456'
+  .\script\shell\rpm_integration_acceptance.ps1 -IncludeMinio
 #>
 [CmdletBinding()]
 param(
@@ -29,6 +33,7 @@ param(
     [switch] $SkipReadonlySmoke,
     [switch] $SkipMtwfValidation,
     [switch] $IncludeBuild,
+    [switch] $IncludeMinio,
     [switch] $DryRun
 )
 
@@ -61,7 +66,16 @@ function Invoke-Step([string] $name, [scriptblock] $action) {
 }
 
 Write-Host '[rpm_integration_acceptance] start' -ForegroundColor Green
-Write-Host "  BaseUrl=$BaseUrl InProgressProjectId=$InProgressProjectId ReadonlyProjectIds=$($ReadonlyProjectIds -join ',')" -ForegroundColor Gray
+Write-Host "  BaseUrl=$BaseUrl InProgressProjectId=$InProgressProjectId ReadonlyProjectIds=$($ReadonlyProjectIds -join ',') IncludeMinio=$($IncludeMinio.IsPresent)" -ForegroundColor Gray
+
+if ($IncludeMinio) {
+    Invoke-Step 'rpm_minio_oss_acceptance.ps1 -Strict' {
+        & (Join-Path $scriptRoot 'rpm_minio_oss_acceptance.ps1') -BaseUrl $BaseUrl -Strict
+    }
+    Invoke-Step 'rpm_attachment_minio_smoke.ps1 -Strict' {
+        & (Join-Path $scriptRoot 'rpm_attachment_minio_smoke.ps1') -BaseUrl $BaseUrl -Strict
+    }
+}
 
 if (-not $SkipP0Guard) {
     Invoke-Step 'rpm_p0_guard.ps1' {

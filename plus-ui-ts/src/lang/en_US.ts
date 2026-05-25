@@ -227,7 +227,8 @@ export default {
       annualBudgetLimit: 'Annual budget cap',
       singleBudgetLimit: 'Per-project budget cap',
       guideContent: 'Application guide',
-      attachmentOssIds: 'Attachment OSS IDs',
+      attachmentOssIds: 'Plan attachments',
+      attachmentOssIdsHelp: 'Upload guide documents and supporting files (stored in OSS automatically)',
       attachmentOssIdsPh: 'Comma-separated OSS IDs',
       remark: 'Remark'
     },
@@ -533,8 +534,9 @@ export default {
       applicantName: { label: 'Applicant', placeholder: 'Default current login user, can be edited' },
       applyAttachment: {
         label: 'Application Attachments',
-        help: 'You can upload supporting materials, additional notes, etc. (stored independently from the project materials module)'
+        help: 'Supports .docx / .pdf application forms and supporting materials (stored independently from the project materials module)'
       },
+      parseFromAttachment: 'Parse from attachment',
       plan: {
         label: 'Application Plan',
         placeholder: 'Please select a published application plan (required before submitting pre/formal applications)',
@@ -642,6 +644,23 @@ export default {
       cancel: 'Cancel',
       titleDraft: 'Technology Research Project Application (Draft)',
       titleFormal: 'Technology Research Project Application'
+    },
+    parse: {
+      previewTitle: 'Parsed application form',
+      template: 'Template',
+      file: 'Source file',
+      overwrite: 'Overwrite existing form values',
+      apply: 'Apply to form',
+      noAttachment: 'Please upload a .docx or .pdf application form first',
+      saveFirst: 'Save the draft first (project ID required)',
+      parsing: 'Parsing application form…',
+      success: 'Parsed content applied; please review and save',
+      empty: 'No fillable fields recognized; ensure the attachment is a standard docx/pdf form',
+      notes: 'Parse notes',
+      fields: {
+        leaderName: 'Project leader (name)',
+        memberList: 'Core project members'
+      }
     },
     validation: {
       budgetTotalRequired: 'Budget total is required',

@@ -53,6 +53,13 @@ import java.util.Map;
 @Service
 public class SysOssServiceImpl implements ISysOssService, OssService {
 
+    /**
+     * 私有桶 / MinIO 预签名 URL 默认有效期（秒）。
+     * MinIO 桶通常未配置匿名读，直链在浏览器 img 标签中会 403。
+     */
+    private static final long DEFAULT_PRESIGN_DURATION_SECONDS = 86400L;
+    private static final String PRESIGN_DURATION_KEY = "oss.presign-duration-seconds";
+
     private final SysOssMapper baseMapper;
 
     /**
@@ -268,17 +275,33 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
     }
 
     /**
-     * 桶类型为 private 的URL 修改为临时URL时长为120s
+     * 将 OSS 地址转换为浏览器可访问的 URL。
+     * 私有桶、以及 MinIO 等未开放匿名读的自建存储，统一走预签名 URL。
      *
      * @param oss OSS对象
      * @return oss 匹配Url的OSS对象
      */
     private SysOssVo matchingUrl(SysOssVo oss) {
         OssClient storage = OssFactory.instance(oss.getService());
-        // 仅修改桶类型为 private 的URL，临时URL时长为120s
-        if (AccessPolicyType.PRIVATE == storage.getAccessPolicy()) {
-            oss.setUrl(storage.createPresignedGetUrl(oss.getFileName(), Duration.ofSeconds(120)));
+        if (shouldUsePresignedUrl(storage)) {
+            oss.setUrl(storage.createPresignedGetUrl(oss.getFileName(), Duration.ofSeconds(resolvePresignDurationSeconds())));
         }
         return oss;
+    }
+
+    private boolean shouldUsePresignedUrl(OssClient storage) {
+        if (AccessPolicyType.PRIVATE == storage.getAccessPolicy()) {
+            return true;
+        }
+        // access_policy=public 但 MinIO 桶默认私有，直链仍 403（头像/附件预览失败）
+        return !storage.isCloudService();
+    }
+
+    private long resolvePresignDurationSeconds() {
+        Long duration = SpringUtils.getProperty(PRESIGN_DURATION_KEY, Long.class, DEFAULT_PRESIGN_DURATION_SECONDS);
+        if (duration == null || duration <= 0) {
+            return DEFAULT_PRESIGN_DURATION_SECONDS;
+        }
+        return duration;
     }
 }

@@ -184,4 +184,8 @@ sms:
 --- # OSS 上传超时（秒）：生产环境建议适当放宽，兼顾稳定性与故障快速感知
 oss:
   upload-subscribe-timeout-seconds: 60
+  # MinIO 私有桶预签名有效期（秒）；头像/FileUpload 展示依赖 matchingUrl 生成预签名 URL
+  # 生产推荐：保持 bucket 私有 + access_policy=1 + 本项 86400；勿将桶设为 public 却仍写 access_policy=1
+  # 运维：sys_oss_config 改 endpoint/密钥后需重启或 PUT /resource/oss/config/changeStatus 刷新 Redis
+  presign-duration-seconds: 86400
 

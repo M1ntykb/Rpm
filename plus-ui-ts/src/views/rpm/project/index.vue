@@ -221,7 +221,7 @@
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="1180px" top="4vh" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="168px">
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="168px">
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
@@ -278,8 +278,23 @@
           </el-col>
           <el-col :span="24">
             <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
-              <FileUpload v-model="form.applyAttachmentOssIds" :limit="10" :file-size="20" />
+              <div class="flex flex-wrap items-start gap-2 w-full">
+                <FileUpload v-model="form.applyAttachmentOssIds" :limit="10" :file-size="20" class="flex-1 min-w-[280px]" />
+                <el-button
+                  v-if="isDraftApplyForm"
+                  type="primary"
+                  plain
+                  :loading="parseLoading"
+                  :disabled="!form.applyAttachmentOssIds || !form.projectId"
+                  @click="handleParseApplyAttachment"
+                >
+                  {{ t('projectApply.form.parseFromAttachment') }}
+                </el-button>
+              </div>
               <div class="text-gray-400 text-xs mt-1">{{ t('projectApply.form.applyAttachment.help') }}</div>
+              <div v-if="isDraftApplyForm && !form.projectId" class="text-amber-600 text-xs mt-1">
+                {{ t('projectApply.parse.saveFirst') }}
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -632,11 +647,36 @@
         </div>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="parseDialog.visible" :title="t('projectApply.parse.previewTitle')" width="720px" append-to-body destroy-on-close>
+      <div v-if="parseDialog.result" class="text-sm space-y-3">
+        <p>
+          <span class="text-gray-500">{{ t('projectApply.parse.template') }}：</span>{{ parseDialog.result.templateName }}
+        </p>
+        <p>
+          <span class="text-gray-500">{{ t('projectApply.parse.file') }}：</span>{{ parseDialog.result.originalFileName }}
+        </p>
+        <el-alert v-for="(note, idx) in parseDialog.result.parseNotes" :key="idx" type="info" :closable="false" class="!mb-2" :title="note" />
+        <el-checkbox-group v-model="parseDialog.selectedFields" class="flex flex-col gap-1 max-h-[320px] overflow-y-auto">
+          <el-checkbox v-for="key in parseDialog.availableFields" :key="key" :label="key">
+            {{ parseFieldLabel(key) }}
+          </el-checkbox>
+        </el-checkbox-group>
+        <el-checkbox v-model="parseDialog.overwrite">{{ t('projectApply.parse.overwrite') }}</el-checkbox>
+      </div>
+      <template #footer>
+        <el-button type="primary" :disabled="!parseDialog.selectedFields.length" @click="applyParsedForm">
+          {{ t('projectApply.parse.apply') }}
+        </el-button>
+        <el-button @click="parseDialog.visible = false">{{ t('projectApply.dialog.cancel') }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmProject" lang="ts">
 import { listProject, getProject, delProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
+import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
 import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
 import {
   APPLY_BUDGET_EXPENSE_PARENT_CODES,
@@ -708,6 +748,14 @@ const leaderOptions = ref<UserVO[]>([]);
 const planOptions = ref<ApplyPlanOption[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
 const applyBudgetEditable = ref(true);
+const parseLoading = ref(false);
+const parseDialog = reactive({
+  visible: false,
+  overwrite: false,
+  result: null as ApplyFormParseVO | null,
+  availableFields: [] as string[],
+  selectedFields: [] as string[]
+});
 const userStore = useUserStore();
 
 const queryFormRef = ref<ElFormInstance>();
@@ -766,7 +814,7 @@ const validatePlanEndDate = (_rule: any, value: string, callback: (error?: Error
   callback();
 };
 
-const buildRules = () => {
+const buildFullRules = () => {
   return {
     projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],
     projectCategory: [{ required: true, message: t('projectApply.validation.projectCategoryRequired'), trigger: 'change' }],
@@ -792,6 +840,139 @@ const buildRules = () => {
   };
 };
 
+/** 草稿阶段不做必填校验；若已填起止日期则仍校验结束不早于开始 */
+const buildDraftRules = () => ({
+  planEndDate: [{ validator: validatePlanEndDate, trigger: 'change' }]
+});
+
+const isDraftApplyForm = computed(() => {
+  const s = form.value.applyStatus;
+  return s == null || s === '' || s === '0';
+});
+
+const formRules = computed(() => (isDraftApplyForm.value ? buildDraftRules() : buildFullRules()));
+
+const PARSE_FIELD_LABEL_KEYS: Record<string, string> = {
+  projectName: 'projectApply.form.projectName.label',
+  reportingUnit: 'projectApply.form.reportingUnit.label',
+  applyFillDate: 'projectApply.form.applyFillDate.label',
+  leaderName: 'projectApply.parse.fields.leaderName',
+  planStartDate: 'projectApply.form.planStartDate.label',
+  planEndDate: 'projectApply.form.planEndDate.label',
+  totalBudgetWan: 'projectApply.form.totalBudgetAmount.label',
+  appliedBudgetWan: 'projectApply.form.appliedBudgetAmount.label',
+  backgroundNecessity: 'projectApply.form.backgroundNecessity.label',
+  researchFoundation: 'projectApply.form.researchFoundation.label',
+  progressPlan: 'projectApply.form.progressPlan.label',
+  expectedTarget: 'projectApply.form.expectedTarget.label',
+  researchSummary: 'projectApply.form.researchSummary.label',
+  innovationPoints: 'projectApply.form.innovationPoints.label',
+  technicalRoute: 'projectApply.form.technicalRoute.label',
+  expectedBenefits: 'projectApply.form.expectedBenefits.label',
+  memberList: 'projectApply.parse.fields.memberList'
+};
+
+const parseFieldLabel = (key: string) => {
+  const path = PARSE_FIELD_LABEL_KEYS[key];
+  return path ? t(path) : key;
+};
+
+const firstAttachmentOssId = (): string | number | undefined => {
+  const raw = form.value.applyAttachmentOssIds;
+  if (!raw) return undefined;
+  const id = String(raw).split(',')[0]?.trim();
+  return id || undefined;
+};
+
+const handleParseApplyAttachment = async () => {
+  const projectId = form.value.projectId;
+  const ossId = firstAttachmentOssId();
+  if (!projectId) {
+    proxy?.$modal.msgWarning(t('projectApply.parse.saveFirst'));
+    return;
+  }
+  if (!ossId) {
+    proxy?.$modal.msgWarning(t('projectApply.parse.noAttachment'));
+    return;
+  }
+  parseLoading.value = true;
+  try {
+    const res = await parseApplyFormFromAttachment(projectId, ossId);
+    const data = res.data as ApplyFormParseVO;
+    const available = Object.entries(data.recognizedFields ?? {})
+      .filter(([, ok]) => ok)
+      .map(([k]) => k);
+    if (!available.length) {
+      proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
+      return;
+    }
+    parseDialog.result = data;
+    parseDialog.availableFields = available;
+    parseDialog.selectedFields = [...available];
+    parseDialog.overwrite = false;
+    parseDialog.visible = true;
+  } finally {
+    parseLoading.value = false;
+  }
+};
+
+const applyParsedForm = async () => {
+  const parsed = parseDialog.result;
+  if (!parsed) return;
+  const overwrite = parseDialog.overwrite;
+  const selected = new Set(parseDialog.selectedFields);
+  const setText = (key: keyof ProjectForm, value?: string) => {
+    if (!selected.has(String(key)) || !value) return;
+    if (!overwrite && form.value[key]) return;
+    (form.value as any)[key] = value;
+  };
+  setText('projectName', parsed.projectName);
+  setText('reportingUnit', parsed.reportingUnit);
+  setText('applyFillDate', parsed.applyFillDate);
+  setText('planStartDate', parsed.planStartDate);
+  setText('planEndDate', parsed.planEndDate);
+  setText('backgroundNecessity', parsed.backgroundNecessity);
+  setText('researchFoundation', parsed.researchFoundation);
+  setText('progressPlan', parsed.progressPlan);
+  setText('expectedTarget', parsed.expectedTarget);
+  setText('researchSummary', parsed.researchSummary);
+  setText('innovationPoints', parsed.innovationPoints);
+  setText('technicalRoute', parsed.technicalRoute);
+  setText('expectedBenefits', parsed.expectedBenefits);
+  if (selected.has('totalBudgetWan') && parsed.totalBudgetWan != null && (overwrite || !form.value.totalBudgetAmount)) {
+    form.value.totalBudgetAmount = Math.round(Number(parsed.totalBudgetWan) * BUDGET_YUAN_PER_WAN * 100) / 100;
+  }
+  if (selected.has('appliedBudgetWan') && parsed.appliedBudgetWan != null && (overwrite || !form.value.appliedBudgetAmount)) {
+    form.value.appliedBudgetAmount = Math.round(Number(parsed.appliedBudgetWan) * BUDGET_YUAN_PER_WAN * 100) / 100;
+  }
+  if (selected.has('leaderName') && parsed.leaderName) {
+    await loadLeaders(form.value.undertakingDeptId);
+    const hit = leaderOptions.value.find(
+      (u) => u.nickName === parsed.leaderName || u.userName === parsed.leaderName
+    );
+    if (hit && (overwrite || !form.value.leaderUserId)) {
+      form.value.leaderUserId = hit.userId;
+    } else if (!hit) {
+      parsed.parseNotes = [...(parsed.parseNotes ?? []), `未在承担部门用户列表中匹配负责人「${parsed.leaderName}」，请手工选择`];
+    }
+  }
+  if (selected.has('memberList') && parsed.memberList?.length && (overwrite || !(form.value.memberList?.length))) {
+    form.value.memberList = parsed.memberList.map((m) => ({
+      name: m.name ?? '',
+      gender: m.gender ?? '',
+      age: m.age,
+      education: m.education ?? '',
+      major: m.major ?? '',
+      title: m.title ?? '',
+      position: m.position ?? '',
+      projectRole: m.projectRole ?? ''
+    }));
+  }
+  syncTotalFromLines();
+  parseDialog.visible = false;
+  proxy?.$modal.msgSuccess(t('projectApply.parse.success'));
+};
+
 const dialog = reactive<DialogOption>({
   visible: false,
   title: ''
@@ -800,6 +981,7 @@ const dialog = reactive<DialogOption>({
 const initFormData: ProjectForm = {
   planId: undefined,
   projectId: undefined,
+  applyStatus: '0',
   projectName: undefined,
   projectCategory: undefined,
   subjectAttribute: undefined,
@@ -840,14 +1022,10 @@ const data = reactive<PageData<ProjectForm, ProjectQuery>>({
     projectCategory: undefined,
     subjectAttribute: undefined
   },
-  rules: buildRules()
+  rules: {}
 });
 
-const { queryParams, form, rules } = toRefs(data);
-
-watch(locale, () => {
-  data.rules = buildRules();
-});
+const { queryParams, form } = toRefs(data);
 
 const isApplyBudgetExpenseParentRow = (code?: string) => (code ? APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code) : false);
 
@@ -1131,34 +1309,43 @@ const handleUpdate = async (row?: ProjectVO) => {
   await loadLeaders(form.value.undertakingDeptId);
   await loadApplyBudgetForForm(pid);
   dialog.visible = true;
-  dialog.title = t('projectApply.dialog.titleFormal');
+  dialog.title =
+    form.value.applyStatus === '0' ? t('projectApply.dialog.titleDraft') : t('projectApply.dialog.titleFormal');
+};
+
+const persistForm = async () => {
+  syncTotalFromLines();
+  buttonLoading.value = true;
+  try {
+    if (form.value.projectId) {
+      await updateProject(form.value);
+      if (applyBudgetEditable.value && applyBudgetLines.value.length) {
+        await saveApplyBudget(form.value.projectId, applyBudgetLines.value);
+      }
+      proxy?.$modal.msgSuccess(t('projectApply.modal.success.modify'));
+    } else {
+      const res: any = await addProject(form.value);
+      const newId = res.data as string | number;
+      if (newId != null && applyBudgetEditable.value && applyBudgetLines.value.length) {
+        await saveApplyBudget(newId, applyBudgetLines.value);
+      }
+      proxy?.$modal.msgSuccess(t('projectApply.modal.success.add'));
+    }
+    dialog.visible = false;
+    await getList();
+  } finally {
+    buttonLoading.value = false;
+  }
 };
 
 const submitForm = () => {
-  syncTotalFromLines();
+  if (isDraftApplyForm.value) {
+    persistForm();
+    return;
+  }
   formRef.value?.validate(async (valid: boolean) => {
     if (valid) {
-      buttonLoading.value = true;
-      try {
-        if (form.value.projectId) {
-          await updateProject(form.value);
-          if (applyBudgetEditable.value && applyBudgetLines.value.length) {
-            await saveApplyBudget(form.value.projectId, applyBudgetLines.value);
-          }
-          proxy?.$modal.msgSuccess(t('projectApply.modal.success.modify'));
-        } else {
-          const res: any = await addProject(form.value);
-          const newId = res.data as string | number;
-          if (newId != null && applyBudgetEditable.value && applyBudgetLines.value.length) {
-            await saveApplyBudget(newId, applyBudgetLines.value);
-          }
-          proxy?.$modal.msgSuccess(t('projectApply.modal.success.add'));
-        }
-        dialog.visible = false;
-        await getList();
-      } finally {
-        buttonLoading.value = false;
-      }
+      await persistForm();
     }
   });
 };

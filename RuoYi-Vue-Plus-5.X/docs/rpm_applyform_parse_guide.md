@@ -54,6 +54,7 @@ projectService.submitFormalApply(id); // validateFormalApply → 全规则 + 触
 
 ## 6. 未来演进（PDF Epic 复用同一原则）
 - 新 `IApplyFormParser` 统一返回 Vo，draft/formal 校验边界不变。
+- **PDF M1（2026-05-26）**：`RpmApplyFormPdfBoxParser` 使用 PDFBox 文本提取 + `RpmApplyFormTemplateParser` 回退；成员表暂不结构化，parseNotes 提示人工核对。
 - 置信度评分仅影响「建议填充」高亮，不改变规则执行。
 
 ---

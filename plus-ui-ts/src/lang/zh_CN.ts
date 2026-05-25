@@ -226,7 +226,8 @@ export default {
       annualBudgetLimit: '年度预算上限',
       singleBudgetLimit: '单项目预算上限',
       guideContent: '申报指南',
-      attachmentOssIds: '附件OSS ID',
+      attachmentOssIds: '计划附件',
+      attachmentOssIdsHelp: '可上传申报指南附件、补充说明等材料（上传后自动关联 OSS）',
       attachmentOssIdsPh: '多个 OSS ID 逗号分隔',
       remark: '备注'
     },
@@ -545,7 +546,11 @@ export default {
       reportingUnit: { label: '填报单位', placeholder: '如：技术创新中心（可与承担部门名称不同）' },
       applyFillDate: { label: '填报日期', placeholder: '申报表落款日期' },
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
-      applyAttachment: { label: '申报附件', help: '可上传佐证材料、补充说明等（与项目材料模块独立存储）' },
+      applyAttachment: {
+        label: '申报附件',
+        help: '支持 .docx / .pdf 科研项目申报表及佐证材料（与项目材料模块独立存储）'
+      },
+      parseFromAttachment: '从申报附件识别填充',
       plan: {
         label: '申报计划',
         placeholder: '请选择已发布的申报计划（提交预/正式申报前必选）',
@@ -629,6 +634,23 @@ export default {
       cancel: '取 消',
       titleDraft: '科技研发项目申报（草稿）',
       titleFormal: '科技研发项目申报'
+    },
+    parse: {
+      previewTitle: '申报表识别结果',
+      template: '识别模板',
+      file: '来源文件',
+      overwrite: '覆盖表单中已有内容',
+      apply: '填充到表单',
+      noAttachment: '请先上传 .docx 或 .pdf 格式的科研项目申报表',
+      saveFirst: '请先保存草稿后再识别（需关联项目 ID）',
+      parsing: '正在识别申报表…',
+      success: '已填充识别内容，请核对后保存',
+      empty: '未识别到可填充字段，请确认附件为标准 docx/pdf 申报表',
+      notes: '识别说明',
+      fields: {
+        leaderName: '项目负责人（姓名）',
+        memberList: '项目组主要成员'
+      }
     },
     validation: {
       budgetTotalRequired: '预算总额不能为空',

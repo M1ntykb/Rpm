@@ -740,6 +740,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmProjectBo bo) {
         RpmProject add = projectFromBo(bo);
+        normalizeDraftApplyFields(add);
         validEntityBeforeSave(add, true);
         add.setApplyStatus(APPLY_DRAFT);
         if (StringUtils.isBlank(add.getProjectStatus())) {
@@ -766,6 +767,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         assertEditable(exist);
         RpmProject update = projectFromBo(bo);
+        if (APPLY_DRAFT.equals(exist.getApplyStatus())) {
+            normalizeDraftApplyFields(update);
+        }
         validEntityBeforeSave(update, false);
         update.setApplyStatus(exist.getApplyStatus());
         update.setProjectStatus(exist.getProjectStatus());
@@ -1024,6 +1028,25 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 throw RpmProjectLifecycleErrorMessages.projectCategoryInvalid();
             }
             entity.setProjectCategory(c);
+        }
+    }
+
+    /**
+     * 草稿保存：库表 NOT NULL 列在业务未填时写入占位，避免阻断「先存草稿、后补全」。
+     * 提交预/正式申报时仍走 {@link org.dromara.rpm.service.IRpmApplyValidationService} 规则校验。
+     */
+    private void normalizeDraftApplyFields(RpmProject entity) {
+        if (StringUtils.isBlank(entity.getProjectName())) {
+            entity.setProjectName("未命名草稿");
+        }
+        if (StringUtils.isBlank(entity.getProjectCategory())) {
+            entity.setProjectCategory("O");
+        }
+        if (entity.getLeaderUserId() == null) {
+            entity.setLeaderUserId(LoginHelper.getUserId());
+        }
+        if (entity.getUndertakingDeptId() == null) {
+            entity.setUndertakingDeptId(LoginHelper.getDeptId());
         }
     }
 

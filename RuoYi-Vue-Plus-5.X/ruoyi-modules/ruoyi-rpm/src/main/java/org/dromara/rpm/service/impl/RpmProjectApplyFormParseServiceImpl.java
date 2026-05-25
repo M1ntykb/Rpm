@@ -1,0 +1,211 @@
+package org.dromara.rpm.service.impl;
+
+
+
+import lombok.RequiredArgsConstructor;
+
+import lombok.extern.slf4j.Slf4j;
+
+import org.dromara.common.core.exception.ServiceException;
+
+import org.dromara.common.core.utils.StringUtils;
+
+import org.dromara.common.oss.core.OssClient;
+
+import org.dromara.common.oss.factory.OssFactory;
+
+import org.dromara.rpm.domain.RpmProject;
+
+import org.dromara.rpm.domain.bo.RpmApplyFormParseBo;
+
+import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+
+import org.dromara.rpm.mapper.RpmProjectMapper;
+
+import org.dromara.rpm.service.IRpmProjectApplyFormParseService;
+
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+
+import org.dromara.rpm.service.support.applyform.IApplyFormParser;
+
+import org.dromara.rpm.service.support.applyform.ParseOptions;
+
+import org.dromara.rpm.service.support.applyform.RpmApplyFormParseException;
+
+import org.dromara.system.domain.vo.SysOssVo;
+
+import org.dromara.system.service.ISysOssService;
+
+import org.springframework.stereotype.Service;
+
+
+
+import java.io.ByteArrayInputStream;
+
+import java.io.ByteArrayOutputStream;
+
+import java.util.List;
+
+
+
+/**
+
+ * 申报表 docx/pdf 识别实现（可插拔 Parser 路由）。
+
+ */
+
+@Slf4j
+
+@RequiredArgsConstructor
+
+@Service
+
+public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyFormParseService {
+
+
+
+    private static final String APPLY_DRAFT = "0";
+
+
+
+    private final RpmProjectMapper projectMapper;
+
+    private final ISysOssService ossService;
+
+    private final List<IApplyFormParser> applyFormParsers;
+
+
+
+    @Override
+
+    public RpmApplyFormParseVo parseFromOss(Long projectId, RpmApplyFormParseBo bo) {
+
+        RpmProject project = projectMapper.selectById(projectId);
+
+        if (project == null) {
+
+            throw RpmApprovalErrorMessages.projectNotFound();
+
+        }
+
+        if (!APPLY_DRAFT.equals(project.getApplyStatus())) {
+
+            throw new ServiceException("仅草稿状态的项目支持从申报附件识别填充");
+
+        }
+
+        SysOssVo oss = ossService.getById(bo.getOssId());
+
+        if (oss == null) {
+
+            throw new ServiceException("附件不存在或已删除");
+
+        }
+
+        byte[] bytes = downloadOssBytes(oss);
+
+        String filename = StringUtils.blankToDefault(oss.getOriginalName(), "attachment." + oss.getFileSuffix());
+
+        IApplyFormParser parser = resolveParser(filename, bytes);
+
+        if (parser == null) {
+
+            throw RpmApplyFormParseException.unsupportedFormat(filename);
+
+        }
+
+        RpmApplyFormParseVo vo;
+
+        try (ByteArrayInputStream in = new ByteArrayInputStream(bytes)) {
+
+            vo = parser.parse(in, ParseOptions.defaults());
+
+        } catch (RpmApplyFormParseException ex) {
+
+            log.warn("applyForm parse failed projectId={} ossId={} code={} notes={}",
+
+                projectId, bo.getOssId(), ex.getCode(), ex.getParseNotes());
+
+            ServiceException se = new ServiceException(ex.getMessage(), ex.getCode());
+
+            se.setDetailMessage(ex.getParseNotes());
+
+            throw se;
+
+        } catch (Exception ex) {
+
+            log.warn("applyForm parse unexpected projectId={} ossId={}", projectId, bo.getOssId(), ex);
+
+            throw new ServiceException("申报表解析失败：" + ex.getMessage());
+
+        }
+
+        log.info("applyForm parse success projectId={} ossId={} parser={} members={}",
+
+            projectId, bo.getOssId(), parser.getClass().getSimpleName(),
+
+            vo.getMemberList() == null ? 0 : vo.getMemberList().size());
+
+        vo.setOssId(bo.getOssId());
+
+        vo.setOriginalFileName(oss.getOriginalName());
+
+        if (StringUtils.isNotBlank(project.getApplyAttachmentOssIds())) {
+
+            String ids = "," + project.getApplyAttachmentOssIds() + ",";
+
+            if (!ids.contains("," + bo.getOssId() + ",")) {
+
+                vo.getParseNotes().add("提示：所选附件未登记在本项目申报附件中，识别结果仅供参考");
+
+            }
+
+        }
+
+        return vo;
+
+    }
+
+
+
+    private IApplyFormParser resolveParser(String filename, byte[] bytes) {
+
+        try (ByteArrayInputStream peek = new ByteArrayInputStream(bytes)) {
+
+            for (IApplyFormParser parser : applyFormParsers) {
+
+                if (parser.supports(filename, peek)) {
+
+                    return parser;
+
+                }
+
+            }
+
+        } catch (Exception ex) {
+
+            log.debug("applyForm parser resolve failed filename={}", filename, ex);
+
+        }
+
+        return null;
+
+    }
+
+
+
+    private byte[] downloadOssBytes(SysOssVo oss) {
+
+        OssClient storage = OssFactory.instance(oss.getService());
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        storage.download(oss.getFileName(), out, null);
+
+        return out.toByteArray();
+
+    }
+
+}
+
+
