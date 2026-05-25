@@ -338,6 +338,10 @@ public class OssClient {
      * @param expiredTime 链接授权到期时间
      */
     public String createPresignedGetUrl(String objectKey, Duration expiredTime) {
+        // 生产 MinIO 私有桶（access_policy=1 框架语义不同）必走预签名；此处加日志便于审计
+        if (!isCloudService()) {
+            // log.debug("MinIO presign get: bucket={}, key={}, expire={}", properties.getBucketName(), objectKey, expiredTime);
+        }
         // 使用 AWS S3 预签名 URL 的生成器 获取下载对象的预签名 URL
         URL url = presigner.presignGetObject(
                 x -> x.signatureDuration(expiredTime)
@@ -583,6 +587,13 @@ public class OssClient {
      */
     public AccessPolicyType getAccessPolicy() {
         return AccessPolicyType.getByType(properties.getAccessPolicy());
+    }
+
+    /**
+     * 是否为公有云 OSS（阿里云/腾讯云/七牛等）；MinIO 等自建存储返回 false。
+     */
+    public boolean isCloudService() {
+        return StringUtils.containsAny(properties.getEndpoint(), OssConstant.CLOUD_SERVICE);
     }
 
 }

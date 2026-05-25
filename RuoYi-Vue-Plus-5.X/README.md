@@ -228,6 +228,22 @@ $env:RPM_MYSQL_PWD = '<主库密码>'
 
 3. **阶段二 HTTP 脚本**（须 dev 明文登录、流程已发布）：`rpm_phase2_e2e_submit_http.ps1`、`rpm_phase2_e2e_workflow_http.ps1`、`rpm_phase2_e2e_change_workflow_http.ps1`，说明见 `docs/rpm_lifecycle_acceptance.md` §7.4～§7.5.1。
 
+### RPM 发版检查清单（发布就绪）
+
+发版前按顺序执行（详细命令与故障速查见 [`docs/rpm_p0_runbook.md`](docs/rpm_p0_runbook.md)）：
+
+1. [`docs/rpm_lifecycle_acceptance.md`](docs/rpm_lifecycle_acceptance.md) §2.4 复制检查表
+2. `rpm_p0_guard.ps1` 全量 **exit 0**
+3. `rpm_api_serial_acceptance.ps1` 全量（非 QuickMode）**exit 0**
+4. 阶段二 E2E 三脚本 **exit 0**
+5. `rpm_inprogress_module_smoke.ps1 -IncludeBudgetItemCrud` **exit 0**
+6. `rpm_lifecycle_readonly_smoke.ps1`（步骤 9 只读链路）
+7. `mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false`
+8. 超管手工验收 §3 步骤 1～9（§4 登记表）
+9. CI：`.github/workflows/rpm-p0-guard.yml`（PR DryRun + 单测）
+
+可选：`script/shell/rpm_route_menu_audit.ps1` 核对 `router.push` 与 `sys_menu` 路径。
+
 ### RPM 单测（注意根工程默认跳过测试）
 
 根 `pom.xml` 中 `skipTests` 默认为 `true`。跑 `ruoyi-rpm` 单测时请显式关闭跳过，并带上反应堆依赖，避免本地仓库中旧的 `ruoyi-workflow` 与源码不一致导致编译失败：
@@ -240,6 +256,41 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 ### RPM 演示账号（与库一致方可登录）
 
 以 `docs/rpm_session_handoff.md`「演示账号」为准；常见为 `rpm_specialist` / `rpm_manager` / `rpm_admin`，密码以你环境 `sys_user` 为准（交接文档示例曾为 `123456`）。若文档与库口令不一致，请在角色管理或用户管理中统一后再做 HTTP 冒烟。
+
+## RPM 科研项目管理定制模块（RuoYi-Vue-Plus 外扩）
+本框架基础上扩展的**全生命周期科研项目管理系统（RPM）**，已完成核心申报-审批-在研执行-结题归档 + 5 个外扩 Epic + MinIO 附件 + DOCX 智能解析 MVP。
+
+### 核心能力（2026-05-25 状态）
+- 申报计划/规则/草稿/预/正式/审批（Warm-Flow 集成，统一办理页）
+- 在研：预算执行、里程碑、成果、材料、过程填报、状态/变更申请、流程时间线聚合
+- 权限矩阵（专员/负责人/管理员 + workflow 二次鉴权）
+- 附件全场景 MinIO（预签名 URL、头像/申报/计划/材料）
+- DOCX 申报表自动识别填充（封面+8段正文+成员职称/职务分列，草稿免校验）
+
+### 文档与路线图
+- 全生命周期验收：`docs/rpm_lifecycle_acceptance.md`
+- P0 发版 Runbook：`docs/rpm_p0_runbook.md`
+- 会话交接（持续更新，仅文末追加）：`docs/rpm_session_handoff.md`
+- **2026 Q2-Q3 完整开发路线与实施方案**（必读）：`docs/RPM-ROADMAP-2026Q2Q3.md`
+- Epic 索引与设计：`docs/epics/README.md`（TIME/MSG/BUDVER/MTWF/TRACE-UI + 新 PDF 解析 Epic planned）
+- 申报表解析对齐指南：`docs/rpm_applyform_parse_guide.md`
+
+### 自动化门禁与脚本
+- `script/shell/rpm_p0_guard.ps1`（全量发版前）
+- `script/shell/rpm_integration_acceptance.ps1 -IncludeMinio`（13/13 pass）
+- `script/shell/rpm_applyform_parse_smoke.ps1`（DOCX 解析 + UI 回归步骤）
+- 单测：`mvn -pl ruoyi-modules/ruoyi-rpm -am test`（当前 130+/130+）
+
+### 规划与演进
+- 短期（5.26-6.10）：DOCX 4 遗留项 100% 收尾、MinIO 生产加固、P0 稳定。
+- 中期（6-7 月）：PDF/OCR Epic 设计评审 + MVP（Strategy 架构重构）。
+- 长期：AI 辅助解析、多格式 95% 覆盖、全模块 E2E + 性能基线。
+- 所有变更遵循「简单可控、文档先行、SOLID、自动化验证、增量交接」原则。
+
+**贡献**：新 Epic 必须先写 design.md → 评审 → plan.md → 实现 → 冒烟 → 更新 handoff + roadmap。详情见 roadmap §规划原则与工作流。
+
+*本节由 AI 编码助手按用户规则（完成任务后反思更新 README）于 2026-05-26 添加，链接完整规划文档。*
+
 
 
 

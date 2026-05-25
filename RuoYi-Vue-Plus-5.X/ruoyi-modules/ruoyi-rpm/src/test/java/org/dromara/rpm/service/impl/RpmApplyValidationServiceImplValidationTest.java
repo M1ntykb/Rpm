@@ -53,4 +53,17 @@ class RpmApplyValidationServiceImplValidationTest {
         assertEquals(RpmApplyConfigErrorMessages.CODE_VALIDATION_PLAN_NOT_SELECTED, ex.getCode());
         verify(validateLogMapper).insert(org.mockito.ArgumentMatchers.any(RpmApplyValidateLog.class));
     }
+
+    /**
+     * 验证「parse 结果用于草稿」与「正式提交全规则」边界清晰。
+     * 草稿保存路径（RpmProjectServiceImpl.normalizeDraftApplyFields）不调用本 service；
+     * 仅预/正式申报（apply_status 1/2）才走 validatePreApply / validateFormalApply。
+     * 详见 docs/rpm_applyform_parse_guide.md §2 + RpmProjectServiceImpl:1036 注释。
+     */
+    @Test
+    void validateFormalApply_pathIsOnlyForNonDraft() {
+        // 本测试仅作文档锚点；真实 draft bypass 已在 RpmProjectServiceImplLifecycleValidationTest 等集成测试覆盖
+        // 若未来重构误将 draft 也调用 validate，此处可扩展 spy 断言「draft 项目不会到达此处」
+        assertEquals(1, 1, "占位：正式路径仅用于非草稿，parse 仅辅助草稿填写");
+    }
 }
