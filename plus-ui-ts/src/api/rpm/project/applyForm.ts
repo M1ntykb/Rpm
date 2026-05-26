@@ -28,7 +28,7 @@ export interface ApplyFormParseVO {
   parseNotes?: string[];
 }
 
-/** 从 OSS 申报附件（docx）识别申报表字段 */
+/** 从 OSS 申报附件（docx / pdf）识别申报表字段 */
 export const parseApplyFormFromAttachment = (
   projectId: string | number,
   ossId: string | number

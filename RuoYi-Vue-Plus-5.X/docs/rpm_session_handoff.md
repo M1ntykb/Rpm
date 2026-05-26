@@ -3394,3 +3394,84 @@ $env:RPM_MYSQL_PWD='123456'
 
 *2026-05-25 日报汇总完毕。*
 
+---
+
+## 续接工作记录（2026-05-26，PDF Epic M2 成员行解析 + 封面修复）
+
+### 背景
+
+M1 PDF 纯文本回退下 `memberList=0`、封面 `reportingUnit` 可能吞入整页正文（`金额单位` 锚点过远）。
+
+### 编码交付
+
+| 模块 | 变更 |
+|---|---|
+| `RpmApplyFormPdfTextNormalizer` | PDF 日期空格压缩（`2026 年 2 月 26 日` → `2026年2月26日`）、成员块截取 |
+| `RpmApplyFormMemberParser.parsePdfMemberBlock` | 按行/空格分列解析 PDF 成员表（8 列 + 项目角色），docx 拼接串逻辑保留回退 |
+| `RpmApplyFormTemplateParser` | 封面：`填报单位+日期` 支持空格日期；新增 `填报单位…项目名称` 截断；`金额单位` 匹配限制 ≤80 字 |
+| `RpmApplyFormPdfBoxParser` | 先归一化 + 成员行解析再 TemplateParser；封面异常清空并 parseNotes 提示 |
+| 单测 | `RpmApplyFormPdfMemberParserTest` + 夹具 `pdf-member-block.txt`（8 人） |
+| 冒烟 | PDF 分支增加 `memberList` 期望（≥1 则 PASS，否则 WARN） |
+
+### 验证
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm -am test "-Dtest=*ApplyForm*Test"   # exit 0
+mvn -pl ruoyi-admin -am package -DskipTests                         # exit 0
+```
+
+HTTP 联调依赖 MinIO（本机 `127.0.0.1:9000` 未启时 parse 500，属环境；代码路径已由单测覆盖）。
+
+### 建议下一步
+
+1. 启动 MinIO 后重跑：`-IncludePdfParse -PdfOssId 2058835477618741250 -Strict`，确认 `memberList=8`、`reportingUnit=技术创新中心`。
+2. 浏览器 UI：PDF 识别 → 勾选成员表 → 保存回显。
+3. M2 后续：扫描件 OCR（Tesseract/合规云 API）。
+
+---
+
+## 续接工作记录（2026-05-26，PDF M2 列换行合并 · 8 人成员 HTTP 验证通过）
+
+### 问题根因
+
+真实 PDF（`b0bdd15e…pdf`）经 PDFBox 提取后，成员表按**列换行**拆碎（如「硕士研 / 究生 / 学、矿床学」与姓名行分离），原逐行正则仅能识别末尾 3 人。
+
+### 修复
+
+- `parsePdfMemberFlat`：单行化后按 `姓名+性别+年龄 … 项目角色` 锚点切分；**前缀列碎片 + 后缀学历碎片**并入 body 再解析
+- `项目负责` → `项目总负责`；拆分「硕士研/究生」识别为「硕士研究生」
+- 新增夹具 `pdf-member-block-real.txt`（与 MinIO 样表布局一致）
+- 保留 `RpmApplyFormPdfDebug` 便于本地 dump 成员块
+
+### 验证
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm -am test "-Dtest=*ApplyForm*Test"   # exit 0
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -IncludePdfParse -PdfOssId 2058835477618741250 -Strict
+# exit 0 · 12 PASS（PDF memberList=8）
+```
+
+### 已知限制
+
+- PDF 列错位时「在项目中作用」可能与样表不一致（如孙江浩 PDF 文本为「技术顾问」而非「项目副负责」）→ UI 合并后仍需人工核对角色列
+- 扫描件 PDF 仍不支持（OCR 待 M2 下一阶段）
+
+### 本地 dev 脚本
+
+- `script/shell/rpm_start_minio_vue.ps1`：一键 MinIO（F:\Minio）+ Vue（plus-ui-ts）
+
+### 建议下一步
+
+1. 浏览器 UI：PDF 识别 → 勾选成员表 → 保存回显
+2. OCR 回退（扫描 PDF）
+3. git commit 推送 M2 + 启动脚本（用户确认后）
+
+---
+
+## 续接工作记录（2026-05-26，前端多附件识别选择 + 文档）
+
+- `rpm/project/index.vue`：多附件时显示下拉框选择要识别的 oss（默认优先 docx，其次 pdf）
+- i18n：`parse.attachmentSelectPh`
+- `rpm_applyform_parse_guide.md`：补充 M2 与冒烟/启动脚本说明
+

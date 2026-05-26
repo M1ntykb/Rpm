@@ -280,6 +280,21 @@
             <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
               <div class="flex flex-wrap items-start gap-2 w-full">
                 <FileUpload v-model="form.applyAttachmentOssIds" :limit="10" :file-size="20" class="flex-1 min-w-[280px]" />
+                <el-select
+                  v-if="isDraftApplyForm && parseAttachmentOptions.length > 1"
+                  v-model="parseAttachmentOssId"
+                  :placeholder="t('projectApply.parse.attachmentSelectPh')"
+                  filterable
+                  clearable
+                  class="min-w-[220px]"
+                >
+                  <el-option
+                    v-for="opt in parseAttachmentOptions"
+                    :key="opt.ossId"
+                    :label="opt.label"
+                    :value="opt.ossId"
+                  />
+                </el-select>
                 <el-button
                   v-if="isDraftApplyForm"
                   type="primary"
@@ -677,6 +692,8 @@
 <script setup name="RpmProject" lang="ts">
 import { listProject, getProject, delProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
 import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
+import { listByIds as listOssByIds } from '@/api/system/oss';
+import type { OssVO } from '@/api/system/oss/types';
 import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
 import {
   APPLY_BUDGET_EXPENSE_PARENT_CODES,
@@ -749,6 +766,8 @@ const planOptions = ref<ApplyPlanOption[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
 const applyBudgetEditable = ref(true);
 const parseLoading = ref(false);
+const parseAttachmentOssId = ref<string | number | undefined>();
+const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string }>>([]);
 const parseDialog = reactive({
   visible: false,
   overwrite: false,
@@ -878,13 +897,59 @@ const parseFieldLabel = (key: string) => {
 };
 
 const firstAttachmentOssId = (): string | number | undefined => {
+  if (parseAttachmentOssId.value) {
+    return parseAttachmentOssId.value;
+  }
   const raw = form.value.applyAttachmentOssIds;
   if (!raw) return undefined;
-  const id = String(raw).split(',')[0]?.trim();
-  return id || undefined;
+  const ids = String(raw)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return ids[0];
 };
 
+const pickDefaultParseOssId = (files: OssVO[]): string | number | undefined => {
+  if (!files.length) return undefined;
+  const docx = files.find((f) => /\.docx$/i.test(f.originalName ?? ''));
+  if (docx?.ossId) return docx.ossId;
+  const pdf = files.find((f) => /\.pdf$/i.test(f.originalName ?? ''));
+  if (pdf?.ossId) return pdf.ossId;
+  return files[files.length - 1]?.ossId;
+};
+
+const refreshParseAttachmentOptions = async () => {
+  const raw = form.value.applyAttachmentOssIds;
+  if (!raw) {
+    parseAttachmentOptions.value = [];
+    parseAttachmentOssId.value = undefined;
+    return;
+  }
+  try {
+    const res = await listOssByIds(raw);
+    const files = (res.data ?? []) as OssVO[];
+    parseAttachmentOptions.value = files.map((f) => ({
+      ossId: f.ossId!,
+      label: f.originalName || String(f.ossId)
+    }));
+    const currentStillValid = files.some((f) => f.ossId === parseAttachmentOssId.value);
+    if (!currentStillValid) {
+      parseAttachmentOssId.value = pickDefaultParseOssId(files);
+    }
+  } catch {
+    parseAttachmentOptions.value = [];
+  }
+};
+
+watch(
+  () => form.value.applyAttachmentOssIds,
+  () => {
+    void refreshParseAttachmentOptions();
+  }
+);
+
 const handleParseApplyAttachment = async () => {
+  await refreshParseAttachmentOptions();
   const projectId = form.value.projectId;
   const ossId = firstAttachmentOssId();
   if (!projectId) {

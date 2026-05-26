@@ -54,7 +54,10 @@ projectService.submitFormalApply(id); // validateFormalApply → 全规则 + 触
 
 ## 6. 未来演进（PDF Epic 复用同一原则）
 - 新 `IApplyFormParser` 统一返回 Vo，draft/formal 校验边界不变。
-- **PDF M1（2026-05-26）**：`RpmApplyFormPdfBoxParser` 使用 PDFBox 文本提取 + `RpmApplyFormTemplateParser` 回退；成员表暂不结构化，parseNotes 提示人工核对。
+- **PDF M1（2026-05-26）**：`RpmApplyFormPdfBoxParser` 使用 PDFBox 文本提取 + `RpmApplyFormTemplateParser` 回退。
+- **PDF M2（2026-05-26）**：`parsePdfMemberFlat` 合并 PDF 列换行碎片，成员表可识别 8 人；封面日期/填报单位截断修复；PDF 的「在项目中作用」列仍建议 UI 人工核对。
+- 冒烟：`rpm_applyform_parse_smoke.ps1 -IncludePdfParse -PdfOssId <id> -Strict`（样例 ossId `2058835477618741250`）。
+- 本地 dev：`script/shell/rpm_start_minio_vue.ps1` 一键 MinIO + Vue。
 - 置信度评分仅影响「建议填充」高亮，不改变规则执行。
 
 ---

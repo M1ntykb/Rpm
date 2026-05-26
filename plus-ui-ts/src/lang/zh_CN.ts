@@ -641,6 +641,7 @@ export default {
       file: '来源文件',
       overwrite: '覆盖表单中已有内容',
       apply: '填充到表单',
+      attachmentSelectPh: '选择要识别的附件',
       noAttachment: '请先上传 .docx 或 .pdf 格式的科研项目申报表',
       saveFirst: '请先保存草稿后再识别（需关联项目 ID）',
       parsing: '正在识别申报表…',

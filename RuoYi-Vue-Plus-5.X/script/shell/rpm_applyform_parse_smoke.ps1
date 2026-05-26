@@ -114,17 +114,23 @@ function Test-PdfParseResult($d) {
     Pass 'pdf parse API 200 + data non-empty'
 
     $notesText = ($d.parseNotes -join ' ')
-    if ($notesText -notmatch 'PDF|pdf|文本|OCR|成员') {
-        Write-Host '  WARN: pdf parseNotes may miss M1 hints' -ForegroundColor Yellow
+    if ($notesText -notmatch 'PDF|pdf|成员|人工') {
+        Write-Host '  WARN: pdf parseNotes may miss M2 hints' -ForegroundColor Yellow
     } else {
-        Pass 'pdf parseNotes contains M1 hint'
+        Pass 'pdf parseNotes contains M2 hint'
     }
 
-    $hasCover = -not [string]::IsNullOrWhiteSpace($d.reportingUnit)
+    $hasCover = -not [string]::IsNullOrWhiteSpace($d.reportingUnit) -and $d.reportingUnit.Length -le 80
     $sections = @($d.backgroundNecessity, $d.researchFoundation, $d.researchSummary)
     $hasBody = ($sections | Where-Object { $_ -and $_.Trim().Length -gt 5 }).Count -ge 1
     if (-not $hasCover -and -not $hasBody) { throw 'pdf parse: no cover or body fields recognized' }
-    Pass 'pdf parse recognized cover or body fields (M1 text fallback)'
+    Pass 'pdf parse recognized cover or body fields'
+
+    if ($d.memberList -and $d.memberList.Count -ge 1) {
+        Pass ("pdf memberList.Count=" + $d.memberList.Count + " (M2 row parse)")
+    } else {
+        Write-Host '  WARN: pdf memberList empty (scan PDF or layout may need OCR M2)' -ForegroundColor Yellow
+    }
 }
 
 function Invoke-ParseSmoke($auth, $projectId, $ossId, $label, $testFn) {

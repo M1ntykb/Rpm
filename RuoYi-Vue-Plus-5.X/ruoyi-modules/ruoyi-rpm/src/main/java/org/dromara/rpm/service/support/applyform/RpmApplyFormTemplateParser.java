@@ -24,7 +24,9 @@ public final class RpmApplyFormTemplateParser {
     private static final String TEMPLATE_NAME = "华北有色科技研发项目申报表(docx)";
 
     private static final Pattern REPORTING_UNIT_WITH_DATE = Pattern.compile(
-        "填报单位[：:]\\s*(.+?)\\s+(\\d{4}年\\d{1,2}月\\d{1,2}日)");
+        "填报单位[：:]\\s*(.+?)\\s+(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
+    private static final Pattern REPORTING_UNIT_BEFORE_PROJECT = Pattern.compile(
+        "填报单位[：:]\\s*(.+?)\\s+项目名称");
     private static final Pattern REPORTING_UNIT_BUDGET = Pattern.compile(
         "填报单位[：:]\\s*(.+?)\\s+金额单位");
     private static final Pattern PROJECT_NAME = Pattern.compile("项目名称\\s*([^项目负责人\\s]{2,120}?)\\s*项目负责人");
@@ -157,12 +159,20 @@ public final class RpmApplyFormTemplateParser {
         Matcher reporting = REPORTING_UNIT_WITH_DATE.matcher(text);
         if (reporting.find()) {
             vo.setReportingUnit(trimReportingUnit(reporting.group(1)));
-            vo.setApplyFillDate(parseChineseDate(reporting.group(2)));
+            vo.setApplyFillDate(formatIsoDate(reporting.group(2), reporting.group(3), reporting.group(4)));
+            return;
+        }
+        Matcher beforeProject = REPORTING_UNIT_BEFORE_PROJECT.matcher(text);
+        if (beforeProject.find()) {
+            vo.setReportingUnit(trimReportingUnit(beforeProject.group(1)));
             return;
         }
         Matcher budget = REPORTING_UNIT_BUDGET.matcher(text);
         if (budget.find()) {
-            vo.setReportingUnit(trimReportingUnit(budget.group(1)));
+            String unit = trimReportingUnit(budget.group(1));
+            if (unit != null && unit.length() <= 80) {
+                vo.setReportingUnit(unit);
+            }
         }
     }
 
@@ -238,7 +248,11 @@ public final class RpmApplyFormTemplateParser {
         if (!m.find()) {
             return null;
         }
-        LocalDate d = LocalDate.of(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+        return formatIsoDate(m.group(1), m.group(2), m.group(3));
+    }
+
+    private static String formatIsoDate(String year, String month, String day) {
+        LocalDate d = LocalDate.of(Integer.parseInt(year), Integer.parseInt(month), Integer.parseInt(day));
         return d.format(DateTimeFormatter.ISO_LOCAL_DATE);
     }
 

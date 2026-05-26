@@ -651,6 +651,7 @@ export default {
       file: 'Source file',
       overwrite: 'Overwrite existing form values',
       apply: 'Apply to form',
+      attachmentSelectPh: 'Select attachment to parse',
       noAttachment: 'Please upload a .docx or .pdf application form first',
       saveFirst: 'Save the draft first (project ID required)',
       parsing: 'Parsing application form…',
