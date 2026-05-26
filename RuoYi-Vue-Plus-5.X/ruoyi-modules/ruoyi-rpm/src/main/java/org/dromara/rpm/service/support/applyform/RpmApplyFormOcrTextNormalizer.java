@@ -1,0 +1,94 @@
+package org.dromara.rpm.service.support.applyform;
+
+import java.util.regex.Pattern;
+
+/**
+ * Tesseract OCR 文本归一化：合并 CJK 字符间空格、修复常见 OCR 噪声，供 TemplateParser / MemberParser 使用。
+ */
+final class RpmApplyFormOcrTextNormalizer {
+
+    /** CJK 与 CJK 之间的空格（OCR 常见「项 目 名 称」） */
+    private static final Pattern CJK_INTERNAL_SPACE = Pattern.compile(
+        "(?<=[\\u3400-\\u4dbf\\u4e00-\\u9fff])\\s+(?=[\\u3400-\\u4dbf\\u4e00-\\u9fff])");
+
+    /** CJK 与标点/数字之间的空格 */
+    private static final Pattern CJK_BOUNDARY_SPACE = Pattern.compile(
+        "(?<=[\\u3400-\\u4dbf\\u4e00-\\u9fff])\\s+(?=[：:，,。.（(）)0-9])|"
+            + "(?<=[：:，,。.（(）)0-9])\\s+(?=[\\u3400-\\u4dbf\\u4e00-\\u9fff])");
+
+    /** 「2026. 01」→「2026.01」 */
+    private static final Pattern SPACED_DOT_MONTH = Pattern.compile("(\\d{4})\\.\\s*(\\d{1,2})");
+
+    /** 半角字母数字与 CJK 之间的空格 */
+    private static final Pattern LATIN_CJK_SPACE = Pattern.compile(
+        "(?<=[A-Za-z0-9])\\s+(?=[\\u3400-\\u4dbf\\u4e00-\\u9fff])|"
+            + "(?<=[\\u3400-\\u4dbf\\u4e00-\\u9fff])\\s+(?=[A-Za-z0-9])");
+
+    private RpmApplyFormOcrTextNormalizer() {
+    }
+
+    static String forTemplate(String rawText) {
+        if (rawText == null) {
+            return "";
+        }
+        String text = rawText.replace('\r', '\n');
+        text = fixCommonOcrTypos(text);
+        text = collapseCjkSpaces(text);
+        text = SPACED_DOT_MONTH.matcher(text).replaceAll("$1.$2");
+        return RpmApplyFormPdfTextNormalizer.forTemplate(text);
+    }
+
+    static String extractMemberBlock(String rawText) {
+        if (rawText == null || rawText.isBlank()) {
+            return "";
+        }
+        String text = collapseCjkSpaces(rawText.replace('\r', '\n'));
+        int start = fuzzyIndexOf(text, "项目组主要成员情况");
+        if (start < 0) {
+            return "";
+        }
+        int end = fuzzyIndexOf(text, "科研项目费用预算表", start);
+        if (end < 0) {
+            end = fuzzyIndexOf(text, "科研项目资金概算表", start);
+        }
+        if (end < 0) {
+            end = text.length();
+        }
+        return text.substring(start, end);
+    }
+
+    static String collapseCjkSpaces(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        String prev;
+        String cur = text;
+        do {
+            prev = cur;
+            cur = CJK_INTERNAL_SPACE.matcher(prev).replaceAll("");
+            cur = CJK_BOUNDARY_SPACE.matcher(cur).replaceAll("");
+            cur = LATIN_CJK_SPACE.matcher(cur).replaceAll("");
+        } while (!cur.equals(prev));
+        return cur;
+    }
+
+    static int fuzzyIndexOf(String text, String keyword) {
+        return fuzzyIndexOf(text, keyword, 0);
+    }
+
+    static int fuzzyIndexOf(String text, String keyword, int fromIndex) {
+        if (text == null || keyword == null || keyword.isEmpty()) {
+            return -1;
+        }
+        String collapsed = collapseCjkSpaces(text);
+        String key = collapseCjkSpaces(keyword);
+        return collapsed.indexOf(key, Math.max(0, fromIndex));
+    }
+
+    private static String fixCommonOcrTypos(String text) {
+        return text
+            .replace("Exce1l", "Excel")
+            .replace("exce1l", "excel")
+            .replace("OCR", "OCR");
+    }
+}

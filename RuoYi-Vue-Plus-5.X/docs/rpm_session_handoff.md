@@ -3599,3 +3599,33 @@ mvn -pl ruoyi-admin -am package -DskipTests
 - `RpmApplyFormOcrDebugCli`：打印 OCR 文本片段
 - `rpm_applyform_scan_ocr_smoke.ps1`：端到端 HTTP 冒烟
 
+---
+
+## 续接工作记录（2026-05-26，OCR 文本归一化 + 模糊匹配）
+
+### 实现
+
+| 文件 | 说明 |
+|---|---|
+| `RpmApplyFormOcrTextNormalizer` | CJK 字符间空格合并、`2026. 01` 修复、成员块 fuzzy 定位 |
+| `RpmApplyFormTemplateParser.parseOcr` | OCR 封面 regex（`ocrKeyword` 允许字间空格）、章节 fuzzyIndexOf |
+| `RpmApplyFormPdfBoxParser.buildVo` | `viaOcr=true` 时走 OCR 归一化 + `parseOcr` |
+| `RpmApplyFormMemberParser` | 成员 flat 文本先 `collapseCjkSpaces` |
+| `RpmApplyFormOcrTextNormalizerTest` | 合成噪声封面 + 章节单测 |
+
+### 验证
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormOcrTextNormalizerTest,RpmApplyFormOcrIntegrationTest" "-DskipTests=false"
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+# 8 PASS；HTTP 冒烟 fields=4（封面/计划等），members=0（扫描件成员表仍弱）
+```
+
+### 结论
+
+| 项 | 结果 |
+|---|---|
+| 扫描 OCR 字段 | **已识别 4 项**（较此前全 false 明显改善） |
+| 成员表 | 扫描件仍为 0，需 docx 或人工维护 |
+| 文本层 PDF | 不受影响（仍走 PDFBox + 原归一化） |
+

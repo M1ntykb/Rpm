@@ -84,7 +84,7 @@ final class RpmApplyFormMemberParser {
         if (StringUtils.isBlank(block)) {
             return List.of();
         }
-        String flat = stripMemberHeader(block)
+        String flat = RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(stripMemberHeader(block))
             .replaceAll("\\R+", " ")
             .replaceAll("\\s{2,}", " ")
             .trim();

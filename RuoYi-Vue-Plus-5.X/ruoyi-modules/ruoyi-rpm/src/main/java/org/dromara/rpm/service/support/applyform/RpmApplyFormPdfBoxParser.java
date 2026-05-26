@@ -43,7 +43,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         try {
             byte[] bytes = RpmApplyFormParserSupport.readAllBytes(in);
             ExtractedText extracted = resolveExtractedText(bytes, opts);
-            RpmApplyFormParseVo vo = buildVo(extracted.text());
+            RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr());
             if (extracted.viaOcr()) {
                 vo.setTemplateName("华北有色科技研发项目申报表(pdf-OCR)");
                 vo.getParseNotes().add(0, "已使用 Tesseract OCR 识别扫描 PDF，字段与成员表请人工核对");
@@ -84,11 +84,17 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             "可能为扫描件或图片 PDF。请上传 docx、启用 OCR（M2.5）或改用手工录入。");
     }
 
-    private static RpmApplyFormParseVo buildVo(String text) {
-        String normalized = RpmApplyFormPdfTextNormalizer.forTemplate(text);
-        List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(
-            RpmApplyFormPdfTextNormalizer.extractMemberBlock(text));
-        RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(normalized, pdfMembers);
+    private static RpmApplyFormParseVo buildVo(String text, boolean viaOcr) {
+        String normalized = viaOcr
+            ? RpmApplyFormOcrTextNormalizer.forTemplate(text)
+            : RpmApplyFormPdfTextNormalizer.forTemplate(text);
+        String memberBlock = viaOcr
+            ? RpmApplyFormOcrTextNormalizer.extractMemberBlock(text)
+            : RpmApplyFormPdfTextNormalizer.extractMemberBlock(text);
+        List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
+        RpmApplyFormParseVo vo = viaOcr
+            ? RpmApplyFormTemplateParser.parseOcr(normalized, pdfMembers)
+            : RpmApplyFormTemplateParser.parse(normalized, pdfMembers);
         vo.setTemplateName("华北有色科技研发项目申报表(pdf-文本回退)");
         if (pdfMembers.isEmpty()) {
             vo.getParseNotes().add("PDF 成员表未结构化识别，请手工维护成员信息");

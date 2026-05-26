@@ -35,6 +35,21 @@ public final class RpmApplyFormTemplateParser {
     private static final Pattern APPLIED_BUDGET_WAN = Pattern.compile("申请经费[（(]万元[）)]\\s*([\\d.]+)?\\s*计划起止时间");
     private static final Pattern PLAN_PERIOD = Pattern.compile("计划起止时间\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
 
+    private static final Pattern OCR_REPORTING_UNIT_WITH_DATE = Pattern.compile(
+        ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s+(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
+    private static final Pattern OCR_REPORTING_UNIT_BEFORE_PROJECT = Pattern.compile(
+        ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s+" + ocrKeyword("项目名称"));
+    private static final Pattern OCR_PROJECT_NAME = Pattern.compile(
+        ocrKeyword("项目名称") + "\\s*([^项目负责人\\s]{2,120}?)\\s*" + ocrKeyword("项目负责人"));
+    private static final Pattern OCR_LEADER_NAME = Pattern.compile(
+        ocrKeyword("项目负责人") + "\\s*([^项目总经费\\s]{2,20})\\s*" + ocrKeyword("项目总经费"));
+    private static final Pattern OCR_TOTAL_BUDGET_WAN = Pattern.compile(
+        ocrKeyword("项目总经费") + "[（(]万元[）)]\\s*([\\d.]+)?\\s*" + ocrKeyword("申请经费"));
+    private static final Pattern OCR_APPLIED_BUDGET_WAN = Pattern.compile(
+        ocrKeyword("申请经费") + "[（(]万元[）)]\\s*([\\d.]+)?\\s*" + ocrKeyword("计划起止时间"));
+    private static final Pattern OCR_PLAN_PERIOD = Pattern.compile(
+        ocrKeyword("计划起止时间") + "\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
+
     private record SectionRule(String fieldKey, String startKeyword, String endKeyword) {
     }
 
@@ -53,10 +68,19 @@ public final class RpmApplyFormTemplateParser {
     }
 
     public static RpmApplyFormParseVo parse(String rawText) {
-        return parse(rawText, null);
+        return parse(rawText, null, false);
     }
 
     public static RpmApplyFormParseVo parse(String rawText, List<RpmProjectMemberBo> tableMembers) {
+        return parse(rawText, tableMembers, false);
+    }
+
+    /** OCR 路径：关键词与封面 regex 允许字符间空格。 */
+    public static RpmApplyFormParseVo parseOcr(String rawText, List<RpmProjectMemberBo> tableMembers) {
+        return parse(rawText, tableMembers, true);
+    }
+
+    private static RpmApplyFormParseVo parse(String rawText, List<RpmProjectMemberBo> tableMembers, boolean ocrMode) {
         RpmApplyFormParseVo vo = new RpmApplyFormParseVo();
         vo.setTemplateName(TEMPLATE_NAME);
         if (StringUtils.isBlank(rawText)) {
@@ -65,47 +89,55 @@ public final class RpmApplyFormTemplateParser {
         }
         String text = normalize(rawText);
 
-        parseReportingUnit(text, vo);
+        if (ocrMode) {
+            parseReportingUnitOcr(text, vo);
+        } else {
+            parseReportingUnit(text, vo);
+        }
 
-        Matcher pn = PROJECT_NAME.matcher(text);
+        Matcher pn = (ocrMode ? OCR_PROJECT_NAME : PROJECT_NAME).matcher(text);
         if (pn.find()) {
-            vo.setProjectName(StringUtils.trim(pn.group(1)));
+            vo.setProjectName(collapseFieldValue(pn.group(1)));
         }
 
-        Matcher leader = LEADER_NAME.matcher(text);
+        Matcher leader = (ocrMode ? OCR_LEADER_NAME : LEADER_NAME).matcher(text);
         if (leader.find()) {
-            vo.setLeaderName(StringUtils.trim(leader.group(1)));
+            vo.setLeaderName(collapseFieldValue(leader.group(1)));
         }
 
-        Matcher totalWan = TOTAL_BUDGET_WAN.matcher(text);
+        Matcher totalWan = (ocrMode ? OCR_TOTAL_BUDGET_WAN : TOTAL_BUDGET_WAN).matcher(text);
         if (totalWan.find() && StringUtils.isNotBlank(totalWan.group(1))) {
             vo.setTotalBudgetWan(new BigDecimal(totalWan.group(1).trim()));
         }
 
-        Matcher appliedWan = APPLIED_BUDGET_WAN.matcher(text);
+        Matcher appliedWan = (ocrMode ? OCR_APPLIED_BUDGET_WAN : APPLIED_BUDGET_WAN).matcher(text);
         if (appliedWan.find() && StringUtils.isNotBlank(appliedWan.group(1))) {
             vo.setAppliedBudgetWan(new BigDecimal(appliedWan.group(1).trim()));
         }
 
-        Matcher period = PLAN_PERIOD.matcher(text);
+        Matcher period = (ocrMode ? OCR_PLAN_PERIOD : PLAN_PERIOD).matcher(text);
         if (period.find()) {
             vo.setPlanStartDate(yearMonthToStart(period.group(1), period.group(2)));
             vo.setPlanEndDate(yearMonthToEnd(period.group(3), period.group(4)));
         }
 
         for (SectionRule rule : SECTIONS) {
-            String content = extractSection(text, rule.startKeyword(), rule.endKeyword());
+            String content = ocrMode
+                ? extractSectionOcr(text, rule.startKeyword(), rule.endKeyword())
+                : extractSection(text, rule.startKeyword(), rule.endKeyword());
             applySection(vo, rule.fieldKey(), content);
         }
 
         if (tableMembers != null && !tableMembers.isEmpty()) {
             vo.setMemberList(tableMembers);
         } else {
-            parseMembers(text, vo);
+            parseMembers(text, vo, ocrMode);
         }
         fillRecognizedFields(vo);
         if (vo.getRecognizedFields().values().stream().noneMatch(Boolean::booleanValue)) {
-            vo.getParseNotes().add("未匹配到已知模板字段，请确认附件为华北有色 docx 申报表样表");
+            vo.getParseNotes().add(ocrMode
+                ? "OCR 未匹配到已知模板字段，请人工核对或改传 docx"
+                : "未匹配到已知模板字段，请确认附件为华北有色 docx 申报表样表");
         }
         return vo;
     }
@@ -133,12 +165,26 @@ public final class RpmApplyFormTemplateParser {
         if (idx < 0) {
             return null;
         }
-        int colon = indexColon(text, idx + startKeyword.length(), Math.min(idx + startKeyword.length() + 160, text.length()));
+        return extractSectionFromIndex(text, idx, startKeyword.length(), endKeyword);
+    }
+
+    private static String extractSectionOcr(String text, String startKeyword, String endKeyword) {
+        int idx = RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, startKeyword);
+        if (idx < 0) {
+            return null;
+        }
+        return extractSectionFromIndex(text, idx, startKeyword.length(), endKeyword);
+    }
+
+    private static String extractSectionFromIndex(String text, int idx, int keywordLen, String endKeyword) {
+        int colon = indexColon(text, idx + keywordLen, Math.min(idx + keywordLen + 160, text.length()));
         if (colon < 0) {
             return null;
         }
         int contentStart = colon + 1;
-        int end = StringUtils.isNotBlank(endKeyword) ? text.indexOf(endKeyword, contentStart) : text.length();
+        int end = StringUtils.isNotBlank(endKeyword)
+            ? RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, endKeyword, contentStart)
+            : text.length();
         if (end < 0) {
             end = text.length();
         }
@@ -183,14 +229,20 @@ public final class RpmApplyFormTemplateParser {
         return StringUtils.trim(raw.replaceAll("\\s{2,}", " "));
     }
 
-    private static void parseMembers(String text, RpmApplyFormParseVo vo) {
-        int start = text.indexOf("项目组主要成员情况");
+    private static void parseMembers(String text, RpmApplyFormParseVo vo, boolean ocrMode) {
+        int start = ocrMode
+            ? RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, "项目组主要成员情况")
+            : text.indexOf("项目组主要成员情况");
         if (start < 0) {
             return;
         }
-        int end = text.indexOf("科研项目费用预算表", start);
+        int end = ocrMode
+            ? RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, "科研项目费用预算表", start)
+            : text.indexOf("科研项目费用预算表", start);
         if (end < 0) {
-            end = text.indexOf("科研项目资金概算表", start);
+            end = ocrMode
+                ? RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, "科研项目资金概算表", start)
+                : text.indexOf("科研项目资金概算表", start);
         }
         if (end < 0) {
             end = text.length();
@@ -201,6 +253,44 @@ public final class RpmApplyFormTemplateParser {
         if (members.isEmpty()) {
             vo.getParseNotes().add("未解析到项目组成员行，请手工核对成员表");
         }
+    }
+
+    private static void parseReportingUnitOcr(String text, RpmApplyFormParseVo vo) {
+        Matcher reporting = OCR_REPORTING_UNIT_WITH_DATE.matcher(text);
+        if (reporting.find()) {
+            vo.setReportingUnit(trimReportingUnit(collapseFieldValue(reporting.group(1))));
+            vo.setApplyFillDate(formatIsoDate(reporting.group(2), reporting.group(3), reporting.group(4)));
+            return;
+        }
+        Matcher beforeProject = OCR_REPORTING_UNIT_BEFORE_PROJECT.matcher(text);
+        if (beforeProject.find()) {
+            vo.setReportingUnit(trimReportingUnit(collapseFieldValue(beforeProject.group(1))));
+            return;
+        }
+        parseReportingUnit(text, vo);
+    }
+
+    private static String collapseFieldValue(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        return RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(raw).replaceAll("\\s{2,}", " ").trim();
+    }
+
+    private static String ocrKeyword(String keyword) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < keyword.length(); i++) {
+            char c = keyword.charAt(i);
+            sb.append(Pattern.quote(String.valueOf(c)));
+            if (isCjk(c) && i + 1 < keyword.length() && isCjk(keyword.charAt(i + 1))) {
+                sb.append("\\s*");
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean isCjk(char c) {
+        return (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x4e00 && c <= 0x9fff);
     }
 
     private static void fillRecognizedFields(RpmApplyFormParseVo vo) {
