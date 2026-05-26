@@ -28,5 +28,7 @@ public class RpmApplyFormOcrProperties {
         private String language = "chi_sim+eng";
         private int dpi = 200;
         private int maxPages = 15;
+        /** Tesseract PSM，申报表推荐 3（全自动）或 6（单块文本） */
+        private int pageSegMode = 3;
     }
 }

@@ -65,7 +65,7 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                 return false;
             }
             try {
-                ITesseract engine = createEngine(resolvedDatapath, cfg.getLanguage());
+                ITesseract engine = createEngine(resolvedDatapath, cfg);
                 tesseract = engine;
                 available = true;
             } catch (Exception ex) {
@@ -103,12 +103,13 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         return sb.toString().trim();
     }
 
-    private static ITesseract createEngine(String datapath, String language) {
+    private static ITesseract createEngine(String datapath, RpmApplyFormOcrProperties.Tesseract cfg) {
         Tesseract engine = new Tesseract();
         engine.setDatapath(datapath);
-        String lang = StringUtils.isNotBlank(language) ? language : "chi_sim+eng";
+        String lang = StringUtils.isNotBlank(cfg.getLanguage()) ? cfg.getLanguage() : "chi_sim+eng";
         engine.setLanguage(lang);
-        engine.setPageSegMode(1);
+        int psm = cfg.getPageSegMode();
+        engine.setPageSegMode(psm > 0 ? psm : 3);
         return engine;
     }
 }

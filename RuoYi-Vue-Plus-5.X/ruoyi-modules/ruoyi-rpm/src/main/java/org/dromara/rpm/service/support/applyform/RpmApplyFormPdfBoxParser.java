@@ -42,8 +42,13 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
     public RpmApplyFormParseVo parse(InputStream in, ParseOptions opts) throws RpmApplyFormParseException {
         try {
             byte[] bytes = RpmApplyFormParserSupport.readAllBytes(in);
-            String text = resolveExtractedText(bytes, opts);
-            return buildVo(text);
+            ExtractedText extracted = resolveExtractedText(bytes, opts);
+            RpmApplyFormParseVo vo = buildVo(extracted.text());
+            if (extracted.viaOcr()) {
+                vo.setTemplateName("华北有色科技研发项目申报表(pdf-OCR)");
+                vo.getParseNotes().add(0, "已使用 Tesseract OCR 识别扫描 PDF，字段与成员表请人工核对");
+            }
+            return vo;
         } catch (RpmApplyFormParseException ex) {
             throw ex;
         } catch (IOException ex) {
@@ -55,15 +60,18 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         }
     }
 
-    private String resolveExtractedText(byte[] bytes, ParseOptions opts) throws IOException {
+    private record ExtractedText(String text, boolean viaOcr) {
+    }
+
+    private ExtractedText resolveExtractedText(byte[] bytes, ParseOptions opts) throws IOException {
         String text = extractText(bytes);
         if (!RpmApplyFormPdfScanDetector.isLikelyScanned(text)) {
-            return text;
+            return new ExtractedText(text, false);
         }
         if (opts != null && opts.isEnableOcr() && ocrTextExtractor.isAvailable()) {
             String ocrText = ocrTextExtractor.extractFromPdf(bytes);
             if (StringUtils.isNotBlank(ocrText) && !RpmApplyFormPdfScanDetector.isLikelyScanned(ocrText)) {
-                return ocrText;
+                return new ExtractedText(ocrText, true);
             }
             throw RpmApplyFormParseException.parseFailed("OCR 未能识别有效文本",
                 "扫描 PDF OCR 结果为空或不可用，请上传 docx 或改用手工录入。");

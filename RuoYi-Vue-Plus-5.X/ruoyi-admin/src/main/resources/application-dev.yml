@@ -305,5 +305,6 @@ rpm:
       # auto：探测 TESSDATA_PREFIX / Program Files / script/tessdata
       datapath: auto
       language: chi_sim+eng
-      dpi: 200
-      max-pages: 15
+      dpi: 300
+      max-pages: 10
+      page-seg-mode: 3
