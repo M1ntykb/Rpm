@@ -58,7 +58,7 @@ projectService.submitFormalApply(id); // validateFormalApply → 全规则 + 触
 - **PDF M2（2026-05-26）**：`parsePdfMemberFlat` 合并 PDF 列换行碎片，成员表可识别 8 人；封面日期/填报单位截断修复；PDF 的「在项目中作用」列仍建议 UI 人工核对。
 - 冒烟：`rpm_applyform_parse_smoke.ps1 -IncludePdfParse -PdfOssId <id> -Strict`（样例 ossId `2058835477618741250`）。
 - 本地 dev：`script/shell/rpm_start_minio_vue.ps1` 一键 MinIO + Vue。
-- **PDF M2.5（扫描件）**：`RpmApplyFormPdfScanDetector` 检测无文本层 PDF；`RpmApplyFormOcrTextExtractor` 扩展点（默认 Stub）；配置 `rpm.apply-form.ocr-enabled=true` 且 `rpm.apply-form.ocr-tesseract.enabled=true`（需本机 Tesseract + chi_sim）后生效。
+- **PDF M2.5（Tesseract / Tess4j）**：扫描件检测后走 `RpmApplyFormTesseractOcrTextExtractor`；`rpm.apply-form.ocr-enabled=true` + `ocr-tesseract.enabled=true`；语言包 `script/shell/rpm_install_tesseract.ps1` → `script/tessdata`（`datapath: auto` 自动探测）。
 - **前端识别 UI（2026-05-26）**：多附件识别源下拉（DOCX/PDF 标签）；预览弹窗按封面/正文/成员分组；PDF 默认推荐勾选正文+成员；成员预览表与 parseNotes 警告样式。
 - **成员持久化冒烟**：`rpm_applyform_parse_smoke.ps1 -IncludeMemberPersist` 模拟 UI「识别 → 保存 → 回读」。
 - 置信度评分仅影响「建议填充」高亮，不改变规则执行。

@@ -298,12 +298,12 @@ rpm:
       url: ''
       timeout-ms: 5000
   apply-form:
-    # 扫描 PDF 文本层不足时是否尝试 OCR（需 Tesseract 或云 OCR 实现）
-    ocr-enabled: false
+    # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
+    ocr-enabled: true
     ocr-tesseract:
-      # 本机已安装 Tesseract-OCR 且配置 tessdata 后改为 true
-      enabled: false
-      datapath: ''
+      enabled: true
+      # auto：探测 TESSDATA_PREFIX / Program Files / script/tessdata
+      datapath: auto
       language: chi_sim+eng
       dpi: 200
       max-pages: 15

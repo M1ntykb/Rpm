@@ -3542,3 +3542,34 @@ rpm:
 
 本机当前未检测到 Tesseract PATH；代码已就绪，安装语言包后可联调扫描 PDF。
 
+---
+
+## 续接工作记录（2026-05-26，Tesseract tess4j 正式接入）
+
+### 交付
+
+| 模块 | 说明 |
+|---|---|
+| `RpmApplyFormOcrProperties` | `rpm.apply-form.*` 统一配置（ocr-enabled / ocr-tesseract） |
+| `RpmApplyFormTesseractSupport` | tessdata 路径 auto 探测 + 语言包校验 |
+| `RpmApplyFormTesseractOcrTextExtractor` | 构造器注入配置；启动 warmUp 日志 |
+| `rpm_install_tesseract.ps1` | 下载 eng/chi_sim 到 `script/tessdata`（多镜像） |
+| `application-dev.yml` | dev 默认 `ocr-enabled: true`、`ocr-tesseract.enabled: true`、`datapath: auto` |
+
+### 启用步骤
+
+```powershell
+.\script\shell\rpm_install_tesseract.ps1 -SkipWinget
+# 若网络失败，手动复制 *.traineddata 到 script/tessdata（见 README）
+
+mvn -pl ruoyi-admin -am package -DskipTests
+# 重启 ruoyi-admin --spring.profiles.active=dev
+# 日志应出现 Tesseract OCR initialized 或 missing language 警告
+```
+
+### 验证
+
+- 单测 `*Tesseract*` 通过
+- 文本层 PDF 仍走 PDFBox（不受影响）
+- 扫描 PDF：需 tessdata 就绪 + 重启后端
+
