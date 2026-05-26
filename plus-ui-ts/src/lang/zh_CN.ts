@@ -642,12 +642,24 @@ export default {
       overwrite: '覆盖表单中已有内容',
       apply: '填充到表单',
       attachmentSelectPh: '选择要识别的附件',
+      attachmentHint: '支持 .docx / .pdf；多附件时请在下拉框中选择识别源，默认可识别 docx',
       noAttachment: '请先上传 .docx 或 .pdf 格式的科研项目申报表',
       saveFirst: '请先保存草稿后再识别（需关联项目 ID）',
       parsing: '正在识别申报表…',
       success: '已填充识别内容，请核对后保存',
       empty: '未识别到可填充字段，请确认附件为标准 docx/pdf 申报表',
       notes: '识别说明',
+      selectAll: '全选',
+      selectNone: '清空',
+      pdfRecommended: 'PDF 推荐勾选',
+      groupSelectAll: '本组全选',
+      memberPreview: '成员预览',
+      memberCountSuffix: '人',
+      groups: {
+        cover: '封面信息',
+        body: '正文内容',
+        members: '项目成员'
+      },
       fields: {
         leaderName: '项目负责人（姓名）',
         memberList: '项目组主要成员'

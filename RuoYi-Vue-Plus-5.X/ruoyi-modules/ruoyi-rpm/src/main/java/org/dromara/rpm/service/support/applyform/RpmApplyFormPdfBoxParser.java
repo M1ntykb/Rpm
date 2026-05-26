@@ -13,12 +13,18 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * PDF 申报表解析器（M2：PDFBox 文本提取 + 成员行解析 + TemplateParser 回退；扫描件 OCR 留后续）。
+ * PDF 申报表解析器（M2：PDFBox 文本 + 成员行解析；M2.5：扫描件检测与 OCR 扩展点）。
  */
 @Component
 public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
 
     private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};
+
+    private final RpmApplyFormOcrTextExtractor ocrTextExtractor;
+
+    public RpmApplyFormPdfBoxParser(RpmApplyFormOcrTextExtractor ocrTextExtractor) {
+        this.ocrTextExtractor = ocrTextExtractor;
+    }
 
     @Override
     public boolean supports(String filename, InputStream peek) {
@@ -36,26 +42,8 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
     public RpmApplyFormParseVo parse(InputStream in, ParseOptions opts) throws RpmApplyFormParseException {
         try {
             byte[] bytes = RpmApplyFormParserSupport.readAllBytes(in);
-            String text = extractText(bytes);
-            if (StringUtils.isBlank(text)) {
-                throw RpmApplyFormParseException.parseFailed("PDF 未提取到文本",
-                    "可能为扫描件或图片 PDF，M1 暂不支持 OCR，请上传 docx 或改用手工录入。");
-            }
-            String normalized = RpmApplyFormPdfTextNormalizer.forTemplate(text);
-            List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(
-                RpmApplyFormPdfTextNormalizer.extractMemberBlock(text));
-            RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(normalized, pdfMembers);
-            vo.setTemplateName("华北有色科技研发项目申报表(pdf-文本回退)");
-            if (pdfMembers.isEmpty()) {
-                vo.getParseNotes().add("PDF 成员表未结构化识别，请手工维护成员信息");
-            } else {
-                vo.getParseNotes().add("PDF 成员表已按行解析（" + pdfMembers.size() + " 人），职称/职务列请人工核对");
-            }
-            if (StringUtils.isNotBlank(vo.getReportingUnit()) && vo.getReportingUnit().length() > 80) {
-                vo.setReportingUnit(null);
-                vo.getParseNotes().add("PDF 封面填报单位识别异常，请手工填写");
-            }
-            return vo;
+            String text = resolveExtractedText(bytes, opts);
+            return buildVo(text);
         } catch (RpmApplyFormParseException ex) {
             throw ex;
         } catch (IOException ex) {
@@ -65,6 +53,45 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             throw RpmApplyFormParseException.parseFailed(ex.getMessage(),
                 "申报表 PDF 解析异常，请改用手工录入或上传 docx。");
         }
+    }
+
+    private String resolveExtractedText(byte[] bytes, ParseOptions opts) throws IOException {
+        String text = extractText(bytes);
+        if (!RpmApplyFormPdfScanDetector.isLikelyScanned(text)) {
+            return text;
+        }
+        if (opts != null && opts.isEnableOcr() && ocrTextExtractor.isAvailable()) {
+            String ocrText = ocrTextExtractor.extractFromPdf(bytes);
+            if (StringUtils.isNotBlank(ocrText) && !RpmApplyFormPdfScanDetector.isLikelyScanned(ocrText)) {
+                return ocrText;
+            }
+            throw RpmApplyFormParseException.parseFailed("OCR 未能识别有效文本",
+                "扫描 PDF OCR 结果为空或不可用，请上传 docx 或改用手工录入。");
+        }
+        if (opts != null && opts.isEnableOcr() && !ocrTextExtractor.isAvailable()) {
+            throw RpmApplyFormParseException.parseFailed("OCR 模块未启用",
+                "已请求 OCR 但服务端未配置 Tesseract/云 OCR 实现，请上传 docx 或联系管理员。");
+        }
+        throw RpmApplyFormParseException.parseFailed("PDF 疑似扫描件，未提取到有效文本层",
+            "可能为扫描件或图片 PDF。请上传 docx、启用 OCR（M2.5）或改用手工录入。");
+    }
+
+    private static RpmApplyFormParseVo buildVo(String text) {
+        String normalized = RpmApplyFormPdfTextNormalizer.forTemplate(text);
+        List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(
+            RpmApplyFormPdfTextNormalizer.extractMemberBlock(text));
+        RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(normalized, pdfMembers);
+        vo.setTemplateName("华北有色科技研发项目申报表(pdf-文本回退)");
+        if (pdfMembers.isEmpty()) {
+            vo.getParseNotes().add("PDF 成员表未结构化识别，请手工维护成员信息");
+        } else {
+            vo.getParseNotes().add("PDF 成员表已按行解析（" + pdfMembers.size() + " 人），职称/职务列请人工核对");
+        }
+        if (StringUtils.isNotBlank(vo.getReportingUnit()) && vo.getReportingUnit().length() > 80) {
+            vo.setReportingUnit(null);
+            vo.getParseNotes().add("PDF 封面填报单位识别异常，请手工填写");
+        }
+        return vo;
     }
 
     private static String extractText(byte[] pdfBytes) throws IOException {

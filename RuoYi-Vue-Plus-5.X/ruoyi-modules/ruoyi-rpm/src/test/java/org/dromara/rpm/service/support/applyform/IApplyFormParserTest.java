@@ -29,7 +29,7 @@ class IApplyFormParserTest {
     @Test
     void parserSupport_matrix() {
         RpmApplyFormDocxParser docx = new RpmApplyFormDocxParser();
-        RpmApplyFormPdfBoxParser pdf = new RpmApplyFormPdfBoxParser();
+        RpmApplyFormPdfBoxParser pdf = new RpmApplyFormPdfBoxParser(new RpmApplyFormOcrTextExtractorStub());
         assertTrue(docx.supports("a.docx", new ByteArrayInputStream(new byte[0])));
         assertFalse(pdf.supports("a.docx", new ByteArrayInputStream(new byte[0])));
         assertTrue(pdf.supports("a.pdf", new ByteArrayInputStream(new byte[0])));

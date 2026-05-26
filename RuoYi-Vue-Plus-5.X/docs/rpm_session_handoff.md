@@ -3473,5 +3473,44 @@ $env:RPM_MYSQL_PWD='123456'
 
 - `rpm/project/index.vue`：多附件时显示下拉框选择要识别的 oss（默认优先 docx，其次 pdf）
 - i18n：`parse.attachmentSelectPh`
+
+---
+
+## 续接工作记录（2026-05-26，PDF M2.5 扫描件检测 + OCR 扩展点）
+
+### 交付（仅本地，未 push）
+
+| 模块 | 说明 |
+|---|---|
+| `RpmApplyFormPdfScanDetector` | 文本过短或无模板关键词 → 判定扫描件 |
+| `RpmApplyFormOcrTextExtractor` | OCR 接口 + `Stub` 占位 |
+| `RpmApplyFormPdfBoxParser` | 扫描件时按 `ParseOptions.enableOcr` 尝试 OCR 或友好报错 |
+| `ParseOptions.enableOcr` | 由 `rpm.apply-form.ocr-enabled` 注入（默认 false） |
+| 单测 | `RpmApplyFormPdfScanDetectorTest` |
+
+### 后续
+
+1. 实现 `RpmApplyFormOcrTextExtractor`（Tesseract tess4j 或合规云 API）
+2. ~~浏览器 UI 回归 PDF 8 人成员填充~~ → 见下节 UI 整理
+3. **勿擅自 git push**（用户要求）
 - `rpm_applyform_parse_guide.md`：补充 M2 与冒烟/启动脚本说明
+
+---
+
+## 续接工作记录（2026-05-26，申报表识别 UI 整理 + 本地 commit）
+
+### 交付
+
+| 模块 | 说明 |
+|---|---|
+| `rpm/project/index.vue` | 附件区：上传与识别分层、识别源下拉（DOCX/PDF 标签）、单附件也显示选择 |
+| 识别预览弹窗 | 封面/正文/成员分组勾选；成员预览表；PDF 默认推荐勾选；parseNotes 警告样式 |
+| i18n | `parse.attachmentHint`、`parse.groups.*`、`parse.pdfRecommended` 等 |
+| 验证 | `npm run build:prod` OK；冒烟 **12 PASS**（docx+pdf memberList=8） |
+
+### 建议下一步
+
+1. 浏览器手工：PDF 识别 → 勾选成员 → 保存 → 重开回显
+2. OCR 真实实现（tess4j / 云 API）
+3. 用户确认后再 push
 

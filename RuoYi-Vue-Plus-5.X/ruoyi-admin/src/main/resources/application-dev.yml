@@ -297,3 +297,6 @@ rpm:
       enabled: false
       url: ''
       timeout-ms: 5000
+  apply-form:
+    # 扫描 PDF 文本层不足时是否尝试 OCR（需实现 RpmApplyFormOcrTextExtractor，默认 Stub 关闭）
+    ocr-enabled: false

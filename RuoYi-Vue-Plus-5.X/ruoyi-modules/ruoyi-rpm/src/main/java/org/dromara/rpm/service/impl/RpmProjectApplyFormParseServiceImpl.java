@@ -36,6 +36,7 @@ import org.dromara.system.domain.vo.SysOssVo;
 
 import org.dromara.system.service.ISysOssService;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 
@@ -73,6 +74,9 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
     private final ISysOssService ossService;
 
     private final List<IApplyFormParser> applyFormParsers;
+
+    @Value("${rpm.apply-form.ocr-enabled:false}")
+    private boolean applyFormOcrEnabled;
 
 
 
@@ -118,7 +122,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         try (ByteArrayInputStream in = new ByteArrayInputStream(bytes)) {
 
-            vo = parser.parse(in, ParseOptions.defaults());
+            vo = parser.parse(in, ParseOptions.defaults().setEnableOcr(applyFormOcrEnabled));
 
         } catch (RpmApplyFormParseException ex) {
 

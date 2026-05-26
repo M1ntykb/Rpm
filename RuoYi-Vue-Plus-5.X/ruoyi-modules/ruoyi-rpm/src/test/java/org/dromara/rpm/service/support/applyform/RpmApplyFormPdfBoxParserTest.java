@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RpmApplyFormPdfBoxParserTest {
 
-    private final RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser();
+    private final RpmApplyFormPdfBoxParser parser =
+        new RpmApplyFormPdfBoxParser(new RpmApplyFormOcrTextExtractorStub());
 
     @Test
     void supports_pdfSuffix_shouldReturnTrue() {

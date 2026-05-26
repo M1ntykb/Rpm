@@ -652,12 +652,24 @@ export default {
       overwrite: 'Overwrite existing form values',
       apply: 'Apply to form',
       attachmentSelectPh: 'Select attachment to parse',
+      attachmentHint: 'Supports .docx / .pdf; when multiple attachments exist, pick the source below (docx preferred by default)',
       noAttachment: 'Please upload a .docx or .pdf application form first',
       saveFirst: 'Save the draft first (project ID required)',
       parsing: 'Parsing application form…',
       success: 'Parsed content applied; please review and save',
       empty: 'No fillable fields recognized; ensure the attachment is a standard docx/pdf form',
       notes: 'Parse notes',
+      selectAll: 'Select all',
+      selectNone: 'Clear',
+      pdfRecommended: 'PDF recommended',
+      groupSelectAll: 'Select group',
+      memberPreview: 'Member preview',
+      memberCountSuffix: '',
+      groups: {
+        cover: 'Cover',
+        body: 'Body',
+        members: 'Members'
+      },
       fields: {
         leaderName: 'Project leader (name)',
         memberList: 'Core project members'
