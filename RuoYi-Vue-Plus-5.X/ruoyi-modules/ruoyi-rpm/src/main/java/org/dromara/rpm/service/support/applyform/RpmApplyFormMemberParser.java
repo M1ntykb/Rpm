@@ -5,7 +5,9 @@ import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,21 +27,32 @@ final class RpmApplyFormMemberParser {
         "^([\\u4e00-\\u9fa5·A-Za-z]{2,12})([男女])(\\d{1,2})(博士研究生|硕士研究生|本科|专科|高中|职高/中专)(.*)$"
     );
 
-    /** 在项目中作用（仅从行尾识别；PDF 常简写「项目负责」） */
+    /** 在项目中作用（OCR/PDF 常写「项目负责人」「项目负责」） */
+    private static final String ROLE_SUFFIX_GROUP = "项目总负责|项目负责人|项目副负责|项目负责|技术顾问|综合研究";
+
     private static final List<String> PROJECT_ROLES = List.of(
-        "项目总负责", "项目副负责", "技术顾问", "综合研究", "项目负责"
+        "项目总负责", "项目负责人", "项目副负责", "项目负责", "技术顾问", "综合研究"
     );
 
     private static final Pattern PDF_MEMBER_ROW = Pattern.compile(
-        "([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\s+(.*?)(项目总负责|项目负责|项目副负责|技术顾问|综合研究)"
+        "([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\s+(.*?)(?:" + ROLE_SUFFIX_GROUP + ")"
     );
 
     /** OCR 成员行：性别可有可无，姓名限中文 2–4 字以过滤噪声 */
     private static final Pattern OCR_MEMBER_ROW = Pattern.compile(
-        "([\\u4e00-\\u9fa5·]{2,4})\\s*(?:([男女])\\s*)?(\\d{1,2})\\s+(.*?)(项目总负责|项目负责|项目副负责|技术顾问|综合研究)"
+        "([\\u4e00-\\u9fa5·]{2,4})\\s*(?:([男女])\\s*)?(\\d{1,2})\\s+(.*?)(?:" + ROLE_SUFFIX_GROUP + ")"
     );
 
     private static final Pattern VALID_OCR_NAME = Pattern.compile("^[\\u4e00-\\u9fa5·]{2,4}$");
+
+    private static final Pattern VALID_MEMBER_NAME = Pattern.compile("^[\\u4e00-\\u9fa5·A-Za-z]{2,12}$");
+
+    /** 成员行首：姓名 + 性别 + 年龄（用于 PDF/OCR 多行碎片聚类） */
+    private static final Pattern MEMBER_LINE_HEAD = Pattern.compile(
+        "^([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\b");
+
+    private static final Pattern MEMBER_BUFFER_HEAD = Pattern.compile(
+        "^([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\s+(.*)$");
 
     private static final List<String> EDUCATIONS = List.of(
         "博士研究生", "硕士研究生", "职高/中专", "本科", "专科", "高中"
@@ -66,13 +79,297 @@ final class RpmApplyFormMemberParser {
         if (!pdfLines.isEmpty()) {
             return pdfLines;
         }
+        return parseSegmentMembers(block);
+    }
+
+    /**
+     * OCR / 扫描 PDF 成员表：多策略解析并合并，避免单行正则仅命中部分成员（如 4/8 人）。
+     */
+    static List<RpmProjectMemberBo> parseOcrMemberBlock(String block) {
+        if (StringUtils.isBlank(block)) {
+            return List.of();
+        }
+        String flat = memberFlatText(block, true);
+        return bestMemberParse(
+            parseFragmentedMemberBlock(block),
+            parsePdfMemberFlat(flat),
+            parsePdfMemberByLines(block),
+            parseOcrMemberFlat(flat),
+            parseOcrMemberLines(block),
+            parseSegmentMembers(block),
+            parseMembersByHeadAnchors(block)
+        );
+    }
+
+    /**
+     * 合并多路成员解析结果：按姓名去重，保留字段更完整的一条。
+     */
+    static List<RpmProjectMemberBo> mergeMemberResults(List<RpmProjectMemberBo> first, List<RpmProjectMemberBo> second) {
+        Map<String, RpmProjectMemberBo> byName = new LinkedHashMap<>();
+        mergeInto(byName, first);
+        mergeInto(byName, second);
+        return new ArrayList<>(byName.values());
+    }
+
+    @SafeVarargs
+    private static List<RpmProjectMemberBo> mergeMemberResults(List<RpmProjectMemberBo>... lists) {
+        Map<String, RpmProjectMemberBo> byName = new LinkedHashMap<>();
+        if (lists != null) {
+            for (List<RpmProjectMemberBo> list : lists) {
+                mergeInto(byName, list);
+            }
+        }
+        return new ArrayList<>(byName.values());
+    }
+
+    private static void mergeInto(Map<String, RpmProjectMemberBo> byName, List<RpmProjectMemberBo> list) {
+        if (list == null) {
+            return;
+        }
+        for (RpmProjectMemberBo row : list) {
+            if (row == null || StringUtils.isBlank(row.getName())) {
+                continue;
+            }
+            String name = StringUtils.trim(row.getName());
+            RpmProjectMemberBo existing = byName.get(name);
+            if (existing == null || memberCompleteness(row) > memberCompleteness(existing)) {
+                byName.put(name, row);
+            }
+        }
+    }
+
+    private static int memberCompleteness(RpmProjectMemberBo row) {
+        int score = 0;
+        if (StringUtils.isNotBlank(row.getEducation())) {
+            score += 3;
+        }
+        if (StringUtils.isNotBlank(row.getMajor())) {
+            score += 3;
+        }
+        if (StringUtils.isNotBlank(row.getTitle())) {
+            score += 2;
+        }
+        if (StringUtils.isNotBlank(row.getPosition())) {
+            score += 2;
+        }
+        if (StringUtils.isNotBlank(row.getProjectRole())) {
+            score += 2;
+        }
+        if (row.getAge() != null) {
+            score += 1;
+        }
+        return score;
+    }
+
+    @SafeVarargs
+    private static List<RpmProjectMemberBo> bestMemberParse(List<RpmProjectMemberBo>... candidates) {
+        List<RpmProjectMemberBo> merged = mergeMemberResults(candidates);
+        int bestSingle = 0;
+        for (List<RpmProjectMemberBo> list : candidates) {
+            if (list != null && list.size() > bestSingle) {
+                bestSingle = list.size();
+            }
+        }
+        if (merged.size() >= bestSingle) {
+            return merged;
+        }
+        for (List<RpmProjectMemberBo> list : candidates) {
+            if (list != null && list.size() == bestSingle) {
+                return mergeMemberResults(list, merged);
+            }
+        }
+        return merged;
+    }
+
+    /**
+     * PDFBox 多行换行 + 学历/专业碎片：按「姓名 性别 年龄」行首聚类后逐人解析。
+     */
+    static List<RpmProjectMemberBo> parseFragmentedMemberBlock(String block) {
+        if (StringUtils.isBlank(block)) {
+            return List.of();
+        }
+        List<String> buffers = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        StringBuilder pendingPrefix = new StringBuilder();
+        for (String rawLine : block.split("\\R")) {
+            String line = RpmApplyFormOcrTextNormalizer.prepareRaw(rawLine).replaceAll("\\s{2,}", " ").trim();
+            if (StringUtils.isBlank(line) || isMemberHeaderLine(line) || isMemberNoiseLine(line)) {
+                continue;
+            }
+            if (MEMBER_LINE_HEAD.matcher(line).find()) {
+                if (current.length() > 0) {
+                    buffers.add(current.toString());
+                }
+                current = new StringBuilder();
+                if (pendingPrefix.length() > 0) {
+                    current.append(pendingPrefix).append(' ');
+                    pendingPrefix.setLength(0);
+                }
+                current.append(line);
+            } else if (current.length() > 0 && memberBufferHasRole(current.toString())) {
+                if (pendingPrefix.length() > 0) {
+                    pendingPrefix.append(' ');
+                }
+                pendingPrefix.append(line);
+            } else if (current.length() > 0) {
+                current.append(' ').append(line);
+            } else if (pendingPrefix.length() > 0) {
+                pendingPrefix.append(' ').append(line);
+            } else {
+                pendingPrefix.append(line);
+            }
+        }
+        if (current.length() > 0) {
+            buffers.add(current.toString());
+        }
+        List<RpmProjectMemberBo> members = new ArrayList<>();
+        for (String buf : buffers) {
+            RpmProjectMemberBo row = parseMemberBuffer(buf);
+            if (row != null && StringUtils.isNotBlank(row.getName())) {
+                members.add(row);
+            }
+        }
+        return members;
+    }
+
+    /**
+     * 仅按「姓名 性别 年龄」行首切分，角色可从片段中推断或默认「综合研究」。
+     */
+    static List<RpmProjectMemberBo> parseMembersByHeadAnchors(String block) {
+        if (StringUtils.isBlank(block)) {
+            return List.of();
+        }
+        List<String> buffers = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        StringBuilder pendingPrefix = new StringBuilder();
+        for (String rawLine : block.split("\\R")) {
+            String line = RpmApplyFormOcrTextNormalizer.prepareRaw(rawLine).replaceAll("\\s{2,}", " ").trim();
+            if (StringUtils.isBlank(line) || isMemberHeaderLine(line) || isMemberNoiseLine(line)) {
+                continue;
+            }
+            if (MEMBER_LINE_HEAD.matcher(line).find()) {
+                if (current.length() > 0) {
+                    buffers.add(current.toString());
+                }
+                current = new StringBuilder();
+                if (pendingPrefix.length() > 0) {
+                    current.append(pendingPrefix).append(' ');
+                    pendingPrefix.setLength(0);
+                }
+                current.append(line);
+            } else if (current.length() > 0 && memberBufferHasRole(current.toString())) {
+                if (pendingPrefix.length() > 0) {
+                    pendingPrefix.append(' ');
+                }
+                pendingPrefix.append(line);
+            } else if (current.length() > 0) {
+                current.append(' ').append(line);
+            } else if (pendingPrefix.length() > 0) {
+                pendingPrefix.append(' ').append(line);
+            } else {
+                pendingPrefix.append(line);
+            }
+        }
+        if (current.length() > 0) {
+            buffers.add(current.toString());
+        }
+        List<RpmProjectMemberBo> members = new ArrayList<>();
+        for (String buf : buffers) {
+            RpmProjectMemberBo row = parseMemberBufferRelaxed(buf);
+            if (row != null && StringUtils.isNotBlank(row.getName())) {
+                members.add(row);
+            }
+        }
+        return members;
+    }
+
+    private static boolean memberBufferHasRole(String buffer) {
+        return inferRoleFromText(buffer) != null;
+    }
+
+    private static String inferRoleFromText(String text) {
+        if (StringUtils.isBlank(text)) {
+            return null;
+        }
+        String flat = text.replaceAll("\\R+", " ").replaceAll("\\s{2,}", " ").trim();
+        for (String role : PROJECT_ROLES.stream().sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
+            if (flat.contains(role)) {
+                return role;
+            }
+        }
+        return null;
+    }
+
+    private static RpmProjectMemberBo parseMemberBuffer(String buffer) {
+        return parseMemberBufferRelaxed(buffer);
+    }
+
+    private static RpmProjectMemberBo parseMemberBufferRelaxed(String buffer) {
+        if (StringUtils.isBlank(buffer)) {
+            return null;
+        }
+        String flat = RpmApplyFormOcrTextNormalizer.prepareRaw(buffer)
+            .replaceAll("\\R+", " ")
+            .replaceAll("\\s{2,}", " ")
+            .trim();
+        RpmProjectMemberBo row = parseOcrMemberLine(flat);
+        if (row != null) {
+            return row;
+        }
+        row = parsePdfMemberLine(flat);
+        if (row != null) {
+            return row;
+        }
+        row = parseOneSegment(flat.replace(" ", ""));
+        if (row != null) {
+            return row;
+        }
+        Matcher head = MEMBER_BUFFER_HEAD.matcher(flat);
+        if (!head.matches()) {
+            return null;
+        }
+        String name = StringUtils.trim(head.group(1));
+        if (!VALID_MEMBER_NAME.matcher(name).matches()) {
+            return null;
+        }
+        String tail = StringUtils.trim(head.group(4));
+        String role = popSuffix(tail, PROJECT_ROLES);
+        if (role == null) {
+            role = inferRoleFromText(flat);
+        }
+        if (role == null) {
+            role = "综合研究";
+        }
+        role = normalizeProjectRole(role);
+        String body = tail;
+        if (tail.endsWith(role)) {
+            body = tail.substring(0, tail.length() - role.length()).trim();
+        } else if (tail.contains(role)) {
+            body = tail.replace(role, " ").replaceAll("\\s{2,}", " ").trim();
+        }
+        return buildPdfMemberRow(name, head.group(2), Integer.parseInt(head.group(3)), body, role);
+    }
+
+    private static String memberFlatText(String block, boolean ocrPrepare) {
+        String stripped = stripMemberHeader(block);
+        String flat = ocrPrepare
+            ? RpmApplyFormOcrTextNormalizer.prepareRaw(stripped)
+            : RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(stripped);
+        flat = flat.replaceAll("\\R+", " ").replaceAll("\\s{2,}", " ").trim();
+        int budgetIdx = indexOfAny(flat, "科研项目费用预算表", "科研项目资金概算表", "科研项目管理系统");
+        if (budgetIdx > 0) {
+            flat = flat.substring(0, budgetIdx).trim();
+        }
+        return flat;
+    }
+
+    private static List<RpmProjectMemberBo> parseSegmentMembers(String block) {
         String data = stripMemberHeader(block);
         int budgetIdx = indexOfAny(data, "科研项目费用预算表", "科研项目资金概算表");
         if (budgetIdx > 0) {
             data = data.substring(0, budgetIdx);
         }
         data = data.replaceAll("科研项目管理系统+", " ");
-
         Matcher m = MEMBER_SEGMENT.matcher(data);
         List<RpmProjectMemberBo> members = new ArrayList<>();
         while (m.find()) {
@@ -82,32 +379,6 @@ final class RpmApplyFormMemberParser {
             }
         }
         return members;
-    }
-
-    /**
-     * PDF 成员表：PDFBox 按列换行，先单行化再按「姓名+角色」锚点切分，列间碎片并入 body。
-     */
-    static List<RpmProjectMemberBo> parseOcrMemberBlock(String block) {
-        if (StringUtils.isBlank(block)) {
-            return List.of();
-        }
-        List<RpmProjectMemberBo> pdf = parsePdfMemberBlock(block);
-        if (!pdf.isEmpty()) {
-            return pdf;
-        }
-        String flat = RpmApplyFormOcrTextNormalizer.prepareRaw(stripMemberHeader(block))
-            .replaceAll("\\R+", " ")
-            .replaceAll("\\s{2,}", " ")
-            .trim();
-        int budgetIdx = indexOfAny(flat, "科研项目费用预算表", "科研项目资金概算表", "科研项目管理系统");
-        if (budgetIdx > 0) {
-            flat = flat.substring(0, budgetIdx).trim();
-        }
-        List<RpmProjectMemberBo> flatMembers = parseOcrMemberFlat(flat);
-        if (!flatMembers.isEmpty()) {
-            return flatMembers;
-        }
-        return parseOcrMemberLines(block);
     }
 
     private static List<RpmProjectMemberBo> parseOcrMemberLines(String block) {
@@ -144,18 +415,16 @@ final class RpmApplyFormMemberParser {
         if (StringUtils.isBlank(block)) {
             return List.of();
         }
-        String flat = RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(stripMemberHeader(block))
-            .replaceAll("\\R+", " ")
-            .replaceAll("\\s{2,}", " ")
-            .trim();
-        int budgetIdx = indexOfAny(flat, "科研项目费用预算表", "科研项目资金概算表", "科研项目管理系统");
-        if (budgetIdx > 0) {
-            flat = flat.substring(0, budgetIdx).trim();
-        }
-        List<RpmProjectMemberBo> flatMembers = parsePdfMemberFlat(flat);
-        if (!flatMembers.isEmpty()) {
-            return flatMembers;
-        }
+        String flat = memberFlatText(block, false);
+        return bestMemberParse(
+            parseFragmentedMemberBlock(block),
+            parsePdfMemberFlat(flat),
+            parsePdfMemberByLines(block),
+            parseSegmentMembers(block)
+        );
+    }
+
+    private static List<RpmProjectMemberBo> parsePdfMemberByLines(String block) {
         List<RpmProjectMemberBo> members = new ArrayList<>();
         for (String rawLine : block.split("\\R")) {
             String line = StringUtils.trim(rawLine).replaceAll("\\s{2,}", " ");
@@ -251,7 +520,7 @@ final class RpmApplyFormMemberParser {
     }
 
     private static String normalizeProjectRole(String role) {
-        if ("项目负责".equals(role)) {
+        if ("项目负责".equals(role) || "项目负责人".equals(role)) {
             return "项目总负责";
         }
         return role;
@@ -308,7 +577,7 @@ final class RpmApplyFormMemberParser {
         Pattern linePattern = Pattern.compile(
             "^([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\s+"
                 + "(博士研究生|硕士研究生|本科|专科|高中|职高/中专)\\s+(.+?)\\s+"
-                + "(项目总负责|项目副负责|技术顾问|综合研究)$");
+                + "(?:" + ROLE_SUFFIX_GROUP + ")$");
         Matcher m = linePattern.matcher(line);
         if (!m.matches()) {
             return null;

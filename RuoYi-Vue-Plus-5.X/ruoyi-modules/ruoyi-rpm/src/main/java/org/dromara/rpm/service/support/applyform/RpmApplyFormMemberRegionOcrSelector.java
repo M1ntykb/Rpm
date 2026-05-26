@@ -16,6 +16,8 @@ final class RpmApplyFormMemberRegionOcrSelector {
         new Band(0.48f, 0.80f),
         new Band(0.56f, 0.88f),
         new Band(0.60f, 0.92f),
+        new Band(0.38f, 0.97f),
+        new Band(0.42f, 0.95f),
         new Band(0.35f, 0.72f),
         new Band(0.68f, 0.96f),
     };
@@ -41,7 +43,8 @@ final class RpmApplyFormMemberRegionOcrSelector {
         }
         score += countChar(prepared, '男') * 4;
         score += countChar(prepared, '女') * 4;
-        if (prepared.contains("项目负责") || prepared.contains("技术顾问") || prepared.contains("综合研究")) {
+        if (prepared.contains("项目负责") || prepared.contains("项目负责人") || prepared.contains("技术顾问")
+            || prepared.contains("综合研究")) {
             score += 8;
         }
         if (prepared.contains("本科") || prepared.contains("硕士") || prepared.contains("博士")) {

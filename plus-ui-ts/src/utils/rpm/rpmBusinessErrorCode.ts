@@ -1,5 +1,6 @@
 import { resolveRpmAchievementErrorMessage } from '@/utils/rpm/rpmAchievementErrorCode';
 import { resolveRpmApplyConfigErrorMessage } from '@/utils/rpm/rpmApplyConfigErrorCode';
+import { resolveRpmApplyFormErrorMessage } from '@/utils/rpm/rpmApplyFormErrorCode';
 import { resolveRpmApprovalErrorMessage } from '@/utils/rpm/rpmApprovalErrorCode';
 import { resolveRpmBudgetErrorMessage } from '@/utils/rpm/rpmBudgetErrorCode';
 import { resolveRpmMilestoneErrorMessage } from '@/utils/rpm/rpmMilestoneErrorCode';
@@ -13,6 +14,7 @@ export function resolveRpmBusinessErrorMessage(code: unknown, fallbackMsg?: stri
   return (
     resolveRpmApprovalErrorMessage(code, undefined) ||
     resolveRpmBudgetErrorMessage(code, undefined) ||
+    resolveRpmApplyFormErrorMessage(code, undefined) ||
     resolveRpmMilestoneErrorMessage(code, undefined) ||
     resolveRpmAchievementErrorMessage(code, undefined) ||
     resolveRpmPeriodRecordErrorMessage(code, undefined) ||

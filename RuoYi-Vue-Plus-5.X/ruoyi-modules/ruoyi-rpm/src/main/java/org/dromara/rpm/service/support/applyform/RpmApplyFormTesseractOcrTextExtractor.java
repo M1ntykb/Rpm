@@ -129,7 +129,8 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
             String bestText = "";
             int bestScore = 0;
 
-            for (int pageIndex : pagesToScan(hintPage, lastPage)) {
+            int maxPages = cfg.getMaxPages() > 0 ? cfg.getMaxPages() : 15;
+            for (int pageIndex : pagesToScan(hintPage, lastPage, maxPages)) {
                 BufferedImage page = renderer.renderImageWithDPI(pageIndex, dpi);
                 for (RpmApplyFormMemberRegionOcrSelector.Band band : bandsForPage(pageIndex, hintPage, cfg)) {
                     BufferedImage crop = RpmApplyFormMemberRegionCropper.cropByHeightRatio(
@@ -158,7 +159,7 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         }
     }
 
-    private static int[] pagesToScan(int hintPage, int lastPage) {
+    private static int[] pagesToScan(int hintPage, int lastPage, int maxPages) {
         java.util.LinkedHashSet<Integer> pages = new java.util.LinkedHashSet<>();
         pages.add(Math.min(hintPage, lastPage));
         if (hintPage > 0) {
@@ -167,8 +168,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         if (hintPage < lastPage) {
             pages.add(hintPage + 1);
         }
-        if (lastPage >= 3) {
-            pages.add(3);
+        int scanLimit = Math.min(lastPage, Math.max(0, maxPages - 1));
+        for (int i = 0; i <= scanLimit; i++) {
+            pages.add(i);
         }
         return pages.stream().mapToInt(Integer::intValue).toArray();
     }

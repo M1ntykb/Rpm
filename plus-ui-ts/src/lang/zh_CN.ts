@@ -1361,6 +1361,11 @@ export default {
     hrLeaderNotResolved: '人事主数据未解析到项目负责人'
   },
   /** RPM · 里程碑业务错误码（5203xx） */
+  /** RPM · 申报表识别错误码（520307–520308） */
+  rpmApplyFormError: {
+    unsupportedFormat: '不支持的申报表格式，请上传 docx 或 pdf',
+    parseFailed: '申报表识别失败，请改用手工录入或上传 docx'
+  },
   rpmMilestoneError: {
     notFound: '里程碑不存在',
     deletePartialMissing: '里程碑不存在或已删除',

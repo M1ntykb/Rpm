@@ -1075,13 +1075,6 @@ const refreshParseAttachmentOptions = async () => {
   }
 };
 
-watch(
-  () => form.value.applyAttachmentOssIds,
-  () => {
-    void refreshParseAttachmentOptions();
-  }
-);
-
 const isPdfParseResultFromData = (data: ApplyFormParseVO) => {
   const name = data.templateName ?? data.originalFileName ?? '';
   return /pdf/i.test(name);
@@ -1126,6 +1119,8 @@ const handleParseApplyAttachment = async () => {
     parseDialog.selectedFields = isPdfParseResultFromData(data) ? buildPdfDefaultSelection(available) : [...available];
     parseDialog.overwrite = false;
     parseDialog.visible = true;
+  } catch {
+    /* 错误文案由 axios 拦截器根据业务码展示；520308 已与里程碑 520302 错开 */
   } finally {
     parseLoading.value = false;
   }
@@ -1241,6 +1236,13 @@ const data = reactive<PageData<ProjectForm, ProjectQuery>>({
 });
 
 const { queryParams, form } = toRefs(data);
+
+watch(
+  () => form.value.applyAttachmentOssIds,
+  () => {
+    void refreshParseAttachmentOptions();
+  }
+);
 
 const isApplyBudgetExpenseParentRow = (code?: string) => (code ? APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code) : false);
 

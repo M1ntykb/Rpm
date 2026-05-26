@@ -129,10 +129,9 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
                 projectId, bo.getOssId(), ex.getCode(), ex.getParseNotes());
 
-            ServiceException se = new ServiceException(ex.getMessage(), ex.getCode());
-
+            String userMsg = StringUtils.isNotBlank(ex.getParseNotes()) ? ex.getParseNotes() : ex.getMessage();
+            ServiceException se = new ServiceException(userMsg, ex.getCode());
             se.setDetailMessage(ex.getParseNotes());
-
             throw se;
 
         } catch (Exception ex) {

@@ -96,14 +96,15 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             : RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
 
         boolean memberRegionOcrUsed = false;
-        if (viaOcr && pdfMembers.isEmpty() && pdfBytes != null && ocrTextExtractor.isAvailable()) {
+        if (viaOcr && pdfBytes != null && ocrTextExtractor.isAvailable()) {
+            int beforeMerge = pdfMembers.size();
             String regionText = ocrTextExtractor.extractMemberRegionFromPdf(pdfBytes);
             if (StringUtils.isNotBlank(regionText)) {
                 List<RpmProjectMemberBo> regionMembers =
                     RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
                 if (!regionMembers.isEmpty()) {
-                    pdfMembers = regionMembers;
-                    memberRegionOcrUsed = true;
+                    pdfMembers = RpmApplyFormMemberParser.mergeMemberResults(pdfMembers, regionMembers);
+                    memberRegionOcrUsed = pdfMembers.size() > beforeMerge || regionMembers.size() > beforeMerge;
                 }
             }
         }

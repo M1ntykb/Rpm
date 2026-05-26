@@ -1513,6 +1513,10 @@ export default {
     hrLeaderNotResolved: 'HR master data did not resolve a project leader'
   },
   /** RPM · milestone business error codes (5203xx) */
+  rpmApplyFormError: {
+    unsupportedFormat: 'Unsupported application form format; please upload docx or pdf',
+    parseFailed: 'Application form recognition failed; enter manually or upload docx'
+  },
   rpmMilestoneError: {
     notFound: 'Milestone not found',
     deletePartialMissing: 'Some milestone records are missing or already deleted',

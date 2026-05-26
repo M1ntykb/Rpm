@@ -45,9 +45,12 @@ public final class RpmApplyFormOcrMemberDebugCli {
 
         String memberBlock = RpmApplyFormOcrTextNormalizer.extractMemberBlock(raw);
         String normalized = RpmApplyFormOcrTextNormalizer.forTemplate(raw);
-        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(memberBlock);
+        List<RpmProjectMemberBo> regionParsed = RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
 
         Files.writeString(outDir.resolve("ocr-member-block.txt"), memberBlock, StandardCharsets.UTF_8);
+        Files.writeString(outDir.resolve("ocr-member-parsed.txt"),
+            formatMembers(members) + "\n--- region ---\n" + formatMembers(regionParsed), StandardCharsets.UTF_8);
         Files.writeString(outDir.resolve("ocr-raw.txt"), raw == null ? "" : raw, StandardCharsets.UTF_8);
         Files.writeString(outDir.resolve("ocr-normalized-snippet.txt"),
             normalized.substring(0, Math.min(3000, normalized.length())), StandardCharsets.UTF_8);
@@ -60,10 +63,25 @@ public final class RpmApplyFormOcrMemberDebugCli {
         System.out.println("rawLen=" + (raw == null ? 0 : raw.length()));
         System.out.println("memberBlockLen=" + memberBlock.length());
         System.out.println("memberBlockStart=" + RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(raw, "项目组主要成员情况"));
-        System.out.println("parsedMembers=" + members.size());
+        System.out.println("parsedMembers=" + members.size() + " regionParsed=" + regionParsed.size());
         for (RpmProjectMemberBo m : members) {
             System.out.println("  " + m.getName() + " " + m.getGender() + " " + m.getAge()
                 + " role=" + m.getProjectRole() + " title=" + m.getTitle());
         }
+        System.out.println("Wrote: " + outDir.resolve("ocr-member-region.txt"));
+        System.out.println("Wrote: " + outDir.resolve("ocr-member-block.txt"));
+        System.out.println("Wrote: " + outDir.resolve("ocr-raw.txt"));
+    }
+
+    private static String formatMembers(List<RpmProjectMemberBo> members) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("count=").append(members.size()).append('\n');
+        for (RpmProjectMemberBo m : members) {
+            sb.append(m.getName()).append(' ').append(m.getGender()).append(' ').append(m.getAge())
+                .append(" role=").append(m.getProjectRole())
+                .append(" edu=").append(m.getEducation())
+                .append(" title=").append(m.getTitle()).append('\n');
+        }
+        return sb.toString();
     }
 }

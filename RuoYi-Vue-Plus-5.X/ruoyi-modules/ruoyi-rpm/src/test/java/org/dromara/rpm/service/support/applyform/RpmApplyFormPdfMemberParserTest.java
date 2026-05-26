@@ -59,6 +59,42 @@ class RpmApplyFormPdfMemberParserTest {
         assertTrue(RpmApplyFormMemberParser.parsePdfMemberBlock("").isEmpty());
     }
 
+    @Test
+    void parseOcrMemberBlock_realPdfLayout_shouldParseEightMembers() throws Exception {
+        String block = readClasspath("/rpm/applyform/pdf-member-block-real.txt");
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(block);
+        assertEquals(8, members.size());
+        assertEquals("袁恺擘", members.get(0).getName());
+        assertEquals("项目总负责", members.get(0).getProjectRole());
+        assertEquals("吴海霆", members.get(7).getName());
+        assertEquals("综合研究", members.get(7).getProjectRole());
+    }
+
+    @Test
+    void parseFragmentedMemberBlock_realPdfLayout_shouldParseEightMembers() throws Exception {
+        String block = readClasspath("/rpm/applyform/pdf-member-block-real.txt");
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseFragmentedMemberBlock(block);
+        assertEquals(8, members.size());
+        assertEquals("孙江浩", members.get(1).getName());
+        assertEquals("硕士研究生", members.get(1).getEducation());
+    }
+
+    @Test
+    void mergeMemberResults_shouldUnionByName() {
+        RpmProjectMemberBo a = new RpmProjectMemberBo();
+        a.setName("张三");
+        a.setProjectRole("项目总负责");
+        RpmProjectMemberBo b = new RpmProjectMemberBo();
+        b.setName("张三");
+        b.setEducation("本科");
+        b.setMajor("地质");
+        List<RpmProjectMemberBo> merged = RpmApplyFormMemberParser.mergeMemberResults(List.of(a), List.of(b));
+        assertEquals(1, merged.size());
+        assertEquals("本科", merged.get(0).getEducation());
+        assertEquals("地质", merged.get(0).getMajor());
+        assertEquals("项目总负责", merged.get(0).getProjectRole());
+    }
+
     private static String readClasspath(String path) throws Exception {
         try (var in = RpmApplyFormPdfMemberParserTest.class.getResourceAsStream(path)) {
             assertNotNull(in, "missing fixture " + path);

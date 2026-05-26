@@ -1,7 +1,7 @@
 package org.dromara.rpm.service.support.applyform;
 
 /**
- * 申报表智能识别解析异常（5203xx）。
+ * 申报表智能识别解析异常（520307–520308，与里程碑 520301–520306 错开）。
  * <p>不继承 {@link org.dromara.common.core.exception.ServiceException}（其为 final），
  * 由 {@link org.dromara.rpm.service.impl.RpmProjectApplyFormParseServiceImpl} 转换为业务异常抛出。
  */
@@ -9,8 +9,8 @@ public class RpmApplyFormParseException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
-    public static final int CODE_UNSUPPORTED = 520301;
-    public static final int CODE_PARSE_FAILED = 520302;
+    public static final int CODE_UNSUPPORTED = 520307;
+    public static final int CODE_PARSE_FAILED = 520308;
 
     private final int code;
 
