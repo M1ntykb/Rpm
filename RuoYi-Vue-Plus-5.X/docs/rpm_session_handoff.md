@@ -3659,3 +3659,32 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormOcrTextNormalizerTest,R
 | 成员表 | 仍为 0（OCR 表格区严重乱码，无 男/女 锚点） |
 | 建议 | 扫描件优先 docx；成员表需更高 DPI 或专用表格 OCR 后续迭代 |
 
+---
+
+## 续接工作记录（2026-05-26，成员区裁剪高 DPI OCR）
+
+### 实现
+
+| 文件 | 说明 |
+|---|---|
+| `RpmApplyFormMemberRegionCropper` | 按页高比例裁剪 |
+| `RpmApplyFormMemberRegionOcrSelector` | 多页/多裁剪带评分选优 |
+| `RpmApplyFormTesseractOcrTextExtractor.extractMemberRegionFromPdf` | 450 DPI + PSM 4/6；**华北有色样表成员在第 4 页（index 3）** |
+| `RpmApplyFormPdfBoxParser` | 主 OCR 成员为空时触发区域 OCR |
+| `application-dev.yml` | `member-region-page: 3` 等 |
+
+### 验证
+
+```powershell
+# parse debug：recognized=12 members=1（成员区 OCR 命中 1 人，姓名/职称需人工核对）
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+```
+
+### 结论
+
+| 项 | 结果 |
+|---|---|
+| 字段 | 11（与上一轮持平） |
+| 成员 | **0→1**（区域 OCR 第 4 页裁剪；完整 8 人仍依赖 docx） |
+| 配置要点 | `member-region-page: 3`（0-based，对应 PDF 第 4 页） |
+

@@ -103,7 +103,41 @@ final class RpmApplyFormMemberParser {
         if (budgetIdx > 0) {
             flat = flat.substring(0, budgetIdx).trim();
         }
-        return parseOcrMemberFlat(flat);
+        List<RpmProjectMemberBo> flatMembers = parseOcrMemberFlat(flat);
+        if (!flatMembers.isEmpty()) {
+            return flatMembers;
+        }
+        return parseOcrMemberLines(block);
+    }
+
+    private static List<RpmProjectMemberBo> parseOcrMemberLines(String block) {
+        List<RpmProjectMemberBo> members = new ArrayList<>();
+        for (String rawLine : block.split("\\R")) {
+            String line = RpmApplyFormOcrTextNormalizer.prepareRaw(rawLine)
+                .replaceAll("\\s{2,}", " ").trim();
+            if (StringUtils.isBlank(line) || isMemberHeaderLine(line) || isMemberNoiseLine(line)) {
+                continue;
+            }
+            RpmProjectMemberBo row = parseOcrMemberLine(line);
+            if (row != null && StringUtils.isNotBlank(row.getName())) {
+                members.add(row);
+            }
+        }
+        return members;
+    }
+
+    private static RpmProjectMemberBo parseOcrMemberLine(String line) {
+        Matcher m = OCR_MEMBER_ROW.matcher(line);
+        if (!m.find()) {
+            return null;
+        }
+        String name = StringUtils.trim(m.group(1));
+        if (!VALID_OCR_NAME.matcher(name).matches()) {
+            return null;
+        }
+        String gender = m.group(2) != null ? m.group(2) : "男";
+        return buildPdfMemberRow(name, gender, Integer.parseInt(m.group(3)), m.group(4),
+            normalizeProjectRole(m.group(5)));
     }
 
     static List<RpmProjectMemberBo> parsePdfMemberBlock(String block) {

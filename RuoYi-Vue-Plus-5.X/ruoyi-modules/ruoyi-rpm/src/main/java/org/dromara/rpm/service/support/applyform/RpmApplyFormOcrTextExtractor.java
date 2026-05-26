@@ -12,4 +12,11 @@ public interface RpmApplyFormOcrTextExtractor {
 
     /** 从 PDF 字节提取文本；不可用或失败时返回 null/空串 */
     String extractFromPdf(byte[] pdfBytes) throws IOException;
+
+    /**
+     * 成员表区域裁剪 OCR（首页下部高 DPI）；默认空实现。
+     */
+    default String extractMemberRegionFromPdf(byte[] pdfBytes) throws IOException {
+        return "";
+    }
 }

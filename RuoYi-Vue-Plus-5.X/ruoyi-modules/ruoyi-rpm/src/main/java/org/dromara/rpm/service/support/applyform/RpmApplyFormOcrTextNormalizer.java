@@ -81,6 +81,18 @@ final class RpmApplyFormOcrTextNormalizer {
         return text.substring(start, end);
     }
 
+    /** 成员区裁剪 OCR 结果：补全区段标题便于 MemberParser 定位。 */
+    static String wrapMemberRegionOcr(String regionText) {
+        if (regionText == null || regionText.isBlank()) {
+            return "";
+        }
+        String prepared = prepareRaw(regionText);
+        if (prepared.contains("主要成员") || prepared.contains("项目组主要成员")) {
+            return prepared;
+        }
+        return "项目组主要成员情况\n" + prepared;
+    }
+
     private static int indexOfAny(String text, String[] keywords) {
         return indexOfAny(text, keywords, 0);
     }

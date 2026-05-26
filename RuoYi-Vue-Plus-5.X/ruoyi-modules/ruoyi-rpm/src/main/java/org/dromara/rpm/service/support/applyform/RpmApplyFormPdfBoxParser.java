@@ -43,7 +43,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         try {
             byte[] bytes = RpmApplyFormParserSupport.readAllBytes(in);
             ExtractedText extracted = resolveExtractedText(bytes, opts);
-            RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr());
+            RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr(), bytes);
             if (extracted.viaOcr()) {
                 vo.setTemplateName("华北有色科技研发项目申报表(pdf-OCR)");
                 vo.getParseNotes().add(0, "已使用 Tesseract OCR 识别扫描 PDF，字段与成员表请人工核对");
@@ -84,7 +84,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             "可能为扫描件或图片 PDF。请上传 docx、启用 OCR（M2.5）或改用手工录入。");
     }
 
-    private static RpmApplyFormParseVo buildVo(String text, boolean viaOcr) {
+    private RpmApplyFormParseVo buildVo(String text, boolean viaOcr, byte[] pdfBytes) throws IOException {
         String normalized = viaOcr
             ? RpmApplyFormOcrTextNormalizer.forTemplate(text)
             : RpmApplyFormPdfTextNormalizer.forTemplate(text);
@@ -94,14 +94,32 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         List<RpmProjectMemberBo> pdfMembers = viaOcr
             ? RpmApplyFormMemberParser.parseOcrMemberBlock(memberBlock)
             : RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
+
+        boolean memberRegionOcrUsed = false;
+        if (viaOcr && pdfMembers.isEmpty() && pdfBytes != null && ocrTextExtractor.isAvailable()) {
+            String regionText = ocrTextExtractor.extractMemberRegionFromPdf(pdfBytes);
+            if (StringUtils.isNotBlank(regionText)) {
+                List<RpmProjectMemberBo> regionMembers =
+                    RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
+                if (!regionMembers.isEmpty()) {
+                    pdfMembers = regionMembers;
+                    memberRegionOcrUsed = true;
+                }
+            }
+        }
+
         RpmApplyFormParseVo vo = viaOcr
             ? RpmApplyFormTemplateParser.parseOcr(normalized, pdfMembers)
             : RpmApplyFormTemplateParser.parse(normalized, pdfMembers);
+        if (memberRegionOcrUsed) {
+            vo.getRecognizedFields().put("memberList", true);
+        }
         vo.setTemplateName("华北有色科技研发项目申报表(pdf-文本回退)");
         if (pdfMembers.isEmpty()) {
             vo.getParseNotes().add("PDF 成员表未结构化识别，请手工维护成员信息");
         } else {
-            vo.getParseNotes().add("PDF 成员表已按行解析（" + pdfMembers.size() + " 人），职称/职务列请人工核对");
+            String prefix = memberRegionOcrUsed ? "成员表区域高 DPI OCR 已解析（" : "PDF 成员表已按行解析（";
+            vo.getParseNotes().add(prefix + pdfMembers.size() + " 人），职称/职务列请人工核对");
         }
         if (StringUtils.isNotBlank(vo.getReportingUnit()) && vo.getReportingUnit().length() > 80) {
             vo.setReportingUnit(null);

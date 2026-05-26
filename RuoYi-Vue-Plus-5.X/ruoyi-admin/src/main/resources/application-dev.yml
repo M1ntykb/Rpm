@@ -308,3 +308,9 @@ rpm:
       dpi: 300
       max-pages: 10
       page-seg-mode: 3
+      member-region-enabled: true
+      member-region-dpi: 450
+      member-region-page: 3
+      member-region-top-ratio: 0.42
+      member-region-bottom-ratio: 0.92
+      member-region-page-seg-mode: 4

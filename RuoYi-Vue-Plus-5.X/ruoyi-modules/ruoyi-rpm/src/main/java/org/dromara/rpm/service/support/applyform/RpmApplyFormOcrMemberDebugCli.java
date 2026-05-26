@@ -27,6 +27,9 @@ public final class RpmApplyFormOcrMemberDebugCli {
         props.getOcrTesseract().setDatapath("auto");
         props.getOcrTesseract().setDpi(300);
         props.getOcrTesseract().setMaxPages(10);
+        props.getOcrTesseract().setMemberRegionEnabled(true);
+        props.getOcrTesseract().setMemberRegionDpi(450);
+        props.getOcrTesseract().setMemberRegionPage(3);
 
         RpmApplyFormTesseractOcrTextExtractor ocr = new RpmApplyFormTesseractOcrTextExtractor(props);
         if (!ocr.isAvailable()) {
@@ -34,6 +37,12 @@ public final class RpmApplyFormOcrMemberDebugCli {
             System.exit(2);
         }
         String raw = ocr.extractFromPdf(Files.readAllBytes(pdf));
+        String regionText = ocr.extractMemberRegionFromPdf(Files.readAllBytes(pdf));
+        Files.writeString(outDir.resolve("ocr-member-region.txt"), regionText, StandardCharsets.UTF_8);
+        List<RpmProjectMemberBo> regionMembers = RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
+        System.out.println("regionLen=" + regionText.length() + " regionMembers=" + regionMembers.size()
+            + " regionScore=" + RpmApplyFormMemberRegionOcrSelector.score(regionText));
+
         String memberBlock = RpmApplyFormOcrTextNormalizer.extractMemberBlock(raw);
         String normalized = RpmApplyFormOcrTextNormalizer.forTemplate(raw);
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);

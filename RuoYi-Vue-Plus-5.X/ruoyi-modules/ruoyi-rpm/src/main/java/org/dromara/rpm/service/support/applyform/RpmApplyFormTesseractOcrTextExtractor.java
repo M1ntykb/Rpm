@@ -109,6 +109,88 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         return sb.toString().trim();
     }
 
+    @Override
+    public String extractMemberRegionFromPdf(byte[] pdfBytes) throws IOException {
+        if (!isAvailable() || tesseract == null) {
+            return "";
+        }
+        RpmApplyFormOcrProperties.Tesseract cfg = ocrProperties.getOcrTesseract();
+        if (!cfg.isMemberRegionEnabled()) {
+            return "";
+        }
+        float dpi = cfg.getMemberRegionDpi() > 0 ? cfg.getMemberRegionDpi() : 450f;
+        int regionPsm = cfg.getMemberRegionPageSegMode() > 0 ? cfg.getMemberRegionPageSegMode() : 4;
+        int defaultPsm = cfg.getPageSegMode() > 0 ? cfg.getPageSegMode() : 3;
+        int hintPage = Math.max(0, cfg.getMemberRegionPage());
+
+        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+            PDFRenderer renderer = new PDFRenderer(document);
+            int lastPage = document.getNumberOfPages() - 1;
+            String bestText = "";
+            int bestScore = 0;
+
+            for (int pageIndex : pagesToScan(hintPage, lastPage)) {
+                BufferedImage page = renderer.renderImageWithDPI(pageIndex, dpi);
+                for (RpmApplyFormMemberRegionOcrSelector.Band band : bandsForPage(pageIndex, hintPage, cfg)) {
+                    BufferedImage crop = RpmApplyFormMemberRegionCropper.cropByHeightRatio(
+                        page, band.top(), band.bottom());
+                    if (crop == null) {
+                        continue;
+                    }
+                    String merged = mergePageOcrTexts(
+                        ocrPageWithPsm(crop, regionPsm, defaultPsm),
+                        ocrPageWithPsm(crop, 6, defaultPsm));
+                    int score = RpmApplyFormMemberRegionOcrSelector.score(merged);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestText = merged;
+                    }
+                }
+            }
+            if (!RpmApplyFormMemberRegionOcrSelector.isUsable(bestScore) || StringUtils.isBlank(bestText)) {
+                return "";
+            }
+            log.debug("Member region OCR selected score={} len={}", bestScore, bestText.length());
+            return RpmApplyFormOcrTextNormalizer.wrapMemberRegionOcr(bestText);
+        } catch (Exception ex) {
+            log.debug("Member region OCR failed: {}", ex.getMessage());
+            return "";
+        }
+    }
+
+    private static int[] pagesToScan(int hintPage, int lastPage) {
+        java.util.LinkedHashSet<Integer> pages = new java.util.LinkedHashSet<>();
+        pages.add(Math.min(hintPage, lastPage));
+        if (hintPage > 0) {
+            pages.add(hintPage - 1);
+        }
+        if (hintPage < lastPage) {
+            pages.add(hintPage + 1);
+        }
+        if (lastPage >= 3) {
+            pages.add(3);
+        }
+        return pages.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private static RpmApplyFormMemberRegionOcrSelector.Band[] bandsForPage(
+        int pageIndex, int hintPage, RpmApplyFormOcrProperties.Tesseract cfg) {
+        if (pageIndex == hintPage && cfg.getMemberRegionTopRatio() > 0 && cfg.getMemberRegionBottomRatio() > cfg.getMemberRegionTopRatio()) {
+            return concatBands(
+                new RpmApplyFormMemberRegionOcrSelector.Band(cfg.getMemberRegionTopRatio(), cfg.getMemberRegionBottomRatio()),
+                RpmApplyFormMemberRegionOcrSelector.defaultBands());
+        }
+        return RpmApplyFormMemberRegionOcrSelector.defaultBands();
+    }
+
+    private static RpmApplyFormMemberRegionOcrSelector.Band[] concatBands(
+        RpmApplyFormMemberRegionOcrSelector.Band first, RpmApplyFormMemberRegionOcrSelector.Band[] rest) {
+        RpmApplyFormMemberRegionOcrSelector.Band[] out = new RpmApplyFormMemberRegionOcrSelector.Band[rest.length + 1];
+        out[0] = first;
+        System.arraycopy(rest, 0, out, 1, rest.length);
+        return out;
+    }
+
     private String ocrPageWithPsm(BufferedImage image, int psm, int restorePsm) {
         if (!(tesseract instanceof Tesseract engine)) {
             return "";
