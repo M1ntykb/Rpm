@@ -92,6 +92,13 @@
             <version>3.0.3</version>
         </dependency>
 
+        <!-- 扫描 PDF OCR（M2.5 Tesseract，可选启用 rpm.apply-form.ocr-tesseract.enabled） -->
+        <dependency>
+            <groupId>net.sourceforge.tess4j</groupId>
+            <artifactId>tess4j</artifactId>
+            <version>5.13.0</version>
+        </dependency>
+
         <!-- OSS 元数据与下载（申报附件识别） -->
         <dependency>
             <groupId>org.dromara</groupId>

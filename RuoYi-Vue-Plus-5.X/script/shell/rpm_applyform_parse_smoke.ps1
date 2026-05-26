@@ -30,6 +30,7 @@ param(
     [switch] $SkipMysql,
     [switch] $SkipDocxParse,
     [switch] $IncludePdfParse,
+    [switch] $IncludeMemberPersist,
     [switch] $Strict
 )
 
@@ -133,6 +134,88 @@ function Test-PdfParseResult($d) {
     }
 }
 
+function Test-MemberPersistRoundTrip($auth, $projectId, $ossId) {
+    Write-Step "UI regression substitute: GET -> parse pdf -> PUT members -> GET verify (projectId=$projectId)"
+    $get1 = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/$projectId") $auth $null
+    Assert-Code $get1 'GET project before persist'
+    $project = $get1.data
+    if (-not $project) { throw 'project data empty' }
+    if ("$($project.applyStatus)" -ne '0') { throw "project must be draft applyStatus=0 actual=$($project.applyStatus)" }
+    Pass 'GET project draft ok'
+
+    $backupMembers = @()
+    if ($project.memberList) {
+        $backupMembers = @($project.memberList | ForEach-Object {
+            @{
+                name        = $_.name
+                gender      = $_.gender
+                age         = $_.age
+                education   = $_.education
+                major       = $_.major
+                title       = $_.title
+                position    = $_.position
+                projectRole = $_.projectRole
+            }
+        })
+    }
+
+    $parseResp = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$projectId") $auth @{ ossId = $ossId }
+    Assert-Code $parseResp 'parse pdf for persist'
+    $parsed = $parseResp.data
+    if (-not $parsed.memberList -or $parsed.memberList.Count -lt 1) {
+        throw 'parse pdf memberList empty, cannot test persist'
+    }
+    Pass ("parse pdf members for persist count=" + $parsed.memberList.Count)
+
+    $expectedFirstName = $parsed.memberList[0].name
+    if ([string]::IsNullOrWhiteSpace($expectedFirstName)) { throw 'first parsed member name empty' }
+
+    $project.memberList = @($parsed.memberList | ForEach-Object {
+        @{
+            name        = $_.name
+            gender      = $_.gender
+            age         = $_.age
+            education   = $_.education
+            major       = $_.major
+            title       = $_.title
+            position    = $_.position
+            projectRole = $_.projectRole
+        }
+    })
+
+    $putResp = Invoke-Json 'PUT' ($BaseUrl + '/rpm/project') $auth $project
+    Assert-Code $putResp 'PUT project with parsed members'
+    Pass 'PUT project with parsed memberList'
+
+    $get2 = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/$projectId") $auth $null
+    Assert-Code $get2 'GET project after persist'
+    $saved = $get2.data
+    if (-not $saved.memberList -or $saved.memberList.Count -lt $parsed.memberList.Count) {
+        throw "member persist failed saved=$($saved.memberList.Count) expected>=$($parsed.memberList.Count)"
+    }
+    Pass ("GET after persist memberList.Count=" + $saved.memberList.Count)
+
+    $savedFirst = ($saved.memberList | Where-Object { $_.name -eq $expectedFirstName } | Select-Object -First 1)
+    if (-not $savedFirst) { throw "saved members missing first parsed name=$expectedFirstName" }
+    Pass ("member name round-trip ok name=$expectedFirstName")
+
+    if ($backupMembers.Count -gt 0) {
+        $get3 = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/$projectId") $auth $null
+        Assert-Code $get3 'GET project before restore'
+        $restoreBo = $get3.data
+        $restoreBo.memberList = $backupMembers
+        try {
+            $restoreResp = Invoke-Json 'PUT' ($BaseUrl + '/rpm/project') $auth $restoreBo
+            Assert-Code $restoreResp 'restore original members'
+            Pass 'restored original memberList after test'
+        } catch {
+            Write-Host "  WARN: restore original members failed (persist test still valid): $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host '  INFO: no original members to restore' -ForegroundColor DarkGray
+    }
+}
+
 function Invoke-ParseSmoke($auth, $projectId, $ossId, $label, $testFn) {
     Write-Step ("POST /rpm/project/applyForm/parse/$projectId ossId=$ossId ($label)")
     $parseResp = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$projectId") $auth @{ ossId = $ossId }
@@ -159,6 +242,13 @@ try {
             throw 'IncludePdfParse requires -PdfOssId (no PDF fixture in OSS by default)'
         }
         Invoke-ParseSmoke $auth $ProjectId $PdfOssId 'pdf' ${function:Test-PdfParseResult}
+    }
+
+    if ($IncludeMemberPersist) {
+        if ($PdfOssId -le 0) {
+            throw 'IncludeMemberPersist requires -PdfOssId'
+        }
+        Test-MemberPersistRoundTrip $auth $ProjectId $PdfOssId
     }
 
     if (-not $SkipMysql -and -not [string]::IsNullOrEmpty($env:RPM_MYSQL_PWD)) {

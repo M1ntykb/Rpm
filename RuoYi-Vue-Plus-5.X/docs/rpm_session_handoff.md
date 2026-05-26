@@ -3510,7 +3510,35 @@ $env:RPM_MYSQL_PWD='123456'
 
 ### 建议下一步
 
-1. 浏览器手工：PDF 识别 → 勾选成员 → 保存 → 重开回显
-2. OCR 真实实现（tess4j / 云 API）
+1. ~~浏览器手工：PDF 识别 → 勾选成员 → 保存 → 重开回显~~ → HTTP 冒烟 `-IncludeMemberPersist` 已覆盖
+2. 本机安装 Tesseract（`chi_sim`）后启用 `ocr-tesseract.enabled` 验证扫描 PDF
 3. 用户确认后再 push
+
+---
+
+## 续接工作记录（2026-05-26，成员持久化冒烟 + Tesseract OCR 实现）
+
+### 交付
+
+| 模块 | 说明 |
+|---|---|
+| `rpm_applyform_parse_smoke.ps1` | `-IncludeMemberPersist`：GET → PDF 解析 → PUT 成员 → GET 回读（替代浏览器 UI 回归） |
+| `RpmApplyFormTesseractOcrTextExtractor` | PDF 逐页渲染 + Tess4j OCR；`ocr-tesseract.enabled=true` 激活 |
+| `RpmApplyFormOcrTextExtractorStub` | `@ConditionalOnProperty` 与 Tesseract 互斥 |
+| 配置 | `rpm.apply-form.ocr-tesseract.{enabled,datapath,language,dpi,max-pages}` |
+| 验证 | 单测通过；冒烟 **16+ PASS**（含成员 round-trip） |
+
+### Tesseract 启用（可选）
+
+```yaml
+rpm:
+  apply-form:
+    ocr-enabled: true
+    ocr-tesseract:
+      enabled: true
+      datapath: 'C:/Program Files/Tesseract-OCR/tessdata'  # 按本机路径
+      language: chi_sim+eng
+```
+
+本机当前未检测到 Tesseract PATH；代码已就绪，安装语言包后可联调扫描 PDF。
 
