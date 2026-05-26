@@ -10,6 +10,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RpmApplyFormOcrTextNormalizerTest {
 
     @Test
+    void parseOcr_coverWithoutSpaceBeforeDate_shouldExtractReportingUnit() {
+        String text = RpmApplyFormOcrTextNormalizer.forTemplate(
+            "填报单位:技术创新中心2026年2月26日sn [n口 、 匹2026.01-2026.7");
+        RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parseOcr(text, null);
+        assertEquals("技术创新中心", vo.getReportingUnit());
+        assertEquals("2026-02-26", vo.getApplyFillDate());
+    }
+
+    @Test
+    void parseOcr_spacedCover_shouldExtractReportingUnitAndDate() {
+        String text = RpmApplyFormOcrTextNormalizer.forTemplate(
+            "填 报 单 位 : 技 术 创 新 中 心 2026 年 2 月 26 日 2026. 01-2026.7");
+        RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parseOcr(text, null);
+        assertEquals("技术创新中心", vo.getReportingUnit());
+        assertEquals("2026-02-26", vo.getApplyFillDate());
+        assertEquals("2026-01-01", vo.getPlanStartDate());
+        assertEquals("2026-07-31", vo.getPlanEndDate());
+    }
+
+    @Test
+    void repairDroppedXiang_shouldFixTruncatedSectionHeaders() {
+        String raw = "目组主要成员情况(一般项目人数不超过5人) 目进度安排：2026年1月 目创新点及拟解决";
+        String repaired = RpmApplyFormOcrTextNormalizer.repairDroppedXiang(
+            RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(raw));
+        assertTrue(repaired.contains("项目组主要成员情况"));
+        assertTrue(repaired.contains("项目进度安排"));
+        assertTrue(repaired.contains("项目创新点及"));
+    }
+
+    @Test
+    void extractProjectNameBeforeBudget_fromOcrSnippet() {
+        String text = RpmApplyFormOcrTextNormalizer.forTemplate(
+            "项目组主要成员情况 袁恺擘 男 23 本科 技术员 项目负责 科研项目管理系统科研项目费用预算表2026年度");
+        RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parseOcr(text, null);
+        assertEquals("科研项目管理系统", vo.getProjectName());
+    }
+
+    @Test
     void collapseCjkSpaces_shouldMergeSpacedKeywords() {
         String raw = "项 目 名 称 科 研 项 目 管 理 系 统 项 目 负 责 人 袁 恺 擘";
         String collapsed = RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(raw);

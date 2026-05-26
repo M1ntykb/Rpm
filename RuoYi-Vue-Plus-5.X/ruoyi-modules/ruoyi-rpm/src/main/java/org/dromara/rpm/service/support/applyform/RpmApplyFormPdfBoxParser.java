@@ -91,7 +91,9 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         String memberBlock = viaOcr
             ? RpmApplyFormOcrTextNormalizer.extractMemberBlock(text)
             : RpmApplyFormPdfTextNormalizer.extractMemberBlock(text);
-        List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
+        List<RpmProjectMemberBo> pdfMembers = viaOcr
+            ? RpmApplyFormMemberParser.parseOcrMemberBlock(memberBlock)
+            : RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
         RpmApplyFormParseVo vo = viaOcr
             ? RpmApplyFormTemplateParser.parseOcr(normalized, pdfMembers)
             : RpmApplyFormTemplateParser.parse(normalized, pdfMembers);

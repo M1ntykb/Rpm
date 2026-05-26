@@ -89,9 +89,15 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         try (PDDocument document = Loader.loadPDF(pdfBytes)) {
             PDFRenderer renderer = new PDFRenderer(document);
             int pageCount = Math.min(document.getNumberOfPages(), maxPages);
+            int defaultPsm = cfg.getPageSegMode() > 0 ? cfg.getPageSegMode() : 3;
             for (int page = 0; page < pageCount; page++) {
                 BufferedImage image = renderer.renderImageWithDPI(page, renderDpi);
                 String pageText = tesseract.doOCR(image);
+                if (page == 0) {
+                    pageText = mergePageOcrTexts(pageText,
+                        ocrPageWithPsm(image, 4, defaultPsm),
+                        ocrPageWithPsm(image, 6, defaultPsm));
+                }
                 if (StringUtils.isNotBlank(pageText)) {
                     sb.append(pageText.trim()).append('\n');
                 }
@@ -101,6 +107,41 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
             throw new IOException("Tesseract OCR failed: " + ex.getMessage(), ex);
         }
         return sb.toString().trim();
+    }
+
+    private String ocrPageWithPsm(BufferedImage image, int psm, int restorePsm) {
+        if (!(tesseract instanceof Tesseract engine)) {
+            return "";
+        }
+        engine.setPageSegMode(psm);
+        try {
+            return engine.doOCR(image);
+        } catch (Exception ex) {
+            log.debug("Tesseract OCR page psm={} failed: {}", psm, ex.getMessage());
+            return "";
+        } finally {
+            engine.setPageSegMode(restorePsm > 0 ? restorePsm : 3);
+        }
+    }
+
+    private static String mergePageOcrTexts(String... texts) {
+        java.util.LinkedHashSet<String> lines = new java.util.LinkedHashSet<>();
+        for (String text : texts) {
+            if (StringUtils.isBlank(text)) {
+                continue;
+            }
+            for (String line : text.split("\\R")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    lines.add(trimmed);
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String line : lines) {
+            sb.append(line).append('\n');
+        }
+        return sb.toString();
     }
 
     private static ITesseract createEngine(String datapath, RpmApplyFormOcrProperties.Tesseract cfg) {

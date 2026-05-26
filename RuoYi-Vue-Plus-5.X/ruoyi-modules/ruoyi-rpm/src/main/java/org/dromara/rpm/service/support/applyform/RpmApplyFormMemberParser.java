@@ -34,6 +34,13 @@ final class RpmApplyFormMemberParser {
         "([\\u4e00-\\u9fa5·A-Za-z]{2,12})\\s+([男女])\\s+(\\d{1,2})\\s+(.*?)(项目总负责|项目负责|项目副负责|技术顾问|综合研究)"
     );
 
+    /** OCR 成员行：性别可有可无，姓名限中文 2–4 字以过滤噪声 */
+    private static final Pattern OCR_MEMBER_ROW = Pattern.compile(
+        "([\\u4e00-\\u9fa5·]{2,4})\\s*(?:([男女])\\s*)?(\\d{1,2})\\s+(.*?)(项目总负责|项目负责|项目副负责|技术顾问|综合研究)"
+    );
+
+    private static final Pattern VALID_OCR_NAME = Pattern.compile("^[\\u4e00-\\u9fa5·]{2,4}$");
+
     private static final List<String> EDUCATIONS = List.of(
         "博士研究生", "硕士研究生", "职高/中专", "本科", "专科", "高中"
     );
@@ -80,6 +87,25 @@ final class RpmApplyFormMemberParser {
     /**
      * PDF 成员表：PDFBox 按列换行，先单行化再按「姓名+角色」锚点切分，列间碎片并入 body。
      */
+    static List<RpmProjectMemberBo> parseOcrMemberBlock(String block) {
+        if (StringUtils.isBlank(block)) {
+            return List.of();
+        }
+        List<RpmProjectMemberBo> pdf = parsePdfMemberBlock(block);
+        if (!pdf.isEmpty()) {
+            return pdf;
+        }
+        String flat = RpmApplyFormOcrTextNormalizer.prepareRaw(stripMemberHeader(block))
+            .replaceAll("\\R+", " ")
+            .replaceAll("\\s{2,}", " ")
+            .trim();
+        int budgetIdx = indexOfAny(flat, "科研项目费用预算表", "科研项目资金概算表", "科研项目管理系统");
+        if (budgetIdx > 0) {
+            flat = flat.substring(0, budgetIdx).trim();
+        }
+        return parseOcrMemberFlat(flat);
+    }
+
     static List<RpmProjectMemberBo> parsePdfMemberBlock(String block) {
         if (StringUtils.isBlank(block)) {
             return List.of();
@@ -106,6 +132,26 @@ final class RpmApplyFormMemberParser {
             if (row == null) {
                 row = parseOneSegment(line.replace(" ", ""));
             }
+            if (row != null && StringUtils.isNotBlank(row.getName())) {
+                members.add(row);
+            }
+        }
+        return members;
+    }
+
+    private static List<RpmProjectMemberBo> parseOcrMemberFlat(String flat) {
+        Matcher m = OCR_MEMBER_ROW.matcher(flat);
+        List<RpmProjectMemberBo> members = new ArrayList<>();
+        while (m.find()) {
+            String name = StringUtils.trim(m.group(1));
+            if (!VALID_OCR_NAME.matcher(name).matches()) {
+                continue;
+            }
+            String gender = m.group(2);
+            int age = Integer.parseInt(m.group(3));
+            String body = m.group(4);
+            String role = normalizeProjectRole(m.group(5));
+            RpmProjectMemberBo row = buildPdfMemberRow(name, gender != null ? gender : "男", age, body, role);
             if (row != null && StringUtils.isNotBlank(row.getName())) {
                 members.add(row);
             }

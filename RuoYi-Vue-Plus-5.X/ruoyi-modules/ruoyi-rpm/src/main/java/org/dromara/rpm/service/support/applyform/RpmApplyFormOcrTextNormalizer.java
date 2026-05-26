@@ -24,6 +24,23 @@ final class RpmApplyFormOcrTextNormalizer {
         "(?<=[A-Za-z0-9])\\s+(?=[\\u3400-\\u4dbf\\u4e00-\\u9fff])|"
             + "(?<=[\\u3400-\\u4dbf\\u4e00-\\u9fff])\\s+(?=[A-Za-z0-9])");
 
+    /** OCR 常把「项目」识别成「目」（项字丢失） */
+    private static final Pattern DROPPED_XIANG = Pattern.compile("目(?=组|进|创)");
+
+    /** 成员区起始锚点（按优先级） */
+    private static final String[] MEMBER_START_ANCHORS = {
+        "项目组主要成员情况",
+        "主要成员情况",
+        "在本项目中所起的主要作用",
+        "姓名性别年龄"
+    };
+
+    /** 成员区结束锚点 */
+    private static final String[] MEMBER_END_ANCHORS = {
+        "科研项目费用预算表",
+        "科研项目资金概算表"
+    };
+
     private RpmApplyFormOcrTextNormalizer() {
     }
 
@@ -34,27 +51,56 @@ final class RpmApplyFormOcrTextNormalizer {
         String text = rawText.replace('\r', '\n');
         text = fixCommonOcrTypos(text);
         text = collapseCjkSpaces(text);
+        text = repairDroppedXiang(text);
         text = SPACED_DOT_MONTH.matcher(text).replaceAll("$1.$2");
         return RpmApplyFormPdfTextNormalizer.forTemplate(text);
+    }
+
+    static String prepareRaw(String rawText) {
+        if (rawText == null) {
+            return "";
+        }
+        String text = fixCommonOcrTypos(rawText.replace('\r', '\n'));
+        text = collapseCjkSpaces(text);
+        return repairDroppedXiang(text);
     }
 
     static String extractMemberBlock(String rawText) {
         if (rawText == null || rawText.isBlank()) {
             return "";
         }
-        String text = collapseCjkSpaces(rawText.replace('\r', '\n'));
-        int start = fuzzyIndexOf(text, "项目组主要成员情况");
+        String text = prepareRaw(rawText);
+        int start = indexOfAny(text, MEMBER_START_ANCHORS);
         if (start < 0) {
             return "";
         }
-        int end = fuzzyIndexOf(text, "科研项目费用预算表", start);
-        if (end < 0) {
-            end = fuzzyIndexOf(text, "科研项目资金概算表", start);
-        }
+        int end = indexOfAny(text, MEMBER_END_ANCHORS, start + 1);
         if (end < 0) {
             end = text.length();
         }
         return text.substring(start, end);
+    }
+
+    private static int indexOfAny(String text, String[] keywords) {
+        return indexOfAny(text, keywords, 0);
+    }
+
+    private static int indexOfAny(String text, String[] keywords, int fromIndex) {
+        int best = -1;
+        for (String keyword : keywords) {
+            int idx = text.indexOf(keyword, Math.max(0, fromIndex));
+            if (idx >= 0 && (best < 0 || idx < best)) {
+                best = idx;
+            }
+        }
+        return best;
+    }
+
+    static String repairDroppedXiang(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        return DROPPED_XIANG.matcher(text).replaceAll("项目");
     }
 
     static String collapseCjkSpaces(String text) {
@@ -80,7 +126,7 @@ final class RpmApplyFormOcrTextNormalizer {
         if (text == null || keyword == null || keyword.isEmpty()) {
             return -1;
         }
-        String collapsed = collapseCjkSpaces(text);
+        String collapsed = prepareRaw(text);
         String key = collapseCjkSpaces(keyword);
         return collapsed.indexOf(key, Math.max(0, fromIndex));
     }

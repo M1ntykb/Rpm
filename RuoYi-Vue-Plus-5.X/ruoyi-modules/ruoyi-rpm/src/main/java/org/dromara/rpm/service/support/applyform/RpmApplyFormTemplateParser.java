@@ -24,7 +24,7 @@ public final class RpmApplyFormTemplateParser {
     private static final String TEMPLATE_NAME = "华北有色科技研发项目申报表(docx)";
 
     private static final Pattern REPORTING_UNIT_WITH_DATE = Pattern.compile(
-        "填报单位[：:]\\s*(.+?)\\s+(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
+        "填报单位[：:]\\s*(.+?)\\s*(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
     private static final Pattern REPORTING_UNIT_BEFORE_PROJECT = Pattern.compile(
         "填报单位[：:]\\s*(.+?)\\s+项目名称");
     private static final Pattern REPORTING_UNIT_BUDGET = Pattern.compile(
@@ -36,7 +36,7 @@ public final class RpmApplyFormTemplateParser {
     private static final Pattern PLAN_PERIOD = Pattern.compile("计划起止时间\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
 
     private static final Pattern OCR_REPORTING_UNIT_WITH_DATE = Pattern.compile(
-        ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s+(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
+        ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s*(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
     private static final Pattern OCR_REPORTING_UNIT_BEFORE_PROJECT = Pattern.compile(
         ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s+" + ocrKeyword("项目名称"));
     private static final Pattern OCR_PROJECT_NAME = Pattern.compile(
@@ -133,6 +133,9 @@ public final class RpmApplyFormTemplateParser {
         } else {
             parseMembers(text, vo, ocrMode);
         }
+        if (ocrMode) {
+            applyOcrFallbackFields(text, vo);
+        }
         fillRecognizedFields(vo);
         if (vo.getRecognizedFields().values().stream().noneMatch(Boolean::booleanValue)) {
             vo.getParseNotes().add(ocrMode
@@ -140,6 +143,46 @@ public final class RpmApplyFormTemplateParser {
                 : "未匹配到已知模板字段，请确认附件为华北有色 docx 申报表样表");
         }
         return vo;
+    }
+
+    private static final Pattern BARE_PLAN_PERIOD = Pattern.compile(
+        "(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
+
+    /** OCR 封面表格常丢失时，从预算表行等位置补全项目名称。 */
+    private static void applyOcrFallbackFields(String text, RpmApplyFormParseVo vo) {
+        if (StringUtils.isBlank(vo.getProjectName())) {
+            String fromBudget = extractProjectNameBeforeBudget(text);
+            if (StringUtils.isNotBlank(fromBudget)) {
+                vo.setProjectName(fromBudget);
+            }
+        }
+        if (StringUtils.isBlank(vo.getPlanStartDate())) {
+            Matcher period = BARE_PLAN_PERIOD.matcher(text);
+            if (period.find()) {
+                vo.setPlanStartDate(yearMonthToStart(period.group(1), period.group(2)));
+                vo.setPlanEndDate(yearMonthToEnd(period.group(3), period.group(4)));
+            }
+        }
+    }
+
+    private static String extractProjectNameBeforeBudget(String text) {
+        Matcher m = Pattern.compile("([\\u4e00-\\u9fff·]{4,30}?)科研项目费用预算表").matcher(text);
+        if (!m.find()) {
+            return null;
+        }
+        String candidate = collapseFieldValue(m.group(1));
+        if (StringUtils.isBlank(candidate)) {
+            return null;
+        }
+        int mgmt = candidate.indexOf("管理系统");
+        if (mgmt >= 0) {
+            int start = candidate.lastIndexOf("科研项目", mgmt);
+            if (start >= 0) {
+                return StringUtils.trim(candidate.substring(start, mgmt + "管理系统".length()));
+            }
+            return StringUtils.trim(candidate.substring(Math.max(0, mgmt - 12), mgmt + "管理系统".length()));
+        }
+        return candidate;
     }
 
     private static void applySection(RpmApplyFormParseVo vo, String fieldKey, String content) {

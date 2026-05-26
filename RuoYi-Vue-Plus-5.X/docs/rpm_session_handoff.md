@@ -3629,3 +3629,33 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormOcrTextNormalizerTest,R
 | 成员表 | 扫描件仍为 0，需 docx 或人工维护 |
 | 文本层 PDF | 不受影响（仍走 PDFBox + 原归一化） |
 
+---
+
+## 续接工作记录（2026-05-26，OCR 深度优化第二轮）
+
+### 实现
+
+| 文件 | 说明 |
+|---|---|
+| `RpmApplyFormOcrTextNormalizer` | `repairDroppedXiang`（目组→项目组）；成员区多锚点 `主要成员情况` |
+| `RpmApplyFormTemplateParser` | 封面日期前允许无空格；预算表行补项目名称；裸 `2026.01-2026.7` 补计划期 |
+| `RpmApplyFormTesseractOcrTextExtractor` | 首页 PSM 3/4/6 行级合并，保留封面+表格 |
+| `RpmApplyFormMemberParser.parseOcrMemberBlock` | 性别可选 + 中文姓名过滤（噪声行跳过） |
+| `RpmApplyFormOcrParseDebugCli` / `OcrMemberDebugCli` | 开发调试 CLI |
+
+### 验证
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormOcrTextNormalizerTest,RpmApplyFormOcrIntegrationTest" "-DskipTests=false"
+# parse debug：recognized=11 fields（projectName/reportingUnit/applyFillDate/plan/6 sections）
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+```
+
+### 结论
+
+| 项 | 结果 |
+|---|---|
+| 扫描 OCR 字段 | **11 项**（较 4 项再提升；含 projectName 预算表回退） |
+| 成员表 | 仍为 0（OCR 表格区严重乱码，无 男/女 锚点） |
+| 建议 | 扫描件优先 docx；成员表需更高 DPI 或专用表格 OCR 后续迭代 |
+
