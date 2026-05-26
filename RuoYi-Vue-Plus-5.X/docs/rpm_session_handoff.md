@@ -3573,3 +3573,29 @@ mvn -pl ruoyi-admin -am package -DskipTests
 - 文本层 PDF 仍走 PDFBox（不受影响）
 - 扫描 PDF：需 tessdata 就绪 + 重启后端
 
+---
+
+## 续接工作记录（2026-05-26，扫描 PDF OCR 联调）
+
+### 验证
+
+```powershell
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+# 8 PASS：模拟扫描 PDF → OSS → parse → templateName=pdf-OCR
+```
+
+### 结论
+
+| 项 | 结果 |
+|---|---|
+| OCR 分支 | 已触发（`parseNotes` 含 Tesseract 提示，`templateName` 含 pdf-OCR） |
+| OCR 文本量 | 调试 CLI 约 3500+ 字符（3 页 @300dpi） |
+| 模板字段/成员 | **扫描件当前多为空**，噪声导致 regex 未匹配 → **需人工核对或优先 docx** |
+| 调优 | `dpi:300`、`page-seg-mode:3`；扫描 fixture 生成 300dpi |
+
+### 工具
+
+- `RpmApplyFormScanPdfCli`：文本 PDF → 纯图片 PDF（mvn exec）
+- `RpmApplyFormOcrDebugCli`：打印 OCR 文本片段
+- `rpm_applyform_scan_ocr_smoke.ps1`：端到端 HTTP 冒烟
+
