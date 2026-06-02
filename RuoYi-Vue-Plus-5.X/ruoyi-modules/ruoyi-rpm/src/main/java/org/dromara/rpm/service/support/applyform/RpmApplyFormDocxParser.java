@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.applyform;
 
+import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,8 @@ public class RpmApplyFormDocxParser implements IApplyFormParser {
             if (tableMembers.isEmpty()) {
                 vo.getParseNotes().add("成员表未按表格结构识别，已回退文本解析，请核对成员列");
             }
+            RpmApplyFormParseSupport.applyMemberListHints(vo, opts);
+            applyBudget(vo, bytes, text, opts);
             return vo;
         } catch (IOException ex) {
             throw RpmApplyFormParseException.parseFailed(ex.getMessage(),
@@ -46,6 +49,19 @@ public class RpmApplyFormDocxParser implements IApplyFormParser {
         } catch (Exception ex) {
             throw RpmApplyFormParseException.parseFailed(ex.getMessage(),
                 "申报表 docx 解析异常，请核对样表格式或改用手工录入。");
+        }
+    }
+
+    private void applyBudget(RpmApplyFormParseVo vo, byte[] bytes, String text, ParseOptions opts) {
+        try {
+            List<RpmApplyFormBudgetLineBo> budget = RpmApplyFormDocxBudgetReader.parse(bytes);
+            if (!RpmApplyFormBudgetParser.hasRecognizedAmounts(budget)) {
+                budget = RpmApplyFormBudgetParser.parseFromText(text);
+            }
+            RpmApplyFormBudgetParseSupport.applyBudgetLines(vo, budget, opts);
+        } catch (IOException ex) {
+            vo.getParseNotes().add("预算表表格读取失败，已尝试文本回退");
+            RpmApplyFormBudgetParseSupport.applyBudgetLines(vo, RpmApplyFormBudgetParser.parseFromText(text), opts);
         }
     }
 

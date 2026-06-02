@@ -298,12 +298,14 @@ rpm:
       url: ''
       timeout-ms: 5000
   apply-form:
+    # 成员表识别建议上限（高难项目一般不超过 10 人；超出时写入 parseNotes 提示，不截断）
+    max-members-hint: 10
     # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
     ocr-enabled: true
     ocr-tesseract:
       enabled: true
-      # auto：探测 TESSDATA_PREFIX / Program Files / script/tessdata
-      datapath: auto
+      # explicit path avoids relying on Machine TESSDATA_PREFIX (User env or auto still work as fallback)
+      datapath: F:/Code/RuoYi-Vue-Plus-5.X/RuoYi-Vue-Plus-5.X/script/tessdata
       language: chi_sim+eng
       dpi: 300
       max-pages: 10

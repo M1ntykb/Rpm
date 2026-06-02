@@ -658,11 +658,13 @@ export default {
       groups: {
         cover: '封面信息',
         body: '正文内容',
-        members: '项目成员'
+        members: '项目成员',
+        budget: '科研项目费用预算表'
       },
       fields: {
         leaderName: '项目负责人（姓名）',
-        memberList: '项目组主要成员'
+        memberList: '项目组主要成员',
+        budgetLines: '科研项目费用预算表（明细）'
       }
     },
     validation: {

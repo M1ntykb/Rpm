@@ -43,7 +43,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         try {
             byte[] bytes = RpmApplyFormParserSupport.readAllBytes(in);
             ExtractedText extracted = resolveExtractedText(bytes, opts);
-            RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr(), bytes);
+            RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr(), bytes, opts);
             if (extracted.viaOcr()) {
                 vo.setTemplateName("华北有色科技研发项目申报表(pdf-OCR)");
                 vo.getParseNotes().add(0, "已使用 Tesseract OCR 识别扫描 PDF，字段与成员表请人工核对");
@@ -84,7 +84,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             "可能为扫描件或图片 PDF。请上传 docx、启用 OCR（M2.5）或改用手工录入。");
     }
 
-    private RpmApplyFormParseVo buildVo(String text, boolean viaOcr, byte[] pdfBytes) throws IOException {
+    private RpmApplyFormParseVo buildVo(String text, boolean viaOcr, byte[] pdfBytes, ParseOptions opts) throws IOException {
         String normalized = viaOcr
             ? RpmApplyFormOcrTextNormalizer.forTemplate(text)
             : RpmApplyFormPdfTextNormalizer.forTemplate(text);
@@ -126,6 +126,8 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             vo.setReportingUnit(null);
             vo.getParseNotes().add("PDF 封面填报单位识别异常，请手工填写");
         }
+        RpmApplyFormParseSupport.applyMemberListHints(vo, opts);
+        RpmApplyFormBudgetParseSupport.applyBudgetLines(vo, RpmApplyFormPdfBudgetReader.parse(text), opts);
         return vo;
     }
 

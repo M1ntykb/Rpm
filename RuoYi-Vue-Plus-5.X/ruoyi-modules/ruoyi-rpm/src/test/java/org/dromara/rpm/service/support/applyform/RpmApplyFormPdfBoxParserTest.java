@@ -1,10 +1,14 @@
 package org.dromara.rpm.service.support.applyform;
 
+import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RpmApplyFormPdfBoxParserTest {
@@ -26,5 +30,18 @@ class RpmApplyFormPdfBoxParserTest {
     void supports_pdfMagic_shouldReturnTrue() {
         byte[] pdfHead = "%PDF-1.4".getBytes();
         assertTrue(parser.supports("unknown", new ByteArrayInputStream(pdfHead)));
+    }
+
+    @Test
+    void parse_textLayerSamplePdf_shouldNotThrow() throws Exception {
+        Path pdf = Path.of(System.getenv("TEMP"), "test-download.pdf");
+        if (!Files.exists(pdf)) {
+            return;
+        }
+        byte[] bytes = Files.readAllBytes(pdf);
+        RpmApplyFormParseVo vo = parser.parse(new ByteArrayInputStream(bytes),
+            ParseOptions.defaults().setEnableOcr(true));
+        assertNotNull(vo);
+        assertFalse(vo.getMemberList().isEmpty(), "memberList should not be empty");
     }
 }

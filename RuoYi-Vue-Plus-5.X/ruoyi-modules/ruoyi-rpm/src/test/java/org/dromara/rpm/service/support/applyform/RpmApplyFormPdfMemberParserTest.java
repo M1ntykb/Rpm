@@ -5,6 +5,8 @@ import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -93,6 +95,45 @@ class RpmApplyFormPdfMemberParserTest {
         assertEquals("本科", merged.get(0).getEducation());
         assertEquals("地质", merged.get(0).getMajor());
         assertEquals("项目总负责", merged.get(0).getProjectRole());
+    }
+
+    @Test
+    void parsePdfMemberBlock_tenGenericMembers_shouldParseAll() {
+        StringBuilder block = new StringBuilder("""
+            项目组主要成员情况
+            姓名 性别 年龄 学历 专业 职称 职务
+            """);
+        String[] names = {"张伟", "王芳", "李娜", "刘洋", "陈静", "杨帆", "赵敏", "周杰", "吴磊", "郑丽"};
+        for (int i = 0; i < names.length; i++) {
+            block.append(names[i]).append(" 男 ").append(28 + i).append(" 本科 地质工程")
+                .append(i + 1).append(" 工程师 技术员 综合研究\n");
+        }
+        block.append("科研项目费用预算表");
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(block.toString());
+        assertEquals(10, members.size());
+        assertEquals("张伟", members.get(0).getName());
+        assertEquals("郑丽", members.get(9).getName());
+    }
+
+    @Test
+    void parsePdfMemberBlock_downloadedTextLayerPdf_shouldParseEightMembers() throws Exception {
+        Path pdf = Path.of(System.getenv("TEMP"), "test-download.pdf");
+        if (!Files.exists(pdf)) {
+            return;
+        }
+        byte[] bytes = Files.readAllBytes(pdf);
+        String raw;
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(bytes)) {
+            var stripper = new org.apache.pdfbox.text.PDFTextStripper();
+            stripper.setSortByPosition(true);
+            raw = stripper.getText(doc);
+        }
+        String block = RpmApplyFormPdfTextNormalizer.extractMemberBlock(raw);
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(block);
+        assertEquals(8, members.size());
+        assertEquals("袁恺擘", members.get(0).getName());
+        assertEquals("项目总负责", members.get(0).getProjectRole());
+        assertEquals("吴海霆", members.get(7).getName());
     }
 
     private static String readClasspath(String path) throws Exception {

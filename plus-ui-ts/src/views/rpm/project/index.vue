@@ -925,7 +925,8 @@ const PARSE_FIELD_LABEL_KEYS: Record<string, string> = {
   innovationPoints: 'projectApply.form.innovationPoints.label',
   technicalRoute: 'projectApply.form.technicalRoute.label',
   expectedBenefits: 'projectApply.form.expectedBenefits.label',
-  memberList: 'projectApply.parse.fields.memberList'
+  memberList: 'projectApply.parse.fields.memberList',
+  budgetLines: 'projectApply.parse.fields.budgetLines'
 };
 
 const PARSE_COVER_FIELDS = [
@@ -949,11 +950,13 @@ const PARSE_BODY_FIELDS = [
   'expectedBenefits'
 ];
 const PARSE_MEMBER_FIELDS = ['memberList'];
+const PARSE_BUDGET_FIELDS = ['budgetLines'];
 
 const parseFieldGroups = [
   { key: 'cover', titleKey: 'projectApply.parse.groups.cover', fields: PARSE_COVER_FIELDS },
   { key: 'body', titleKey: 'projectApply.parse.groups.body', fields: PARSE_BODY_FIELDS },
-  { key: 'members', titleKey: 'projectApply.parse.groups.members', fields: PARSE_MEMBER_FIELDS }
+  { key: 'members', titleKey: 'projectApply.parse.groups.members', fields: PARSE_MEMBER_FIELDS },
+  { key: 'budget', titleKey: 'projectApply.parse.groups.budget', fields: PARSE_BUDGET_FIELDS }
 ];
 
 const isPdfParseResult = computed(() => {
@@ -971,6 +974,12 @@ const parseFieldLabel = (key: string) => {
     if (n > 0) {
       const suffix = t('projectApply.parse.memberCountSuffix');
       label = suffix ? `${label}（${n}${suffix}）` : `${label} (${n})`;
+    }
+  }
+  if (key === 'budgetLines') {
+    const n = parseDialog.result?.budgetLines?.filter((r) => Number(r.amountWan) > 0).length ?? 0;
+    if (n > 0) {
+      label = `${label}（${n} 行有金额）`;
     }
   }
   return label;
@@ -1083,7 +1092,17 @@ const isPdfParseResultFromData = (data: ApplyFormParseVO) => {
 const buildPdfDefaultSelection = (available: string[]) => {
   const avail = new Set(available);
   const pick: string[] = [];
-  for (const f of [...PARSE_BODY_FIELDS, ...PARSE_MEMBER_FIELDS, 'leaderName', 'projectName', 'planStartDate', 'planEndDate']) {
+  for (const f of [
+    ...PARSE_BODY_FIELDS,
+    ...PARSE_MEMBER_FIELDS,
+    ...PARSE_BUDGET_FIELDS,
+    'leaderName',
+    'projectName',
+    'planStartDate',
+    'planEndDate',
+    'totalBudgetWan',
+    'appliedBudgetWan'
+  ]) {
     if (avail.has(f)) {
       pick.push(f);
     }
@@ -1177,6 +1196,25 @@ const applyParsedForm = async () => {
       position: m.position ?? '',
       projectRole: m.projectRole ?? ''
     }));
+  }
+  if (selected.has('budgetLines') && parsed.budgetLines?.length) {
+    const merged = mergeParsedBudgetLines(parsed.budgetLines);
+    const hasExistingAmount = applyBudgetLines.value.some((r) => Number(r.amountWan) > 0);
+    if (overwrite || !hasExistingAmount) {
+      applyBudgetLines.value = merged;
+    } else {
+      for (const row of merged) {
+        const existing = applyBudgetLines.value.find((x) => x.subjectCode === row.subjectCode);
+        if (existing && Number(existing.amountWan) === 0 && Number(row.amountWan) > 0) {
+          existing.amountWan = row.amountWan;
+          if (row.remark) {
+            existing.remark = row.remark;
+          }
+        }
+      }
+    }
+    syncTotalFromLines();
+    resetMajorAndFilters();
   }
   syncTotalFromLines();
   parseDialog.visible = false;
@@ -1294,6 +1332,20 @@ const {
   budgetRowsForBlock,
   onMajorEnabledChange
 } = useApplyBudgetMajorBlocks(applyBudgetLines, { onBlockCleared: syncTotalFromLines });
+
+const mergeParsedBudgetLines = (parsed: NonNullable<ApplyFormParseVO['budgetLines']>): ApplyBudgetLine[] => {
+  const byCode = new Map(parsed.map((r) => [String(r.subjectCode), r]));
+  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+    const p = byCode.get(String(t.subjectCode));
+    return {
+      subjectCode: t.subjectCode,
+      subjectName: p?.subjectName ?? t.subjectName,
+      amountWan: p?.amountWan != null ? Number(p.amountWan) : 0,
+      sortOrder: t.sortOrder,
+      remark: p?.remark ?? ''
+    };
+  });
+};
 
 const cloneDefaultBudgetLines = (): ApplyBudgetLine[] =>
   DEFAULT_APPLY_BUDGET_TEMPLATE.map((r) => ({

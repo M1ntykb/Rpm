@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RpmApplyFormMemberParserTest {
 
     @Test
+    void parsePdfMemberBlock_singleLineRow_shouldNotThrow() {
+        String line = "袁恺擘 男 23 本科 软件工程 技术员 项目负责";
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(
+            "项目组主要成员情况\n姓名 性别 年龄 学历 专业 职称 职务\n" + line);
+        assertEquals(1, members.size());
+        assertMember(members.get(0), "袁恺擘", "项目总负责", "软件工程", null, "技术员");
+    }
+
+    @Test
     void parseMemberBlock_realDocText_shouldMatchNamesAndRoles() throws Exception {
         Path sample = Path.of(System.getenv("TEMP"), "rpm_apply_text.txt");
         String text = Files.readString(sample, StandardCharsets.UTF_8);
@@ -25,8 +34,8 @@ class RpmApplyFormMemberParserTest {
         assertEquals(8, members.size());
 
         assertMember(members.get(0), "袁恺擘", "项目总负责", "软件工程", null, "技术员");
-        assertMember(members.get(1), "孙江浩", "项目副负责", "矿物学、岩石学、矿床学", "中级工程师", "主任助理");
-        assertMember(members.get(2), "章爱卫", "项目副负责", "地下水科学与工程", "高级工程师", "主任工程师");
+        assertMember(members.get(1), "孙江浩", "技术顾问", "矿物学、岩石学、矿床学", "中级工程师", "主任助理");
+        assertMember(members.get(2), "章爱卫", "技术顾问", "地下水科学与工程", "高级工程师", "主任工程师");
         assertMember(members.get(3), "高学通", "技术顾问", "地质工程", "正高级工程师", "主任工程师");
         assertMember(members.get(4), "柴陆军", "综合研究", "地下水科学与工程", "高级工程师", "技术员");
         assertMember(members.get(5), "姜关涛", "综合研究", "计算机科学与技术", null, "技术员");

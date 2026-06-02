@@ -5,11 +5,11 @@ package org.dromara.rpm.service.support.applyform;
  */
 public class ParseOptions {
 
-    /** 是否尝试解析预算表格（默认 false） */
-    private boolean parseBudgetTable = false;
+    /** 是否尝试解析预算表格（默认 true） */
+    private boolean parseBudgetTable = true;
 
     /** 成员数量上限提示 */
-    private int maxMembersHint = 20;
+    private int maxMembersHint = 10;
 
     /** 是否启用宽松模式 */
     private boolean lenientMode = true;

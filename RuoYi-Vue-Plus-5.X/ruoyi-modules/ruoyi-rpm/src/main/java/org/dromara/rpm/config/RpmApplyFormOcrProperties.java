@@ -4,6 +4,8 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 /**
  * 申报表 OCR 配置（{@code rpm.apply-form.*}）。
  */
@@ -14,6 +16,21 @@ public class RpmApplyFormOcrProperties {
 
     /** 扫描 PDF 是否在文本层不足时尝试 OCR */
     private boolean ocrEnabled = false;
+
+    /** 成员数量建议上限（高难项目一般不超过 10 人；超出时写入 parseNotes 提示） */
+    private int maxMembersHint = 10;
+
+    /** 扩展「在项目中作用」词表（与默认词表合并，最长优先匹配） */
+    private List<String> memberProjectRoles = List.of();
+
+    /** 扩展学历词表 */
+    private List<String> memberEducations = List.of();
+
+    /** 扩展职称词表 */
+    private List<String> memberTitles = List.of();
+
+    /** 扩展职务词表 */
+    private List<String> memberPositions = List.of();
 
     private Tesseract ocrTesseract = new Tesseract();
 

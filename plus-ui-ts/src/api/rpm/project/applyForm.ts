@@ -1,6 +1,7 @@
 import request from '@/utils/request';
 import { AxiosPromise } from 'axios';
 import { ProjectMemberRow } from '@/api/rpm/project/types';
+import type { ApplyBudgetLine } from '@/api/rpm/project/applyBudget/types';
 
 /** 申报表 docx 识别结果 */
 export interface ApplyFormParseVO {
@@ -24,6 +25,7 @@ export interface ApplyFormParseVO {
   technicalRoute?: string;
   expectedBenefits?: string;
   memberList?: ProjectMemberRow[];
+  budgetLines?: ApplyBudgetLine[];
   recognizedFields?: Record<string, boolean>;
   parseNotes?: string[];
 }

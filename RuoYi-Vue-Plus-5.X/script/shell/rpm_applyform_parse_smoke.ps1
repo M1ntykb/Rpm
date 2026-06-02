@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
-  RPM apply-form parse smoke (DOCX + optional PDF M1).
+  RPM apply-form parse smoke (DOCX full-field regression + optional PDF M1).
 
 .DESCRIPTION
   HTTP verification for POST /rpm/project/applyForm/parse/{projectId}.
-  Supports docx (full assertions) and optional -IncludePdfParse (relaxed M1 checks).
+  DOCX: full field assertions (cover+8 body sections+members title/position split)
+  PDF: optional -IncludePdfParse (8-member field parity vs DOCX when -Strict)
+  UI Regression Guide: use -IncludeUiRegressionGuide for detailed manual steps
 
 .EXAMPLE
   $env:RPM_MYSQL_PWD='123456'
@@ -12,6 +14,10 @@
 
 .EXAMPLE
   .\script\shell\rpm_applyform_parse_smoke.ps1 -IncludePdfParse -PdfOssId 1234567890 -Strict
+
+.EXAMPLE
+  # Full regression with detailed UI guide output
+  .\script\shell\rpm_applyform_parse_smoke.ps1 -IncludeUiRegressionGuide -Strict
 #>
 param(
     [string] $BaseUrl = 'http://127.0.0.1:8080',
@@ -20,8 +26,8 @@ param(
     [string] $TenantId = '000000',
     [string] $ClientId = 'e5cd7e4891bf95d1d19206ce24a7b32e',
     [long]   $ProjectId = 2058808855381372929,
-    [long]   $DocxOssId = 2058814057509457921,
-    [long]   $PdfOssId = 0,
+    [long]   $DocxOssId = 2059151171908427777,
+    [long]   $PdfOssId = 2058835477618741250,
     [string] $SlaveDb = 'rpm_research_project',
     [string] $Mysql = 'mysql',
     [string] $MysqlHost = '127.0.0.1',
@@ -31,6 +37,7 @@ param(
     [switch] $SkipDocxParse,
     [switch] $IncludePdfParse,
     [switch] $IncludeMemberPersist,
+    [switch] $IncludeUiRegressionGuide,
     [switch] $Strict
 )
 
@@ -79,43 +86,136 @@ function Test-DocxParseResult($d) {
     if (-not $d) { throw 'parse response data empty' }
     Pass 'parse API 200 + data non-empty'
 
+    $coverFields = @{}
     if ([string]::IsNullOrWhiteSpace($d.reportingUnit)) { throw 'reportingUnit empty' }
-    Pass ("reportingUnit=" + $d.reportingUnit)
+    $coverFields['reportingUnit'] = $d.reportingUnit
+    Pass ("[cover] reportingUnit=" + $d.reportingUnit)
 
     if (-not $d.applyFillDate) {
         Write-Host '  WARN: applyFillDate empty' -ForegroundColor Yellow
     } else {
-        Pass ("applyFillDate=" + $d.applyFillDate)
+        $coverFields['applyFillDate'] = $d.applyFillDate
+        Pass ("[cover] applyFillDate=" + $d.applyFillDate)
     }
+
+    if (-not [string]::IsNullOrWhiteSpace($d.projectName)) {
+        $coverFields['projectName'] = $d.projectName
+        Pass ("[cover] projectName=" + $d.projectName)
+    }
+
+    Pass ("[cover] fields=" + $coverFields.Count + "/4")
 
     $members = $d.memberList
     if (-not $members -or $members.Count -lt 1) { throw "memberList empty" }
-    Pass ("memberList.Count=" + $members.Count)
+    Pass ("[member] memberList.Count=" + $members.Count + " (target: 8)")
+
+    $memberWithTitle = 0
+    $memberWithPosition = 0
+    $memberWithBoth = 0
+    foreach ($m in $members) {
+        if ($m.name -and $m.name.Length -gt 0) {
+            $hasTitle = -not [string]::IsNullOrWhiteSpace($m.title)
+            $hasPosition = -not [string]::IsNullOrWhiteSpace($m.position)
+            if ($hasTitle) { $memberWithTitle++ }
+            if ($hasPosition) { $memberWithPosition++ }
+            if ($hasTitle -and $hasPosition) { $memberWithBoth++ }
+        }
+    }
+    Pass ("[member] title=$memberWithTitle position=$memberWithPosition both=$memberWithBoth")
+
+    if ($memberWithBoth -lt [math]::Min(4, $members.Count)) {
+        Write-Host "  WARN: title/position split may be weak (both=$memberWithBoth)" -ForegroundColor Yellow
+    }
 
     $m1 = $members | Where-Object { $_.name -and $_.name.Length -gt 0 } | Select-Object -First 1
     if ($m1) {
-        Pass ("member sample name=" + $m1.name + " title=" + $m1.title + " position=" + $m1.position)
+        Pass ("[member sample] name=" + $m1.name + " title=" + $m1.title + " position=" + $m1.position)
     }
+
+    if ($d.budgetLines -and $d.budgetLines.Count -gt 0) {
+        $budgetNonZero = @($d.budgetLines | Where-Object { $_.amountWan -and [decimal]$_.amountWan -gt 0 })
+        Pass ("[budget] budgetLines.Count=" + $d.budgetLines.Count + " nonZero=" + $budgetNonZero.Count)
+        if ($Strict -and $budgetNonZero.Count -lt 1) {
+            throw 'docx budgetLines has no non-zero amount rows'
+        }
+        $d17 = $d.budgetLines | Where-Object { $_.subjectCode -eq 'D17' } | Select-Object -First 1
+        if ($Strict -and $d17 -and [decimal]$d17.amountWan -ne 2.8) {
+            throw ("docx D17 software expected 2.8 actual=" + $d17.amountWan)
+        }
+    } elseif ($Strict) {
+        throw 'docx budgetLines missing in parse result'
+    }
+
+    $sectionNames = @(
+        'backgroundNecessity', 'researchFoundation', 'progressPlan', 'expectedTarget',
+        'researchSummary', 'innovationPoints', 'technicalRoute', 'expectedBenefits'
+    )
 
     $sections = @(
         $d.backgroundNecessity, $d.researchFoundation, $d.progressPlan, $d.expectedTarget,
         $d.researchSummary, $d.innovationPoints, $d.technicalRoute, $d.expectedBenefits
     )
-    $nonEmpty = ($sections | Where-Object { $_ -and $_.Trim().Length -gt 10 }).Count
-    if ($nonEmpty -lt 4) { throw "section non-empty count too low: $nonEmpty/8" }
-    Pass ("body sections non-empty=$nonEmpty/8 (>=4)")
 
-    if ($d.parseNotes -and ($d.parseNotes | Where-Object { $_ -match 'PDF|OCR' }).Count -gt 0) {
-        Write-Host '  WARN: docx parseNotes mentions PDF/OCR' -ForegroundColor Yellow
+    $nonEmpty = 0
+    $longContent = 0
+    for ($i = 0; $i -lt 8; $i++) {
+        $val = $sections[$i]
+        $name = $sectionNames[$i]
+        $len = if ($val) { $val.Trim().Length } else { 0 }
+        $ok = $len -gt 10
+        if ($ok) { $nonEmpty++ }
+        if ($len -gt 50) { $longContent++ }
+        $mark = if ($ok) { 'OK' } else { '--' }
+        Write-Host "    $mark [$name] len=$len" -ForegroundColor $(if ($ok) { 'DarkGray' } else { 'Yellow' })
     }
+
+    if ($nonEmpty -lt 4) { throw "section non-empty count too low: $nonEmpty/8" }
+    Pass ("[body] non-empty=$nonEmpty/8 long(>50)=$longContent/8")
+
+    if ($d.parseNotes) {
+        $parseNotesStr = $d.parseNotes -join '; '
+        Pass ("[parseNotes] " + $parseNotesStr.Substring(0, [math]::Min(100, $parseNotesStr.Length)))
+        if (($d.parseNotes | Where-Object { $_ -match 'PDF|OCR' }).Count -gt 0) {
+            Write-Host '  WARN: docx parseNotes mentions PDF/OCR' -ForegroundColor Yellow
+        }
+    }
+
+    $totalScore = $coverFields.Count * 5 + $memberWithBoth * 10 + $nonEmpty * 5 + $longContent * 2
+    Pass ("[score] estimate=$totalScore")
 }
 
-function Test-PdfParseResult($d) {
+function Compare-PdfMembersToDocx($pdfMembers, $docxMembers) {
+    if (-not $docxMembers -or $docxMembers.Count -lt 1) {
+        throw 'docx baseline memberList empty; run docx parse before pdf strict compare'
+    }
+    if ($pdfMembers.Count -ne $docxMembers.Count) {
+        throw "pdf member count=$($pdfMembers.Count) docx count=$($docxMembers.Count)"
+    }
+    $fields = @('education', 'major', 'title', 'position')
+    foreach ($exp in $docxMembers) {
+        if (-not $exp.name) { continue }
+        $act = $pdfMembers | Where-Object { $_.name -eq $exp.name } | Select-Object -First 1
+        if (-not $act) { throw "pdf member missing name=$($exp.name)" }
+        foreach ($field in $fields) {
+            $ev = [string]$exp.$field
+            $av = [string]$act.$field
+            if ($ev.Trim() -ne $av.Trim()) {
+                throw "member $($exp.name) $field expected=$ev actual=$av"
+            }
+        }
+        if ([string]::IsNullOrWhiteSpace($act.projectRole)) {
+            throw "member $($exp.name) projectRole empty"
+        }
+    }
+    Pass ("pdf memberList $($pdfMembers.Count)/$($docxMembers.Count) fields match docx baseline")
+}
+
+function Test-PdfParseResult($d, $docxMembers) {
     if (-not $d) { throw 'pdf parse response data empty' }
     Pass 'pdf parse API 200 + data non-empty'
 
     $notesText = ($d.parseNotes -join ' ')
-    if ($notesText -notmatch 'PDF|pdf|成员|人工') {
+    if ($notesText -notmatch 'PDF|pdf|OCR|manual|member') {
         Write-Host '  WARN: pdf parseNotes may miss M2 hints' -ForegroundColor Yellow
     } else {
         Pass 'pdf parseNotes contains M2 hint'
@@ -127,10 +227,41 @@ function Test-PdfParseResult($d) {
     if (-not $hasCover -and -not $hasBody) { throw 'pdf parse: no cover or body fields recognized' }
     Pass 'pdf parse recognized cover or body fields'
 
-    if ($d.memberList -and $d.memberList.Count -ge 1) {
-        Pass ("pdf memberList.Count=" + $d.memberList.Count + " (M2 row parse)")
+    $members = $d.memberList
+    if (-not $members -or $members.Count -lt 1) {
+        throw 'pdf memberList empty'
+    }
+    Pass ("pdf memberList.Count=" + $members.Count + " (target: 8)")
+
+    if ($Strict) {
+        if ($members.Count -ne 8) { throw "pdf memberList expected 8 actual=$($members.Count)" }
+        $withEdu = ($members | Where-Object { $_.education -and $_.education.Trim().Length -gt 0 }).Count
+        $withMajor = ($members | Where-Object { $_.major -and $_.major.Trim().Length -gt 0 }).Count
+        if ($withEdu -lt 8) { throw "pdf members with education=$withEdu/8" }
+        if ($withMajor -lt 8) { throw "pdf members with major=$withMajor/8" }
+        Pass ("pdf member completeness education=$withEdu/8 major=$withMajor/8")
+        if ($docxMembers) {
+            Compare-PdfMembersToDocx $members $docxMembers
+        } else {
+            Write-Host '  WARN: Strict pdf without docx baseline; field parity skipped' -ForegroundColor Yellow
+        }
     } else {
-        Write-Host '  WARN: pdf memberList empty (scan PDF or layout may need OCR M2)' -ForegroundColor Yellow
+        $m1 = $members | Select-Object -First 1
+        Pass ("pdf member sample name=" + $m1.name + " edu=" + $m1.education + " major=" + $m1.major)
+    }
+
+    if ($d.budgetLines -and $d.budgetLines.Count -gt 0) {
+        $budgetNonZero = @($d.budgetLines | Where-Object { $_.amountWan -and [decimal]$_.amountWan -gt 0 })
+        Pass ("pdf [budget] budgetLines.Count=" + $d.budgetLines.Count + " nonZero=" + $budgetNonZero.Count)
+        if ($Strict -and $budgetNonZero.Count -gt 6) {
+            throw ("pdf budgetLines too many non-zero rows (likely mis-parse): " + $budgetNonZero.Count)
+        }
+        $d17 = $d.budgetLines | Where-Object { $_.subjectCode -eq 'D17' } | Select-Object -First 1
+        if ($Strict -and $d17 -and [decimal]$d17.amountWan -ne 2.8) {
+            throw ("pdf D17 software expected 2.8 actual=" + $d17.amountWan)
+        }
+    } elseif ($Strict) {
+        throw 'pdf budgetLines missing in parse result'
     }
 }
 
@@ -221,6 +352,7 @@ function Invoke-ParseSmoke($auth, $projectId, $ossId, $label, $testFn) {
     $parseResp = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$projectId") $auth @{ ossId = $ossId }
     Assert-Code $parseResp ("applyForm/parse/$label")
     & $testFn $parseResp.data
+    return $parseResp.data
 }
 
 try {
@@ -231,8 +363,10 @@ try {
     $auth = Get-Auth $token
     Write-Step ('login ok token prefix=' + $token.Substring(0, 8))
 
+    $docxMembers = $null
     if (-not $SkipDocxParse) {
-        Invoke-ParseSmoke $auth $ProjectId $DocxOssId 'docx' ${function:Test-DocxParseResult}
+        $docxData = Invoke-ParseSmoke $auth $ProjectId $DocxOssId 'docx' ${function:Test-DocxParseResult}
+        if ($docxData -and $docxData.memberList) { $docxMembers = $docxData.memberList }
     } else {
         Write-Step 'SkipDocxParse set, skipping docx branch'
     }
@@ -241,7 +375,7 @@ try {
         if ($PdfOssId -le 0) {
             throw 'IncludePdfParse requires -PdfOssId (no PDF fixture in OSS by default)'
         }
-        Invoke-ParseSmoke $auth $ProjectId $PdfOssId 'pdf' ${function:Test-PdfParseResult}
+        Invoke-ParseSmoke $auth $ProjectId $PdfOssId 'pdf' { param($d) Test-PdfParseResult $d $docxMembers } | Out-Null
     }
 
     if ($IncludeMemberPersist) {
@@ -278,15 +412,18 @@ try {
     Fail $_.Exception.Message
 }
 
-Write-Host @"
+$uiGuide = @"
 
-==================== Browser UI manual regression (optional) ====================
-1. Login with rpm:project:edit, open draft project $ProjectId
-2. Upload docx/pdf attachment, click parse-from-attachment
-3. Preview fields, apply to form, save draft, reopen to verify persistence
-4. Archive screenshots for release evidence
-================================================================================
-"@ -ForegroundColor Magenta
+Browser UI regression (manual): login admin, open draft project $ProjectId,
+upload attachment, parse-from-attachment, verify cover/members/8 sections, save and reopen.
+See docs/rpm_applyform_parse_guide.md for full checklist.
+"@
+
+if ($IncludeUiRegressionGuide) {
+    Write-Host $uiGuide -ForegroundColor Cyan
+} else {
+    Write-Host $uiGuide -ForegroundColor Magenta
+}
 
 Write-Step "Summary pass=$($passed.Count) fail=$($failed.Count)"
 foreach ($p in $passed) { Write-Host "  + $p" -ForegroundColor Green }

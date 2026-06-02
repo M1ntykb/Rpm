@@ -29,16 +29,24 @@ public final class RpmApplyFormPdfDebug {
         }
         System.out.println("RAW_LEN=" + raw.length());
         String block = RpmApplyFormPdfTextNormalizer.extractMemberBlock(raw);
-        System.out.println("=== MEMBER BLOCK ===");
-        System.out.println(block);
-        System.out.println("=== LINES ===");
-        for (String line : block.split("\\R")) {
-            System.out.println("|" + line + "|");
+        System.out.println("BLOCK_LEN=" + block.length());
+        try {
+            var m = RpmApplyFormMemberParser.class.getDeclaredMethod("clusterMemberLineBuffers", String.class, boolean.class);
+            m.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.List<String> bufs = (java.util.List<String>) m.invoke(null, block, false);
+            System.out.println("BUFFERS=" + bufs.size());
+            for (int i = 0; i < bufs.size(); i++) {
+                System.out.println("BUF[" + i + "]=" + bufs.get(i));
+            }
+        } catch (ReflectiveOperationException ex) {
+            System.out.println("BUFFERS=error " + ex.getMessage());
         }
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock(block);
         System.out.println("MEMBERS=" + members.size());
         for (RpmProjectMemberBo m : members) {
-            System.out.printf("%s|%s|%s|%s|%s%n", m.getName(), m.getProjectRole(), m.getTitle(), m.getPosition(), m.getEducation());
+            System.out.printf("%s|major=%s|title=%s|pos=%s|role=%s|edu=%s%n",
+                m.getName(), m.getMajor(), m.getTitle(), m.getPosition(), m.getProjectRole(), m.getEducation());
         }
     }
 

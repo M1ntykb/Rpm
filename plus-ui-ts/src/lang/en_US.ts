@@ -668,11 +668,13 @@ export default {
       groups: {
         cover: 'Cover',
         body: 'Body',
-        members: 'Members'
+        members: 'Members',
+        budget: 'Expense budget table'
       },
       fields: {
         leaderName: 'Project leader (name)',
-        memberList: 'Core project members'
+        memberList: 'Core project members',
+        budgetLines: 'Expense budget lines (detail)'
       }
     },
     validation: {

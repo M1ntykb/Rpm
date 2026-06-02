@@ -15,7 +15,7 @@ class IApplyFormParserTest {
     void defaultOptionsShouldNotBeNull() {
         ParseOptions opts = ParseOptions.defaults();
         assertNotNull(opts);
-        assertFalse(opts.isParseBudgetTable());
+        assertTrue(opts.isParseBudgetTable());
     }
 
     @Test

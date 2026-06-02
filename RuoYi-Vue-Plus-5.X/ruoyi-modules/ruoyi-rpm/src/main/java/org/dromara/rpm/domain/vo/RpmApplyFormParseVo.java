@@ -1,6 +1,7 @@
 package org.dromara.rpm.domain.vo;
 
 import lombok.Data;
+import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 
 import java.io.Serial;
@@ -63,6 +64,9 @@ public class RpmApplyFormParseVo implements Serializable {
     private String expectedBenefits;
 
     private List<RpmProjectMemberBo> memberList = new ArrayList<>();
+
+    /** 科研项目费用预算表明细（万元，与前端 ApplyBudgetLine 一致） */
+    private List<RpmApplyFormBudgetLineBo> budgetLines = new ArrayList<>();
 
     /** 字段名 -> 是否识别到非空值（供前端展示勾选） */
     private Map<String, Boolean> recognizedFields = new LinkedHashMap<>();

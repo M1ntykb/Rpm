@@ -121,7 +121,10 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         try (ByteArrayInputStream in = new ByteArrayInputStream(bytes)) {
 
-            vo = parser.parse(in, ParseOptions.defaults().setEnableOcr(applyFormOcrProperties.isOcrEnabled()));
+            vo = parser.parse(in, ParseOptions.defaults()
+                .setEnableOcr(applyFormOcrProperties.isOcrEnabled())
+                .setMaxMembersHint(applyFormOcrProperties.getMaxMembersHint())
+                .setParseBudgetTable(true));
 
         } catch (RpmApplyFormParseException ex) {
 
