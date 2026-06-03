@@ -3,6 +3,7 @@ package org.dromara.rpm.service.support.applyform;
 import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -14,6 +15,7 @@ import java.util.List;
  * DOCX 申报表解析器（委托现有 TemplateParser + StructureReader，行为与 M1 前一致）。
  */
 @Component
+@Order(20)
 public class RpmApplyFormDocxParser implements IApplyFormParser {
 
     private static final byte[] ZIP_MAGIC = {0x50, 0x4B, 0x03, 0x04};
@@ -37,6 +39,9 @@ public class RpmApplyFormDocxParser implements IApplyFormParser {
             String text = RpmApplyFormDocxTextExtractor.extractText(bytes);
             List<RpmProjectMemberBo> tableMembers = RpmApplyFormDocxStructureReader.parseMembers(bytes);
             RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(text, tableMembers);
+            RpmApplyFormBodyStructureReader.enrichFromDocx(bytes, vo);
+            RpmApplyFormTemplateParser.refreshSectionBoundaries(vo);
+            RpmApplyFormTemplateParser.refreshRecognizedFields(vo);
             if (tableMembers.isEmpty()) {
                 vo.getParseNotes().add("成员表未按表格结构识别，已回退文本解析，请核对成员列");
             }

@@ -3,6 +3,13 @@
 ## 用途
 使 `RpmApplyFormDocxStructureReaderTest` 等单测**不再依赖外部 %TEMP%**，支持 CI / 任意环境可重复运行。
 
+**.doc 样表（可选）**：将同一份申报表在 Word 中「另存为 Word 97-2003 (.doc)」后，可放入：
+
+- `%TEMP%\rpm_apply_sample.doc`，或
+- `src/test/resources/rpm/applyform/科研项目申报表-科研项目管理系统.doc`
+
+用于 `RpmApplyFormDocParserTest` 集成校验（无文件时该用例自动跳过）。
+
 ## 放置样表步骤（开发者/测试执行一次）
 1. 在本地已验证通过的草稿项目中，下载「华北有色《科技研发项目申报表》」docx（或使用 5-25 联调样表 `科研项目申报表-科研项目管理系统.docx`）。
 2. 将文件**复制**到本目录，文件名为：

@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
  */
 public final class RpmApplyFormTemplateParser {
 
-    private static final String TEMPLATE_NAME = "华北有色科技研发项目申报表(docx)";
+    private static final String TEMPLATE_NAME_DOCX = "华北有色科技研发项目申报表(docx)";
+    private static final String TEMPLATE_NAME_DOC = "华北有色科技研发项目申报表(doc)";
 
     private static final Pattern REPORTING_UNIT_WITH_DATE = Pattern.compile(
         "填报单位[：:]\\s*(.+?)\\s*(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
@@ -29,8 +30,8 @@ public final class RpmApplyFormTemplateParser {
         "填报单位[：:]\\s*(.+?)\\s+项目名称");
     private static final Pattern REPORTING_UNIT_BUDGET = Pattern.compile(
         "填报单位[：:]\\s*(.+?)\\s+金额单位");
-    private static final Pattern PROJECT_NAME = Pattern.compile("项目名称\\s*([^项目负责人\\s]{2,120}?)\\s*项目负责人");
-    private static final Pattern LEADER_NAME = Pattern.compile("项目负责人\\s*([^项目总经费\\s]{2,20})\\s*项目总经费");
+    private static final Pattern PROJECT_NAME = Pattern.compile("项目名称\\s*(.+?)\\s*项目负责人");
+    private static final Pattern LEADER_NAME = Pattern.compile("项目负责人\\s*(.+?)\\s*项目总经费");
     private static final Pattern TOTAL_BUDGET_WAN = Pattern.compile("项目总经费[（(]万元[）)]\\s*([\\d.]+)?\\s*申请经费");
     private static final Pattern APPLIED_BUDGET_WAN = Pattern.compile("申请经费[（(]万元[）)]\\s*([\\d.]+)?\\s*计划起止时间");
     private static final Pattern PLAN_PERIOD = Pattern.compile("计划起止时间\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
@@ -40,9 +41,9 @@ public final class RpmApplyFormTemplateParser {
     private static final Pattern OCR_REPORTING_UNIT_BEFORE_PROJECT = Pattern.compile(
         ocrKeyword("填报单位") + "[：:]\\s*(.+?)\\s+" + ocrKeyword("项目名称"));
     private static final Pattern OCR_PROJECT_NAME = Pattern.compile(
-        ocrKeyword("项目名称") + "\\s*([^项目负责人\\s]{2,120}?)\\s*" + ocrKeyword("项目负责人"));
+        ocrKeyword("项目名称") + "\\s*(.+?)\\s*" + ocrKeyword("项目负责人"));
     private static final Pattern OCR_LEADER_NAME = Pattern.compile(
-        ocrKeyword("项目负责人") + "\\s*([^项目总经费\\s]{2,20})\\s*" + ocrKeyword("项目总经费"));
+        ocrKeyword("项目负责人") + "\\s*(.+?)\\s*" + ocrKeyword("项目总经费"));
     private static final Pattern OCR_TOTAL_BUDGET_WAN = Pattern.compile(
         ocrKeyword("项目总经费") + "[（(]万元[）)]\\s*([\\d.]+)?\\s*" + ocrKeyword("申请经费"));
     private static final Pattern OCR_APPLIED_BUDGET_WAN = Pattern.compile(
@@ -50,21 +51,33 @@ public final class RpmApplyFormTemplateParser {
     private static final Pattern OCR_PLAN_PERIOD = Pattern.compile(
         ocrKeyword("计划起止时间") + "\\s*(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
 
-    private record SectionRule(String fieldKey, String startKeyword, String endKeyword) {
+    private record SectionRule(String fieldKey, List<String> startKeywords, String endKeyword) {
     }
 
     private static final List<SectionRule> SECTIONS = List.of(
-        new SectionRule("backgroundNecessity", "项目研究的主要目的、意义和必要性", "项目研究工作基础及条件"),
-        new SectionRule("researchFoundation", "项目研究工作基础及条件", "项目进度安排"),
-        new SectionRule("progressPlan", "项目进度安排", "研究目标"),
-        new SectionRule("expectedTarget", "研究目标", "主要研究开发内容"),
-        new SectionRule("researchSummary", "主要研究开发内容", "项目创新点及拟解决的关键技术问题"),
-        new SectionRule("innovationPoints", "项目创新点及拟解决的关键技术问题", "研究方法和工艺技术路线"),
-        new SectionRule("technicalRoute", "研究方法和工艺技术路线", "预期的经济、社会效益分析及成果应用、产业化衔接情况"),
-        new SectionRule("expectedBenefits", "预期的经济、社会效益分析及成果应用、产业化衔接情况", "项目组主要成员情况")
+        new SectionRule("backgroundNecessity",
+            List.of("项目研究的主要目的、意义和必要性", "主要目的、意义和必要性"),
+            "项目研究工作基础及条件"),
+        new SectionRule("researchFoundation", List.of("项目研究工作基础及条件"), "项目进度安排"),
+        new SectionRule("progressPlan", List.of("项目进度安排"), "研究目标"),
+        new SectionRule("expectedTarget", List.of("研究目标"), "主要研究开发内容"),
+        new SectionRule("researchSummary", List.of("主要研究开发内容"), "项目创新点及拟解决的关键技术问题"),
+        new SectionRule("innovationPoints",
+            List.of("项目创新点及拟解决的关键技术问题", "创新点及拟解决的关键技术问题"),
+            "研究方法和工艺技术路线"),
+        new SectionRule("technicalRoute", List.of("研究方法和工艺技术路线"), "预期的经济、社会效益分析及成果应用、产业化衔接情况"),
+        new SectionRule("expectedBenefits", List.of("预期的经济、社会效益分析及成果应用、产业化衔接情况"), "项目组主要成员情况")
     );
 
     private RpmApplyFormTemplateParser() {
+    }
+
+    public static String templateNameForDocx() {
+        return TEMPLATE_NAME_DOCX;
+    }
+
+    public static String templateNameForDoc() {
+        return TEMPLATE_NAME_DOC;
     }
 
     public static RpmApplyFormParseVo parse(String rawText) {
@@ -82,7 +95,7 @@ public final class RpmApplyFormTemplateParser {
 
     private static RpmApplyFormParseVo parse(String rawText, List<RpmProjectMemberBo> tableMembers, boolean ocrMode) {
         RpmApplyFormParseVo vo = new RpmApplyFormParseVo();
-        vo.setTemplateName(TEMPLATE_NAME);
+        vo.setTemplateName(TEMPLATE_NAME_DOCX);
         if (StringUtils.isBlank(rawText)) {
             vo.getParseNotes().add("文档文本为空，无法识别");
             return vo;
@@ -123,8 +136,8 @@ public final class RpmApplyFormTemplateParser {
 
         for (SectionRule rule : SECTIONS) {
             String content = ocrMode
-                ? extractSectionOcr(text, rule.startKeyword(), rule.endKeyword())
-                : extractSection(text, rule.startKeyword(), rule.endKeyword());
+                ? extractSectionOcr(text, rule.startKeywords(), rule.endKeyword())
+                : extractSection(text, rule.startKeywords(), rule.endKeyword());
             applySection(vo, rule.fieldKey(), content);
         }
 
@@ -136,6 +149,7 @@ public final class RpmApplyFormTemplateParser {
         if (ocrMode) {
             applyOcrFallbackFields(text, vo);
         }
+        refreshSectionBoundaries(vo);
         fillRecognizedFields(vo);
         if (vo.getRecognizedFields().values().stream().noneMatch(Boolean::booleanValue)) {
             vo.getParseNotes().add(ocrMode
@@ -143,6 +157,103 @@ public final class RpmApplyFormTemplateParser {
                 : "未匹配到已知模板字段，请确认附件为华北有色 docx 申报表样表");
         }
         return vo;
+    }
+
+    /** 表格结构补全：标签列匹配时以表格内容为准（覆盖文本流误截）。 */
+    public static void tryFillSectionFromLabelValue(RpmApplyFormParseVo vo, String label, String value) {
+        if (StringUtils.isBlank(value) || StringUtils.isBlank(label)) {
+            return;
+        }
+        String trimmed = trimSection(StringUtils.trim(value));
+        if (StringUtils.isBlank(trimmed)) {
+            return;
+        }
+        for (SectionRule rule : SECTIONS) {
+            if (labelContainsStart(label, rule.startKeywords())) {
+                applySection(vo, rule.fieldKey(), trimmed);
+                return;
+            }
+        }
+    }
+
+    /** 表格单行「标签+正文」同格（.doc 常见）：以表格内容为准并覆盖文本流结果。 */
+    public static void tryFillSectionFromSingleCellRow(RpmApplyFormParseVo vo, String cellText) {
+        if (StringUtils.isBlank(cellText)) {
+            return;
+        }
+        String normalized = normalize(cellText);
+        for (SectionRule rule : SECTIONS) {
+            for (String startKeyword : rule.startKeywords()) {
+                if (!normalized.startsWith(startKeyword)) {
+                    continue;
+                }
+                String content = extractSectionFromPrepared(normalized, 0, startKeyword.length(), rule.endKeyword(), rule.fieldKey());
+                if (StringUtils.isNotBlank(content)) {
+                    applySection(vo, rule.fieldKey(), content);
+                    return;
+                }
+            }
+        }
+    }
+
+    public static void tryFillSectionFromMergedCell(RpmApplyFormParseVo vo, String cellText) {
+        if (StringUtils.isBlank(cellText)) {
+            return;
+        }
+        String normalized = normalize(cellText);
+        for (SectionRule rule : SECTIONS) {
+            if (StringUtils.isNotBlank(readSection(vo, rule.fieldKey()))) {
+                continue;
+            }
+            for (String startKeyword : rule.startKeywords()) {
+                int idx = normalized.indexOf(startKeyword);
+                if (idx < 0) {
+                    continue;
+                }
+                String content = extractSectionFromPrepared(normalized, idx, startKeyword.length(), rule.endKeyword(), rule.fieldKey());
+                if (StringUtils.isNotBlank(content)) {
+                    applySection(vo, rule.fieldKey(), content);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** 解析完成后统一裁剪各正文段，避免误将后续章节并入当前字段。 */
+    public static void refreshSectionBoundaries(RpmApplyFormParseVo vo) {
+        for (SectionRule rule : SECTIONS) {
+            String current = readSection(vo, rule.fieldKey());
+            if (StringUtils.isNotBlank(current)) {
+                applySection(vo, rule.fieldKey(), current);
+            }
+        }
+    }
+
+    static boolean isNotBlank(String s) {
+        return StringUtils.isNotBlank(s);
+    }
+
+    private static boolean labelContainsStart(String label, List<String> startKeywords) {
+        for (String kw : startKeywords) {
+            if (label.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String readSection(RpmApplyFormParseVo vo, String fieldKey) {
+        return switch (fieldKey) {
+            case "backgroundNecessity" -> vo.getBackgroundNecessity();
+            case "researchFoundation" -> vo.getResearchFoundation();
+            case "progressPlan" -> vo.getProgressPlan();
+            case "expectedTarget" -> vo.getExpectedTarget();
+            case "researchSummary" -> vo.getResearchSummary();
+            case "innovationPoints" -> vo.getInnovationPoints();
+            case "technicalRoute" -> vo.getTechnicalRoute();
+            case "expectedBenefits" -> vo.getExpectedBenefits();
+            default -> null;
+        };
     }
 
     private static final Pattern BARE_PLAN_PERIOD = Pattern.compile(
@@ -186,6 +297,7 @@ public final class RpmApplyFormTemplateParser {
     }
 
     private static void applySection(RpmApplyFormParseVo vo, String fieldKey, String content) {
+        content = boundSectionContent(content, fieldKey);
         if (StringUtils.isBlank(content)) {
             return;
         }
@@ -203,35 +315,209 @@ public final class RpmApplyFormTemplateParser {
         }
     }
 
-    private static String extractSection(String text, String startKeyword, String endKeyword) {
-        int idx = text.indexOf(startKeyword);
-        if (idx < 0) {
-            return null;
+    private static String extractSection(String text, List<String> startKeywords, String endKeyword) {
+        for (String startKeyword : startKeywords) {
+            int idx = text.indexOf(startKeyword);
+            if (idx < 0) {
+                continue;
+            }
+            String content = extractSectionFromPrepared(text, idx, startKeyword.length(), endKeyword, ruleFieldKey(startKeywords, startKeyword));
+            if (StringUtils.isNotBlank(content)) {
+                return content;
+            }
         }
-        return extractSectionFromIndex(text, idx, startKeyword.length(), endKeyword);
+        return null;
     }
 
-    private static String extractSectionOcr(String text, String startKeyword, String endKeyword) {
-        int idx = RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, startKeyword);
-        if (idx < 0) {
-            return null;
+    private static String extractSectionOcr(String text, List<String> startKeywords, String endKeyword) {
+        String prepared = RpmApplyFormOcrTextNormalizer.prepareRaw(text);
+        for (String startKeyword : startKeywords) {
+            int idx = indexKeywordInPrepared(prepared, startKeyword);
+            if (idx < 0) {
+                continue;
+            }
+            String content = extractSectionFromPrepared(prepared, idx, startKeyword.length(), endKeyword, ruleFieldKey(startKeywords, startKeyword));
+            if (StringUtils.isNotBlank(content)) {
+                return content;
+            }
         }
-        return extractSectionFromIndex(text, idx, startKeyword.length(), endKeyword);
+        return null;
     }
 
-    private static String extractSectionFromIndex(String text, int idx, int keywordLen, String endKeyword) {
-        int colon = indexColon(text, idx + keywordLen, Math.min(idx + keywordLen + 160, text.length()));
-        if (colon < 0) {
+    private static String ruleFieldKey(List<String> startKeywords, String startKeyword) {
+        for (SectionRule rule : SECTIONS) {
+            if (rule.startKeywords().contains(startKeyword)) {
+                return rule.fieldKey();
+            }
+        }
+        return null;
+    }
+
+    /** 在同一字符串上定位结束锚点并截取，避免 fuzzyIndexOf 与原文 index 不一致导致正文被截断。 */
+    private static String extractSectionFromPrepared(String text, int idx, int keywordLen, String endKeyword, String fieldKey) {
+        int contentStart = resolveContentStart(text, idx + keywordLen);
+        if (contentStart < 0) {
             return null;
         }
-        int contentStart = colon + 1;
-        int end = StringUtils.isNotBlank(endKeyword)
-            ? RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(text, endKeyword, contentStart)
-            : text.length();
-        if (end < 0) {
-            end = text.length();
-        }
+        int end = findSectionContentEnd(text, contentStart, endKeyword, fieldKey);
         return trimSection(text.substring(contentStart, end));
+    }
+
+    private static String boundSectionContent(String content, String fieldKey) {
+        if (StringUtils.isBlank(content)) {
+            return content;
+        }
+        String normalized = normalize(content);
+        int end = findSectionContentEnd(normalized, 0, null, fieldKey);
+        if (end >= normalized.length()) {
+            return trimSection(normalized);
+        }
+        return trimSection(normalized.substring(0, end));
+    }
+
+    private static int findSectionContentEnd(String text, int contentStart, String primaryEndKeyword, String fieldKey) {
+        int end = text.length();
+        if (StringUtils.isNotBlank(primaryEndKeyword)) {
+            int found = findSectionHeaderIndex(text, contentStart, primaryEndKeyword);
+            if (found >= 0) {
+                end = found;
+            }
+        }
+        int sectionIdx = sectionIndex(fieldKey);
+        if (sectionIdx < 0) {
+            return end;
+        }
+        for (int i = sectionIdx + 1; i < SECTIONS.size(); i++) {
+            SectionRule later = SECTIONS.get(i);
+            for (String keyword : later.startKeywords()) {
+                int found = findSectionHeaderIndex(text, contentStart, keyword);
+                if (found >= 0 && found < end) {
+                    end = found;
+                }
+            }
+        }
+        int members = findSectionHeaderIndex(text, contentStart, "项目组主要成员情况");
+        if (members >= 0 && members < end) {
+            end = members;
+        }
+        int budget = text.indexOf("科研项目费用预算表", contentStart);
+        if (budget >= 0 && budget < end) {
+            end = budget;
+        }
+        return end;
+    }
+
+    private static int sectionIndex(String fieldKey) {
+        if (StringUtils.isBlank(fieldKey)) {
+            return -1;
+        }
+        for (int i = 0; i < SECTIONS.size(); i++) {
+            if (SECTIONS.get(i).fieldKey().equals(fieldKey)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * 识别章节标题位置：关键词后须为括号、冒号、空白或文本结束，避免误匹配正文中的短语。
+     */
+    private static int findSectionHeaderIndex(String text, int from, String keyword) {
+        if (StringUtils.isBlank(keyword) || from >= text.length()) {
+            return -1;
+        }
+        int searchFrom = from;
+        while (searchFrom < text.length()) {
+            int idx = text.indexOf(keyword, searchFrom);
+            if (idx < 0) {
+                return -1;
+            }
+            if (isSectionHeaderAt(text, idx, keyword)) {
+                return idx;
+            }
+            searchFrom = idx + 1;
+        }
+        return -1;
+    }
+
+    private static boolean isSectionHeaderAt(String text, int idx, String keyword) {
+        if (idx > 0) {
+            char before = text.charAt(idx - 1);
+            if (before != ' ' && before != '\t' && before != '：' && before != ':'
+                && before != '）' && before != ')' && before != '；' && before != ';') {
+                if (!Character.isWhitespace(before) && isCjk(before)) {
+                    return false;
+                }
+            }
+        }
+        int after = idx + keyword.length();
+        if (after >= text.length()) {
+            return true;
+        }
+        char c = text.charAt(after);
+        return c == '（' || c == '(' || c == '：' || c == ':' || Character.isWhitespace(c);
+    }
+
+    /**
+     * 标签后正文起始：优先紧邻冒号；否则解析紧跟的「（说明）」括号，勿在正文中扫描远端括号。
+     */
+    private static int resolveContentStart(String text, int from) {
+        int i = from;
+        while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+            i++;
+        }
+        if (i >= text.length()) {
+            return -1;
+        }
+        if (text.charAt(i) == '：' || text.charAt(i) == ':') {
+            return i + 1;
+        }
+        int earlyColon = indexColon(text, from, Math.min(from + 50, text.length()));
+        if (earlyColon >= 0) {
+            return earlyColon + 1;
+        }
+        if (text.charAt(i) == '（' || text.charAt(i) == '(') {
+            int close = findLabelCloseParen(text, i);
+            if (close > i) {
+                i = close + 1;
+                while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+                    i++;
+                }
+                if (i < text.length() && (text.charAt(i) == '：' || text.charAt(i) == ':')) {
+                    i++;
+                }
+                return i >= text.length() ? -1 : i;
+            }
+        }
+        return i;
+    }
+
+    private static int findLabelCloseParen(String text, int openIdx) {
+        char open = text.charAt(openIdx);
+        char closeChar = open == '（' ? '）' : ')';
+        int depth = 0;
+        int limit = Math.min(openIdx + 120, text.length());
+        for (int j = openIdx; j < limit; j++) {
+            char c = text.charAt(j);
+            if (c == open) {
+                depth++;
+            } else if (c == closeChar) {
+                depth--;
+                if (depth == 0) {
+                    return j;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static int indexKeywordInPrepared(String prepared, String keyword) {
+        String key = RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(keyword);
+        int idx = prepared.indexOf(key);
+        if (idx >= 0) {
+            return idx;
+        }
+        return RpmApplyFormOcrTextNormalizer.fuzzyIndexOf(prepared, keyword);
     }
 
     private static int indexColon(String text, int from, int to) {
@@ -334,6 +620,10 @@ public final class RpmApplyFormTemplateParser {
 
     private static boolean isCjk(char c) {
         return (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x4e00 && c <= 0x9fff);
+    }
+
+    public static void refreshRecognizedFields(RpmApplyFormParseVo vo) {
+        fillRecognizedFields(vo);
     }
 
     private static void fillRecognizedFields(RpmApplyFormParseVo vo) {

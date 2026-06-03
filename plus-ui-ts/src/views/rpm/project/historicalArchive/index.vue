@@ -145,34 +145,7 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.members')" name="members">
-          <el-button v-if="!editor.readonly" type="primary" plain size="small" class="mb-2" @click="addMemberRow">{{
-            t('projectApply.form.members.addButton')
-          }}</el-button>
-          <el-table :data="form.memberList" border size="small">
-            <el-table-column :label="t('projectApply.form.members.columns.name')" min-width="100">
-              <template #default="scope">
-                <el-input v-if="!editor.readonly" v-model="scope.row.name" />
-                <span v-else>{{ scope.row.name || '-' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('projectApply.form.members.columns.title')" min-width="100">
-              <template #default="scope">
-                <el-input v-if="!editor.readonly" v-model="scope.row.title" />
-                <span v-else>{{ scope.row.title || '-' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('projectApply.form.members.columns.position')" min-width="100">
-              <template #default="scope">
-                <el-input v-if="!editor.readonly" v-model="scope.row.position" />
-                <span v-else>{{ scope.row.position || '-' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column v-if="!editor.readonly" width="70" align="center">
-              <template #default="scope">
-                <el-button link type="danger" @click="form.memberList?.splice(scope.$index, 1)">{{ t('workflowProcessDefinition.delete') }}</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+          <apply-form-members-section v-model:member-list="form.memberList" :disabled="editor.readonly" />
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.body')" name="body">
@@ -184,23 +157,15 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.budget')" name="budget">
-          <el-table :data="applyBudgetLines" border size="small" max-height="420">
-            <el-table-column prop="subjectName" :label="t('projectApply.budget.tableColumns.subject')" min-width="280" show-overflow-tooltip />
-            <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="140">
-              <template #default="scope">
-                <el-input-number
-                  v-if="!editor.readonly && !APPLY_BUDGET_EXPENSE_PARENT_CODES.has(scope.row.subjectCode)"
-                  v-model="scope.row.amountWan"
-                  :min="0"
-                  :precision="4"
-                  controls-position="right"
-                  class="w-full"
-                  @change="syncTotalFromLines"
-                />
-                <span v-else>{{ scope.row.amountWan ?? 0 }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <apply-form-budget-section
+            ref="budgetSectionRef"
+            v-model:lines="applyBudgetLines"
+            v-model:total-budget-amount="form.totalBudgetAmount"
+            v-model:applied-budget-amount="form.appliedBudgetAmount"
+            :editable="!editor.readonly"
+            :show-export="!!form.projectId"
+            :project-id="form.projectId"
+          />
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.closure')" name="closure">
@@ -275,11 +240,10 @@ import {
   confirmArchiveSupplement
 } from '@/api/rpm/project/historicalArchive';
 import type { HistoricalArchiveDetailVO, HistoricalArchiveMode, HistoricalArchiveSaveForm } from '@/api/rpm/project/historicalArchive/types';
-import { ProjectMemberRow, ProjectVO } from '@/api/rpm/project/types';
+import { ProjectVO } from '@/api/rpm/project/types';
 import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
 import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
 import {
-  APPLY_BUDGET_EXPENSE_PARENT_CODES,
   BUDGET_YUAN_PER_WAN,
   DEFAULT_APPLY_BUDGET_TEMPLATE,
   recomputeApplyBudgetParentAmountsWan,
@@ -288,6 +252,8 @@ import {
 import { listByIds as listOssByIds } from '@/api/system/oss';
 import FileUpload from '@/components/FileUpload/index.vue';
 import ProjectStatusTag from '@/views/rpm/project/components/ProjectStatusTag.vue';
+import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
+import ApplyFormBudgetSection from '@/views/rpm/project/components/ApplyFormBudgetSection.vue';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
@@ -312,6 +278,7 @@ const multiple = ref(true);
 const deptOptions = ref<DeptTreeVO[]>([]);
 const leaderOptions = ref<UserVO[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
+const budgetSectionRef = ref<InstanceType<typeof ApplyFormBudgetSection>>();
 const parseLoading = ref(false);
 const parseOssId = ref<string | number>();
 const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string }>>([]);
@@ -363,32 +330,35 @@ const bodyFields = computed(() => [
 ]);
 
 const cloneDefaultBudgetLines = (): ApplyBudgetLine[] =>
-  DEFAULT_APPLY_BUDGET_TEMPLATE.map((r) => ({ ...r, amountWan: r.amountWan ?? 0 }));
+  DEFAULT_APPLY_BUDGET_TEMPLATE.map((r) => ({
+    subjectCode: r.subjectCode,
+    subjectName: r.subjectName,
+    amountWan: r.amountWan ?? 0,
+    sortOrder: r.sortOrder,
+    remark: r.remark
+  }));
 
-const mergeApplyBudgetFromApi = (items: ApplyBudgetLine[]) => {
-  const base = cloneDefaultBudgetLines();
-  for (const row of base) {
-    const hit = items.find((x) => x.subjectCode === row.subjectCode);
-    if (hit?.amount != null) {
-      row.amountWan = Number(hit.amount) / BUDGET_YUAN_PER_WAN;
-    }
+const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[]) => {
+  const byCode = new Map<string, ApplyBudgetLine & { amount?: number }>();
+  for (const r of items) {
+    if (r.subjectCode) byCode.set(String(r.subjectCode), r);
   }
+  const base = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+    const db = byCode.get(t.subjectCode!);
+    return {
+      itemId: db?.itemId,
+      subjectCode: t.subjectCode,
+      subjectName: db?.subjectName ?? t.subjectName,
+      amountWan: db?.amount != null ? Math.round((Number(db.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : (t.amountWan ?? 0),
+      sortOrder: db?.sortOrder ?? t.sortOrder,
+      remark: db?.remark ?? ''
+    };
+  });
   recomputeApplyBudgetParentAmountsWan(base);
   return base;
 };
 
-const syncTotalFromLines = () => {
-  recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
-  let expense = 0;
-  let grant = 0;
-  for (const r of applyBudgetLines.value) {
-    const wan = Number(r.amountWan ?? 0);
-    if (String(r.subjectCode).startsWith('I')) grant += wan;
-    else if (!APPLY_BUDGET_EXPENSE_PARENT_CODES.has(r.subjectCode)) expense += wan;
-  }
-  form.value.totalBudgetAmount = Math.round(expense * BUDGET_YUAN_PER_WAN * 100) / 100;
-  form.value.appliedBudgetAmount = Math.round((expense + grant) * BUDGET_YUAN_PER_WAN * 100) / 100;
-};
+const syncBudgetTotals = () => budgetSectionRef.value?.syncTotalFromLines();
 
 const getList = async () => {
   loading.value = true;
@@ -461,6 +431,10 @@ const loadDetail = async (projectId: string | number) => {
   } catch {
     applyBudgetLines.value = cloneDefaultBudgetLines();
   }
+  nextTick(() => {
+    budgetSectionRef.value?.syncMajorEnabledFromLines();
+    budgetSectionRef.value?.syncTotalFromLines();
+  });
   await refreshParseAttachmentOptions();
 };
 
@@ -484,7 +458,7 @@ const openEditor = async (row: ProjectVO, mode: HistoricalArchiveMode = 'draft')
 const buildSavePayload = (): HistoricalArchiveSaveForm => ({ ...form.value, memberList: form.value.memberList || [] });
 
 const persistBudget = async (projectId: string | number) => {
-  syncTotalFromLines();
+  syncBudgetTotals();
   if (applyBudgetLines.value.length) {
     await saveApplyBudget(projectId, applyBudgetLines.value);
   }
@@ -583,7 +557,10 @@ const applyParseToForm = (data: ApplyFormParseVO) => {
     applyBudgetLines.value = mergeApplyBudgetFromApi(
       merged.map((r) => ({ ...r, amount: Number(r.amountWan ?? 0) * BUDGET_YUAN_PER_WAN }))
     );
-    syncTotalFromLines();
+    nextTick(() => {
+      budgetSectionRef.value?.syncMajorEnabledFromLines();
+      budgetSectionRef.value?.syncTotalFromLines();
+    });
   }
   if (data.totalBudgetWan != null) form.value.totalBudgetAmount = Number(data.totalBudgetWan) * BUDGET_YUAN_PER_WAN;
   if (data.appliedBudgetWan != null) form.value.appliedBudgetAmount = Number(data.appliedBudgetWan) * BUDGET_YUAN_PER_WAN;
@@ -601,14 +578,10 @@ const runParse = async () => {
   }
 };
 
-const addMemberRow = () => {
-  if (!form.value.memberList) form.value.memberList = [];
-  form.value.memberList.push({} as ProjectMemberRow);
-};
-
 const onEditorClosed = () => {
   form.value = initForm();
   applyBudgetLines.value = [];
+  budgetSectionRef.value = undefined;
 };
 
 onMounted(async () => {

@@ -55,11 +55,23 @@ function Write-Step($m) { Write-Host "[rpm_parse] $m" -ForegroundColor Cyan }
 function Pass($n) { $passed.Add($n); Write-Host "  PASS: $n" -ForegroundColor Green }
 function Fail($n) { $failed.Add($n); Write-Host "  FAIL: $n" -ForegroundColor Red }
 
+function ConvertTo-JsonUtf8Body($bodyObj) {
+    $json = $bodyObj | ConvertTo-Json -Compress -Depth 8
+    return [System.Text.Encoding]::UTF8.GetBytes($json)
+}
+
 function Get-Token {
+    $loginBody = ConvertTo-JsonUtf8Body @{
+        clientId   = $ClientId
+        grantType  = 'password'
+        tenantId   = $TenantId
+        username   = $Username
+        password   = $Password
+    }
     $login = Invoke-RestMethod -Uri ($BaseUrl + '/auth/login') -Method Post `
         -Headers @{ 'User-Agent' = 'rpm-parse-smoke' } `
         -ContentType 'application/json;charset=UTF-8' `
-        -Body (@{ clientId = $ClientId; grantType = 'password'; tenantId = $TenantId; username = $Username; password = $Password } | ConvertTo-Json -Compress) `
+        -Body $loginBody `
         -TimeoutSec 60
     if ([int]$login.code -ne 200) { throw "login code=$($login.code) msg=$($login.msg)" }
     $t = $login.data.access_token; if (-not $t) { $t = $login.data.accessToken }
@@ -81,7 +93,7 @@ function Invoke-Json($method, $uri, $headers, $bodyObj) {
     $p = @{ Uri = $uri; Method = $method; Headers = $headers; TimeoutSec = 120 }
     if ($null -ne $bodyObj) {
         $p.ContentType = 'application/json;charset=UTF-8'
-        $p.Body = ($bodyObj | ConvertTo-Json -Compress -Depth 8)
+        $p.Body = ConvertTo-JsonUtf8Body $bodyObj
     }
     return Invoke-RestMethod @p
 }

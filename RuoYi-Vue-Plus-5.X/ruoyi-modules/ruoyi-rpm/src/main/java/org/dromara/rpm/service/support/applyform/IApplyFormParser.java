@@ -5,8 +5,9 @@ import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import java.io.InputStream;
 
 /**
- * 申报表智能识别解析器统一接口（DOCX / PDF 可插拔）。
+ * 申报表智能识别解析器统一接口（DOC / DOCX / PDF 可插拔）。
  *
+ * @see RpmApplyFormDocParser
  * @see RpmApplyFormDocxParser
  * @see RpmApplyFormPdfBoxParser
  */

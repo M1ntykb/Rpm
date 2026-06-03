@@ -6,6 +6,7 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.util.List;
  * PDF 申报表解析器（M2：PDFBox 文本 + 成员行解析；M2.5：扫描件检测与 OCR 扩展点）。
  */
 @Component
+@Order(30)
 public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
 
     private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};

@@ -291,7 +291,13 @@
                   <el-option v-for="opt in parseAttachmentOptions" :key="opt.ossId" :label="opt.label" :value="opt.ossId">
                     <span class="flex items-center justify-between gap-2 w-full">
                       <span class="truncate">{{ opt.fileName }}</span>
-                      <el-tag size="small" :type="opt.fileType === 'pdf' ? 'warning' : 'success'" effect="plain">{{ opt.fileType.toUpperCase() }}</el-tag>
+                      <el-tag
+                        size="small"
+                        :type="opt.fileType === 'pdf' ? 'warning' : opt.fileType === 'doc' ? 'info' : 'success'"
+                        effect="plain"
+                      >
+                        {{ opt.fileType.toUpperCase() }}
+                      </el-tag>
                     </span>
                   </el-option>
                 </el-select>
@@ -363,13 +369,31 @@
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.totalBudgetAmount.label')" prop="totalBudgetAmount">
-              <div class="text-base font-medium">{{ formatBudgetWan(totalBudgetWanFromExpense) }}</div>
+              <el-input-number
+                :model-value="totalBudgetWanFromExpense"
+                :min="0"
+                :precision="2"
+                :step="0.1"
+                disabled
+                controls-position="right"
+                class="budget-wan-readonly"
+                style="width: 100%"
+              />
               <div class="text-gray-400 text-xs">{{ t('projectApply.form.totalBudgetAmount.help') }}</div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.appliedBudgetAmount.label')" prop="appliedBudgetAmount">
-              <el-input-number :model-value="appliedBudgetWan" :min="0" :precision="4" :step="0.1" disabled style="width: 100%" />
+              <el-input-number
+                :model-value="appliedBudgetWan"
+                :min="0"
+                :precision="2"
+                :step="0.1"
+                disabled
+                controls-position="right"
+                class="budget-wan-readonly"
+                style="width: 100%"
+              />
               <div class="text-gray-400 text-xs">{{ t('projectApply.form.appliedBudgetAmount.help') }}</div>
             </el-form-item>
           </el-col>
@@ -703,6 +727,15 @@
           </div>
         </template>
 
+        <div v-if="parseBodyPreview.length" class="mt-2">
+          <div class="font-medium text-gray-700 mb-1">{{ t('projectApply.parse.bodyPreview') }}（{{ parseBodyPreview.length }}/8）</div>
+          <el-table :data="parseBodyPreview" border size="small" max-height="200">
+            <el-table-column prop="label" :label="t('projectApply.parse.bodyPreviewSection')" min-width="140" show-overflow-tooltip />
+            <el-table-column prop="length" :label="t('projectApply.parse.bodyPreviewLength')" width="72" align="center" />
+            <el-table-column prop="snippet" :label="t('projectApply.parse.bodyPreviewSnippet')" min-width="280" show-overflow-tooltip />
+          </el-table>
+        </div>
+
         <div v-if="parseMemberPreview.length" class="mt-2">
           <div class="font-medium text-gray-700 mb-1">{{ t('projectApply.parse.memberPreview') }}（{{ parseMemberPreview.length }}）</div>
           <el-table :data="parseMemberPreview" border size="small" max-height="220">
@@ -966,9 +999,33 @@ const isPdfParseResult = computed(() => {
 
 const parseMemberPreview = computed(() => parseDialog.result?.memberList ?? []);
 
+const parseBodyPreview = computed(() => {
+  const r = parseDialog.result;
+  if (!r) return [];
+  return PARSE_BODY_FIELDS.filter((key) => {
+    const v = (r as Record<string, unknown>)[key];
+    return typeof v === 'string' && v.trim().length > 0;
+  }).map((key) => {
+    const text = String((r as Record<string, unknown>)[key]).trim();
+    return {
+      key,
+      label: t(PARSE_FIELD_LABEL_KEYS[key] ?? key),
+      length: text.length,
+      snippet: text.length > 96 ? `${text.slice(0, 96)}…` : text
+    };
+  });
+});
+
 const parseFieldLabel = (key: string) => {
   const path = PARSE_FIELD_LABEL_KEYS[key];
   let label = path ? t(path) : key;
+  if (PARSE_BODY_FIELDS.includes(key)) {
+    const v = parseDialog.result?.[key as keyof ApplyFormParseVO];
+    const len = typeof v === 'string' ? v.trim().length : 0;
+    if (len > 0) {
+      label = `${label}（${len}${t('projectApply.parse.charCountSuffix')}）`;
+    }
+  }
   if (key === 'memberList') {
     const n = parseDialog.result?.memberList?.length ?? 0;
     if (n > 0) {
@@ -1013,11 +1070,19 @@ const toggleParseGroup = (fields: string[], select: boolean) => {
   parseDialog.selectedFields = [...set];
 };
 
-/** PDF 推荐：正文 + 成员 + 计划日期；封面单位易错位默认不勾选 */
+/** PDF 推荐：正文 + 成员 + 预算 + 计划日期；封面单位易错位默认不勾选 */
 const selectPdfRecommendedFields = () => {
   const avail = new Set(parseDialog.availableFields);
   const pick: string[] = [];
-  for (const f of [...PARSE_BODY_FIELDS, ...PARSE_MEMBER_FIELDS, 'leaderName', 'projectName', 'planStartDate', 'planEndDate']) {
+  for (const f of [
+    ...PARSE_BODY_FIELDS,
+    ...PARSE_MEMBER_FIELDS,
+    ...PARSE_BUDGET_FIELDS,
+    'leaderName',
+    'projectName',
+    'planStartDate',
+    'planEndDate'
+  ]) {
     if (avail.has(f)) {
       pick.push(f);
     }
@@ -1028,6 +1093,7 @@ const selectPdfRecommendedFields = () => {
 const detectAttachmentFileType = (name?: string) => {
   if (/\.pdf$/i.test(name ?? '')) return 'pdf';
   if (/\.docx$/i.test(name ?? '')) return 'docx';
+  if (/\.doc$/i.test(name ?? '')) return 'doc';
   return 'file';
 };
 
@@ -1059,6 +1125,8 @@ const pickDefaultParseOssId = (files: OssVO[]): string | number | undefined => {
   if (!files.length) return undefined;
   const docx = files.find((f) => /\.docx$/i.test(f.originalName ?? ''));
   if (docx?.ossId) return docx.ossId;
+  const doc = files.find((f) => /\.doc$/i.test(f.originalName ?? '') && !/\.docx$/i.test(f.originalName ?? ''));
+  if (doc?.ossId) return doc.ossId;
   const pdf = files.find((f) => /\.pdf$/i.test(f.originalName ?? ''));
   if (pdf?.ossId) return pdf.ossId;
   return files[files.length - 1]?.ossId;
@@ -1214,7 +1282,7 @@ const applyParsedForm = async () => {
       }
     }
     syncTotalFromLines();
-    resetMajorAndFilters();
+    syncMajorEnabledFromLines();
   }
   syncTotalFromLines();
   parseDialog.visible = false;
@@ -1327,6 +1395,7 @@ const {
   majorEnabled,
   blockChildFilterMulti,
   resetMajorAndFilters,
+  syncMajorEnabledFromLines,
   majorBlockTitle,
   applyLineLabel,
   budgetRowsForBlock,
@@ -1389,7 +1458,7 @@ const loadApplyBudgetForForm = async (projectId: string | number) => {
     applyBudgetEditable.value = true;
   }
   syncTotalFromLines();
-  resetMajorAndFilters();
+  syncMajorEnabledFromLines();
 };
 
 const filteredPlanOptions = computed(() => {

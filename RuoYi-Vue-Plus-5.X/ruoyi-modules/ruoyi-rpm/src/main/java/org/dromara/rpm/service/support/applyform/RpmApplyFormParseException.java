@@ -41,7 +41,7 @@ public class RpmApplyFormParseException extends RuntimeException {
         return new RpmApplyFormParseException(
             CODE_UNSUPPORTED,
             "不支持的申报表格式：" + filename,
-            "当前仅支持标准 .docx 与 .pdf 申报表，请确认文件类型或改用手工录入。"
+            "当前仅支持标准 .doc / .docx / .pdf 申报表，请确认文件类型或改用手工录入。"
         );
     }
 

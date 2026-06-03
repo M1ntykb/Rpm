@@ -108,6 +108,14 @@ export function getApplyBudgetBlockFilterOptionCodes(block: ApplyBudgetMajorBloc
   return [...block.childCodes];
 }
 
+/** 某大类是否已有非零预算（用于识别后自动展开大类开关） */
+export function blockHasRecognizedAmount(lines: ApplyBudgetLine[], block: ApplyBudgetMajorBlock): boolean {
+  return getApplyBudgetBlockFilterOptionCodes(block).some((code) => {
+    const row = lines.find((x) => x.subjectCode === code);
+    return row != null && Number(row.amountWan ?? 0) > 0;
+  });
+}
+
 export const APPLY_BUDGET_MAJOR_BLOCKS: ApplyBudgetMajorBlock[] = [
   { key: 'D01', parentCode: 'D01', childCodes: ['D02', 'D03', 'D04', 'D01_OTHER'] },
   { key: 'D05', parentCode: 'D05', childCodes: ['D06', 'D07', 'D08', 'D09', 'D05_OTHER'] },

@@ -1,6 +1,7 @@
 import { reactive, type Ref } from 'vue';
 import {
   APPLY_BUDGET_MAJOR_BLOCKS,
+  blockHasRecognizedAmount,
   clearApplyBudgetBlockAmounts,
   getApplyBudgetRowsForBlock,
   recomputeApplyBudgetParentAmountsWan,
@@ -18,7 +19,15 @@ export function useApplyBudgetMajorBlocks(lines: Ref<ApplyBudgetLine[]>, options
 
   const resetMajorAndFilters = () => {
     for (const b of APPLY_BUDGET_MAJOR_BLOCKS) {
-      majorEnabled[b.key] = true;
+      majorEnabled[b.key] = false;
+      blockChildFilterMulti[b.key] = [];
+    }
+  };
+
+  /** 按各行金额自动展开/收起大类开关（识别或加载预算后调用） */
+  const syncMajorEnabledFromLines = () => {
+    for (const b of APPLY_BUDGET_MAJOR_BLOCKS) {
+      majorEnabled[b.key] = blockHasRecognizedAmount(lines.value, b);
       blockChildFilterMulti[b.key] = [];
     }
   };
@@ -52,6 +61,7 @@ export function useApplyBudgetMajorBlocks(lines: Ref<ApplyBudgetLine[]>, options
     majorEnabled,
     blockChildFilterMulti,
     resetMajorAndFilters,
+    syncMajorEnabledFromLines,
     majorBlockTitle,
     applyLineLabel,
     budgetRowsForBlock,
