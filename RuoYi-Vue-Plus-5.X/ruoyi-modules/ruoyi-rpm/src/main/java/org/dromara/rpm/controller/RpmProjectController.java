@@ -48,6 +48,9 @@ public class RpmProjectController extends BaseController {
     @SaCheckPermission("rpm:project:list")
     @GetMapping("/list")
     public TableDataInfo<RpmProjectVo> list(@Validated(QueryGroup.class) RpmProjectBo bo, PageQuery pageQuery) {
+        if (bo.getExcludeHistoricalDraft() == null) {
+            bo.setExcludeHistoricalDraft(true);
+        }
         return rpmProjectService.queryPageList(bo, pageQuery);
     }
 

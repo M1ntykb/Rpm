@@ -1,6 +1,7 @@
 package org.dromara.rpm.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,7 @@ public class RpmProjectApplyFormController extends BaseController {
 
     private final IRpmProjectApplyFormParseService applyFormParseService;
 
-    @SaCheckPermission("rpm:project:edit")
+    @SaCheckPermission(value = {"rpm:project:edit", "rpm:projectArchive:edit", "rpm:projectArchive:supplement"}, mode = SaMode.OR)
     @Log(title = "申报表附件识别", businessType = BusinessType.OTHER)
     @PostMapping("/parse/{projectId}")
     public R<RpmApplyFormParseVo> parseFromAttachment(

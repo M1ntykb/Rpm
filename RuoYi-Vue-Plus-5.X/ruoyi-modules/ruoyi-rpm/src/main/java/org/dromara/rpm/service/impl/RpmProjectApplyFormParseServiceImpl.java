@@ -25,6 +25,8 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 
 import org.dromara.rpm.service.IRpmProjectApplyFormParseService;
 
+import org.dromara.rpm.service.IRpmProjectService;
+
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 
 import org.dromara.rpm.service.support.applyform.IApplyFormParser;
@@ -51,7 +53,7 @@ import java.util.List;
 
 /**
 
- * 申报表 docx/pdf 识别实现（可插拔 Parser 路由）。
+ * 申报表 doc/docx/pdf 识别实现（可插拔 Parser 路由）。
 
  */
 
@@ -70,6 +72,8 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
 
     private final RpmProjectMapper projectMapper;
+
+    private final IRpmProjectService projectService;
 
     private final ISysOssService ossService;
 
@@ -91,11 +95,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         }
 
-        if (!APPLY_DRAFT.equals(project.getApplyStatus())) {
-
-            throw new ServiceException("仅草稿状态的项目支持从申报附件识别填充");
-
-        }
+        projectService.ensureApplyFormParseAllowed(projectId);
 
         SysOssVo oss = ossService.getById(bo.getOssId());
 

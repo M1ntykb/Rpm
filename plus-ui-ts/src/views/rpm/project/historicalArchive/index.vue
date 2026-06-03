@@ -1,0 +1,629 @@
+<template>
+  <div class="p-2">
+    <el-alert type="info" :closable="false" show-icon class="mb-3">
+      <template #title>{{ t('historicalArchive.guide.title') }}</template>
+      <div class="text-sm">{{ t('historicalArchive.guide.body') }}</div>
+    </el-alert>
+
+    <el-card shadow="hover">
+      <template #header>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <el-radio-group v-model="archiveTab" size="small" @change="handleQuery">
+            <el-radio-button label="draft">{{ t('historicalArchive.tabs.draft') }}</el-radio-button>
+            <el-radio-button label="archived">{{ t('historicalArchive.tabs.archived') }}</el-radio-button>
+          </el-radio-group>
+          <div class="flex gap-2">
+            <el-button v-hasPermi="['rpm:projectArchive:add']" type="primary" plain icon="Plus" @click="handleCreateDraft">
+              {{ t('historicalArchive.actions.createDraft') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:projectArchive:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">
+              {{ t('historicalArchive.actions.deleteDraft') }}
+            </el-button>
+          </div>
+        </div>
+      </template>
+
+      <el-form :inline="true" :model="queryParams" class="mb-3">
+        <el-form-item :label="t('projectApply.labels.projectName')">
+          <el-input v-model="queryParams.projectName" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('projectApply.labels.projectNo')">
+          <el-input v-model="queryParams.projectNo" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" icon="Search" @click="handleQuery">{{ t('projectApply.actions.search') }}</el-button>
+          <el-button icon="Refresh" @click="resetQuery">{{ t('projectApply.actions.reset') }}</el-button>
+        </el-form-item>
+      </el-form>
+
+      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+        <el-table-column v-if="archiveTab === 'draft'" type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectApply.tableColumns.projectNo')" prop="projectNo" min-width="130" show-overflow-tooltip />
+        <el-table-column :label="t('projectApply.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('projectApply.tableColumns.category')" prop="projectCategory" width="90">
+          <template #default="scope">
+            <dict-tag :options="rpm_project_category" :value="scope.row.projectCategory" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('projectApply.tableColumns.projectStatus')" prop="projectStatus" width="120">
+          <template #default="scope">
+            <project-status-tag :options="rpm_project_status" :value="scope.row.projectStatus" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('historicalArchive.columns.entrySource')" prop="entrySource" width="110">
+          <template #default="scope">
+            <dict-tag :options="rpm_project_entry_source" :value="scope.row.entrySource || 'HISTORICAL'" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('projectApply.tableColumns.createTime')" prop="updateTime" width="165" />
+        <el-table-column :label="t('projectApply.tableColumns.actions')" width="220" fixed="right">
+          <template #default="scope">
+            <el-button link type="primary" @click="openEditor(scope.row, archiveTab === 'archived' ? 'readonly' : 'draft')">{{
+              t('historicalArchive.actions.edit')
+            }}</el-button>
+            <el-button
+              v-if="archiveTab === 'draft'"
+              v-hasPermi="['rpm:projectArchive:confirm']"
+              link
+              type="success"
+              @click="handleConfirm(scope.row)"
+            >
+              {{ t('historicalArchive.actions.confirm') }}
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+    </el-card>
+
+    <el-drawer v-model="editor.visible" :title="editor.title" size="85%" destroy-on-close append-to-body @closed="onEditorClosed">
+      <el-tabs v-model="editor.activeTab">
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.basic')" name="basic">
+          <el-form ref="formRef" :model="form" :rules="rules" label-width="120px" :disabled="editor.readonly">
+            <el-row :gutter="16">
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
+                  <el-input v-model="form.projectName" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.labels.projectNo')">
+                  <el-input v-model="form.projectNo" :placeholder="t('historicalArchive.form.projectNoHint')" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="8">
+                <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
+                  <el-select v-model="form.projectCategory" class="w-full">
+                    <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="8">
+                <el-form-item :label="t('projectApply.form.subjectAttribute.label')">
+                  <el-select v-model="form.subjectAttribute" clearable class="w-full">
+                    <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="8">
+                <el-form-item :label="t('projectApply.form.reportingUnit.label')">
+                  <el-input v-model="form.reportingUnit" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
+                  <el-tree-select
+                    v-model="form.undertakingDeptId"
+                    :data="deptOptions"
+                    :props="{ value: 'id', label: 'label', children: 'children' } as any"
+                    value-key="id"
+                    check-strictly
+                    class="w-full"
+                    @change="loadLeaders"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.leaderUserId.label')" prop="leaderUserId">
+                  <el-select v-model="form.leaderUserId" filterable class="w-full">
+                    <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.planStartDate.label')">
+                  <el-date-picker v-model="form.planStartDate" type="date" value-format="YYYY-MM-DD" class="w-full" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.planEndDate.label')">
+                  <el-date-picker v-model="form.planEndDate" type="date" value-format="YYYY-MM-DD" class="w-full" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.members')" name="members">
+          <el-button v-if="!editor.readonly" type="primary" plain size="small" class="mb-2" @click="addMemberRow">{{
+            t('projectApply.form.members.addButton')
+          }}</el-button>
+          <el-table :data="form.memberList" border size="small">
+            <el-table-column :label="t('projectApply.form.members.columns.name')" min-width="100">
+              <template #default="scope">
+                <el-input v-if="!editor.readonly" v-model="scope.row.name" />
+                <span v-else>{{ scope.row.name || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectApply.form.members.columns.title')" min-width="100">
+              <template #default="scope">
+                <el-input v-if="!editor.readonly" v-model="scope.row.title" />
+                <span v-else>{{ scope.row.title || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectApply.form.members.columns.position')" min-width="100">
+              <template #default="scope">
+                <el-input v-if="!editor.readonly" v-model="scope.row.position" />
+                <span v-else>{{ scope.row.position || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column v-if="!editor.readonly" width="70" align="center">
+              <template #default="scope">
+                <el-button link type="danger" @click="form.memberList?.splice(scope.$index, 1)">{{ t('workflowProcessDefinition.delete') }}</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.body')" name="body">
+          <el-form :model="form" label-width="140px" :disabled="editor.readonly">
+            <el-form-item v-for="field in bodyFields" :key="field.key" :label="field.label">
+              <el-input v-model="(form as any)[field.key]" type="textarea" :rows="4" />
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.budget')" name="budget">
+          <el-table :data="applyBudgetLines" border size="small" max-height="420">
+            <el-table-column prop="subjectName" :label="t('projectApply.budget.tableColumns.subject')" min-width="280" show-overflow-tooltip />
+            <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="140">
+              <template #default="scope">
+                <el-input-number
+                  v-if="!editor.readonly && !APPLY_BUDGET_EXPENSE_PARENT_CODES.has(scope.row.subjectCode)"
+                  v-model="scope.row.amountWan"
+                  :min="0"
+                  :precision="4"
+                  controls-position="right"
+                  class="w-full"
+                  @change="syncTotalFromLines"
+                />
+                <span v-else>{{ scope.row.amountWan ?? 0 }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.closure')" name="closure">
+          <el-form :model="form" label-width="120px" :disabled="editor.readonly">
+            <el-form-item :label="t('historicalArchive.form.closureSummary')">
+              <el-input v-model="form.closureSummary" type="textarea" :rows="4" />
+            </el-form-item>
+            <el-form-item :label="t('historicalArchive.form.acceptanceResult')">
+              <el-input v-model="form.acceptanceResult" type="textarea" :rows="3" />
+            </el-form-item>
+            <el-form-item :label="t('historicalArchive.form.acceptanceDate')">
+              <el-date-picker v-model="form.acceptanceDate" type="date" value-format="YYYY-MM-DD" class="w-full" />
+            </el-form-item>
+            <el-form-item :label="t('historicalArchive.form.archiveBoxNo')">
+              <el-input v-model="form.archiveBoxNo" />
+            </el-form-item>
+            <el-form-item :label="t('historicalArchive.form.archiveLocation')">
+              <el-input v-model="form.archiveLocation" />
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane :label="t('historicalArchive.editor.tabs.attachment')" name="attachment">
+          <el-form label-width="120px">
+            <el-form-item :label="t('projectApply.form.applyAttachment.label')">
+              <file-upload v-if="!editor.readonly" v-model="form.applyAttachmentOssIds" :limit="10" />
+              <span v-else>{{ form.applyAttachmentOssIds || '-' }}</span>
+            </el-form-item>
+            <el-form-item v-if="!editor.readonly && form.projectId">
+              <el-select v-model="parseOssId" :placeholder="t('historicalArchive.parse.selectAttachment')" clearable class="mr-2" style="width: 280px">
+                <el-option v-for="opt in parseAttachmentOptions" :key="String(opt.ossId)" :label="opt.label" :value="opt.ossId" />
+              </el-select>
+              <el-button type="primary" plain :loading="parseLoading" @click="runParse">{{
+                t('projectApply.form.parseFromAttachment')
+              }}</el-button>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
+      </el-tabs>
+
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <el-button v-if="!editor.readonly && editor.mode === 'draft'" type="primary" :loading="saving" @click="saveDraft">
+            {{ t('historicalArchive.actions.saveDraft') }}
+          </el-button>
+          <el-button v-if="!editor.readonly && editor.mode === 'draft'" type="success" :loading="saving" @click="saveAndConfirm">
+            {{ t('historicalArchive.actions.saveAndConfirm') }}
+          </el-button>
+          <el-button v-if="!editor.readonly && editor.mode === 'supplement'" type="primary" :loading="saving" @click="saveSupplement">
+            {{ t('historicalArchive.actions.saveSupplement') }}
+          </el-button>
+          <el-button v-if="!editor.readonly && editor.mode === 'supplement'" type="success" :loading="saving" @click="confirmSupplement">
+            {{ t('historicalArchive.actions.confirmSupplement') }}
+          </el-button>
+          <el-button @click="editor.visible = false">{{ t('projectApply.dialog.cancel') }}</el-button>
+        </div>
+      </template>
+    </el-drawer>
+  </div>
+</template>
+
+<script setup name="RpmHistoricalArchive" lang="ts">
+import {
+  listHistoricalArchive,
+  getHistoricalArchive,
+  createHistoricalDraft,
+  updateHistoricalDraft,
+  confirmHistoricalArchive,
+  deleteHistoricalDraft,
+  openArchiveSupplement,
+  saveArchiveSupplement,
+  confirmArchiveSupplement
+} from '@/api/rpm/project/historicalArchive';
+import type { HistoricalArchiveDetailVO, HistoricalArchiveMode, HistoricalArchiveSaveForm } from '@/api/rpm/project/historicalArchive/types';
+import { ProjectMemberRow, ProjectVO } from '@/api/rpm/project/types';
+import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
+import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
+import {
+  APPLY_BUDGET_EXPENSE_PARENT_CODES,
+  BUDGET_YUAN_PER_WAN,
+  DEFAULT_APPLY_BUDGET_TEMPLATE,
+  recomputeApplyBudgetParentAmountsWan,
+  type ApplyBudgetLine
+} from '@/api/rpm/project/applyBudget/types';
+import { listByIds as listOssByIds } from '@/api/system/oss';
+import FileUpload from '@/components/FileUpload/index.vue';
+import ProjectStatusTag from '@/views/rpm/project/components/ProjectStatusTag.vue';
+import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
+import { DeptTreeVO } from '@/api/system/dept/types';
+import { UserVO } from '@/api/system/user/types';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+
+const { proxy } = getCurrentInstance() as ComponentInternalInstance;
+const { t } = useI18n();
+const route = useRoute();
+
+const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
+  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
+);
+
+const archiveTab = ref<'draft' | 'archived'>('draft');
+const loading = ref(false);
+const saving = ref(false);
+const dataList = ref<ProjectVO[]>([]);
+const total = ref(0);
+const ids = ref<Array<string | number>>([]);
+const multiple = ref(true);
+const deptOptions = ref<DeptTreeVO[]>([]);
+const leaderOptions = ref<UserVO[]>([]);
+const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
+const parseLoading = ref(false);
+const parseOssId = ref<string | number>();
+const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string }>>([]);
+
+const queryParams = reactive({
+  pageNum: 1,
+  pageSize: 10,
+  projectName: '',
+  projectNo: '',
+  archiveTab: 'draft' as 'draft' | 'archived'
+});
+
+const editor = reactive({
+  visible: false,
+  title: '',
+  activeTab: 'basic',
+  mode: 'draft' as HistoricalArchiveMode,
+  readonly: false
+});
+
+const initForm = (): HistoricalArchiveSaveForm => ({
+  projectId: undefined,
+  memberList: [],
+  closureSummary: '',
+  acceptanceResult: '',
+  acceptanceDate: '',
+  archiveBoxNo: '',
+  archiveLocation: ''
+});
+const form = ref<HistoricalArchiveSaveForm>(initForm());
+const formRef = ref<ElFormInstance>();
+
+const rules = {
+  projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],
+  projectCategory: [{ required: true, message: t('projectApply.validation.projectCategoryRequired'), trigger: 'change' }],
+  undertakingDeptId: [{ required: true, message: t('projectApply.validation.undertakingDeptRequired'), trigger: 'change' }],
+  leaderUserId: [{ required: true, message: t('projectApply.validation.leaderRequired'), trigger: 'change' }]
+};
+
+const bodyFields = computed(() => [
+  { key: 'backgroundNecessity', label: t('projectApply.form.backgroundNecessity.label') },
+  { key: 'researchFoundation', label: t('projectApply.form.researchFoundation.label') },
+  { key: 'progressPlan', label: t('projectApply.form.progressPlan.label') },
+  { key: 'expectedTarget', label: t('projectApply.form.expectedTarget.label') },
+  { key: 'researchSummary', label: t('projectApply.form.researchSummary.label') },
+  { key: 'innovationPoints', label: t('projectApply.form.innovationPoints.label') },
+  { key: 'technicalRoute', label: t('projectApply.form.technicalRoute.label') },
+  { key: 'expectedBenefits', label: t('projectApply.form.expectedBenefits.label') }
+]);
+
+const cloneDefaultBudgetLines = (): ApplyBudgetLine[] =>
+  DEFAULT_APPLY_BUDGET_TEMPLATE.map((r) => ({ ...r, amountWan: r.amountWan ?? 0 }));
+
+const mergeApplyBudgetFromApi = (items: ApplyBudgetLine[]) => {
+  const base = cloneDefaultBudgetLines();
+  for (const row of base) {
+    const hit = items.find((x) => x.subjectCode === row.subjectCode);
+    if (hit?.amount != null) {
+      row.amountWan = Number(hit.amount) / BUDGET_YUAN_PER_WAN;
+    }
+  }
+  recomputeApplyBudgetParentAmountsWan(base);
+  return base;
+};
+
+const syncTotalFromLines = () => {
+  recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
+  let expense = 0;
+  let grant = 0;
+  for (const r of applyBudgetLines.value) {
+    const wan = Number(r.amountWan ?? 0);
+    if (String(r.subjectCode).startsWith('I')) grant += wan;
+    else if (!APPLY_BUDGET_EXPENSE_PARENT_CODES.has(r.subjectCode)) expense += wan;
+  }
+  form.value.totalBudgetAmount = Math.round(expense * BUDGET_YUAN_PER_WAN * 100) / 100;
+  form.value.appliedBudgetAmount = Math.round((expense + grant) * BUDGET_YUAN_PER_WAN * 100) / 100;
+};
+
+const getList = async () => {
+  loading.value = true;
+  try {
+    queryParams.archiveTab = archiveTab.value;
+    const res = await listHistoricalArchive(queryParams);
+    dataList.value = res.rows || [];
+    total.value = res.total || 0;
+  } finally {
+    loading.value = false;
+  }
+};
+
+const handleQuery = () => {
+  queryParams.pageNum = 1;
+  getList();
+};
+
+const resetQuery = () => {
+  queryParams.projectName = '';
+  queryParams.projectNo = '';
+  handleQuery();
+};
+
+const handleSelectionChange = (selection: ProjectVO[]) => {
+  ids.value = selection.map((x) => x.projectId!);
+  multiple.value = !selection.length;
+};
+
+const loadLeaders = async (deptId?: string | number) => {
+  if (!deptId) {
+    leaderOptions.value = [];
+    return;
+  }
+  const res = await listUserByDeptId(deptId);
+  leaderOptions.value = res.data || [];
+};
+
+const refreshParseAttachmentOptions = async () => {
+  const raw = form.value.applyAttachmentOssIds;
+  if (!raw) {
+    parseAttachmentOptions.value = [];
+    return;
+  }
+  const ossIds = raw.split(',').filter(Boolean);
+  const res = await listOssByIds(ossIds.join(','));
+  parseAttachmentOptions.value = (res.data || []).map((o: any) => ({
+    ossId: o.ossId,
+    label: o.originalName || String(o.ossId)
+  }));
+};
+
+const loadDetail = async (projectId: string | number) => {
+  const res = await getHistoricalArchive(projectId);
+  const data = res.data as HistoricalArchiveDetailVO;
+  form.value = {
+    ...initForm(),
+    ...data,
+    closureSummary: data.closure?.closureSummary ?? data.closureSummary,
+    acceptanceResult: data.closure?.acceptanceResult ?? data.acceptanceResult,
+    acceptanceDate: data.closure?.acceptanceDate ?? data.acceptanceDate,
+    archiveBoxNo: data.closure?.archiveBoxNo ?? data.archiveBoxNo,
+    archiveLocation: data.closure?.archiveLocation ?? data.archiveLocation
+  };
+  if (!form.value.memberList) form.value.memberList = [];
+  await loadLeaders(form.value.undertakingDeptId);
+  try {
+    const budgetRes = await getApplyBudget(projectId);
+    applyBudgetLines.value = mergeApplyBudgetFromApi(budgetRes.data?.items || []);
+  } catch {
+    applyBudgetLines.value = cloneDefaultBudgetLines();
+  }
+  await refreshParseAttachmentOptions();
+};
+
+const openEditor = async (row: ProjectVO, mode: HistoricalArchiveMode = 'draft') => {
+  editor.mode = mode;
+  editor.readonly = mode === 'readonly';
+  editor.activeTab = 'basic';
+  editor.title =
+    mode === 'supplement'
+      ? t('historicalArchive.editor.titleSupplement', { name: row.projectName })
+      : mode === 'readonly'
+        ? t('historicalArchive.editor.titleReadonly', { name: row.projectName })
+        : t('historicalArchive.editor.titleDraft', { name: row.projectName });
+  if (mode === 'supplement') {
+    await openArchiveSupplement(row.projectId!);
+  }
+  await loadDetail(row.projectId!);
+  editor.visible = true;
+};
+
+const buildSavePayload = (): HistoricalArchiveSaveForm => ({ ...form.value, memberList: form.value.memberList || [] });
+
+const persistBudget = async (projectId: string | number) => {
+  syncTotalFromLines();
+  if (applyBudgetLines.value.length) {
+    await saveApplyBudget(projectId, applyBudgetLines.value);
+  }
+};
+
+const saveDraft = async () => {
+  await formRef.value?.validate();
+  saving.value = true;
+  try {
+    await updateHistoricalDraft(buildSavePayload());
+    await persistBudget(form.value.projectId!);
+    proxy?.$modal.msgSuccess(t('historicalArchive.msg.saveOk'));
+  } finally {
+    saving.value = false;
+  }
+};
+
+const saveAndConfirm = async () => {
+  await saveDraft();
+  await confirmHistoricalArchive(form.value.projectId!);
+  proxy?.$modal.msgSuccess(t('historicalArchive.msg.confirmOk'));
+  editor.visible = false;
+  await getList();
+};
+
+const handleConfirm = async (row: ProjectVO) => {
+  await proxy?.$modal.confirm(t('historicalArchive.confirmArchive'));
+  await confirmHistoricalArchive(row.projectId!);
+  proxy?.$modal.msgSuccess(t('historicalArchive.msg.confirmOk'));
+  await getList();
+};
+
+const saveSupplement = async () => {
+  saving.value = true;
+  try {
+    await saveArchiveSupplement(buildSavePayload());
+    await persistBudget(form.value.projectId!);
+    proxy?.$modal.msgSuccess(t('historicalArchive.msg.saveOk'));
+  } finally {
+    saving.value = false;
+  }
+};
+
+const confirmSupplement = async () => {
+  await saveSupplement();
+  await confirmArchiveSupplement(form.value.projectId!);
+  proxy?.$modal.msgSuccess(t('historicalArchive.msg.supplementConfirmOk'));
+  editor.visible = false;
+};
+
+const handleCreateDraft = async () => {
+  const res = await createHistoricalDraft();
+  const id = res.data;
+  editor.mode = 'draft';
+  editor.readonly = false;
+  editor.title = t('historicalArchive.editor.titleNew');
+  editor.activeTab = 'basic';
+  form.value = initForm();
+  form.value.projectId = id;
+  applyBudgetLines.value = cloneDefaultBudgetLines();
+  await loadDetail(id);
+  editor.visible = true;
+};
+
+const handleDelete = async () => {
+  await proxy?.$modal.confirm(t('historicalArchive.confirmDelete'));
+  await deleteHistoricalDraft(ids.value);
+  proxy?.$modal.msgSuccess(t('historicalArchive.msg.deleteOk'));
+  await getList();
+};
+
+const applyParseToForm = (data: ApplyFormParseVO) => {
+  const assign = (key: keyof HistoricalArchiveSaveForm, val: unknown) => {
+    if (val !== undefined && val !== null && val !== '') (form.value as any)[key] = val;
+  };
+  assign('projectName', data.projectName);
+  assign('reportingUnit', data.reportingUnit);
+  assign('applyFillDate', data.applyFillDate);
+  assign('planStartDate', data.planStartDate);
+  assign('planEndDate', data.planEndDate);
+  assign('backgroundNecessity', data.backgroundNecessity);
+  assign('researchFoundation', data.researchFoundation);
+  assign('progressPlan', data.progressPlan);
+  assign('expectedTarget', data.expectedTarget);
+  assign('researchSummary', data.researchSummary);
+  assign('innovationPoints', data.innovationPoints);
+  assign('technicalRoute', data.technicalRoute);
+  assign('expectedBenefits', data.expectedBenefits);
+  if (data.memberList?.length) form.value.memberList = data.memberList;
+  if (data.budgetLines?.length) {
+    const merged = cloneDefaultBudgetLines();
+    for (const row of merged) {
+      const hit = data.budgetLines.find((b) => b.subjectCode === row.subjectCode);
+      if (hit?.amountWan != null) row.amountWan = Number(hit.amountWan);
+    }
+    applyBudgetLines.value = mergeApplyBudgetFromApi(
+      merged.map((r) => ({ ...r, amount: Number(r.amountWan ?? 0) * BUDGET_YUAN_PER_WAN }))
+    );
+    syncTotalFromLines();
+  }
+  if (data.totalBudgetWan != null) form.value.totalBudgetAmount = Number(data.totalBudgetWan) * BUDGET_YUAN_PER_WAN;
+  if (data.appliedBudgetWan != null) form.value.appliedBudgetAmount = Number(data.appliedBudgetWan) * BUDGET_YUAN_PER_WAN;
+};
+
+const runParse = async () => {
+  if (!form.value.projectId || !parseOssId.value) return;
+  parseLoading.value = true;
+  try {
+    const res = await parseApplyFormFromAttachment(form.value.projectId, parseOssId.value);
+    applyParseToForm(res.data as ApplyFormParseVO);
+    proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
+  } finally {
+    parseLoading.value = false;
+  }
+};
+
+const addMemberRow = () => {
+  if (!form.value.memberList) form.value.memberList = [];
+  form.value.memberList.push({} as ProjectMemberRow);
+};
+
+const onEditorClosed = () => {
+  form.value = initForm();
+  applyBudgetLines.value = [];
+};
+
+onMounted(async () => {
+  const tree = await deptTreeSelect();
+  deptOptions.value = tree.data || [];
+  await getList();
+  const qProjectId = route.query.projectId as string | undefined;
+  const qMode = route.query.mode as HistoricalArchiveMode | undefined;
+  if (qProjectId && qMode === 'supplement') {
+    await openEditor({ projectId: qProjectId } as ProjectVO, 'supplement');
+  }
+});
+
+watch(
+  () => form.value.applyAttachmentOssIds,
+  () => refreshParseAttachmentOptions()
+);
+</script>

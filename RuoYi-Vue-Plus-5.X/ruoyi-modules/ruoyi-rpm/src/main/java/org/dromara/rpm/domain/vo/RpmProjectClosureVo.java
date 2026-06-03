@@ -37,5 +37,13 @@ public class RpmProjectClosureVo implements Serializable {
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "archiveUserId")
     private String archiveUserName;
 
+    private String archiveBoxNo;
+
+    private String archiveLocation;
+
+    private Long reportOssId;
+
+    private String digitalArchivePath;
+
     private String remark;
 }

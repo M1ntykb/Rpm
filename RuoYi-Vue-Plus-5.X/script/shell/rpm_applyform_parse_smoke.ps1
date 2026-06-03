@@ -6,11 +6,13 @@
   HTTP verification for POST /rpm/project/applyForm/parse/{projectId}.
   DOCX: full field assertions (cover+8 body sections+members title/position split)
   PDF: optional -IncludePdfParse (8-member field parity vs DOCX when -Strict)
+  Persist: -IncludeMemberPersist / -IncludeBudgetPersist simulate UI save round-trip
+  Historical: -IncludeHistoricalArchive exercises projectArchive draft -> parse -> confirm
   UI Regression Guide: use -IncludeUiRegressionGuide for detailed manual steps
 
 .EXAMPLE
   $env:RPM_MYSQL_PWD='123456'
-  .\script\shell\rpm_applyform_parse_smoke.ps1 -Strict
+  .\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludeBudgetPersist -SkipMysql
 
 .EXAMPLE
   .\script\shell\rpm_applyform_parse_smoke.ps1 -IncludePdfParse -PdfOssId 1234567890 -Strict
@@ -37,6 +39,8 @@ param(
     [switch] $SkipDocxParse,
     [switch] $IncludePdfParse,
     [switch] $IncludeMemberPersist,
+    [switch] $IncludeBudgetPersist,
+    [switch] $IncludeHistoricalArchive,
     [switch] $IncludeUiRegressionGuide,
     [switch] $Strict
 )
@@ -98,9 +102,18 @@ function Test-DocxParseResult($d) {
         Pass ("[cover] applyFillDate=" + $d.applyFillDate)
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($d.projectName)) {
+    if ([string]::IsNullOrWhiteSpace($d.projectName)) {
+        if ($Strict) { throw 'docx projectName empty' }
+    } else {
         $coverFields['projectName'] = $d.projectName
         Pass ("[cover] projectName=" + $d.projectName)
+    }
+
+    if (-not [string]::IsNullOrWhiteSpace($d.leaderName)) {
+        $coverFields['leaderName'] = $d.leaderName
+        Pass ("[cover] leaderName=" + $d.leaderName)
+    } elseif ($Strict) {
+        throw 'docx leaderName empty'
     }
 
     Pass ("[cover] fields=" + $coverFields.Count + "/4")
@@ -210,7 +223,50 @@ function Compare-PdfMembersToDocx($pdfMembers, $docxMembers) {
     Pass ("pdf memberList $($pdfMembers.Count)/$($docxMembers.Count) fields match docx baseline")
 }
 
-function Test-PdfParseResult($d, $docxMembers) {
+function Normalize-ApplyFormText([string]$s) {
+    if ([string]::IsNullOrWhiteSpace($s)) { return '' }
+    return ($s -replace '\s+', '')
+}
+
+function Compare-PdfBodyToDocx($pdf, $docx) {
+    if (-not $docx) {
+        Write-Host '  WARN: Strict pdf body parity skipped (no docx baseline)' -ForegroundColor Yellow
+        return
+    }
+    $sectionNames = @(
+        'backgroundNecessity', 'researchFoundation', 'progressPlan', 'expectedTarget',
+        'researchSummary', 'innovationPoints', 'technicalRoute', 'expectedBenefits'
+    )
+    $weakRatio = @{
+        researchFoundation = 0.65
+        innovationPoints   = 0.65
+        expectedBenefits   = 0.65
+    }
+    $defaultRatio = 0.75
+    $nonEmpty = 0
+    foreach ($name in $sectionNames) {
+        $dv = [string]$docx.$name
+        $pv = [string]$pdf.$name
+        $dl = if ($dv) { $dv.Trim().Length } else { 0 }
+        $pl = if ($pv) { $pv.Trim().Length } else { 0 }
+        if ($pl -lt 10) { throw "pdf body $name too short: $pl" }
+        $nonEmpty++
+        $minRatio = if ($weakRatio.ContainsKey($name)) { $weakRatio[$name] } else { $defaultRatio }
+        if ($dl -gt 0 -and $pl -lt [math]::Floor($dl * $minRatio)) {
+            throw "pdf body $name len=$pl docx=$dl below ratio $minRatio"
+        }
+        $na = Normalize-ApplyFormText $dv
+        $nb = Normalize-ApplyFormText $pv
+        $prefixLen = [math]::Min(24, [math]::Min($na.Length, $nb.Length))
+        if ($prefixLen -gt 0 -and $na.Substring(0, $prefixLen) -ne $nb.Substring(0, $prefixLen)) {
+            Write-Host "  WARN: pdf body $name prefix differs from docx" -ForegroundColor Yellow
+        }
+        Pass ("pdf [body] $name len=$pl docx=$dl")
+    }
+    Pass ("pdf [body] non-empty=$nonEmpty/8")
+}
+
+function Test-PdfParseResult($d, $docxMembers, $docxData) {
     if (-not $d) { throw 'pdf parse response data empty' }
     Pass 'pdf parse API 200 + data non-empty'
 
@@ -244,6 +300,14 @@ function Test-PdfParseResult($d, $docxMembers) {
             Compare-PdfMembersToDocx $members $docxMembers
         } else {
             Write-Host '  WARN: Strict pdf without docx baseline; field parity skipped' -ForegroundColor Yellow
+        }
+        Compare-PdfBodyToDocx $d $docxData
+        if ($docxData.projectName -and "$($docxData.projectName)".Trim().Length -gt 0) {
+            if ([string]::IsNullOrWhiteSpace($d.projectName)) { throw 'pdf projectName empty while docx has value' }
+            if ("$($d.projectName)".Trim() -ne "$($docxData.projectName)".Trim()) {
+                throw ("pdf projectName mismatch expected=$($docxData.projectName) actual=$($d.projectName)")
+            }
+            Pass ("pdf [cover] projectName=" + $d.projectName)
         }
     } else {
         $m1 = $members | Select-Object -First 1
@@ -347,6 +411,142 @@ function Test-MemberPersistRoundTrip($auth, $projectId, $ossId) {
     }
 }
 
+function Convert-ParseBudgetToSaveItems($budgetLines) {
+    $items = @()
+    foreach ($line in $budgetLines) {
+        $wan = [decimal]0
+        if ($null -ne $line.amountWan) { $wan = [decimal]$line.amountWan }
+        $items += @{
+            subjectCode = $line.subjectCode
+            subjectName = $line.subjectName
+            amount      = [math]::Round($wan * 10000, 2)
+            sortOrder   = $line.sortOrder
+            remark      = $line.remark
+        }
+    }
+    return $items
+}
+
+function Test-BudgetPersistRoundTrip($auth, $projectId, $ossId) {
+    Write-Step "UI substitute: parse docx -> PUT applyBudget -> GET verify (projectId=$projectId)"
+    $getProj = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/$projectId") $auth $null
+    Assert-Code $getProj 'GET project before budget persist'
+    if ("$($getProj.data.applyStatus)" -ne '0') {
+        throw "project must be draft applyStatus=0 actual=$($getProj.data.applyStatus)"
+    }
+    Pass 'GET project draft ok (budget persist)'
+
+    $backupItems = $null
+    $getBudget0 = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/applyBudget/$projectId") $auth $null
+    Assert-Code $getBudget0 'GET applyBudget before persist'
+    if ($getBudget0.data -and $getBudget0.data.items) {
+        $backupItems = @($getBudget0.data.items | ForEach-Object {
+            @{
+                subjectCode = $_.subjectCode
+                subjectName = $_.subjectName
+                amount      = $_.amount
+                sortOrder   = $_.sortOrder
+                remark      = $_.remark
+            }
+        })
+    }
+
+    $parseResp = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$projectId") $auth @{ ossId = $ossId }
+    Assert-Code $parseResp 'parse docx for budget persist'
+    $parsed = $parseResp.data
+    if (-not $parsed.budgetLines -or $parsed.budgetLines.Count -lt 1) {
+        throw 'parse docx budgetLines empty, cannot test budget persist'
+    }
+    $d17Parse = $parsed.budgetLines | Where-Object { $_.subjectCode -eq 'D17' } | Select-Object -First 1
+    if (-not $d17Parse -or [decimal]$d17Parse.amountWan -ne 2.8) {
+        throw ("parse D17 expected 2.8 wan actual=" + $d17Parse.amountWan)
+    }
+    Pass 'parse docx budgetLines D17=2.8 wan'
+
+    $saveBody = @{
+        projectId = [long]$projectId
+        items     = (Convert-ParseBudgetToSaveItems $parsed.budgetLines)
+    }
+    $saveResp = Invoke-Json 'PUT' ($BaseUrl + '/rpm/project/applyBudget/save') $auth $saveBody
+    Assert-Code $saveResp 'PUT applyBudget/save with parsed lines'
+    Pass 'PUT applyBudget/save ok'
+
+    $getBudget1 = Invoke-Json 'GET' ($BaseUrl + "/rpm/project/applyBudget/$projectId") $auth $null
+    Assert-Code $getBudget1 'GET applyBudget after persist'
+    $d17Saved = $getBudget1.data.items | Where-Object { $_.subjectCode -eq 'D17' } | Select-Object -First 1
+    if (-not $d17Saved) { throw 'saved budget missing D17 row' }
+    $expectedYuan = [math]::Round(2.8 * 10000, 2)
+    if ([decimal]$d17Saved.amount -ne $expectedYuan) {
+        throw ("saved D17 amount expected $expectedYuan yuan actual=$($d17Saved.amount)")
+    }
+    Pass ("budget round-trip D17=$($d17Saved.amount) yuan (2.8 wan)")
+
+    if ($null -ne $backupItems) {
+        try {
+            $restoreResp = Invoke-Json 'PUT' ($BaseUrl + '/rpm/project/applyBudget/save') $auth @{
+                projectId = [long]$projectId
+                items     = $backupItems
+            }
+            Assert-Code $restoreResp 'restore original applyBudget'
+            Pass 'restored original applyBudget after test'
+        } catch {
+            Write-Host "  WARN: restore original budget failed (persist test still valid): $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host '  INFO: no original budget items to restore' -ForegroundColor DarkGray
+    }
+}
+
+function Test-HistoricalArchiveRoundTrip($auth, $ossId) {
+    Write-Step 'Historical archive: POST draft -> PUT draft -> parse -> confirm -> GET'
+    $create = Invoke-Json 'POST' ($BaseUrl + '/rpm/projectArchive/draft') $auth $null
+    Assert-Code $create 'POST projectArchive/draft'
+    $hid = [long]$create.data
+    if ($hid -le 0) { throw 'historical draft id empty' }
+    Pass ("historical draft created id=$hid")
+
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    $saveDraft = @{
+        projectId          = $hid
+        projectName        = '冒烟-历史项目补录'
+        projectCategory    = 'A'
+        leaderUserId       = 1
+        undertakingDeptId  = 103
+        planStartDate      = $today
+        planEndDate        = $today
+        closureSummary     = '结题摘要（冒烟）'
+        acceptanceResult   = '验收通过（冒烟）'
+        applyAttachmentOssIds = "$ossId"
+    }
+    $upd = Invoke-Json 'PUT' ($BaseUrl + '/rpm/projectArchive/draft') $auth $saveDraft
+    Assert-Code $upd 'PUT projectArchive/draft'
+    Pass 'PUT historical draft ok'
+
+    if ($ossId -gt 0) {
+        $parse = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$hid") $auth @{ ossId = $ossId }
+        Assert-Code $parse 'parse on historical draft'
+        Pass 'parse historical draft ok'
+    }
+
+    $confirm = Invoke-Json 'PUT' ($BaseUrl + "/rpm/projectArchive/confirm/$hid") $auth $null
+    Assert-Code $confirm 'PUT projectArchive/confirm'
+    Pass 'confirm historical archive ok'
+
+    $detail = Invoke-Json 'GET' ($BaseUrl + "/rpm/projectArchive/$hid") $auth $null
+    Assert-Code $detail 'GET projectArchive detail'
+    if ("$($detail.data.projectStatus)" -ne 'ARCHIVED') {
+        throw "expected ARCHIVED actual=$($detail.data.projectStatus)"
+    }
+    Pass 'GET historical detail projectStatus=ARCHIVED'
+
+    try {
+        $del = Invoke-RestMethod -Uri ($BaseUrl + "/rpm/projectArchive/draft/$hid") -Method Delete -Headers $auth -TimeoutSec 60
+        Write-Host '  INFO: archived project delete skipped (expected guard)' -ForegroundColor DarkGray
+    } catch {
+        Write-Host '  INFO: delete archived draft rejected as expected' -ForegroundColor DarkGray
+    }
+}
+
 function Invoke-ParseSmoke($auth, $projectId, $ossId, $label, $testFn) {
     Write-Step ("POST /rpm/project/applyForm/parse/$projectId ossId=$ossId ($label)")
     $parseResp = Invoke-Json 'POST' ($BaseUrl + "/rpm/project/applyForm/parse/$projectId") $auth @{ ossId = $ossId }
@@ -364,6 +564,7 @@ try {
     Write-Step ('login ok token prefix=' + $token.Substring(0, 8))
 
     $docxMembers = $null
+    $docxData = $null
     if (-not $SkipDocxParse) {
         $docxData = Invoke-ParseSmoke $auth $ProjectId $DocxOssId 'docx' ${function:Test-DocxParseResult}
         if ($docxData -and $docxData.memberList) { $docxMembers = $docxData.memberList }
@@ -375,7 +576,7 @@ try {
         if ($PdfOssId -le 0) {
             throw 'IncludePdfParse requires -PdfOssId (no PDF fixture in OSS by default)'
         }
-        Invoke-ParseSmoke $auth $ProjectId $PdfOssId 'pdf' { param($d) Test-PdfParseResult $d $docxMembers } | Out-Null
+        Invoke-ParseSmoke $auth $ProjectId $PdfOssId 'pdf' { param($d) Test-PdfParseResult $d $docxMembers $docxData } | Out-Null
     }
 
     if ($IncludeMemberPersist) {
@@ -383,6 +584,20 @@ try {
             throw 'IncludeMemberPersist requires -PdfOssId'
         }
         Test-MemberPersistRoundTrip $auth $ProjectId $PdfOssId
+    }
+
+    if ($IncludeBudgetPersist) {
+        if ($DocxOssId -le 0) {
+            throw 'IncludeBudgetPersist requires -DocxOssId'
+        }
+        Test-BudgetPersistRoundTrip $auth $ProjectId $DocxOssId
+    }
+
+    if ($IncludeHistoricalArchive) {
+        if ($DocxOssId -le 0) {
+            throw 'IncludeHistoricalArchive requires -DocxOssId'
+        }
+        Test-HistoricalArchiveRoundTrip $auth $DocxOssId
     }
 
     if (-not $SkipMysql -and -not [string]::IsNullOrEmpty($env:RPM_MYSQL_PWD)) {

@@ -117,6 +117,19 @@ public class RpmProjectBo extends BaseEntity {
     /** 查询：审批通过结束时间（结题归档筛选） */
     private Date approvePassTimeEnd;
 
+    /** 录入来源 SYSTEM / HISTORICAL */
+    private String entrySource;
+
+    /** 查询：录入来源 */
+    private String entrySourceEq;
+
+    /** 查询：默认排除历史补录草稿（true 时排除 HISTORICAL_DRAFT） */
+    private Boolean excludeHistoricalDraft;
+
+    private Date archiveConfirmTime;
+
+    private Long archiveConfirmBy;
+
     /**
      * 项目组主要成员（申报表，持久化至 rpm_project_member）
      */

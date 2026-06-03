@@ -381,9 +381,10 @@ export default {
       undertakingDept: '承担部门',
       projectStatus: '项目状态',
       approvePassTime: '通过时间',
+      entrySource: '录入来源',
       actions: '操作'
     },
-    tableActions: { detail: '详情', milestoneDetail: '进度里程碑', processTrace: '流程留痕', projectFile: '项目材料' },
+    tableActions: { detail: '详情', milestoneDetail: '进度里程碑', processTrace: '流程留痕', projectFile: '项目材料', supplementArchive: '补全资料' },
     drawer: {
       title: '项目详细信息',
       actions: {
@@ -489,6 +490,55 @@ export default {
       }
     }
   },
+  historicalArchive: {
+    guide: {
+      title: '历史项目归档说明',
+      body: '用于补录系统上线前已完成项目，或对已结题/归档项目补全申报表、预算、结题等信息。流程：补录草稿 → 识别/编辑 → 确认归档；结题项目可通过「补全资料」进入编辑态。'
+    },
+    tabs: { draft: '补录草稿', archived: '已归档历史项目' },
+    columns: { entrySource: '录入来源' },
+    actions: {
+      createDraft: '新建补录草稿',
+      deleteDraft: '删除草稿',
+      edit: '编辑',
+      confirm: '确认归档',
+      saveDraft: '保存草稿',
+      saveAndConfirm: '保存并确认归档',
+      saveSupplement: '保存补全',
+      confirmSupplement: '确认补全'
+    },
+    editor: {
+      titleNew: '新建历史项目补录',
+      titleDraft: '编辑：{name}',
+      titleSupplement: '资料补全：{name}',
+      titleReadonly: '查看：{name}',
+      tabs: {
+        basic: '基本信息',
+        members: '项目成员',
+        body: '申报正文',
+        budget: '申报预算',
+        closure: '结题归档',
+        attachment: '附件与识别'
+      }
+    },
+    form: {
+      projectNoHint: '可留空，确认归档时自动生成',
+      closureSummary: '结题摘要',
+      acceptanceResult: '验收结论',
+      acceptanceDate: '验收日期',
+      archiveBoxNo: '档案盒号',
+      archiveLocation: '库房位置'
+    },
+    parse: { selectAttachment: '选择申报附件', success: '识别结果已合并到表单' },
+    confirmArchive: '确认后将项目状态设为「已归档」，关键字段将锁定。是否继续？',
+    confirmDelete: '是否删除选中的历史补录草稿？',
+    msg: {
+      saveOk: '保存成功',
+      confirmOk: '确认归档成功',
+      supplementConfirmOk: '资料补全已确认',
+      deleteOk: '删除成功'
+    }
+  },
   projectApply: {
     labels: {
       projectName: '项目名称',
@@ -548,7 +598,7 @@ export default {
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
       applyAttachment: {
         label: '申报附件',
-        help: '支持 .docx / .pdf 科研项目申报表及佐证材料（与项目材料模块独立存储）'
+        help: '支持 .doc / .docx / .pdf 科研项目申报表及佐证材料（与项目材料模块独立存储）'
       },
       parseFromAttachment: '从申报附件识别填充',
       plan: {
@@ -642,18 +692,23 @@ export default {
       overwrite: '覆盖表单中已有内容',
       apply: '填充到表单',
       attachmentSelectPh: '选择要识别的附件',
-      attachmentHint: '支持 .docx / .pdf；多附件时请在下拉框中选择识别源，默认可识别 docx',
-      noAttachment: '请先上传 .docx 或 .pdf 格式的科研项目申报表',
+      attachmentHint: '支持 .doc / .docx / .pdf；多附件时请选择识别源，默认优先 docx，其次 doc',
+      noAttachment: '请先上传 .doc / .docx 或 .pdf 格式的科研项目申报表',
       saveFirst: '请先保存草稿后再识别（需关联项目 ID）',
       parsing: '正在识别申报表…',
       success: '已填充识别内容，请核对后保存',
-      empty: '未识别到可填充字段，请确认附件为标准 docx/pdf 申报表',
+      empty: '未识别到可填充字段，请确认附件为标准 doc/docx/pdf 申报表',
       notes: '识别说明',
       selectAll: '全选',
       selectNone: '清空',
       pdfRecommended: 'PDF 推荐勾选',
       groupSelectAll: '本组全选',
       memberPreview: '成员预览',
+      bodyPreview: '正文预览',
+      bodyPreviewSection: '段落',
+      bodyPreviewLength: '字数',
+      bodyPreviewSnippet: '内容摘要',
+      charCountSuffix: '字',
       memberCountSuffix: '人',
       groups: {
         cover: '封面信息',
@@ -1365,8 +1420,8 @@ export default {
   /** RPM · 里程碑业务错误码（5203xx） */
   /** RPM · 申报表识别错误码（520307–520308） */
   rpmApplyFormError: {
-    unsupportedFormat: '不支持的申报表格式，请上传 docx 或 pdf',
-    parseFailed: '申报表识别失败，请改用手工录入或上传 docx'
+    unsupportedFormat: '不支持的申报表格式，请上传 doc、docx 或 pdf',
+    parseFailed: '申报表识别失败，请改用手工录入或上传 Word/PDF 申报表'
   },
   rpmMilestoneError: {
     notFound: '里程碑不存在',

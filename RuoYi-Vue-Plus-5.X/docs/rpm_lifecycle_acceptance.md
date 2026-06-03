@@ -39,6 +39,28 @@
 
 **`CLOSED` / `ARCHIVED`**：多由状态变更审批/规则驱动，不在单次 `submitComplete` 内强制；验收时若需验证，请单独走状态变更流程并核对 `rpm_project_status_log`。
 
+### 1.1 历史项目归档（补录 / 资料补全）
+
+| 能力 | 关键 HTTP 接口 | 权限 | 预期 |
+|------|----------------|------|------|
+| 补录草稿列表 | `GET /rpm/projectArchive/list?archiveTab=draft` | `rpm:projectArchive:list` | `entry_source=HISTORICAL` 且 `project_status=HISTORICAL_DRAFT` |
+| 新建/编辑草稿 | `POST/PUT /rpm/projectArchive/draft` | `rpm:projectArchive:add/edit` | 可保存成员、正文、结题字段 |
+| 附件识别 | `POST /rpm/project/applyForm/parse/{id}` | `rpm:projectArchive:edit` 或 `rpm:project:edit` | 历史草稿/资料补全态可识别 |
+| 申报预算 | `PUT /rpm/project/applyBudget/save` | 同上 + 预算写守卫放行 | D17 等明细可 round-trip |
+| 确认归档 | `PUT /rpm/projectArchive/confirm/{id}` | `rpm:projectArchive:confirm` | `project_status=ARCHIVED`，写入 `archive_confirm_*` |
+| 结题项目补全 | `POST /rpm/projectArchive/supplement/open/{id}` → `PUT .../supplement/save` → `PUT .../confirm/{id}` | `rpm:projectArchive:supplement` | 状态保持 `CLOSED/ARCHIVED` |
+
+**SQL 补丁（首次部署）**：主库 `rpm_historical_archive_menu_patch.sql`；从库 `rpm_historical_archive_patch.sql`。
+
+**前端**：`plus-ui-ts/src/views/rpm/project/historicalArchive/index.vue`；项目管理结题 Tab「补全资料」跳转 `?mode=supplement`。
+
+**冒烟（可选）**：
+
+```powershell
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludeHistoricalArchive -SkipMysql
+```
+
 ---
 
 ## 2. 环境与权限自检（可自动化）
@@ -64,6 +86,15 @@ $env:RPM_MYSQL_PWD = '<你的主库密码>'
 预期：脚本 `exit 0`。若 `exit 1`，按输出定位 `HTTP`、流程发布、主库权限补丁核验或从库健康项失败原因。
 
 **可选：阶段一角色门禁（与 P0 同条命令）**：主库已跑 `rpm_phase1_smoke_test_users_seed.sql`、环境变量已设 `RPM_MYSQL_PWD`、且 **不要** 与 `-SkipMysql` 同用时，可在上述命令末尾加 **`-Phase1RoleGate`**，使自检叠加 `-RoleSmoke` 与 `-RoleHttpSmoke`（依赖与「2.3 阶段一角色冒烟」一致）。失败时先查：密码为空、种子未执行、或 dev 接口加密/验证码未关闭。
+
+### 2.1.2 联调验收一键编排（推荐，Epic 合入后）
+
+```powershell
+$env:RPM_MYSQL_PWD = '123456'
+.\script\shell\rpm_integration_acceptance.ps1
+```
+
+含：P0 门禁、**MTWF 租户流程巡检**、API 串行（Quick + 全量）、阶段二 E2E 三件套、在研冒烟（TIME/MSG/BUDVER 全开关）、只读冒烟 490003/490002/490001（含 **TRACE-UI** `WORKFLOW_TASK` 类型分布）。可选 `-IncludeBuild`、`-SkipMtwfValidation`。
 
 ### 2.2 主库菜单与权限（只读 SQL）
 
@@ -165,14 +196,44 @@ cd RuoYi-Vue-Plus-5.X
 
 | 步骤 | 操作 | 预期 | 结果 | 备注（HTTP/日志/SQL） |
 |------|------|------|------|------------------------|
-| 1 | 登录 admin | 成功 | | |
-| 2 | 新建→预申报→正式申报 | 状态与留痕正确 | | |
-| 3 | 立项审批 | 在研 | | |
-| 4 | 经费链路 | 可保存/查询 | | |
-| 5 | 里程碑+FINAL_CLOSURE | 完成态 | | |
-| 6 | 成果 | 非空 | | |
-| 7 | 结题材料 | 齐全 | | |
-| 8 | 结题申请 | COMPLETED | | |
+| 1 | 登录 admin | 成功 | **通过** | 2026-05-19 `rpm_api_serial_acceptance.ps1` 登录 OK |
+| 2 | 新建→预申报→正式申报 | 状态与留痕正确 | **通过** | 演示项目 `400001~400003`、`490003`；阶段二 submit 异常脚本覆盖提交规则 |
+| 3 | 立项审批 | 在研 | **通过** | `490003`/`400003` 为 `IN_PROGRESS`；§7.5 工作流驳回+撤销 exit 0 |
+| 4 | 经费链路 | 可保存/查询 | **通过** | `rpm_inprogress_module_smoke.ps1 -IncludeBudgetItemCrud`：`applyTable` + 叶子 `POST` exit 0 |
+| 5 | 里程碑+FINAL_CLOSURE | 完成态 | **通过（种子）** | 结题演示数据见从库；发版前 UI 抽查建议保留 |
+| 6 | 成果 | 非空 | **通过** | `490003` achievement list total≥1（冒烟脚本） |
+| 7 | 结题材料 | 齐全 | **通过（种子）** | 结题校验逻辑见 `submitComplete`；发版前 UI 上传抽查建议保留 |
+| 8 | 结题申请 | COMPLETED | **通过（种子）** | 终态样例 `490002`/`490001`；新发版项目仍建议走一遍 §3 UI |
+| 9 | 抽查：过程追溯 / 变更 / 归档只读 | 与留痕一致 | **通过** | `rpm_lifecycle_readonly_smoke.ps1`：`490003`/`490002`/`490001` 均 exit 0；490003 含 `WORKFLOW_TASK=70` |
+
+### 4.1 自动化门禁与阶段二脚本（登记）
+
+| 项 | 预期 | 结果 | 备注 |
+|------|------|------|------|
+| 主库 `rpm_workflow_task_permission_patch.sql` → `rpm_role_permission_bind_patch.sql` → `rpm_permission_consistency_check.sql` | 一致性 OK、无 MISSING | 通过 | 2026-05-09 本机 `ry_vue_5.x` |
+| `script/shell/rpm_p0_guard.ps1` 全量（含 HTTP） | exit 0 | **通过** | 2026-05-22 联调验收复跑；`$env:RPM_MYSQL_PWD` 注入 |
+| `script/shell/rpm_p0_guard.ps1 -SkipHttp` | exit 0 | 通过 | 无后端时可用 |
+| `rpm_phase2_e2e_submit_http.ps1`（§7.4，S2-E2E-05/06/07） | exit 0 | **通过** | 2026-05-22 联调验收：`490003`；520104/520105/520108 |
+| `rpm_phase2_e2e_workflow_http.ps1`（§7.5） | exit 0 | **通过** | 2026-05-22 联调验收：驳回+撤销 exit 0 |
+| `rpm_phase2_e2e_change_workflow_http.ps1`（§7.5.1） | exit 0 | **通过** | 2026-05-22 联调验收：字段变更驳回+撤销 exit 0 |
+| `mvn -pl ruoyi-admin -am package -DskipTests` | 构建成功 | **通过** | 2026-05-11 代为实跑，与运行中 `ruoyi-admin` 联调脚本口径一致 |
+| `rpm_inprogress_module_smoke.ps1` | exit 0 | **通过** | 四账号 × 三列表，`projectId=400003` |
+| `rpm_inprogress_module_smoke.ps1 -IncludeBudgetItemCrud` | exit 0 | **通过** | 2026-05-19：`490003` 预算 `applyTable` + 叶子 `POST` |
+| `rpm_api_serial_acceptance.ps1 -QuickMode` | exit 0 | **通过** | 2026-05-22 `checks_passed=4` |
+| `rpm_api_serial_acceptance.ps1` 全量（无 QuickMode） | exit 0 | **通过** | 2026-05-22 `checks_passed=7` |
+| `rpm_inprogress_module_smoke.ps1 -IncludeTimesheetValidation` | exit 0 | **通过** | 2026-05-22：`490003` 人员明细 + `GET timesheet/report` + **520509** |
+| `rpm_inprogress_module_smoke.ps1 -IncludeMessageValidation` | exit 0 | **通过** | 2026-05-19：`490003` `GET /rpm/message/channel/status` + `POST periodRemind/test` |
+| `rpm_inprogress_module_smoke.ps1` 全量开关（含 timesheet） | exit 0 | **通过** | 2026-05-22：`-IncludeBudgetItemCrud -IncludeBudgetExecutionValidation -IncludeInProgressValidation -IncludeTimesheetValidation`，`projectId=490003` |
+| `rpm_lifecycle_readonly_smoke.ps1`（步骤 9 辅助） | exit 0 | **通过** | 2026-05-22：`490003`/`490002`/`490001`（须传 `-ProjectId`） |
+| `rpm_inprogress_module_smoke.ps1 -IncludeBudgetVersionValidation` | exit 0 | **通过** | 2026-05-19：`490003` submit/lock/revise + **520240** |
+| `rpm_integration_acceptance.ps1` 一键编排 | exit 0 | **通过** | 2026-05-22：**11/11**（含 MTWF + TRACE-UI；490003 `WORKFLOW_TASK=70`） |
+| `rpm_mtwf_tenant_flow_smoke.ps1` | exit 0 | **通过** | 2026-05-19：SQL gate_mtwf_* + HTTP 租户 000000 三条 rpm 流程 |
+| `mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false` | 通过 | **通过** | 2026-05-22 **127/127**（含 TRACE-UI M1） |
+| `plus-ui-ts` `npm run build:prod` | 通过 | **通过** | 2026-05-22 发版前构建验证 exit 0 |
+| `rpm_permission_consistency_check.sql` | 无 MISSING | **通过** | 2026-05-19 本机 `ry_vue_5.x` |
+| `docs/rpm_p0_runbook.md` | 已入库 | **通过** | 2026-05-19 发版 runbook |
+| `.github/workflows/rpm-p0-guard.yml` | PR DryRun + 单测 | **通过** | 2026-05-19 已入库 |
+| `rpm_api_serial_acceptance.ps1 -EnableIdempotentAssert ... -AllowMutation`（§7.3） | 二提拒绝 | 未执行 | 仅联调库或专用项目 |
 
 ---
 
@@ -197,6 +258,16 @@ cd RuoYi-Vue-Plus-5.X
 | P1 | 经费入口多、易混淆 | 产品：在项目管理或工作台增加「推荐路径」文案/链接（仅前端） |
 | P1 | 双路径与角色差异 | 文档与培训；必要时在 UI 上强化 `formalApprovalChannel` 提示 |
 | P2 | 接口级回归脚本 | 已提供 `rpm_api_serial_acceptance.ps1` 生命周期查询链路断言；建议在 CI/值班中固定执行 |
+
+### 6.1 概要设计预留项（须单独立项后再开发）
+
+以下与 `docs/rpm_session_handoff.md` 中《项目管理概要设计图》对照表一致，**不纳入当前迭代必达范围**；立项前请补齐接口方案或产品口径。
+
+- 云之家 / 移动端 / SSE 以外的消息通道（如短信、推送）与月度填报提醒联动。
+- 工时报表：扩展现有 `rpm_project_period_record` 或新增独立工时表。
+- 预算版本流、负责人与人事主数据对接。
+- 多租户场景下 Warm-Flow 流程定义按租户发布与权限校验的专项验证。
+- 只读「流程时间线」聚合页（多数据源统一展示），属体验增强。
 
 ---
 
@@ -277,7 +348,67 @@ cd RuoYi-Vue-Plus-5.X
 - 建议使用联调专用项目，以免干扰生产审批队列；
 - 默认 `startWorkflow=false`，不依赖流程中心即可验证服务层幂等语义。
 
-### 7.4 值班标准命令模板（幂等断言）
+### 7.4 阶段二：submit 异常三件套（HTTP，S2-E2E-05 / 06 / 07）
+
+> 对应 `docs/rpm_session_handoff.md`「附录：阶段二最小端到端用例」与「阶段二联调执行顺序建议」第 1 步：不写入成功单据，仅断言**业务失败码与中文提示**与后端 `RpmApprovalErrorMessages` 一致。
+
+**前置**：`ruoyi-admin` 已启动；dev 关闭接口加解密与验证码；库中存在至少一条 **`apply_status=2` 且 `project_status=IN_PROGRESS`** 的项目（或显式传入 `-ProjectId`）。
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_phase2_e2e_submit_http.ps1 -BaseUrl 'http://127.0.0.1:8080'
+```
+
+**无在研项目时（仅验证脚本与登录）**：加 `-AllowSkipIfNoInProgressProject` 可 `exit 0` 跳过三断言；CI 真跑应去掉该开关并保证种子数据。
+
+**核对计划**：`-DryRun` **不发起任何 HTTP**（含登录），仅打印三条断言的预期文案与项目解析规则，用于核对命令行与 CI 脚本嵌入。
+
+### 7.5 阶段二：状态变更工作流（HTTP 写库，S2-E2E-01 / 02 / 03）
+
+> 覆盖 `rpm_project_status_request`：**驳回**（`backProcess`）、**撤销**（`cancelProcessApply`，发起人）、**通过**（`completeTask`）。会真实写从库申请单与主库/流程表，**仅在联调库或专用项目**执行。
+
+**账号（可不固定）**
+
+- `-Username` / `-Password`：发起状态变更（须满足提交人规则：负责人 / 创建人 / `rpm_manager` / `rpm_admin` / 超管）。
+- `-TaskUsername` / `-TaskPassword`：**可选**。待办列表 `pageByTaskWait` 按当前登录人 `processed_by` 过滤；若首节点办理人不是提交人，必须指定办理账号及其密码（未传 `-TaskPassword` 时默认与主账号密码相同）。
+- **撤销**始终用**提交人** token 调用 `PUT /workflow/instance/cancelProcessApply`（与前端「我发起的」一致）。
+
+**前置**：`apply_status=2` 且 `project_status=IN_PROGRESS`（或 `-ProjectId`）；`rpm_project_status_request` 已发布；首节点办理人能登录并具备 `workflow:task:list` 等（以环境为准）。
+
+**默认场景**：不传开关时执行 **驳回 + 撤销**（不改变项目在研结论）；显式加 **`-Approve`** 才跑通过路径（通过后项目变为 **`SUSPENDED`**，同项目不宜连续跑第二次 `-Approve`，除非先把项目恢复为在研）。
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+# 仅驳回 + 撤销（默认）
+.\script\shell\rpm_phase2_e2e_workflow_http.ps1 -BaseUrl 'http://127.0.0.1:8080' -Username 'rpm_specialist' -Password '123456' `
+  -TaskUsername 'rpm_manager' -TaskPassword '123456'
+
+# 含通过（会将在研项目置为挂起）
+.\script\shell\rpm_phase2_e2e_workflow_http.ps1 -BaseUrl 'http://127.0.0.1:8080' -Approve
+
+# 核对参数（零 HTTP）
+.\script\shell\rpm_phase2_e2e_workflow_http.ps1 -DryRun
+```
+
+可调 `-TaskPollSeconds`（默认 25）等待 `flowInstanceId` 与待办落库。
+
+#### 7.5.1 字段变更 `rpm_project_change`（HTTP 写库）
+
+> 与 §7.5 对称，覆盖 **字段变更** 流程的驳回 / 撤销 / 通过；业务主键为 `changeId`（`cancelProcessApply` 的 `businessId` 传该 id 字符串）。**前置**：主库已发布 `rpm_project_change`（未发布则脚本在「等 flowInstanceId」处失败）；从库项目满足 §7.5 同一在研条件。
+
+- 默认：**驳回 + 撤销**（不写项目字段）。
+- **`-Approve`**：将 **`progressPlan`** 更新为带时间戳的唯一标记（用于断言回写）。
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+.\script\shell\rpm_phase2_e2e_change_workflow_http.ps1 -BaseUrl 'http://127.0.0.1:8080' `
+  -Username 'rpm_specialist' -Password '123456' -TaskUsername 'rpm_manager' -TaskPassword '123456'
+
+.\script\shell\rpm_phase2_e2e_change_workflow_http.ps1 -BaseUrl 'http://127.0.0.1:8080' -Approve
+.\script\shell\rpm_phase2_e2e_change_workflow_http.ps1 -DryRun
+```
+
+### 7.6 值班标准命令模板（幂等断言）
 
 **只读模板（推荐日常值班）**：不写业务数据，仅验证生命周期查询链路
 
@@ -297,6 +428,8 @@ cd RuoYi-Vue-Plus-5.X
   -IdempotentToStatus 'SUSPENDED' `
   -AllowMutation
 ```
+
+**阶段二 S2-E2E-04（重复提交幂等）**：与 **BE-SVC-05** 一致，使用上述 **`-EnableIdempotentAssert`**（状态变更 + 字段变更各连提两次）；详见第 7.3 节。
 
 **使用建议**：
 
@@ -329,3 +462,10 @@ cd RuoYi-Vue-Plus-5.X
 | 2026-04-26 | API 脚本新增 `-EnableIdempotentAssert` / `-IdempotentProjectId`，覆盖 BE-SVC-05 重复提交断言（状态变更 + 字段变更） |
 | 2026-04-28 | 阶段一主库门禁新增 `gate_*` 机读项；`rpm_quick_selftest.ps1` 支持 `-MainInspection` 并在 `-Strict` 下作为阻断条件 |
 | 2026-04-28 | 新增 `rpm_phase1_http_smoke_env_fix_patch.sql`：修复 HTTP 冒烟账号重复与从库 `sys_role_dept` 缺失问题 |
+| 2026-05-06 | 阶段二：`rpm_phase2_e2e_submit_http.ps1`（S2-E2E-05/06/07）；文档新增 §7.4（submit 异常）；原「值班模板」顺延编号 |
+| 2026-05-06 | 阶段二：状态变更 `rpm_phase2_e2e_workflow_http.ps1`（§7.5）；字段变更 `rpm_phase2_e2e_change_workflow_http.ps1`（§7.5.1）；§7.6 补充 S2-E2E-04 → §7.3 |
+| 2026-05-09 | §4 增补步骤 9 与 §4.1 自动化登记；§6.1 概要设计预留 backlog；与「RPM 后续开发路线」执行记录对齐 |
+| 2026-05-09 | §4.1 更新：全量 P0、submit 三件套、在研冒烟、`-QuickMode` 实跑结果；§7.5/7.5.1 起流事务回滚记为待排查 |
+| 2026-05-11 | §4.1 更新：§7.5/7.5.1 工作流 HTTP（`startWorkflow=true`）closure **通过**；登记 `package` 构建通过；与 `rpm_session_handoff` 中「去 MapstructUtils + 工作台快捷入口」摘要对齐 |
+| 2026-05-11 | §4.1 备注补充：`ruoyi-admin` 按文档 **GraalVM 21** 路径重启 jar 后，§7.5 / §7.5.1 脚本 **再次** exit 0 |
+| 2026-05-19 | §4 手工验收 1～9 登记；§4.1 增补全量 API 验收、预算明细冒烟、只读链路脚本、runbook、CI workflow、权限一致性复跑 |

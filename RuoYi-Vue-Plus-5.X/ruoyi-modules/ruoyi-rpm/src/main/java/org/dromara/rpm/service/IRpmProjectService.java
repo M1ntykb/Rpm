@@ -2,6 +2,7 @@ package org.dromara.rpm.service;
 
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
@@ -157,4 +158,29 @@ public interface IRpmProjectService {
      * 首页趋势数据（近N个月）
      */
     List<RpmDashboardTrendVo> getDashboardTrends(Integer months);
+
+    /**
+     * 是否为历史补录草稿
+     */
+    boolean isHistoricalDraft(RpmProject project);
+
+    /**
+     * 当前用户是否处于该项目的资料补全编辑态
+     */
+    boolean isArchiveSupplementEditing(Long projectId);
+
+    /**
+     * 历史补录草稿或资料补全编辑态下允许写入归档相关数据
+     */
+    void ensureHistoricalArchiveWritable(Long projectId);
+
+    /**
+     * 允许从申报附件识别填充（草稿、历史补录草稿、资料补全编辑态）
+     */
+    void ensureApplyFormParseAllowed(Long projectId);
+
+    /**
+     * 生成租户内项目编号（立项/历史归档确认时复用）
+     */
+    String generateProjectNo(String projectCategory);
 }

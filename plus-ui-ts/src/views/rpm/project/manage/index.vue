@@ -226,7 +226,12 @@
               </template>
             </el-table-column>
             <el-table-column :label="t('projectManage.tableColumns.approvePassTime')" prop="approvePassTime" min-width="165" />
-            <el-table-column :label="t('projectManage.tableColumns.actions')" width="460" fixed="right">
+            <el-table-column :label="t('projectManage.tableColumns.entrySource')" prop="entrySource" width="110">
+              <template #default="scope">
+                <dict-tag :options="rpm_project_entry_source" :value="scope.row.entrySource || 'SYSTEM'" />
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('projectManage.tableColumns.actions')" width="520" fixed="right">
               <template #default="scope">
                 <el-button link type="primary" @click="openDetail(scope.row)">{{ t('projectManage.tableActions.detail') }}</el-button>
                 <el-button link type="primary" @click="openMilestoneDetail(scope.row)">{{
@@ -237,6 +242,9 @@
                 }}</el-button>
                 <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="goProjectFile(scope.row)">{{
                   t('projectManage.tableActions.projectFile')
+                }}</el-button>
+                <el-button v-hasPermi="['rpm:projectArchive:supplement']" link type="warning" @click="goHistoricalSupplement(scope.row)">{{
+                  t('projectManage.tableActions.supplementArchive')
                 }}</el-button>
               </template>
             </el-table-column>
@@ -545,8 +553,8 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 // 直接 SQL 改字典不会清 Redis；清掉 Pinia 缓存以便进入本页时重新拉取（若后端仍旧缓存，ProjectStatusTag 对「已归档」仍有前端兜底）
 useDictStore().removeDict('rpm_project_status');
-const { rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
-  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
+const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
+  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
 );
 const router = useRouter();
 
@@ -708,6 +716,11 @@ const goProjectFile = (row: ProjectVO) => {
 const goProcessTrace = (row: ProjectVO) => {
   if (!row.projectId) return;
   router.push({ path: '/rpm/processTrace', query: { projectId: String(row.projectId) } });
+};
+
+const goHistoricalSupplement = (row: ProjectVO) => {
+  if (!row.projectId) return;
+  router.push({ path: '/rpm/historicalArchive', query: { projectId: String(row.projectId), mode: 'supplement' } });
 };
 
 const goDrawerBudgetManage = () => {

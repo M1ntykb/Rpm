@@ -51,6 +51,9 @@ export interface ProjectVO extends BaseEntity {
   version?: number;
   remark?: string;
   memberList?: ProjectMemberRow[];
+  entrySource?: string;
+  archiveConfirmTime?: string;
+  archiveConfirmByName?: string;
 }
 
 export interface ProjectForm extends BaseEntity {

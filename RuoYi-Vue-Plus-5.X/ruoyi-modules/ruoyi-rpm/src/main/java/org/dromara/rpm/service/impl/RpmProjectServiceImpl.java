@@ -63,6 +63,8 @@ import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
+import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
@@ -161,6 +163,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
     private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
+    private final RpmHistoricalArchiveSupplementSessionStore supplementSessionStore;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -683,6 +686,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         p.setVersion(bo.getVersion());
         p.setRemark(bo.getRemark());
         p.setApplyAttachmentOssIds(bo.getApplyAttachmentOssIds());
+        p.setEntrySource(bo.getEntrySource());
+        p.setArchiveConfirmTime(bo.getArchiveConfirmTime());
+        p.setArchiveConfirmBy(bo.getArchiveConfirmBy());
         p.setCreateDept(bo.getCreateDept());
         p.setCreateBy(bo.getCreateBy());
         p.setCreateTime(bo.getCreateTime());
@@ -716,6 +722,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         lqw.eq(StringUtils.isNotBlank(bo.getSubjectAttribute()), RpmProject::getSubjectAttribute, bo.getSubjectAttribute());
         lqw.eq(bo.getUndertakingDeptId() != null, RpmProject::getUndertakingDeptId, bo.getUndertakingDeptId());
         lqw.eq(bo.getLeaderUserId() != null, RpmProject::getLeaderUserId, bo.getLeaderUserId());
+        lqw.eq(StringUtils.isNotBlank(bo.getEntrySourceEq()), RpmProject::getEntrySource, bo.getEntrySourceEq());
+        if (Boolean.TRUE.equals(bo.getExcludeHistoricalDraft())) {
+            lqw.ne(RpmProject::getProjectStatus, RpmHistoricalArchiveConstants.STATUS_HISTORICAL_DRAFT);
+        }
         lqw.ge(bo.getApprovePassTimeBegin() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeBegin());
         lqw.le(bo.getApprovePassTimeEnd() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeEnd());
         if (StringUtils.isNotBlank(bo.getProjectStatusIn())) {
@@ -748,6 +758,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         if (add.getTotalBudgetAmount() == null) {
             add.setTotalBudgetAmount(java.math.BigDecimal.ZERO);
+        }
+        if (StringUtils.isBlank(add.getEntrySource())) {
+            add.setEntrySource(RpmHistoricalArchiveConstants.ENTRY_SOURCE_SYSTEM);
         }
         boolean flag = baseMapper.insert(add) > 0;
         if (flag) {
@@ -1242,6 +1255,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        if (isHistoricalDraft(p) || isArchiveSupplementEditing(projectId)) {
+            return;
+        }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw RpmProjectGuardErrorMessages.inResearchWriteForbidden();
         }
@@ -1521,6 +1537,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        if (isHistoricalDraft(p) || isArchiveSupplementEditing(projectId)) {
+            return;
+        }
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw RpmProjectGuardErrorMessages.applyBudgetReadCompleted();
         }
@@ -1532,11 +1551,14 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public void ensureApplyBudgetWritable(Long projectId) {
-        ensureApplyBudgetReadable(projectId);
         RpmProject p = baseMapper.selectById(projectId);
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        if (isHistoricalDraft(p) || isArchiveSupplementEditing(projectId)) {
+            return;
+        }
+        ensureApplyBudgetReadable(projectId);
         if (APPLY_FORMAL.equals(p.getApplyStatus())) {
             throw RpmProjectGuardErrorMessages.applyBudgetWriteFormal();
         }
@@ -1548,10 +1570,60 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        if (isArchiveSupplementEditing(projectId)) {
+            return;
+        }
         String ps = p.getProjectStatus();
         if ("CLOSED".equals(ps) || "ARCHIVED".equals(ps)) {
             throw RpmProjectGuardErrorMessages.projectFileWriteForbidden();
         }
+    }
+
+    @Override
+    public boolean isHistoricalDraft(RpmProject project) {
+        return project != null
+            && RpmHistoricalArchiveConstants.ENTRY_SOURCE_HISTORICAL.equals(project.getEntrySource())
+            && RpmHistoricalArchiveConstants.STATUS_HISTORICAL_DRAFT.equals(project.getProjectStatus());
+    }
+
+    @Override
+    public boolean isArchiveSupplementEditing(Long projectId) {
+        if (!LoginHelper.isLogin()) {
+            return false;
+        }
+        return supplementSessionStore.isOpen(LoginHelper.getUserId(), projectId);
+    }
+
+    @Override
+    public void ensureHistoricalArchiveWritable(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        if (isHistoricalDraft(p) || isArchiveSupplementEditing(projectId)) {
+            return;
+        }
+        throw RpmProjectGuardErrorMessages.inResearchWriteForbidden();
+    }
+
+    @Override
+    public void ensureApplyFormParseAllowed(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        if (APPLY_DRAFT.equals(p.getApplyStatus())) {
+            return;
+        }
+        if (isHistoricalDraft(p) || isArchiveSupplementEditing(projectId)) {
+            return;
+        }
+        throw new ServiceException("仅草稿状态的项目支持从申报附件识别填充");
+    }
+
+    @Override
+    public String generateProjectNo(String projectCategory) {
+        return generateProjectNoInternal(projectCategory);
     }
 
     /**
@@ -1591,7 +1663,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         projectApprovalMapper.insert(a);
     }
 
-    private String generateProjectNo(String projectCategory) {
+    private String generateProjectNoInternal(String projectCategory) {
         synchronized (PROJECT_NO_GENERATE_LOCK) {
             String cat = StringUtils.isBlank(projectCategory) ? "X" : projectCategory.toUpperCase();
             if (!"A".equals(cat) && !"B".equals(cat) && !"C".equals(cat)) {

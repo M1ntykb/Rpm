@@ -105,6 +105,16 @@ public class RpmProjectVo implements Serializable {
 
     private String applyAttachmentOssIds;
 
+    /** 录入来源 SYSTEM / HISTORICAL */
+    private String entrySource;
+
+    private Date archiveConfirmTime;
+
+    private Long archiveConfirmBy;
+
+    @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "archiveConfirmBy")
+    private String archiveConfirmByName;
+
     private Date createTime;
 
     private Long createBy;

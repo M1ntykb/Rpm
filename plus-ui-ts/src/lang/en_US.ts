@@ -377,9 +377,16 @@ export default {
       undertakingDept: 'Undertaking Dept',
       projectStatus: 'Project Status',
       approvePassTime: 'Approval Date',
+      entrySource: 'Entry Source',
       actions: 'Actions'
     },
-    tableActions: { detail: 'Details', milestoneDetail: 'Milestone Progress', processTrace: 'Process Trace', projectFile: 'Project Materials' },
+    tableActions: {
+      detail: 'Details',
+      milestoneDetail: 'Milestone Progress',
+      processTrace: 'Process Trace',
+      projectFile: 'Project Materials',
+      supplementArchive: 'Supplement Archive'
+    },
     drawer: {
       title: 'Project Details',
       actions: {
@@ -470,6 +477,55 @@ export default {
       }
     }
   },
+  historicalArchive: {
+    guide: {
+      title: 'Historical Project Archive',
+      body: 'Backfill pre-system completed projects or supplement closed/archived projects with application form, budget, and closure data. Flow: draft → parse/edit → confirm archive.'
+    },
+    tabs: { draft: 'Draft Records', archived: 'Archived Historical' },
+    columns: { entrySource: 'Entry Source' },
+    actions: {
+      createDraft: 'New Draft',
+      deleteDraft: 'Delete Draft',
+      edit: 'Edit',
+      confirm: 'Confirm Archive',
+      saveDraft: 'Save Draft',
+      saveAndConfirm: 'Save & Confirm',
+      saveSupplement: 'Save Supplement',
+      confirmSupplement: 'Confirm Supplement'
+    },
+    editor: {
+      titleNew: 'New Historical Record',
+      titleDraft: 'Edit: {name}',
+      titleSupplement: 'Supplement: {name}',
+      titleReadonly: 'View: {name}',
+      tabs: {
+        basic: 'Basic Info',
+        members: 'Members',
+        body: 'Application Body',
+        budget: 'Apply Budget',
+        closure: 'Closure',
+        attachment: 'Attachments & Parse'
+      }
+    },
+    form: {
+      projectNoHint: 'Optional; auto-generated on confirm if empty',
+      closureSummary: 'Closure Summary',
+      acceptanceResult: 'Acceptance Result',
+      acceptanceDate: 'Acceptance Date',
+      archiveBoxNo: 'Archive Box No.',
+      archiveLocation: 'Archive Location'
+    },
+    parse: { selectAttachment: 'Select attachment', success: 'Parse result merged into form' },
+    confirmArchive: 'Project will be set to ARCHIVED and key fields locked. Continue?',
+    confirmDelete: 'Delete selected historical drafts?',
+    msg: {
+      saveOk: 'Saved',
+      confirmOk: 'Archive confirmed',
+      supplementConfirmOk: 'Supplement confirmed',
+      deleteOk: 'Deleted'
+    }
+  },
   projectApply: {
     labels: {
       projectName: 'Project Name',
@@ -534,7 +590,7 @@ export default {
       applicantName: { label: 'Applicant', placeholder: 'Default current login user, can be edited' },
       applyAttachment: {
         label: 'Application Attachments',
-        help: 'Supports .docx / .pdf application forms and supporting materials (stored independently from the project materials module)'
+        help: 'Supports .doc / .docx / .pdf application forms and supporting materials (stored independently from the project materials module)'
       },
       parseFromAttachment: 'Parse from attachment',
       plan: {
@@ -652,18 +708,23 @@ export default {
       overwrite: 'Overwrite existing form values',
       apply: 'Apply to form',
       attachmentSelectPh: 'Select attachment to parse',
-      attachmentHint: 'Supports .docx / .pdf; when multiple attachments exist, pick the source below (docx preferred by default)',
-      noAttachment: 'Please upload a .docx or .pdf application form first',
+      attachmentHint: 'Supports .doc / .docx / .pdf; pick the source below (docx preferred, then doc)',
+      noAttachment: 'Please upload a .doc, .docx or .pdf application form first',
       saveFirst: 'Save the draft first (project ID required)',
       parsing: 'Parsing application form…',
       success: 'Parsed content applied; please review and save',
-      empty: 'No fillable fields recognized; ensure the attachment is a standard docx/pdf form',
+      empty: 'No fillable fields recognized; ensure the attachment is a standard doc/docx/pdf form',
       notes: 'Parse notes',
       selectAll: 'Select all',
       selectNone: 'Clear',
       pdfRecommended: 'PDF recommended',
       groupSelectAll: 'Select group',
       memberPreview: 'Member preview',
+      bodyPreview: 'Body preview',
+      bodyPreviewSection: 'Section',
+      bodyPreviewLength: 'Chars',
+      bodyPreviewSnippet: 'Snippet',
+      charCountSuffix: ' chars',
       memberCountSuffix: '',
       groups: {
         cover: 'Cover',
@@ -1516,8 +1577,8 @@ export default {
   },
   /** RPM · milestone business error codes (5203xx) */
   rpmApplyFormError: {
-    unsupportedFormat: 'Unsupported application form format; please upload docx or pdf',
-    parseFailed: 'Application form recognition failed; enter manually or upload docx'
+    unsupportedFormat: 'Unsupported application form format; please upload doc, docx or pdf',
+    parseFailed: 'Application form recognition failed; enter manually or upload Word/PDF form'
   },
   rpmMilestoneError: {
     notFound: 'Milestone not found',

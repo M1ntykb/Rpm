@@ -3687,4 +3687,248 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormOcrTextNormalizerTest,R
 | 字段 | 11（与上一轮持平） |
 | 成员 | **0→1**（区域 OCR 第 4 页裁剪；完整 8 人仍依赖 docx） |
 | 配置要点 | `member-region-page: 3`（0-based，对应 PDF 第 4 页） |
+---
 
+## 续接工作记录（2026-06-02，申报表识别：冒烟扩展 + OCR 配置 + PDF 文本层 + 预算表）
+
+> **日维度归口**：本节汇总 **2026-06-02** 全部交付（华北有色工程勘察院样表联调）。历史正文若出现乱码，已自 **git HEAD** 版本恢复；本节为当日唯一权威摘要。
+
+### 一、DOCX 冒烟与 UI 回归指南（任务 A）
+
+| 文件 | 说明 |
+|------|------|
+| `script/shell/rpm_applyform_parse_smoke.ps1` | 扩展 `Test-DocxParseResult`：封面字段、成员职称/职务分列、正文 8 段长度、`parseNotes`、综合评分 |
+| 同上 | 新增 `-IncludeUiRegressionGuide`：5 步浏览器 UI 回归清单（华北有色样表核对项） |
+| 同上 | PDF 分支 `-IncludePdfParse` 增加预算断言：`nonZero≤6`、Strict 下 D17=2.8 |
+
+```powershell
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -IncludeUiRegressionGuide -Strict
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+```
+
+### 二、OCR 环境脚本与文档（任务 B）
+
+| 文件 | 说明 |
+|------|------|
+| `script/shell/rpm_install_tesseract.ps1` | 一键安装 Tesseract + 语言包，配置 PATH / TESSDATA_PREFIX |
+| `script/shell/rpm_ocr_health_check.ps1` | 安装 / 后端配置 / 样表解析三类健康检查 |
+| `docs/rpm_ocr_configuration_guide.md` | OCR 参数、故障排查、性能优化 |
+
+**待用户本机**：网络受限时需手动安装 Tesseract 与 `chi_sim` 语言包；修改 `TESSDATA_PREFIX` 后须重启 IDE 与后端。
+
+### 三、前端与错误码修复
+
+| 项 | 说明 |
+|----|------|
+| `plus-ui-ts/src/views/rpm/project/index.vue` | `watch(applyAttachmentOssIds)` 移至 `form` 定义之后，修复 setup 抛错导致白屏 |
+| `RpmApplyFormParseException` | 申报表解析改用 **520307**（格式不支持）/ **520308**（解析失败），避免与里程碑 **520302** 撞码 |
+| 前端 | `rpmApplyFormErrorCode.ts`、`zh_CN`/`en_US` 优先解析 applyForm 业务码 |
+
+### 四、PDF 文本层成员表 8 人（与 DOCX 一致）
+
+**根因（520308）：** 角色正则非捕获组与 `m.group(5/6)` 不匹配；PDF 路径误用 OCR 归一化合并「姓名+性别」导致行首匹配失败。
+
+**关键修复（`RpmApplyFormMemberParser` / `RpmApplyFormMemberVocabulary`）：**
+
+1. `memberLineInText` — buffer 内任意位置定位姓名  
+2. `isLikelyMemberName` — 排除学历/专业碎片误当姓名  
+3. `stripRoleFromTail` — 角色归一化前剥离 tail  
+4. `extractTitlePositionMajor` — 从整段 blob 提取职务/职称  
+5. `normalizeMajorText` — 合并 PDF 拆行专业名  
+
+**验证：** `RpmApplyFormPdfDocxParityTest` 通过；Strict 冒烟 PDF 8 人字段与 DOCX baseline 一致。
+
+**Fixtures：** PDF ossId `2058835477618741250`，DOCX ossId `2059151171908427777`，projectId `2058808855381372929`。
+
+### 五、科研项目费用预算表识别填充
+
+**能力：** 解析结果新增 `budgetLines`（D01–D31 + I 行，万元）；前端「识别填充」写入申报弹窗预算区。
+
+| 组件 | 说明 |
+|------|------|
+| `RpmApplyFormDocxBudgetReader` | DOCX 表格 col1 科目 + col2 金额顺序解析 |
+| `RpmApplyFormPdfBudgetReader` | **PDF 按行解析**（`20 1.软件 2.8`）；避免扁平 `parseFromText` 把表序号当金额（曾误识别 27 行） |
+| `RpmApplyFormBudgetParser` | 文本回退 / 模板合并 / 大类汇总 |
+| `ParseOptions.parseBudgetTable` | **defaults 默认 true**（修复集成路径无 `budgetLines`） |
+| 前端 | `applyForm.ts` / `index.vue` 识别预览与 `applyBudgetLines` 合并 |
+
+**样表结果：** D17=2.8（软件）、D18=0.3（专利权）、D16=3.1（无形资产大类合计）；`budgetLines` 44 行模板、nonZero=3。
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false "-Dtest=RpmApplyFormDocxBudgetReaderTest,RpmApplyFormPdfBudgetReaderTest,RpmApplyFormPdfDocxParityTest,RpmApplyFormDocxParserBudgetIntegrationTest"
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+# 期望：DOCX+PDF 18/18 PASS
+```
+
+### 六、Git 提交参考（OCR 链路，未 push 除非用户自行）
+
+| Commit | 说明 |
+|--------|------|
+| `74103de` | OCR 归一化 + 模糊模板匹配 |
+| `88f121f` | OCR 深度优化 11 字段 |
+| `05565af` | 成员区第 4 页高 DPI OCR |
+
+### 七、验证结论（2026-06-02 末）
+
+| 项 | 结果 |
+|----|------|
+| DOCX 识别 | 封面/正文 8 段/成员 8 人/预算 3 行有金额 |
+| PDF 文本层 | 成员 8 人 parity；预算 D17/D18/D16 与 DOCX 一致 |
+| Strict 冒烟 | **18/18 PASS**（含 `-IncludePdfParse`） |
+| 扫描 PDF OCR | 字段约 11 项；成员仍依赖 docx 或区域 OCR 调参（见 2026-05-26 各节） |
+
+### 八、建议下一步
+
+1. 浏览器：草稿项目 `2058808855381372929` → 附件识别 → 勾选「预算表（明细）」→ 保存并 reopen 核对。  
+2. 扫描件 PDF：优先上传 docx；若坚持 PDF，运行 `rpm_applyform_member_debug.ps1` 对照 `ocr-member-region.txt` 调 `member-region-page` / 裁剪比。  
+3. 本机 OCR：按 `docs/rpm_ocr_configuration_guide.md` 安装 Tesseract 后执行 `rpm_ocr_health_check.ps1 -All`。
+
+### 文档维护说明（乱码修复）
+
+- **2026-06-02 前正文乱码**：工作区文件首部约 2300 行曾因编码损坏（UTF-8 误存为乱码）；已从 **git HEAD**（`3477c6d` 及之后 commit 链）恢复可读中文版，末尾仅追加本节，不在文首/中部改写历史小节。
+
+---
+
+## 续接工作记录（2026-06-02 续，正文截断修复 + 识别预览增强）
+
+### 后端
+
+| 项 | 说明 |
+|----|------|
+| `RpmApplyFormTemplateParser` | 修复正文 8 段截取：`fuzzyIndexOf` 与原文 index 不一致导致 PDF「预期效益」等段落被截断；改为同一字符串上 `indexOf` 定位结束锚点 |
+| `RpmApplyFormPdfDocxBodyParityTest` | 正文 PDF↔DOCX 相似度单测（纳入常规 test，非 dev-only） |
+
+### 前端
+
+| 项 | 说明 |
+|----|------|
+| `index.vue` | 项目总经费 / 申请经费统一为只读 `el-input-number` 底框；识别预览增加**正文 8 段预览表**（字数+摘要）；勾选标签显示字数 |
+| PDF 推荐勾选 | 默认含 `budgetLines`（与 `buildPdfDefaultSelection` 对齐） |
+
+### 冒烟
+
+| 项 | 说明 |
+|----|------|
+| `rpm_applyform_parse_smoke.ps1` | Strict + `-IncludePdfParse` 新增 PDF 正文 8 段与 DOCX 长度 parity（`Compare-PdfBodyToDocx`） |
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false -Dtest=RpmApplyFormPdfDocxBodyParityTest
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+```
+
+### 样表正文准确率（华北有色 DOCX/PDF 文本层）
+
+| 段落 | DOCX 字数 | PDF 字数 | 归一化相似度 |
+|------|-----------|----------|--------------|
+| 立项背景 | ~230 | ~211 | ~94% |
+| 工作基础 | ~64 | ~64 | ~72%（仅空格差异） |
+| 进度安排 | ~115 | ~87 | ~83% |
+| 研究目标 | ~195 | ~162 | ~90% |
+| 研究内容 | ~640 | ~599 | ~95% |
+| 创新点 | ~144 | ~86 | ~73% |
+| 技术路线 | ~375 | ~308 | ~87% |
+| 预期效益 | ~116 | ~116 | ~95%（截断修复后） |
+
+**结论：** DOCX 正文 8/8 可用；PDF 文本层正文修复后与 DOCX 高度一致，Strict 冒烟含 PDF 正文 parity。
+
+---
+
+## 续接工作记录（2026-06-03，封面项目名称识别修复）
+
+### 问题
+
+样表项目名称为「**科研项目管理系统**」，封面 regex 使用 `[^项目负责人\\s]` 误将「项」等单字排除，导致 `projectName` 长期为 null（冒烟封面仅 2/4）。
+
+### 修复
+
+| 文件 | 变更 |
+|------|------|
+| `RpmApplyFormTemplateParser` | `PROJECT_NAME` / `LEADER_NAME`（含 OCR 版）改为锚点间非贪婪 `.+?` 截取 |
+| `RpmApplyFormCoverParseTest` | 单测：含「项目」二字的项目名 + 样表 docx 集成 |
+| `rpm_applyform_parse_smoke.ps1` | Strict 要求 docx/pdf `projectName`、`leaderName`；PDF 与 DOCX 项目名一致 |
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false -Dtest=RpmApplyFormCoverParseTest,RpmApplyFormTemplateParserTest
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+```
+
+---
+
+## 续接工作记录（2026-06-03 续，预算识别持久化冒烟）
+
+### 实现
+
+| 文件 | 说明 |
+|------|------|
+| `rpm_applyform_parse_smoke.ps1` | 新增 `-IncludeBudgetPersist`：`parse docx` → `PUT /rpm/project/applyBudget/save` → `GET` 验证 D17=28000 元（2.8 万）→ 可选恢复 |
+| `rpm_applyform_parse_guide.md` | 更新 §6 当前能力与三条冒烟命令 |
+
+```powershell
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -IncludeBudgetPersist -SkipMysql
+```
+
+**验证：** 35/35 PASS（含 budget round-trip D17=28000 元，测试后已恢复原始预算）
+
+---
+
+## 续接工作记录（2026-06-03 续，历史项目归档模块）
+
+### 功能范围（MVP 已实现）
+
+- **新建补录**：`entry_source=HISTORICAL` + `status=HISTORICAL_DRAFT` → 识别填充 → 确认归档 → `ARCHIVED`
+- **结题/归档项目补全**：项目管理结题 Tab「补全资料」→ 会话编辑 → 确认后保持原 `CLOSED/ARCHIVED` 状态
+- 后端：`/rpm/projectArchive/*`；前端：`plus-ui-ts/src/views/rpm/project/historicalArchive/index.vue`
+- 单测：`RpmHistoricalProjectArchiveServiceImplTest` **已通过**
+
+### SQL 补丁（本机已代为执行 2026-06-03）
+
+| 脚本 | 目标库 | 说明 |
+|------|--------|------|
+| `script/sql/rpm_historical_archive_menu_patch.sql` | 主库 `ry_vue_5.x` | 菜单 **1880–1886**（勿用 1780，与审批管理撞号） |
+| `script/sql/rpm_historical_archive_dict_patch.sql` | 主库 | `HISTORICAL_DRAFT` 状态 + `rpm_project_entry_source`（dict_id **213**） |
+| `script/sql/rpm_historical_archive_patch.sql` | 从库 `rpm_research_project` | `rpm_project.entry_source`、`archive_confirm_time/by` |
+
+**部署注意：**
+
+1. 字典补丁原 `dict_id=203` 与 `rpm_plan_status` 冲突，已改为 **213**；重跑幂等安全。
+2. 执行后需 **系统管理 → 字典管理 → 刷新缓存**，并 **重启后端**。
+3. 角色 **1**、**2001** 已授权 menu 1880–1886。
+
+```powershell
+$env:MYSQL_PWD='123456'
+$base='f:/Code/RuoYi-Vue-Plus-5.X/RuoYi-Vue-Plus-5.X/script/sql'
+mysql --host=127.0.0.1 --user=root --default-character-set=utf8mb4 --database=ry_vue_5.x -e "source $base/rpm_historical_archive_menu_patch.sql; source $base/rpm_historical_archive_dict_patch.sql"
+mysql --host=127.0.0.1 --user=root --default-character-set=utf8mb4 --database=rpm_research_project -e "source $base/rpm_historical_archive_patch.sql"
+```
+
+### 本机验证结果（2026-06-03）
+
+| 项 | 结果 |
+|----|------|
+| `sys_menu` 1880–1886 | ✅ 已存在 |
+| `rpm_project_entry_source` 字典 | ✅ dict_id=213，SYSTEM/HISTORICAL |
+| `HISTORICAL_DRAFT` 状态字典 | ✅ |
+| `rpm_project` 三列 | ✅ entry_source / archive_confirm_* |
+| `RpmHistoricalProjectArchiveServiceImplTest` | ✅ PASS |
+| 后端 8080 / 冒烟 `-IncludeHistoricalArchive` | ✅ **18/18 PASS**（2026-06-03 重启后） |
+
+**冒烟修复：** `RpmHistoricalArchiveSaveBo` 子类重复声明 `projectId` 导致父类校验字段为 null（PUT draft 500）；已删除重复字段。
+
+```powershell
+# 后端启动后
+$env:RPM_MYSQL_PWD='123456'
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludeHistoricalArchive -SkipMysql
+```
+
+**本机后端：** `script/shell/rpm_start_admin_local.ps1`（GraalVM 21 + redis=127.0.0.1）
+
+### MVP 缺口（可选后续）
+
+- 编辑页「成果」子表 Tab
+- 从 `project/index.vue` 抽取 `ApplyFormCorePanel` / `useApplyFormParse`
+- `ApplyFormParseHistoricalDraftTest` 单测

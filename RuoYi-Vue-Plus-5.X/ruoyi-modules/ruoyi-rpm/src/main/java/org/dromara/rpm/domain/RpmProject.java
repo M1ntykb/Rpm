@@ -120,6 +120,15 @@ public class RpmProject extends TenantEntity {
     /** 申报附件 OSS，逗号分隔 */
     private String applyAttachmentOssIds;
 
+    /** 录入来源：SYSTEM / HISTORICAL */
+    private String entrySource;
+
+    /** 历史归档确认时间 */
+    private Date archiveConfirmTime;
+
+    /** 历史归档确认人 */
+    private Long archiveConfirmBy;
+
     @TableLogic
     private String delFlag;
 }
