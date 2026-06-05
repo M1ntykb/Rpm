@@ -15,12 +15,16 @@ logs/
 **/build/
 **/out/
 
+# Frontend dependencies
+node_modules/
+
 # Frontend generated artifacts
 plus-ui-ts/.eslintrc-auto-import.json
 plus-ui-ts/src/types/auto-imports.d.ts
 plus-ui-ts/auto-imports.d.ts
 plus-ui-ts/components.d.ts
 
-# Local docs drafts / runbooks (do not upload)
-RuoYi-Vue-Plus-5.X/docs/rpm_p0_runbook.md
+# Local docs & scripts (do not upload)
+RuoYi-Vue-Plus-5.X/docs/
+RuoYi-Vue-Plus-5.X/script/
 
