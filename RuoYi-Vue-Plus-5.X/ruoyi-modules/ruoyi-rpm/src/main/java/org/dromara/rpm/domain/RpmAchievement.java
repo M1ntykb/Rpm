@@ -47,6 +47,11 @@ public class RpmAchievement extends TenantEntity {
 
     private String remark;
 
+    /** 是否已发布至门户（0否 1是） */
+    private String isPublished;
+
+    private Date publishTime;
+
     @TableLogic
     private String delFlag;
 }

@@ -90,4 +90,17 @@ public class RpmAchievementController extends BaseController {
     public R<Void> remove(@PathVariable Long[] achievementIds) {
         return toAjax(achievementService.deleteWithValidByIds(Arrays.asList(achievementIds), true));
     }
+
+    @SaCheckPermission("rpm:achievement:publish")
+    @Log(title = "项目成果发布", businessType = BusinessType.UPDATE)
+    @PutMapping("/publish/{achievementId}")
+    public R<Void> publish(@NotNull(message = "主键不能为空") @PathVariable Long achievementId) {
+        return toAjax(achievementService.publishAchievement(achievementId));
+    }
+
+    @SaCheckPermission("rpm:achievementPublish:list")
+    @GetMapping("/published/list")
+    public TableDataInfo<RpmAchievementVo> publishedList(RpmAchievementBo bo, PageQuery pageQuery) {
+        return achievementService.queryPublishedPageList(bo, pageQuery);
+    }
 }

@@ -6,7 +6,13 @@ import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
+import org.dromara.rpm.domain.RpmProjectMilestone;
+import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectStatusLog;
+import org.dromara.rpm.domain.RpmProjectTerminate;
+import org.dromara.rpm.domain.constant.RpmProjectTerminateStatus;
+import org.dromara.rpm.service.support.RpmBudgetVersionRules;
+import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
@@ -14,14 +20,18 @@ import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
+import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
 import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
 import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
+import org.dromara.rpm.mapper.RpmProjectPeriodRecordMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
+import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
+import org.dromara.rpm.mapper.RpmProjectAcceptanceMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +80,8 @@ class RpmProjectServiceImplTraceFilterTest {
     @Mock
     private RpmProjectFileMapper projectFileMapper;
     @Mock
+    private RpmProjectPeriodRecordMapper periodRecordMapper;
+    @Mock
     private RpmProjectDocTypeMapper projectDocTypeMapper;
     @Mock
     private IRpmApplyValidationService applyValidationService;
@@ -78,9 +90,15 @@ class RpmProjectServiceImplTraceFilterTest {
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
     @Mock
+    private RpmProjectBudgetMapper projectBudgetMapper;
+    @Mock
     private RpmProjectChangeMapper projectChangeMapper;
     @Mock
     private RpmProjectStatusRequestMapper projectStatusRequestMapper;
+    @Mock
+    private RpmProjectTerminateMapper projectTerminateMapper;
+    @Mock
+    private RpmProjectAcceptanceMapper projectAcceptanceMapper;
     @Mock
     private ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
 
@@ -95,6 +113,14 @@ class RpmProjectServiceImplTraceFilterTest {
         }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
         lenient().when(projectChangeMapper.selectList(any())).thenReturn(List.of());
         lenient().when(projectStatusRequestMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(periodRecordMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(projectFileMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(achievementMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(budgetExecutionMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(milestoneMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(projectTerminateMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(projectAcceptanceMapper.selectList(any())).thenReturn(List.of());
+        lenient().when(projectBudgetMapper.selectList(any())).thenReturn(List.of());
         lenient().when(processTraceWorkflowSupportProvider.getIfAvailable()).thenReturn(null);
     }
 
@@ -286,5 +312,144 @@ class RpmProjectServiceImplTraceFilterTest {
 
         assertEquals(1, traces.size());
         assertEquals(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK, traces.get(0).getTraceType());
+    }
+
+    @Test
+    void listProcessTrace_milestoneFilter_shouldIncludeCreateAndComplete() {
+        long projectId = 1007L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+        when(statusLogMapper.selectList(any())).thenReturn(List.of());
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        Date createTime = new Date(System.currentTimeMillis() - 60_000);
+        Date actualDate = new Date(System.currentTimeMillis() - 5_000);
+        RpmProjectMilestone milestone = new RpmProjectMilestone();
+        milestone.setMilestoneId(901L);
+        milestone.setProjectId(projectId);
+        milestone.setMilestoneName("中期检查");
+        milestone.setMilestoneStatus("2");
+        milestone.setCreateTime(createTime);
+        milestone.setCreateBy(2001L);
+        milestone.setActualDate(actualDate);
+        milestone.setUpdateBy(2002L);
+        when(milestoneMapper.selectList(any())).thenReturn(List.of(milestone));
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("MILESTONE");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(2, traces.size());
+        assertEquals("MILESTONE", traces.get(0).getTraceType());
+        assertEquals("完成里程碑 · 中期检查", traces.get(0).getTitle());
+        assertEquals("登记里程碑 · 中期检查", traces.get(1).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_terminateRequestFilter_shouldIncludeSubmitAndFinish() {
+        long projectId = 1008L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+        when(statusLogMapper.selectList(any())).thenReturn(List.of());
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        Date submitTime = new Date(System.currentTimeMillis() - 30_000);
+        Date finishTime = new Date(System.currentTimeMillis() - 5_000);
+        RpmProjectTerminate terminate = new RpmProjectTerminate();
+        terminate.setTerminateId(1001L);
+        terminate.setProjectId(projectId);
+        terminate.setApplyReason("经费无法继续");
+        terminate.setTerminateStatus(RpmProjectTerminateStatus.APPROVED);
+        terminate.setSubmitTime(submitTime);
+        terminate.setSubmitUserId(2001L);
+        terminate.setFinishTime(finishTime);
+        terminate.setApproveUserId(2003L);
+        when(projectTerminateMapper.selectList(any())).thenReturn(List.of(terminate));
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("TERMINATE_REQUEST");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(2, traces.size());
+        assertEquals("项目终止审批 · 通过", traces.get(0).getTitle());
+        assertEquals("提交项目终止申请", traces.get(1).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_archiveLog_shouldUseArchiveTraceType() {
+        long projectId = 1009L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("ARCHIVED");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        RpmProjectStatusLog archiveLog = new RpmProjectStatusLog();
+        archiveLog.setLogId(501L);
+        archiveLog.setProjectId(projectId);
+        archiveLog.setChangeType(RpmHistoricalArchiveConstants.CHANGE_TYPE_ARCHIVE_CONFIRM);
+        archiveLog.setBeforeValue("HISTORICAL_DRAFT");
+        archiveLog.setAfterValue("ARCHIVED");
+        archiveLog.setChangeReason("历史项目补录确认归档");
+        archiveLog.setOperatorId(2003L);
+        archiveLog.setOperateTime(new Date());
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(archiveLog));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("ARCHIVE");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals("ARCHIVE", traces.get(0).getTraceType());
+        assertEquals("历史项目确认归档", traces.get(0).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_budgetRevisionFilter_shouldIncludeCreateAndLock() {
+        long projectId = 1010L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+        when(statusLogMapper.selectList(any())).thenReturn(List.of());
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        Date createTime = new Date(System.currentTimeMillis() - 40_000);
+        Date submitTime = new Date(System.currentTimeMillis() - 20_000);
+        Date lockTime = new Date(System.currentTimeMillis() - 5_000);
+        RpmProjectBudget budget = new RpmProjectBudget();
+        budget.setBudgetId(701L);
+        budget.setProjectId(projectId);
+        budget.setVersionNo(2);
+        budget.setBudgetName("2024年度预算");
+        budget.setTotalAmount(new java.math.BigDecimal("120000"));
+        budget.setBudgetStatus(RpmBudgetVersionRules.STATUS_LOCKED);
+        budget.setCreateTime(createTime);
+        budget.setCreateBy(2001L);
+        budget.setUpdateBy(2003L);
+        budget.setUpdateTime(submitTime);
+        budget.setLockTime(lockTime);
+        when(projectBudgetMapper.selectList(any())).thenReturn(List.of(budget));
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("BUDGET_REVISION");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(3, traces.size());
+        assertEquals("锁定预算版本 v2（生效）", traces.get(0).getTitle());
+        assertEquals("提交预算版本 v2", traces.get(1).getTitle());
+        assertEquals("发起预算变更修订 v2", traces.get(2).getTitle());
     }
 }

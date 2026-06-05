@@ -9,7 +9,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 项目流程与留痕时间线单项（聚合 status_log + 审批留痕）
+ * 项目过程记录时间线单项（谁在何时做了什么：履历、审批、流程节点及业务登记事件）
  */
 @Data
 public class RpmProjectProcessTraceVo implements Serializable {
@@ -17,7 +17,7 @@ public class RpmProjectProcessTraceVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** STATUS_LOG | APPROVAL | WORKFLOW_TASK */
+    /** STATUS_LOG | APPROVAL | WORKFLOW_TASK | PERIOD_RECORD | PROJECT_FILE | ACHIEVEMENT | BUDGET_EXEC | MILESTONE | STATUS_REQUEST | CHANGE_REQUEST | TERMINATE_REQUEST | ACCEPTANCE_REVIEW | BUDGET_REVISION | ARCHIVE */
     private String traceType;
 
     private Long refId;

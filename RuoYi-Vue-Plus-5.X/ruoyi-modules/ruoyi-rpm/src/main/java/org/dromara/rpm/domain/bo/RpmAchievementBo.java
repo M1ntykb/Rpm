@@ -47,4 +47,6 @@ public class RpmAchievementBo extends BaseEntity {
     private String extraOssIds;
 
     private String remark;
+
+    private String isPublished;
 }

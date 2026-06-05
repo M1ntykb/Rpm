@@ -41,4 +41,9 @@ public interface IRpmProjectPeriodRecordService {
     RpmProjectTimesheetReportVo queryTimesheetReport(RpmProjectTimesheetQueryBo bo, PageQuery pageQuery);
 
     List<RpmProjectTimesheetRowVo> listTimesheetExportRows(RpmProjectTimesheetQueryBo bo);
+
+    /**
+     * 汇总指定自然月的月度填报与预算执行，自动生成阶段（PHASE）报告
+     */
+    Long generateStageReport(Long projectId, String phaseName, String bizYearMonth);
 }

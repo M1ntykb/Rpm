@@ -5,6 +5,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmProjectChangeVo;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,12 @@ import java.util.Objects;
 @Component
 public class RpmProjectChangeSnapshotHelper {
 
+    private final RpmProjectMemberChangeSupport memberChangeSupport;
+
+    public RpmProjectChangeSnapshotHelper(RpmProjectMemberChangeSupport memberChangeSupport) {
+        this.memberChangeSupport = memberChangeSupport;
+    }
+
     public Snapshot fromProject(RpmProject p) {
         Snapshot s = new Snapshot();
         s.setLeaderUserId(p.getLeaderUserId());
@@ -27,6 +34,7 @@ public class RpmProjectChangeSnapshotHelper {
         s.setPlanEndDate(p.getPlanEndDate());
         s.setTotalBudgetAmount(p.getTotalBudgetAmount());
         s.setProgressPlan(p.getProgressPlan());
+        s.setMemberList(memberChangeSupport.loadDeclMemberBos(p.getProjectId()));
         return s;
     }
 
@@ -37,6 +45,7 @@ public class RpmProjectChangeSnapshotHelper {
         s.setPlanEndDate(bo.getTargetPlanEndDate() == null ? fallback.getPlanEndDate() : bo.getTargetPlanEndDate());
         s.setTotalBudgetAmount(bo.getTargetTotalBudgetAmount() == null ? fallback.getTotalBudgetAmount() : bo.getTargetTotalBudgetAmount());
         s.setProgressPlan(bo.getTargetProgressPlan() == null ? fallback.getProgressPlan() : bo.getTargetProgressPlan());
+        s.setMemberList(bo.getTargetMemberList() == null ? fallback.getMemberList() : bo.getTargetMemberList());
         return s;
     }
 
@@ -53,7 +62,8 @@ public class RpmProjectChangeSnapshotHelper {
             || !Objects.equals(project.getUndertakingDeptId(), before.getUndertakingDeptId())
             || !sameDate(project.getPlanEndDate(), before.getPlanEndDate())
             || !sameAmount(project.getTotalBudgetAmount(), before.getTotalBudgetAmount())
-            || !StringUtils.equals(project.getProgressPlan(), before.getProgressPlan())) {
+            || !StringUtils.equals(project.getProgressPlan(), before.getProgressPlan())
+            || !memberChangeSupport.membersEqual(memberChangeSupport.loadDeclMemberBos(project.getProjectId()), before.getMemberList())) {
             throw RpmApprovalErrorMessages.changeSnapshotMismatch();
         }
     }
@@ -66,8 +76,20 @@ public class RpmProjectChangeSnapshotHelper {
         project.setProgressPlan(after.getProgressPlan());
     }
 
+    public void applyMemberChanges(Long projectId, Snapshot after) {
+        memberChangeSupport.replaceDeclMembers(projectId, after.getMemberList());
+    }
+
+    public boolean memberListUnchanged(Snapshot before, Snapshot after) {
+        return memberChangeSupport.membersEqual(before.getMemberList(), after.getMemberList());
+    }
+
+    public int memberCount(Snapshot snapshot) {
+        return memberChangeSupport.memberCount(snapshot.getMemberList());
+    }
+
     public List<String> collectChangedLabels(Snapshot before, Snapshot after) {
-        List<String> labels = new ArrayList<>(5);
+        List<String> labels = new ArrayList<>(6);
         if (!Objects.equals(before.getLeaderUserId(), after.getLeaderUserId())) {
             labels.add("负责人");
         }
@@ -83,6 +105,9 @@ public class RpmProjectChangeSnapshotHelper {
         if (!StringUtils.equals(before.getProgressPlan(), after.getProgressPlan())) {
             labels.add("任务安排");
         }
+        if (!memberChangeSupport.membersEqual(before.getMemberList(), after.getMemberList())) {
+            labels.add("项目组成员");
+        }
         return labels;
     }
 
@@ -97,6 +122,9 @@ public class RpmProjectChangeSnapshotHelper {
         addIfChanged(items, "planEndDate", str(before.getPlanEndDate()), str(after.getPlanEndDate()));
         addIfChanged(items, "totalBudgetAmount", str(before.getTotalBudgetAmount()), str(after.getTotalBudgetAmount()));
         addIfChanged(items, "progressPlan", str(before.getProgressPlan()), str(after.getProgressPlan()));
+        addIfChanged(items, "memberList",
+            String.valueOf(memberChangeSupport.memberCount(before.getMemberList())),
+            String.valueOf(memberChangeSupport.memberCount(after.getMemberList())));
         return items;
     }
 
@@ -138,6 +166,7 @@ public class RpmProjectChangeSnapshotHelper {
         private Date planEndDate;
         private BigDecimal totalBudgetAmount;
         private String progressPlan;
+        private List<RpmProjectMemberBo> memberList;
     }
 }
 

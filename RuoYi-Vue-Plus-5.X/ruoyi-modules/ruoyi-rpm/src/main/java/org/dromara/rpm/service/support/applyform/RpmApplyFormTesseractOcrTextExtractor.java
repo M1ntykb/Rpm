@@ -126,8 +126,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         try (PDDocument document = Loader.loadPDF(pdfBytes)) {
             PDFRenderer renderer = new PDFRenderer(document);
             int lastPage = document.getNumberOfPages() - 1;
-            String bestText = "";
             int bestScore = 0;
+            java.util.List<String> candidateTexts = new java.util.ArrayList<>();
+            java.util.List<Integer> candidateScores = new java.util.ArrayList<>();
 
             int maxPages = cfg.getMaxPages() > 0 ? cfg.getMaxPages() : 15;
             for (int pageIndex : pagesToScan(hintPage, lastPage, maxPages)) {
@@ -138,20 +139,46 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                     if (crop == null) {
                         continue;
                     }
+                    BufferedImage prepared = RpmApplyFormOcrImagePreprocessor.forMemberRegion(crop);
                     String merged = mergePageOcrTexts(
-                        ocrPageWithPsm(crop, regionPsm, defaultPsm),
-                        ocrPageWithPsm(crop, 6, defaultPsm));
+                        ocrPageWithPsm(prepared, regionPsm, defaultPsm),
+                        ocrPageWithPsm(prepared, 6, defaultPsm),
+                        ocrPageWithPsm(prepared, 11, defaultPsm));
                     int score = RpmApplyFormMemberRegionOcrSelector.score(merged);
                     if (score > bestScore) {
                         bestScore = score;
-                        bestText = merged;
+                    }
+                    if (RpmApplyFormMemberRegionOcrSelector.isUsable(score)) {
+                        candidateTexts.add(merged);
+                        candidateScores.add(score);
                     }
                 }
             }
-            if (!RpmApplyFormMemberRegionOcrSelector.isUsable(bestScore) || StringUtils.isBlank(bestText)) {
+            if (!RpmApplyFormMemberRegionOcrSelector.isUsable(bestScore) || candidateTexts.isEmpty()) {
                 return "";
             }
-            log.debug("Member region OCR selected score={} len={}", bestScore, bestText.length());
+            int threshold = Math.max(4, (int) (bestScore * 0.55));
+            java.util.LinkedHashSet<String> mergedLines = new java.util.LinkedHashSet<>();
+            for (int i = 0; i < candidateTexts.size(); i++) {
+                if (candidateScores.get(i) >= threshold) {
+                    for (String line : candidateTexts.get(i).split("\\R")) {
+                        String trimmed = line.trim();
+                        if (!trimmed.isEmpty()) {
+                            mergedLines.add(trimmed);
+                        }
+                    }
+                }
+            }
+            StringBuilder mergedText = new StringBuilder();
+            for (String line : mergedLines) {
+                mergedText.append(line).append('\n');
+            }
+            String bestText = mergedText.toString().trim();
+            if (StringUtils.isBlank(bestText)) {
+                return "";
+            }
+            log.debug("Member region OCR selected score={} candidates={} len={}",
+                bestScore, candidateTexts.size(), bestText.length());
             return RpmApplyFormOcrTextNormalizer.wrapMemberRegionOcr(bestText);
         } catch (Exception ex) {
             log.debug("Member region OCR failed: {}", ex.getMessage());

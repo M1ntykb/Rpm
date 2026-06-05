@@ -22,6 +22,8 @@ public final class RpmAchievementErrorMessages {
     public static final int CODE_TYPE_INVALID = 520405;
     /** 成果日期不能晚于当前日期。 */
     public static final int CODE_PUBLISH_DATE_FUTURE = 520406;
+    /** 成果已发布，不能重复发布。 */
+    public static final int CODE_ALREADY_PUBLISHED = 520407;
 
     public static final String PROJECT_ID_REQUIRED = "项目ID不能为空";
     public static final String NOT_FOUND = "成果记录不存在";
@@ -30,6 +32,7 @@ public final class RpmAchievementErrorMessages {
     public static final String TYPE_INVALID =
         "成果类型无效，请使用字典：PAPER/PATENT/SOFTWARE_COPYRIGHT/BOOK/AWARD/STANDARD/OTHER";
     public static final String PUBLISH_DATE_FUTURE = "成果日期不能晚于当前日期";
+    public static final String ALREADY_PUBLISHED = "该成果已发布至门户，不能重复发布";
 
     public static ServiceException projectIdRequired() {
         return new ServiceException(PROJECT_ID_REQUIRED, CODE_PROJECT_ID_REQUIRED);
@@ -53,5 +56,9 @@ public final class RpmAchievementErrorMessages {
 
     public static ServiceException publishDateFuture() {
         return new ServiceException(PUBLISH_DATE_FUTURE, CODE_PUBLISH_DATE_FUTURE);
+    }
+
+    public static ServiceException alreadyPublished() {
+        return new ServiceException(ALREADY_PUBLISHED, CODE_ALREADY_PUBLISHED);
     }
 }

@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 从 Warm-Flow 主库拉取流程节点，转换为项目流程留痕时间线项。
+ * 从 Warm-Flow 主库拉取流程节点，转换为项目过程记录时间线项。
  */
 @Component
 @ConditionalOnEnable

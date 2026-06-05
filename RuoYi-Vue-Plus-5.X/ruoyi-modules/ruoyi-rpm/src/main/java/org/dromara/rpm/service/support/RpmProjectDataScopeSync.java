@@ -7,7 +7,9 @@ import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
 import org.dromara.rpm.domain.RpmProjectChange;
 import org.dromara.rpm.domain.RpmProjectClosure;
+import org.dromara.rpm.domain.RpmProjectAcceptance;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
+import org.dromara.rpm.domain.RpmProjectTerminate;
 
 /**
  * 将项目主表上的数据权限字段冗余到子表，与 {@code RpmProjectMapper} 的
@@ -66,7 +68,23 @@ public final class RpmProjectDataScopeSync {
         target.setLeaderUserId(project.getLeaderUserId());
     }
 
+    public static void fromProject(RpmProject project, RpmProjectAcceptance target) {
+        if (project == null || target == null) {
+            return;
+        }
+        target.setUndertakingDeptId(project.getUndertakingDeptId());
+        target.setLeaderUserId(project.getLeaderUserId());
+    }
+
     public static void fromProject(RpmProject project, RpmProjectApproval target) {
+        if (project == null || target == null) {
+            return;
+        }
+        target.setUndertakingDeptId(project.getUndertakingDeptId());
+        target.setLeaderUserId(project.getLeaderUserId());
+    }
+
+    public static void fromProject(RpmProject project, RpmProjectTerminate target) {
         if (project == null || target == null) {
             return;
         }

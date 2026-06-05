@@ -43,6 +43,9 @@ public class RpmBudgetExecution extends TenantEntity {
 
     private String summary;
 
+    /** DAILY=日常报销 / UNIFIED=统一报销 */
+    private String executionType;
+
     private String remark;
 
     @TableLogic

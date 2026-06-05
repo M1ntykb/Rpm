@@ -121,8 +121,9 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         try (ByteArrayInputStream in = new ByteArrayInputStream(bytes)) {
 
+            boolean enableOcr = isPdfFilename(filename) || applyFormOcrProperties.isOcrEnabled();
             vo = parser.parse(in, ParseOptions.defaults()
-                .setEnableOcr(applyFormOcrProperties.isOcrEnabled())
+                .setEnableOcr(enableOcr)
                 .setMaxMembersHint(applyFormOcrProperties.getMaxMembersHint())
                 .setParseBudgetTable(true));
 
@@ -172,6 +173,14 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
     }
 
 
+
+    private static boolean isPdfFilename(String filename) {
+        if (StringUtils.isBlank(filename)) {
+            return false;
+        }
+        String lower = filename.trim().toLowerCase();
+        return lower.endsWith(".pdf");
+    }
 
     private IApplyFormParser resolveParser(String filename, byte[] bytes) {
 

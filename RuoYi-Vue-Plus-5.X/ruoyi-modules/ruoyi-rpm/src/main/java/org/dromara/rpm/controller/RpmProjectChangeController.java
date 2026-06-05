@@ -14,6 +14,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmProjectChangeApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.dromara.rpm.domain.bo.RpmProjectCollectionSubmitBo;
 import org.dromara.rpm.domain.vo.RpmProjectChangeVo;
 import org.dromara.rpm.service.IRpmProjectChangeService;
 import org.springframework.validation.annotation.Validated;
@@ -56,6 +57,14 @@ public class RpmProjectChangeController extends BaseController {
     @PostMapping
     public R<Void> submit(@Validated(AddGroup.class) @RequestBody RpmProjectChangeBo bo) {
         return toAjax(projectChangeService.submitByBo(bo));
+    }
+
+    @SaCheckPermission("rpm:collectionSubmit:add")
+    @Log(title = "归集报批申请", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS, message = "{repeat.submit.message}")
+    @PostMapping("/collectionSubmit")
+    public R<Void> submitCollection(@Validated(AddGroup.class) @RequestBody RpmProjectCollectionSubmitBo bo) {
+        return toAjax(projectChangeService.submitCollectionByBo(bo));
     }
 
     @SaCheckPermission("rpm:changeReq:approve")

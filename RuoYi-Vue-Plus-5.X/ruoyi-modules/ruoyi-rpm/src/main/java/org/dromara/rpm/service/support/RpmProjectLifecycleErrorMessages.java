@@ -50,6 +50,18 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final int CODE_COMPLETE_BUDGET_EXCEEDED = 520818;
     /** 立项审批流程发起失败。 */
     public static final int CODE_APPROVAL_FLOW_START_FAILED = 520819;
+    /** 仅在研状态项目允许申请终止。 */
+    public static final int CODE_TERMINATE_IN_PROGRESS_ONLY = 520820;
+    /** 项目已处于终态，不能重复终止。 */
+    public static final int CODE_TERMINATE_ALREADY_TERMINAL = 520821;
+    /** 结题申请前须至少有一条已通过的验收评审申请。 */
+    public static final int CODE_COMPLETE_ACCEPTANCE_REQUIRED = 520822;
+    /** 正式申报前缺少必配立项材料类型。 */
+    public static final int CODE_FORMAL_APPLY_DOC_TYPE_MISSING = 520823;
+    /** 正式申报前缺少必传立项材料附件。 */
+    public static final int CODE_FORMAL_APPLY_FILES_MISSING = 520824;
+    /** 仅已终止状态的项目可恢复在研。 */
+    public static final int CODE_RESTORE_REQUIRES_TERMINATED = 520825;
 
     public static final String CLOSURE_SUBMITTER_FORBIDDEN =
         "仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请";
@@ -74,6 +86,15 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final String COMPLETE_ACHIEVEMENT_EMPTY = "项目成果为空，不能申请完结";
     public static final String COMPLETE_BUDGET_EXCEEDED = "预算执行总额超出项目预算，不能申请完结";
     public static final String APPROVAL_FLOW_START_FAILED = "立项审批流程发起失败，请检查流程定义";
+    public static final String TERMINATE_IN_PROGRESS_ONLY = "仅在研状态项目允许申请终止";
+    public static final String TERMINATE_ALREADY_TERMINAL = "项目已完结、结题、归档或已终止，不能重复终止";
+    public static final String COMPLETE_ACCEPTANCE_REQUIRED =
+        "申请项目完结前，须至少有一条已通过的验收评审申请，请先在「验收评审申请」中办理";
+    public static final String FORMAL_APPLY_DOC_TYPE_MISSING =
+        "正式申报前请先在「项目材料类型」中配置编码 {}（或执行材料类型补数脚本后重试）";
+    public static final String FORMAL_APPLY_FILES_MISSING =
+        "正式申报前请先在「项目材料」中上传：{}（历史项目可上传合并材料「立项/开题与任务书」替代三项）";
+    public static final String RESTORE_REQUIRES_TERMINATED = "仅状态为「已终止」的项目可恢复在研";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -125,6 +146,18 @@ public final class RpmProjectLifecycleErrorMessages {
         return new ServiceException(FORMAL_APPLY_COMPLETED, CODE_FORMAL_APPLY_COMPLETED);
     }
 
+    public static ServiceException formalApplyDocTypeMissing(String typeCode) {
+        return new ServiceException(
+            FORMAL_APPLY_DOC_TYPE_MISSING.replace("{}", typeCode),
+            CODE_FORMAL_APPLY_DOC_TYPE_MISSING);
+    }
+
+    public static ServiceException formalApplyFilesMissing(String missingNames) {
+        return new ServiceException(
+            FORMAL_APPLY_FILES_MISSING.replace("{}", missingNames),
+            CODE_FORMAL_APPLY_FILES_MISSING);
+    }
+
     public static ServiceException formalApplyPreRequired() {
         return new ServiceException(FORMAL_APPLY_PRE_REQUIRED, CODE_FORMAL_APPLY_PRE_REQUIRED);
     }
@@ -155,5 +188,21 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException approvalFlowStartFailed() {
         return new ServiceException(APPROVAL_FLOW_START_FAILED, CODE_APPROVAL_FLOW_START_FAILED);
+    }
+
+    public static ServiceException terminateInProgressOnly() {
+        return new ServiceException(TERMINATE_IN_PROGRESS_ONLY, CODE_TERMINATE_IN_PROGRESS_ONLY);
+    }
+
+    public static ServiceException terminateAlreadyTerminal() {
+        return new ServiceException(TERMINATE_ALREADY_TERMINAL, CODE_TERMINATE_ALREADY_TERMINAL);
+    }
+
+    public static ServiceException completeAcceptanceRequired() {
+        return new ServiceException(COMPLETE_ACCEPTANCE_REQUIRED, CODE_COMPLETE_ACCEPTANCE_REQUIRED);
+    }
+
+    public static ServiceException restoreRequiresTerminated() {
+        return new ServiceException(RESTORE_REQUIRES_TERMINATED, CODE_RESTORE_REQUIRES_TERMINATED);
     }
 }

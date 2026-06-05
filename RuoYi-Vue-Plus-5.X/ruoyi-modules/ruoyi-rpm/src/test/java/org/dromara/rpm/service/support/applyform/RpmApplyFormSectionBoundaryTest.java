@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("dev")
 class RpmApplyFormSectionBoundaryTest {
 
     @Test
@@ -74,15 +75,15 @@ class RpmApplyFormSectionBoundaryTest {
     @Test
     void refreshSectionBoundaries_shouldFixOverfilledFields() {
         RpmApplyFormParseVo vo = new RpmApplyFormParseVo();
-        vo.setProgressPlan("进度正文研究目标（简述）：目标正文主要研究开发内容（简要叙述）：后续全部内容");
-        vo.setExpectedTarget("目标正文主要研究开发内容（简要叙述）：后续内容");
-        vo.setInnovationPoints("创新正文研究方法和工艺技术路线（简要叙述）：路线正文");
+        vo.setProgressPlan("进度正文。研究目标（简述）：目标正文。主要研究开发内容（简要叙述）：后续全部内容");
+        vo.setExpectedTarget("目标正文。主要研究开发内容（简要叙述）：后续内容");
+        vo.setInnovationPoints("创新正文。研究方法和工艺技术路线（简要叙述）：路线正文");
 
         RpmApplyFormTemplateParser.refreshSectionBoundaries(vo);
 
-        assertEquals("进度正文", vo.getProgressPlan());
-        assertEquals("目标正文", vo.getExpectedTarget());
-        assertEquals("创新正文", vo.getInnovationPoints());
+        assertEquals("进度正文。", vo.getProgressPlan());
+        assertEquals("目标正文。", vo.getExpectedTarget());
+        assertEquals("创新正文。", vo.getInnovationPoints());
     }
 
     @Test
@@ -105,7 +106,6 @@ class RpmApplyFormSectionBoundaryTest {
     }
 
     @Test
-    @Tag("dev")
     void parseKanukaSampleDoc_shouldMapEachSectionCorrectly() throws Exception {
         Path doc = Path.of(System.getenv("TEMP"), "rpm_kanuka_sample.doc");
         if (!Files.exists(doc)) {

@@ -15,6 +15,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
@@ -23,6 +24,7 @@ import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.IRpmProjectTerminateService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -44,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 public class RpmProjectController extends BaseController {
 
     private final IRpmProjectService rpmProjectService;
+    private final IRpmProjectTerminateService terminateService;
 
     @SaCheckPermission("rpm:project:list")
     @GetMapping("/list")
@@ -115,6 +118,19 @@ public class RpmProjectController extends BaseController {
         return toAjax(rpmProjectService.submitComplete(projectId));
     }
 
+    @SaCheckPermission("rpm:project:submitTerminate")
+    @Log(title = "在研项目终止申请", businessType = BusinessType.INSERT)
+    @PutMapping("/submit/terminate/{projectId}")
+    public R<Void> submitTerminate(@PathVariable Long projectId,
+                                   @RequestBody(required = false) RpmProjectTerminateBo bo) {
+        RpmProjectTerminateBo req = new RpmProjectTerminateBo();
+        req.setProjectId(projectId);
+        if (bo != null) {
+            req.setApplyReason(bo.getApplyReason());
+        }
+        return toAjax(terminateService.submitByBo(req));
+    }
+
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/ensure/inProgress/{projectId}")
     public R<Void> ensureInProgress(@PathVariable Long projectId) {
@@ -153,9 +169,9 @@ public class RpmProjectController extends BaseController {
     }
 
     /**
-     * 流程留痕时间线：projectId 为空时为权限内在研模块可读范围跨项目聚合（默认最多 300 条，可用 maxRows 调整）。
+     * 过程记录时间线：projectId 为空时为权限内在研模块可读范围跨项目聚合（默认最多 300 条，可用 maxRows 调整）。
      */
-    @SaCheckPermission("rpm:project:query")
+    @SaCheckPermission("rpm:processRecord:query")
     @GetMapping("/processTrace/list")
     public R<List<RpmProjectProcessTraceVo>> listProcessTraceByQuery(
         @RequestParam(value = "projectId", required = false) Long projectId,
@@ -180,7 +196,7 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.listProcessTrace(bo));
     }
 
-    @SaCheckPermission("rpm:project:query")
+    @SaCheckPermission("rpm:processRecord:query")
     @GetMapping("/{projectId}/processTrace/list")
     public R<List<RpmProjectProcessTraceVo>> listProcessTrace(
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
@@ -201,8 +217,8 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.listProcessTrace(bo));
     }
 
-    @SaCheckPermission("rpm:project:query")
-    @Log(title = "项目流程留痕", businessType = BusinessType.EXPORT)
+    @SaCheckPermission("rpm:processRecord:edit")
+    @Log(title = "项目过程记录", businessType = BusinessType.EXPORT)
     @PostMapping("/{projectId}/processTrace/export")
     public void exportProcessTrace(
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
@@ -224,7 +240,7 @@ public class RpmProjectController extends BaseController {
         rpmProjectService.exportProcessTrace(bo, response);
     }
 
-    @SaCheckPermission("rpm:project:query")
+    @SaCheckPermission("rpm:processRecord:query")
     @GetMapping("/{projectId}/statusLog/list")
     public R<List<RpmProjectStatusLogVo>> listStatusLogs(
         @NotNull(message = "主键不能为空") @PathVariable Long projectId,
@@ -243,7 +259,7 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.listProjectStatusLogs(bo));
     }
 
-    @SaCheckPermission("rpm:project:query")
+    @SaCheckPermission("rpm:processRecord:edit")
     @Log(title = "项目变更履历", businessType = BusinessType.EXPORT)
     @PostMapping("/{projectId}/statusLog/export")
     public void exportStatusLogs(

@@ -26,11 +26,19 @@ import org.dromara.rpm.domain.RpmProjectBudget;
 import org.dromara.rpm.domain.RpmProjectBudgetItem;
 import org.dromara.rpm.domain.RpmProjectChange;
 import org.dromara.rpm.domain.RpmProjectClosure;
+import org.dromara.rpm.domain.RpmProjectAcceptance;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
+import org.dromara.rpm.domain.RpmProjectTerminate;
+import org.dromara.rpm.domain.constant.RpmProjectAcceptanceStatus;
+import org.dromara.rpm.domain.constant.RpmProjectChangeKind;
+import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
+import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
+import org.dromara.rpm.domain.constant.RpmProjectTerminateStatus;
 import org.dromara.rpm.domain.RpmProjectDocType;
 import org.dromara.rpm.domain.RpmProjectFile;
 import org.dromara.rpm.domain.RpmProjectMember;
 import org.dromara.rpm.domain.RpmProjectMilestone;
+import org.dromara.rpm.domain.RpmProjectPeriodRecord;
 import org.dromara.rpm.domain.RpmProjectStatusLog;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
@@ -60,9 +68,14 @@ import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
+import org.dromara.rpm.mapper.RpmProjectPeriodRecordMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
+import org.dromara.rpm.mapper.RpmProjectAcceptanceMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
+import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmBudgetVersionRules;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
@@ -97,6 +110,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
+import java.util.stream.Collectors;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 
@@ -116,6 +130,17 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     private static final String TRACE_TYPE_STATUS_LOG = "STATUS_LOG";
     private static final String TRACE_TYPE_APPROVAL = "APPROVAL";
+    private static final String TRACE_TYPE_PERIOD_RECORD = "PERIOD_RECORD";
+    private static final String TRACE_TYPE_PROJECT_FILE = "PROJECT_FILE";
+    private static final String TRACE_TYPE_ACHIEVEMENT = "ACHIEVEMENT";
+    private static final String TRACE_TYPE_BUDGET_EXEC = "BUDGET_EXEC";
+    private static final String TRACE_TYPE_MILESTONE = "MILESTONE";
+    private static final String TRACE_TYPE_STATUS_REQUEST = "STATUS_REQUEST";
+    private static final String TRACE_TYPE_CHANGE_REQUEST = "CHANGE_REQUEST";
+    private static final String TRACE_TYPE_TERMINATE_REQUEST = "TERMINATE_REQUEST";
+    private static final String TRACE_TYPE_ACCEPTANCE_REVIEW = "ACCEPTANCE_REVIEW";
+    private static final String TRACE_TYPE_BUDGET_REVISION = "BUDGET_REVISION";
+    private static final String TRACE_TYPE_ARCHIVE = "ARCHIVE";
     private static final String APPROVAL_STAGE_PRE = "PRE_APPLY";
     private static final String APPROVAL_STAGE_FORMAL = "FORMAL_APPLY";
     private static final String APPROVAL_RESULT_PENDING = "0";
@@ -127,7 +152,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 与 {@link #allowsInResearchBusinessRead(String)} 一致：可查在研业务读路径（里程碑列表等）的项目状态集合。
      */
     private static final Set<String> IN_RESEARCH_BUSINESS_READ_STATUSES = Set.of(
-        "PREPARING", "APPROVING", "CHANGING", "IN_PROGRESS", "COMPLETED", "CLOSED", "ARCHIVED", "SUSPENDED", "PENDING_ACCEPTANCE");
+        "PREPARING", "APPROVING", "CHANGING", "IN_PROGRESS", "COMPLETED", "CLOSED", "ARCHIVED", "SUSPENDED", "PENDING_ACCEPTANCE", "TERMINATED");
 
     /** 单机内避免并发下重复 project_no；多实例部署建议库表唯一约束 + 重试或序列表。 */
     private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
@@ -142,6 +167,18 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         "TECH_NOVELTY_SEARCH"
     );
 
+    /**
+     * 正式申报（submitFormalApply）前：开题报告 / 任务书 / 实施方案各至少 1 份；
+     * 历史数据可用 {@code APPLY_REPORT} 合并材料替代上述三项。
+     */
+    private static final List<String> FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES = List.of(
+        "OPENING_REPORT",
+        "TASK_BOOK",
+        "IMPLEMENTATION_PLAN"
+    );
+
+    private static final String LEGACY_APPLY_REPORT_CODE = "APPLY_REPORT";
+
     private final RpmProjectMapper baseMapper;
     private final RpmApplyPlanMapper applyPlanMapper;
     private final RpmProjectStatusLogMapper statusLogMapper;
@@ -154,10 +191,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmProjectClosureMapper projectClosureMapper;
     private final RpmProjectChangeMapper projectChangeMapper;
     private final RpmProjectStatusRequestMapper projectStatusRequestMapper;
+    private final RpmProjectTerminateMapper projectTerminateMapper;
+    private final RpmProjectAcceptanceMapper projectAcceptanceMapper;
     private final RpmAchievementMapper achievementMapper;
     private final RpmProjectMilestoneMapper milestoneMapper;
     private final RpmProjectMemberMapper projectMemberMapper;
     private final RpmProjectFileMapper projectFileMapper;
+    private final RpmProjectPeriodRecordMapper periodRecordMapper;
     private final RpmProjectDocTypeMapper projectDocTypeMapper;
     private final IRpmApplyValidationService applyValidationService;
     private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
@@ -366,11 +406,25 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
         List<RpmProjectProcessTraceVo> merged = new ArrayList<>(logs.size() + approvals.size());
         for (RpmProjectStatusLog log : logs) {
-            merged.add(toStatusLogTrace(log));
+            if (isArchiveChangeType(log.getChangeType())) {
+                merged.add(toArchiveTrace(log));
+            } else {
+                merged.add(toStatusLogTrace(log));
+            }
         }
         for (RpmProjectApproval approval : approvals) {
             merged.add(toApprovalTrace(approval));
         }
+        merged.addAll(collectPeriodRecordTraces(projectId, scopeIds));
+        merged.addAll(collectProjectFileTraces(projectId, scopeIds));
+        merged.addAll(collectAchievementTraces(projectId, scopeIds));
+        merged.addAll(collectBudgetExecutionTraces(projectId, scopeIds));
+        merged.addAll(collectMilestoneTraces(projectId, scopeIds));
+        merged.addAll(collectStatusRequestTraces(projectId, scopeIds));
+        merged.addAll(collectChangeRequestTraces(projectId, scopeIds));
+        merged.addAll(collectTerminateRequestTraces(projectId, scopeIds));
+        merged.addAll(collectAcceptanceReviewTraces(projectId, scopeIds));
+        merged.addAll(collectBudgetRevisionTraces(projectId, scopeIds));
         RpmProcessTraceWorkflowSupport workflowSupport = processTraceWorkflowSupportProvider.getIfAvailable();
         if (workflowSupport != null) {
             Map<Long, Long> instanceToProject = collectFlowInstanceIdsForTrace(projectId, scopeIds);
@@ -429,6 +483,16 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                         .eq(RpmProjectApproval::getProjectId, projectId)
                         .isNotNull(RpmProjectApproval::getFlowInstanceId))
                 .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
+            projectTerminateMapper.selectList(
+                    Wrappers.<RpmProjectTerminate>lambdaQuery()
+                        .eq(RpmProjectTerminate::getProjectId, projectId)
+                        .isNotNull(RpmProjectTerminate::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
+            projectAcceptanceMapper.selectList(
+                    Wrappers.<RpmProjectAcceptance>lambdaQuery()
+                        .eq(RpmProjectAcceptance::getProjectId, projectId)
+                        .isNotNull(RpmProjectAcceptance::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
         } else if (scopeIds != null && !scopeIds.isEmpty()) {
             baseMapper.selectList(
                     Wrappers.<RpmProject>lambdaQuery()
@@ -449,6 +513,16 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                     Wrappers.<RpmProjectApproval>lambdaQuery()
                         .in(RpmProjectApproval::getProjectId, scopeIds)
                         .isNotNull(RpmProjectApproval::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            projectTerminateMapper.selectList(
+                    Wrappers.<RpmProjectTerminate>lambdaQuery()
+                        .in(RpmProjectTerminate::getProjectId, scopeIds)
+                        .isNotNull(RpmProjectTerminate::getFlowInstanceId))
+                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            projectAcceptanceMapper.selectList(
+                    Wrappers.<RpmProjectAcceptance>lambdaQuery()
+                        .in(RpmProjectAcceptance::getProjectId, scopeIds)
+                        .isNotNull(RpmProjectAcceptance::getFlowInstanceId))
                 .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
         }
         return instanceToProject;
@@ -521,7 +595,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             row.setOperatorNickName(trace.getOperatorNickName());
             rows.add(row);
         }
-        ExcelUtil.exportExcel(rows, "项目流程留痕", RpmProjectProcessTraceExportVo.class, response);
+        ExcelUtil.exportExcel(rows, "项目过程记录", RpmProjectProcessTraceExportVo.class, response);
     }
 
     private void ensureTraceReadable(Long projectId) {
@@ -578,6 +652,614 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         vo.setSummary(sb.toString());
         vo.setOperatorUserId(approval.getApproverUserId());
         return vo;
+    }
+
+    private List<RpmProjectProcessTraceVo> collectPeriodRecordTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectPeriodRecord>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectPeriodRecord::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectPeriodRecord::getProjectId, scopeIds);
+        }
+        return periodRecordMapper.selectList(q).stream().map(this::toPeriodRecordTrace).toList();
+    }
+
+    private List<RpmProjectProcessTraceVo> collectProjectFileTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectFile>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectFile::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectFile::getProjectId, scopeIds);
+        }
+        List<RpmProjectFile> files = projectFileMapper.selectList(q);
+        if (files.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> docTypeNames = resolveDocTypeNames(files);
+        return files.stream().map(f -> toProjectFileTrace(f, docTypeNames)).toList();
+    }
+
+    private Map<Long, String> resolveDocTypeNames(List<RpmProjectFile> files) {
+        List<Long> typeIds = files.stream().map(RpmProjectFile::getDocTypeId).filter(Objects::nonNull).distinct().toList();
+        if (typeIds.isEmpty()) {
+            return Map.of();
+        }
+        return projectDocTypeMapper.selectBatchIds(typeIds).stream()
+            .filter(t -> t.getDocTypeId() != null)
+            .collect(Collectors.toMap(RpmProjectDocType::getDocTypeId, t -> StringUtils.blankToDefault(t.getTypeName(), t.getTypeCode()), (a, b) -> a));
+    }
+
+    private List<RpmProjectProcessTraceVo> collectAchievementTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmAchievement>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmAchievement::getProjectId, projectId);
+        } else {
+            q.in(RpmAchievement::getProjectId, scopeIds);
+        }
+        return achievementMapper.selectList(q).stream().map(this::toAchievementTrace).toList();
+    }
+
+    private List<RpmProjectProcessTraceVo> collectBudgetExecutionTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmBudgetExecution>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmBudgetExecution::getProjectId, projectId);
+        } else {
+            q.in(RpmBudgetExecution::getProjectId, scopeIds);
+        }
+        return budgetExecutionMapper.selectList(q).stream().map(this::toBudgetExecutionTrace).toList();
+    }
+
+    private List<RpmProjectProcessTraceVo> collectMilestoneTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectMilestone>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectMilestone::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectMilestone::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectMilestone row : milestoneMapper.selectList(q)) {
+            if (row.getCreateTime() != null) {
+                traces.add(toMilestoneCreateTrace(row));
+            }
+            if ("2".equals(row.getMilestoneStatus())) {
+                traces.add(toMilestoneCompleteTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private RpmProjectProcessTraceVo toPeriodRecordTrace(RpmProjectPeriodRecord row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_PERIOD_RECORD);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getRecordId());
+        vo.setOccurTime(row.getCreateTime() != null ? row.getCreateTime() : row.getReportDate());
+        vo.setOperatorUserId(row.getCreateBy());
+        if ("PHASE".equalsIgnoreCase(row.getRecordMode())) {
+            vo.setTitle("阶段填报 · " + StringUtils.blankToDefault(row.getPhaseName(), "未命名阶段"));
+        } else {
+            vo.setTitle("月度填报 · " + StringUtils.blankToDefault(row.getBizYearMonth(), "-"));
+        }
+        vo.setSummary(StringUtils.blankToDefault(row.getProgressSummary(), row.getRemark()));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toProjectFileTrace(RpmProjectFile row, Map<Long, String> docTypeNames) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_PROJECT_FILE);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getFileId());
+        vo.setOccurTime(row.getCreateTime());
+        vo.setOperatorUserId(row.getCreateBy());
+        String typeLabel = row.getDocTypeId() != null ? docTypeNames.getOrDefault(row.getDocTypeId(), "材料") : "材料";
+        vo.setTitle("上传项目材料 · " + typeLabel);
+        vo.setSummary(StringUtils.blankToDefault(row.getFileName(), row.getRemark()));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toAchievementTrace(RpmAchievement row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_ACHIEVEMENT);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getAchievementId());
+        vo.setOccurTime(row.getCreateTime() != null ? row.getCreateTime() : row.getPublishDate());
+        vo.setOperatorUserId(row.getCreateBy());
+        vo.setTitle("登记成果 · " + StringUtils.blankToDefault(row.getAchvTitle(), row.getAchvType()));
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(row.getAchvType())) {
+            sb.append("类型：").append(row.getAchvType());
+        }
+        if (StringUtils.isNotBlank(row.getAchvNo())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append("编号：").append(row.getAchvNo());
+        }
+        vo.setSummary(sb.length() > 0 ? sb.toString() : row.getRemark());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toBudgetExecutionTrace(RpmBudgetExecution row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_BUDGET_EXEC);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getExecutionId());
+        vo.setOccurTime(row.getCreateTime() != null ? row.getCreateTime() : row.getOccurDate());
+        vo.setOperatorUserId(row.getCreateBy());
+        vo.setTitle("登记预算执行");
+        StringBuilder sb = new StringBuilder();
+        if (row.getAmount() != null) {
+            sb.append("金额：").append(row.getAmount());
+        }
+        if (row.getOccurDate() != null) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append("发生日：").append(new java.text.SimpleDateFormat("yyyy-MM-dd").format(row.getOccurDate()));
+        }
+        if (StringUtils.isNotBlank(row.getSummary())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(row.getSummary());
+        }
+        vo.setSummary(sb.length() > 0 ? sb.toString() : row.getVoucherNo());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toMilestoneCreateTrace(RpmProjectMilestone row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_MILESTONE);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getMilestoneId());
+        vo.setOccurTime(row.getCreateTime());
+        vo.setOperatorUserId(row.getCreateBy());
+        vo.setTitle("登记里程碑 · " + StringUtils.blankToDefault(row.getMilestoneName(), "未命名"));
+        vo.setSummary(milestoneTraceSummary(row, false));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toMilestoneCompleteTrace(RpmProjectMilestone row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_MILESTONE);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getMilestoneId());
+        Date occur = row.getActualDate() != null ? row.getActualDate() : row.getUpdateTime();
+        if (occur == null) {
+            occur = row.getCreateTime();
+        }
+        vo.setOccurTime(occur);
+        vo.setOperatorUserId(row.getUpdateBy() != null ? row.getUpdateBy() : row.getCreateBy());
+        vo.setTitle("完成里程碑 · " + StringUtils.blankToDefault(row.getMilestoneName(), "未命名"));
+        vo.setSummary(milestoneTraceSummary(row, true));
+        return vo;
+    }
+
+    private static String milestoneTraceSummary(RpmProjectMilestone row, boolean completed) {
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(row.getMilestoneType())) {
+            sb.append("类型：").append(row.getMilestoneType());
+        }
+        if (StringUtils.isNotBlank(row.getReportPeriod())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append("期次：").append(row.getReportPeriod());
+        }
+        if (completed && StringUtils.isNotBlank(row.getCompletionNote())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(row.getCompletionNote());
+        } else if (!completed && StringUtils.isNotBlank(row.getMilestoneDesc())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(row.getMilestoneDesc());
+        }
+        return sb.length() > 0 ? sb.toString() : row.getRemark();
+    }
+
+    private List<RpmProjectProcessTraceVo> collectStatusRequestTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectStatusRequest>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectStatusRequest::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectStatusRequest::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectStatusRequest row : projectStatusRequestMapper.selectList(q)) {
+            if (row.getSubmitTime() != null) {
+                traces.add(toStatusRequestSubmitTrace(row));
+            }
+            if (RpmProjectStatusRequestStatus.isFinished(row.getRequestStatus()) && row.getFinishTime() != null) {
+                traces.add(toStatusRequestFinishTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private List<RpmProjectProcessTraceVo> collectChangeRequestTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectChange>lambdaQuery()
+            .ne(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.DRAFT);
+        if (projectId != null) {
+            q.eq(RpmProjectChange::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectChange::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectChange row : projectChangeMapper.selectList(q)) {
+            if (row.getApplyTime() != null) {
+                traces.add(toChangeRequestSubmitTrace(row));
+            }
+            if (RpmProjectChangeStatus.isFinished(row.getChangeStatus()) && row.getFinishTime() != null) {
+                traces.add(toChangeRequestFinishTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private List<RpmProjectProcessTraceVo> collectTerminateRequestTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectTerminate>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectTerminate::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectTerminate::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectTerminate row : projectTerminateMapper.selectList(q)) {
+            if (row.getSubmitTime() != null) {
+                traces.add(toTerminateRequestSubmitTrace(row));
+            }
+            if ((RpmProjectTerminateStatus.APPROVED.equals(row.getTerminateStatus())
+                || RpmProjectTerminateStatus.REJECTED.equals(row.getTerminateStatus()))
+                && row.getFinishTime() != null) {
+                traces.add(toTerminateRequestFinishTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private List<RpmProjectProcessTraceVo> collectAcceptanceReviewTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectAcceptance>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectAcceptance::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectAcceptance::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectAcceptance row : projectAcceptanceMapper.selectList(q)) {
+            if (row.getSubmitTime() != null) {
+                traces.add(toAcceptanceReviewSubmitTrace(row));
+            }
+            if (RpmProjectAcceptanceStatus.isFinished(row.getAcceptanceStatus()) && row.getFinishTime() != null) {
+                traces.add(toAcceptanceReviewFinishTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private List<RpmProjectProcessTraceVo> collectBudgetRevisionTraces(Long projectId, List<Long> scopeIds) {
+        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
+            return List.of();
+        }
+        var q = Wrappers.<RpmProjectBudget>lambdaQuery();
+        if (projectId != null) {
+            q.eq(RpmProjectBudget::getProjectId, projectId);
+        } else {
+            q.in(RpmProjectBudget::getProjectId, scopeIds);
+        }
+        List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
+        for (RpmProjectBudget row : projectBudgetMapper.selectList(q)) {
+            if (row.getCreateTime() != null) {
+                traces.add(toBudgetRevisionCreateTrace(row));
+            }
+            String status = row.getBudgetStatus();
+            if (RpmBudgetVersionRules.STATUS_SUBMITTED.equals(status)
+                || RpmBudgetVersionRules.STATUS_LOCKED.equals(status)
+                || RpmBudgetVersionRules.STATUS_OBSOLETE.equals(status)) {
+                traces.add(toBudgetRevisionSubmitTrace(row));
+            }
+            if (RpmBudgetVersionRules.STATUS_LOCKED.equals(status) && row.getLockTime() != null) {
+                traces.add(toBudgetRevisionLockTrace(row));
+            }
+            if (RpmBudgetVersionRules.STATUS_OBSOLETE.equals(status) && row.getUpdateTime() != null) {
+                traces.add(toBudgetRevisionObsoleteTrace(row));
+            }
+        }
+        return traces;
+    }
+
+    private static boolean isArchiveChangeType(String changeType) {
+        return RpmHistoricalArchiveConstants.CHANGE_TYPE_ARCHIVE_CONFIRM.equals(changeType)
+            || RpmHistoricalArchiveConstants.CHANGE_TYPE_ARCHIVE_SUPPLEMENT.equals(changeType);
+    }
+
+    private static RpmProjectProcessTraceVo toArchiveTrace(RpmProjectStatusLog log) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_ARCHIVE);
+        vo.setProjectId(log.getProjectId());
+        vo.setRefId(log.getLogId());
+        vo.setOccurTime(log.getOperateTime());
+        vo.setOperatorUserId(log.getOperatorId());
+        if (RpmHistoricalArchiveConstants.CHANGE_TYPE_ARCHIVE_CONFIRM.equals(log.getChangeType())) {
+            vo.setTitle("历史项目确认归档");
+        } else if (RpmHistoricalArchiveConstants.CHANGE_TYPE_ARCHIVE_SUPPLEMENT.equals(log.getChangeType())) {
+            vo.setTitle("结题/归档资料补全确认");
+        } else {
+            vo.setTitle("归档操作");
+        }
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(log.getBeforeValue()) || StringUtils.isNotBlank(log.getAfterValue())) {
+            sb.append(StringUtils.blankToDefault(log.getBeforeValue(), "（空）"))
+                .append(" → ")
+                .append(StringUtils.blankToDefault(log.getAfterValue(), "（空）"));
+        }
+        if (StringUtils.isNotBlank(log.getChangeReason())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(log.getChangeReason());
+        }
+        vo.setSummary(sb.length() > 0 ? sb.toString() : null);
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toBudgetRevisionCreateTrace(RpmProjectBudget row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_BUDGET_REVISION);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getBudgetId());
+        vo.setOccurTime(row.getCreateTime());
+        vo.setOperatorUserId(row.getCreateBy());
+        int version = row.getVersionNo() == null ? 1 : row.getVersionNo();
+        if (version <= 1) {
+            vo.setTitle("创建预算版本 v" + version);
+        } else {
+            vo.setTitle("发起预算变更修订 v" + version);
+        }
+        vo.setSummary(budgetRevisionSummary(row));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toBudgetRevisionSubmitTrace(RpmProjectBudget row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_BUDGET_REVISION);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getBudgetId());
+        vo.setOccurTime(row.getUpdateTime() != null ? row.getUpdateTime() : row.getCreateTime());
+        vo.setOperatorUserId(row.getUpdateBy() != null ? row.getUpdateBy() : row.getCreateBy());
+        vo.setTitle("提交预算版本 v" + budgetVersionLabel(row.getVersionNo()));
+        vo.setSummary(budgetRevisionSummary(row));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toBudgetRevisionLockTrace(RpmProjectBudget row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_BUDGET_REVISION);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getBudgetId());
+        vo.setOccurTime(row.getLockTime());
+        vo.setOperatorUserId(row.getUpdateBy() != null ? row.getUpdateBy() : row.getCreateBy());
+        vo.setTitle("锁定预算版本 v" + budgetVersionLabel(row.getVersionNo()) + "（生效）");
+        vo.setSummary(budgetRevisionSummary(row));
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toBudgetRevisionObsoleteTrace(RpmProjectBudget row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_BUDGET_REVISION);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getBudgetId());
+        vo.setOccurTime(row.getUpdateTime());
+        vo.setOperatorUserId(row.getUpdateBy() != null ? row.getUpdateBy() : row.getCreateBy());
+        vo.setTitle("预算版本 v" + budgetVersionLabel(row.getVersionNo()) + " 已作废");
+        vo.setSummary(budgetRevisionSummary(row));
+        return vo;
+    }
+
+    private static String budgetVersionLabel(Integer versionNo) {
+        return versionNo == null ? "1" : String.valueOf(versionNo);
+    }
+
+    private static String budgetRevisionSummary(RpmProjectBudget row) {
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(row.getBudgetName())) {
+            sb.append(row.getBudgetName());
+        }
+        if (row.getTotalAmount() != null) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append("总额：").append(row.getTotalAmount());
+        }
+        if (StringUtils.isNotBlank(row.getRemark())) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(row.getRemark());
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    private RpmProjectProcessTraceVo toStatusRequestSubmitTrace(RpmProjectStatusRequest row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_STATUS_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getRequestId());
+        vo.setOccurTime(row.getSubmitTime());
+        vo.setOperatorUserId(row.getSubmitUserId());
+        vo.setTitle("提交状态变更申请");
+        vo.setSummary(buildStatusTransitionSummary(row.getFromProjectStatus(), row.getToProjectStatus(), row.getApplyReason()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toStatusRequestFinishTrace(RpmProjectStatusRequest row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_STATUS_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getRequestId());
+        vo.setOccurTime(row.getFinishTime());
+        vo.setOperatorUserId(row.getApproveUserId());
+        vo.setTitle("状态变更审批 · " + requestFinishLabel(row.getRequestStatus()));
+        vo.setSummary(appendRemark(buildStatusTransitionSummary(row.getFromProjectStatus(), row.getToProjectStatus(), null), row.getApproveRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toChangeRequestSubmitTrace(RpmProjectChange row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_CHANGE_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getChangeId());
+        vo.setOccurTime(row.getApplyTime());
+        vo.setOperatorUserId(row.getApplyUserId());
+        vo.setTitle("提交" + changeKindLabel(row.getChangeKind()) + " · " + StringUtils.blankToDefault(row.getChangeTitle(), "未命名"));
+        vo.setSummary(StringUtils.blankToDefault(row.getChangeContent(), row.getRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toChangeRequestFinishTrace(RpmProjectChange row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_CHANGE_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getChangeId());
+        vo.setOccurTime(row.getFinishTime());
+        vo.setOperatorUserId(row.getUpdateBy() != null ? row.getUpdateBy() : row.getApplyUserId());
+        vo.setTitle(changeKindLabel(row.getChangeKind()) + "审批 · " + requestFinishLabel(row.getChangeStatus()));
+        vo.setSummary(appendRemark(StringUtils.blankToDefault(row.getChangeTitle(), ""), row.getRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toTerminateRequestSubmitTrace(RpmProjectTerminate row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_TERMINATE_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getTerminateId());
+        vo.setOccurTime(row.getSubmitTime());
+        vo.setOperatorUserId(row.getSubmitUserId());
+        vo.setTitle("提交项目终止申请");
+        vo.setSummary(StringUtils.blankToDefault(row.getApplyReason(), row.getRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toTerminateRequestFinishTrace(RpmProjectTerminate row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_TERMINATE_REQUEST);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getTerminateId());
+        vo.setOccurTime(row.getFinishTime());
+        vo.setOperatorUserId(row.getApproveUserId());
+        vo.setTitle("项目终止审批 · " + requestFinishLabel(row.getTerminateStatus()));
+        vo.setSummary(appendRemark(null, row.getApproveRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toAcceptanceReviewSubmitTrace(RpmProjectAcceptance row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_ACCEPTANCE_REVIEW);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getAcceptanceId());
+        vo.setOccurTime(row.getSubmitTime());
+        vo.setOperatorUserId(row.getSubmitUserId());
+        vo.setTitle("提交验收评审申请");
+        vo.setSummary(StringUtils.blankToDefault(row.getApplyReason(), row.getRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private RpmProjectProcessTraceVo toAcceptanceReviewFinishTrace(RpmProjectAcceptance row) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_ACCEPTANCE_REVIEW);
+        vo.setProjectId(row.getProjectId());
+        vo.setRefId(row.getAcceptanceId());
+        vo.setOccurTime(row.getFinishTime());
+        vo.setOperatorUserId(row.getApproveUserId());
+        vo.setTitle("验收评审 · " + requestFinishLabel(row.getAcceptanceStatus()));
+        vo.setSummary(appendRemark(null, row.getApproveRemark()));
+        vo.setFlowInstanceId(row.getFlowInstanceId());
+        return vo;
+    }
+
+    private static String buildStatusTransitionSummary(String fromStatus, String toStatus, String reason) {
+        StringBuilder sb = new StringBuilder();
+        if (StringUtils.isNotBlank(fromStatus) || StringUtils.isNotBlank(toStatus)) {
+            sb.append(StringUtils.blankToDefault(fromStatus, "（空）"))
+                .append(" → ")
+                .append(StringUtils.blankToDefault(toStatus, "（空）"));
+        }
+        if (StringUtils.isNotBlank(reason)) {
+            if (sb.length() > 0) {
+                sb.append("；");
+            }
+            sb.append(reason);
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    private static String changeKindLabel(String changeKind) {
+        if (RpmProjectChangeKind.isCollectionSubmit(changeKind)) {
+            return "归集报批";
+        }
+        return "字段变更";
+    }
+
+    private static String requestFinishLabel(String status) {
+        if (RpmProjectStatusRequestStatus.APPROVED.equals(status)
+            || RpmProjectChangeStatus.APPROVED.equals(status)
+            || RpmProjectTerminateStatus.APPROVED.equals(status)
+            || RpmProjectAcceptanceStatus.APPROVED.equals(status)) {
+            return "通过";
+        }
+        if (RpmProjectStatusRequestStatus.REJECTED.equals(status)
+            || RpmProjectChangeStatus.REJECTED.equals(status)
+            || RpmProjectTerminateStatus.REJECTED.equals(status)
+            || RpmProjectAcceptanceStatus.REJECTED.equals(status)) {
+            return "驳回";
+        }
+        return StringUtils.blankToDefault(status, "-");
+    }
+
+    private static String appendRemark(String base, String remark) {
+        if (StringUtils.isBlank(remark)) {
+            return base;
+        }
+        if (StringUtils.isBlank(base)) {
+            return remark;
+        }
+        return base + "；审批意见：" + remark;
     }
 
     private static String defaultApprovalTitle(String stage) {
@@ -953,6 +1635,56 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     /**
      * 结题申请前必传材料（验收资料清单、科技查新报告）；类型须在租户下已配置且各至少上传 1 个附件。
      */
+    private void assertFormalApplyRequiredProjectFiles(Long projectId, RpmProject p) {
+        String tenantId = StringUtils.blankToDefault(p.getTenantId(), "000000");
+        List<RpmProjectDocType> types = projectDocTypeMapper.selectList(
+            Wrappers.<RpmProjectDocType>lambdaQuery()
+                .eq(RpmProjectDocType::getTenantId, tenantId)
+                .in(RpmProjectDocType::getTypeCode, concatFormalApplyDocCodes())
+                .eq(RpmProjectDocType::getStatus, "0"));
+        Map<String, RpmProjectDocType> byCode = new HashMap<>(types.size());
+        for (RpmProjectDocType t : types) {
+            byCode.putIfAbsent(t.getTypeCode(), t);
+        }
+        for (String code : FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES) {
+            if (!byCode.containsKey(code)) {
+                throw RpmProjectLifecycleErrorMessages.formalApplyDocTypeMissing(code);
+            }
+        }
+        long legacyCount = 0;
+        RpmProjectDocType legacyType = byCode.get(LEGACY_APPLY_REPORT_CODE);
+        if (legacyType != null) {
+            legacyCount = projectFileMapper.selectCount(
+                Wrappers.<RpmProjectFile>lambdaQuery()
+                    .eq(RpmProjectFile::getProjectId, projectId)
+                    .eq(RpmProjectFile::getDocTypeId, legacyType.getDocTypeId()));
+        }
+        if (legacyCount > 0) {
+            return;
+        }
+        List<String> missing = new ArrayList<>(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES.size());
+        for (String code : FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES) {
+            RpmProjectDocType dt = byCode.get(code);
+            long n = projectFileMapper.selectCount(
+                Wrappers.<RpmProjectFile>lambdaQuery()
+                    .eq(RpmProjectFile::getProjectId, projectId)
+                    .eq(RpmProjectFile::getDocTypeId, dt.getDocTypeId()));
+            if (n == 0) {
+                missing.add(StringUtils.blankToDefault(dt.getTypeName(), code));
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw RpmProjectLifecycleErrorMessages.formalApplyFilesMissing(String.join("、", missing));
+        }
+    }
+
+    private static List<String> concatFormalApplyDocCodes() {
+        List<String> codes = new ArrayList<>(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES.size() + 1);
+        codes.addAll(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES);
+        codes.add(LEGACY_APPLY_REPORT_CODE);
+        return codes;
+    }
+
     private void assertClosureRequiredProjectFiles(Long projectId, RpmProject p) {
         String tenantId = StringUtils.blankToDefault(p.getTenantId(), "000000");
         List<RpmProjectDocType> types = projectDocTypeMapper.selectList(
@@ -986,7 +1718,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     /** 已完结/结题/归档：禁止申报与在研业务写入 */
-    private static final Set<String> TERMINAL_FOR_BUSINESS_WRITE_STATUSES = Set.of("COMPLETED", "CLOSED", "ARCHIVED");
+    private static final Set<String> TERMINAL_FOR_BUSINESS_WRITE_STATUSES = Set.of("COMPLETED", "CLOSED", "ARCHIVED", "TERMINATED");
 
     private static boolean isTerminalForBusinessWrite(String projectStatus) {
         return projectStatus != null && TERMINAL_FOR_BUSINESS_WRITE_STATUSES.contains(projectStatus);
@@ -1139,6 +1871,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             throw RpmProjectLifecycleErrorMessages.formalApplyPreRequired();
         }
         RpmProjectApply pa = applyValidationService.validateFormalApply(p);
+        assertFormalApplyRequiredProjectFiles(projectId, p);
         String beforeApply = p.getApplyStatus();
         String beforeProjectStatus = p.getProjectStatus();
         p.setApplyStatus(APPLY_FORMAL);
@@ -1215,6 +1948,14 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
         assertClosureRequiredProjectFiles(projectId, p);
 
+        long approvedAcceptanceCount = projectAcceptanceMapper.selectCount(
+            Wrappers.<RpmProjectAcceptance>lambdaQuery()
+                .eq(RpmProjectAcceptance::getProjectId, projectId)
+                .eq(RpmProjectAcceptance::getAcceptanceStatus, RpmProjectAcceptanceStatus.APPROVED));
+        if (approvedAcceptanceCount == 0) {
+            throw RpmProjectLifecycleErrorMessages.completeAcceptanceRequired();
+        }
+
         String before = p.getProjectStatus();
         p.setProjectStatus("COMPLETED");
         if (p.getActualEndDate() == null) {
@@ -1224,6 +1965,64 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         projectStatusLogService.save(
             p, "PROJECT_STATUS", "project_status", before, "COMPLETED",
             "在研项目完结", LoginHelper.getUserId(), new Date());
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitTerminate(Long projectId, String remark) {
+        return applyTerminateFromWorkflow(projectId, remark, LoginHelper.getUserId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean applyTerminateFromWorkflow(Long projectId, String remark, Long operatorId) {
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        if (isTerminalForBusinessWrite(p.getProjectStatus())) {
+            throw RpmProjectLifecycleErrorMessages.terminateAlreadyTerminal();
+        }
+        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+            throw RpmProjectLifecycleErrorMessages.terminateInProgressOnly();
+        }
+        String before = p.getProjectStatus();
+        p.setProjectStatus("TERMINATED");
+        if (p.getActualEndDate() == null) {
+            p.setActualEndDate(new Date());
+        }
+        baseMapper.updateById(p);
+        String logRemark = org.dromara.common.core.utils.StringUtils.isNotBlank(remark)
+            ? "在研项目终止：" + remark.trim()
+            : "在研项目终止";
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", before, "TERMINATED",
+            logRemark, operatorId, new Date());
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean restoreFromTerminate(Long projectId, String restoreRemark, Long operatorId) {
+        RpmApprovalRoleSupport.assertRpmAdminForTerminateApprove();
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        if (!"TERMINATED".equals(p.getProjectStatus())) {
+            throw RpmProjectLifecycleErrorMessages.restoreRequiresTerminated();
+        }
+        String before = p.getProjectStatus();
+        p.setProjectStatus("IN_PROGRESS");
+        p.setActualEndDate(null);
+        baseMapper.updateById(p);
+        String logRemark = org.dromara.common.core.utils.StringUtils.isNotBlank(restoreRemark)
+            ? "恢复在研：" + restoreRemark.trim()
+            : "科研管理员恢复在研";
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+            logRemark, operatorId, new Date());
         return true;
     }
 

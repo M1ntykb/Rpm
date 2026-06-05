@@ -36,6 +36,9 @@ public class RpmProjectChange extends TenantEntity {
 
     private String changeContent;
 
+    /** FIELD_CHANGE / COLLECTION_SUBMIT */
+    private String changeKind;
+
     /** 变更前快照 JSON */
     private String beforeSnapshot;
 
@@ -54,6 +57,12 @@ public class RpmProjectChange extends TenantEntity {
     private Date finishTime;
 
     private String remark;
+
+    /** 是否超期延期申请（0否 1是） */
+    private String isOverdueExtension;
+
+    /** 超期延期原因 */
+    private String overdueReason;
 
     @TableLogic
     private String delFlag;

@@ -33,7 +33,10 @@ public final class RpmApplyFormMemberVocabulary {
     private final Pattern ocrMemberRow;
     private final Pattern memberLineHead;
     private final Pattern memberLineInText;
+    private final Pattern ocrMemberLineHead;
+    private final Pattern ocrMemberLineInText;
     private final Pattern memberBufferHead;
+    private final Pattern ocrMemberBufferHead;
     private final Pattern validMemberName;
 
     private RpmApplyFormMemberVocabulary(
@@ -50,12 +53,20 @@ public final class RpmApplyFormMemberVocabulary {
         String eduGroup = joinAlternation(this.educations);
         String nameGroup = "[\\u4e00-\\u9fa5·A-Za-z]{" + NAME_MIN_LEN + "," + NAME_MAX_LEN + "}";
         this.validMemberName = Pattern.compile("^" + nameGroup + "$");
+        String genderGroup = "[男女]";
+        String looseGenderGroup = "(?:[男女]|囗|口|〇|O|0|o|Q|q|I|l|1|\\|)";
         this.memberLineHead = Pattern.compile(
-            "^(" + nameGroup + ")\\s+([男女])\\s+(\\d{1,2})\\b");
+            "^(" + nameGroup + ")\\s+" + genderGroup + "\\s+(\\d{1,2})\\b");
         this.memberLineInText = Pattern.compile(
-            "(?<!\\S)(" + nameGroup + ")\\s+([男女])\\s+(\\d{1,2})\\b");
+            "(?<!\\S)(" + nameGroup + ")\\s+" + genderGroup + "\\s+(\\d{1,2})\\b");
+        this.ocrMemberLineHead = Pattern.compile(
+            "^(" + nameGroup + ")\\s*(?:" + looseGenderGroup + "\\s*)?(\\d{1,2})\\b");
+        this.ocrMemberLineInText = Pattern.compile(
+            "(?<!\\S)(" + nameGroup + ")\\s*(?:" + looseGenderGroup + "\\s*)?(\\d{1,2})\\b");
         this.memberBufferHead = Pattern.compile(
-            "^(" + nameGroup + ")\\s+([男女])\\s+(\\d{1,2})\\s+(.*)$");
+            "^(" + nameGroup + ")\\s+" + genderGroup + "\\s+(\\d{1,2})\\s+(.*)$");
+        this.ocrMemberBufferHead = Pattern.compile(
+            "^(" + nameGroup + ")\\s*(?:" + looseGenderGroup + "\\s*)?(\\d{1,2})\\s+(.*)$");
         this.memberSegment = Pattern.compile(
             "(" + nameGroup + ")([男女])(\\d{1,2})(" + eduGroup + ")(.+?)(" + roleGroup + ")");
         this.memberHead = Pattern.compile(
@@ -150,8 +161,20 @@ public final class RpmApplyFormMemberVocabulary {
         return memberLineInText;
     }
 
+    public Pattern ocrMemberLineHead() {
+        return ocrMemberLineHead;
+    }
+
+    public Pattern ocrMemberLineInText() {
+        return ocrMemberLineInText;
+    }
+
     public Pattern memberBufferHead() {
         return memberBufferHead;
+    }
+
+    public Pattern ocrMemberBufferHead() {
+        return ocrMemberBufferHead;
     }
 
     public Pattern validMemberName() {

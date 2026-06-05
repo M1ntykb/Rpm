@@ -90,8 +90,22 @@
           </el-table-column>
           <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
-          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
+          <el-table-column :label="t('rpmAchievement.portalStatus')" width="100">
             <template #default="scope">
+              <el-tag v-if="scope.row.isPublished === '1'" type="success" size="small">{{ t('rpmAchievement.published') }}</el-tag>
+              <el-tag v-else type="info" size="small">{{ t('rpmAchievement.unpublished') }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('workflowTaskWait.actions')" width="200" fixed="right">
+            <template #default="scope">
+              <el-button
+                v-if="scope.row.isPublished !== '1'"
+                v-hasPermi="['rpm:achievement:publish']"
+                link
+                type="warning"
+                @click="handlePublish(scope.row)"
+                >{{ t('rpmAchievement.publish') }}</el-button
+              >
               <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
                 t('workflowProcessDefinition.edit')
               }}</el-button>
@@ -166,6 +180,7 @@ import {
   getAchievement,
   getAchievementStats,
   listAchievement,
+  publishAchievement,
   updateAchievement
 } from '@/api/rpm/project/achievement';
 import { AchievementCollectionSummaryVO, getAchievementCollectionPortfolioSummary } from '@/api/rpm/project/achievementCollection';
@@ -336,6 +351,13 @@ const submitForm = () => {
       buttonLoading.value = false;
     }
   });
+};
+
+const handlePublish = async (row: AchievementVO) => {
+  await proxy?.$modal.confirm(t('rpmAchievement.publishConfirm', { title: row.achvTitle || '' }));
+  await publishAchievement(row.achievementId!);
+  proxy?.$modal.msgSuccess(t('rpmAchievement.publishSuccess'));
+  await getList();
 };
 
 const handleDelete = async (row?: AchievementVO) => {

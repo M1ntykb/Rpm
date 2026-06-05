@@ -37,6 +37,8 @@ public class RpmBudgetExecutionVo implements Serializable {
 
     private String summary;
 
+    private String executionType;
+
     private String remark;
 
     private Date createTime;

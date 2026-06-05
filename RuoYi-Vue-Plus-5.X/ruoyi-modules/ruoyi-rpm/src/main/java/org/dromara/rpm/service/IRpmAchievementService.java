@@ -34,4 +34,8 @@ public interface IRpmAchievementService {
     Boolean updateByBo(RpmAchievementBo bo);
 
     Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid);
+
+    Boolean publishAchievement(Long achievementId);
+
+    TableDataInfo<RpmAchievementVo> queryPublishedPageList(RpmAchievementBo bo, PageQuery pageQuery);
 }

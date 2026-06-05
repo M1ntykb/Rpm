@@ -32,6 +32,10 @@ public final class RpmPeriodRecordErrorMessages {
     public static final int CODE_EQUIPMENT_NAME_REQUIRED = 520510;
     /** 设备使用时长须大于 0（若填写）。 */
     public static final int CODE_USAGE_HOURS_INVALID = 520511;
+    /** 指定月份无月度填报，无法生成阶段报告。 */
+    public static final int CODE_GENERATE_NO_MONTHLY = 520512;
+    /** 归属年月格式须为 YYYY-MM。 */
+    public static final int CODE_GENERATE_YEAR_MONTH_INVALID = 520513;
 
     public static final String NOT_FOUND = "填报记录不存在";
     public static final String DELETE_PARTIAL_MISSING = "记录不存在或已删除";
@@ -44,6 +48,8 @@ public final class RpmPeriodRecordErrorMessages {
     public static final String WORK_HOURS_INVALID = "工时必须大于 0";
     public static final String EQUIPMENT_NAME_REQUIRED = "设备名称不能为空";
     public static final String USAGE_HOURS_INVALID = "设备使用时长须大于 0";
+    public static final String GENERATE_NO_MONTHLY = "指定归属年月无月度填报记录，无法自动生成阶段报告";
+    public static final String GENERATE_YEAR_MONTH_INVALID = "归属年月格式须为 YYYY-MM";
 
     public static ServiceException notFound() {
         return new ServiceException(NOT_FOUND, CODE_NOT_FOUND);
@@ -87,5 +93,13 @@ public final class RpmPeriodRecordErrorMessages {
 
     public static ServiceException usageHoursInvalid() {
         return new ServiceException(USAGE_HOURS_INVALID, CODE_USAGE_HOURS_INVALID);
+    }
+
+    public static ServiceException generateNoMonthly() {
+        return new ServiceException(GENERATE_NO_MONTHLY, CODE_GENERATE_NO_MONTHLY);
+    }
+
+    public static ServiceException generateYearMonthInvalid() {
+        return new ServiceException(GENERATE_YEAR_MONTH_INVALID, CODE_GENERATE_YEAR_MONTH_INVALID);
     }
 }

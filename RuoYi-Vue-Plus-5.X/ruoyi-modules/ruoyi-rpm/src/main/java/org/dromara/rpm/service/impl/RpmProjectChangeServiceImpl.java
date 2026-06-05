@@ -16,10 +16,13 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
+import org.dromara.rpm.domain.constant.RpmProjectChangeKind;
 import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
+import org.dromara.rpm.handler.RpmCollectionSubmitWorkflowHandler;
 import org.dromara.rpm.handler.RpmProjectChangeWorkflowHandler;
 import org.dromara.rpm.domain.bo.RpmProjectChangeApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectChangeBo;
+import org.dromara.rpm.domain.bo.RpmProjectCollectionSubmitBo;
 import org.dromara.rpm.domain.vo.RpmProjectChangeVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
@@ -29,6 +32,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
+import org.dromara.rpm.service.support.RpmCollectionSubmitSnapshotHelper;
 import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
 import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
@@ -37,6 +41,8 @@ import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +66,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     private final RpmProjectChangeSnapshotHelper snapshotHelper;
     private final RpmProjectChangeDecisionService changeDecisionService;
     private final RpmProjectChangeWorkflowSupport workflowSupport;
+    private final RpmCollectionSubmitSnapshotHelper collectionSnapshotHelper;
     private final IRpmProjectService projectService;
     private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
 
@@ -71,6 +78,9 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         LambdaQueryWrapper<RpmProjectChange> lqw = Wrappers.lambdaQuery();
         if (bo.getProjectId() != null) {
             lqw.eq(RpmProjectChange::getProjectId, bo.getProjectId());
+        }
+        if (org.dromara.common.core.utils.StringUtils.isNotBlank(bo.getChangeKind())) {
+            lqw.eq(RpmProjectChange::getChangeKind, bo.getChangeKind());
         }
         lqw.orderByDesc(RpmProjectChange::getApplyTime).orderByDesc(RpmProjectChange::getChangeId);
         Page<RpmProjectChangeVo> page = changeMapper.selectVoPage(pageQuery.build(), lqw);
@@ -108,14 +118,19 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
         RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.fromProject(project);
         RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.fromBoWithFallback(bo, before);
+        assertNoBudgetFieldChange(before, after);
         List<String> changedLabels = snapshotHelper.collectChangedLabels(before, after);
         if (changedLabels.isEmpty()) {
             throw RpmApprovalErrorMessages.changeNoEffectiveDiff();
         }
+        assertOverdueExtensionRules(project, before, after, bo);
 
         Date now = new Date();
         RpmProjectChange add = newEntityFromSubmitBo(bo);
+        add.setChangeKind(RpmProjectChangeKind.FIELD_CHANGE);
         add.setChangeTitle("字段变更申请：" + String.join("、", changedLabels));
+        add.setIsOverdueExtension(Boolean.TRUE.equals(bo.getIsOverdueExtension()) ? "1" : "0");
+        add.setOverdueReason(bo.getOverdueReason());
         add.setBeforeSnapshot(JsonUtils.toJsonString(before));
         add.setAfterSnapshot(JsonUtils.toJsonString(after));
         add.setChangeStatus(RpmProjectChangeStatus.APPROVING);
@@ -138,6 +153,60 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
                     log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, error={}",
                         add.getChangeId(), bo.getProjectId(), ex.getMessage());
                 }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean submitCollectionByBo(RpmProjectCollectionSubmitBo bo) {
+        projectService.ensureInProgressOrCompleted(bo.getProjectId());
+        RpmProject project = projectMapper.selectByIdForUpdate(bo.getProjectId());
+        if (project == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        assertChangeSubmitter(project);
+        long pending = changeMapper.selectCount(Wrappers.<RpmProjectChange>lambdaQuery()
+            .eq(RpmProjectChange::getProjectId, bo.getProjectId())
+            .eq(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.APPROVING));
+        if (pending > 0) {
+            throw RpmApprovalErrorMessages.changePendingExists();
+        }
+        String collectionType = bo.getCollectionType().trim().toUpperCase();
+        if (!Set.of("BUDGET", "ACHIEVEMENT", "BOTH").contains(collectionType)) {
+            throw new ServiceException("归集类型仅支持 BUDGET、ACHIEVEMENT、BOTH");
+        }
+        RpmCollectionSubmitSnapshotHelper.Snapshot snap =
+            collectionSnapshotHelper.build(bo.getProjectId(), collectionType, bo.getExportOssId());
+        String typeLabel = switch (collectionType) {
+            case "BUDGET" -> "经费归集";
+            case "ACHIEVEMENT" -> "成果归集";
+            default -> "经费与成果归集";
+        };
+        Date now = new Date();
+        RpmProjectChange add = new RpmProjectChange();
+        add.setProjectId(bo.getProjectId());
+        add.setChangeKind(RpmProjectChangeKind.COLLECTION_SUBMIT);
+        add.setChangeTitle("归集报批申请：" + typeLabel);
+        add.setChangeContent(org.dromara.common.core.utils.StringUtils.blankToDefault(bo.getApplyReason(), snap.getSummaryText()));
+        add.setBeforeSnapshot("{}");
+        add.setAfterSnapshot(JsonUtils.toJsonString(snap));
+        add.setChangeStatus(RpmProjectChangeStatus.APPROVING);
+        add.setApplyUserId(LoginHelper.getUserId());
+        add.setApplyTime(now);
+        RpmProjectDataScopeSync.fromProject(project, add);
+        boolean inserted = changeMapper.insert(add) > 0;
+        if (!inserted) {
+            return false;
+        }
+        boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
+        if (startFlow) {
+            try {
+                startCollectionFlow(add, project);
+            } catch (Exception ex) {
+                log.warn("归集报批审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, error={}",
+                    add.getChangeId(), bo.getProjectId(), ex.getMessage());
             }
         }
         return true;
@@ -260,7 +329,62 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         vo.setApplyTime(row.getApplyTime());
         vo.setFinishTime(row.getFinishTime());
         vo.setRemark(row.getRemark());
+        vo.setIsOverdueExtension(row.getIsOverdueExtension());
+        vo.setOverdueReason(row.getOverdueReason());
+        vo.setChangeKind(row.getChangeKind());
         return vo;
+    }
+
+    private void assertNoBudgetFieldChange(RpmProjectChangeSnapshotHelper.Snapshot before,
+                                           RpmProjectChangeSnapshotHelper.Snapshot after) {
+        if (boBudgetDiffers(before.getTotalBudgetAmount(), after.getTotalBudgetAmount())) {
+            throw RpmApprovalErrorMessages.changeBudgetUseVersionFlow();
+        }
+    }
+
+    private static boolean boBudgetDiffers(java.math.BigDecimal before, java.math.BigDecimal after) {
+        if (before == null && after == null) {
+            return false;
+        }
+        if (before == null || after == null) {
+            return true;
+        }
+        return before.compareTo(after) != 0;
+    }
+
+    private void assertOverdueExtensionRules(RpmProject project, RpmProjectChangeSnapshotHelper.Snapshot before,
+                                             RpmProjectChangeSnapshotHelper.Snapshot after, RpmProjectChangeBo bo) {
+        if (samePlanEndDate(before.getPlanEndDate(), after.getPlanEndDate())) {
+            return;
+        }
+        Date planEnd = before.getPlanEndDate();
+        if (planEnd == null) {
+            return;
+        }
+        LocalDate endLocal = planEnd.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        LocalDate today = LocalDate.now();
+        if (!endLocal.isBefore(today)) {
+            return;
+        }
+        if (!Boolean.TRUE.equals(bo.getIsOverdueExtension())) {
+            throw RpmApprovalErrorMessages.changeOverdueExtensionRequired();
+        }
+        if (org.dromara.common.core.utils.StringUtils.isBlank(bo.getOverdueReason())) {
+            throw RpmApprovalErrorMessages.changeOverdueReasonRequired();
+        }
+        if (after.getPlanEndDate() == null || !after.getPlanEndDate().after(planEnd)) {
+            throw RpmApprovalErrorMessages.changeOverdueTargetMustExtend();
+        }
+    }
+
+    private static boolean samePlanEndDate(Date a, Date b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        return a.getTime() == b.getTime();
     }
 
     private void startChangeFlow(RpmProjectChange row, RpmProject project) {
@@ -268,6 +392,16 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
         if (ret == null || ret.getProcessInstanceId() == null) {
             throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
+        }
+        row.setFlowInstanceId(ret.getProcessInstanceId());
+        changeMapper.updateById(row);
+    }
+
+    private void startCollectionFlow(RpmProjectChange row, RpmProject project) {
+        StartProcessDTO dto = workflowSupport.buildCollectionStartProcessDto(row, project);
+        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+        if (ret == null || ret.getProcessInstanceId() == null) {
+            throw RpmApprovalErrorMessages.collectionFlowStartFailed(RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
         }
         row.setFlowInstanceId(ret.getProcessInstanceId());
         changeMapper.updateById(row);

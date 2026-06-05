@@ -175,6 +175,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         e.setOccurDate(bo.getOccurDate());
         e.setVoucherNo(bo.getVoucherNo());
         e.setSummary(bo.getSummary());
+        e.setExecutionType(bo.getExecutionType());
         e.setRemark(bo.getRemark());
         e.setCreateDept(bo.getCreateDept());
         e.setCreateBy(bo.getCreateBy());
@@ -193,6 +194,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         vo.setOccurDate(entity.getOccurDate());
         vo.setVoucherNo(entity.getVoucherNo());
         vo.setSummary(entity.getSummary());
+        vo.setExecutionType(entity.getExecutionType());
         vo.setRemark(entity.getRemark());
         vo.setCreateTime(entity.getCreateTime());
         vo.setUpdateTime(entity.getUpdateTime());
@@ -210,6 +212,9 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
 
     private void validBeforeSave(RpmBudgetExecution entity) {
         validateAmountAndOccurDate(entity);
+        if (org.dromara.common.core.utils.StringUtils.isBlank(entity.getExecutionType())) {
+            entity.setExecutionType("DAILY");
+        }
         if (entity.getBudgetItemId() != null) {
             RpmProjectBudgetItem item = budgetItemMapper.selectByIdForUpdate(entity.getBudgetItemId());
             if (item == null) {

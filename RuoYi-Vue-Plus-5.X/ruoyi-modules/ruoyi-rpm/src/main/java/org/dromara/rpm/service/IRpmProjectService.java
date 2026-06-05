@@ -93,6 +93,21 @@ public interface IRpmProjectService {
     Boolean submitComplete(Long projectId);
 
     /**
+     * 在研项目主动终止（校验轻于结题，无里程碑/成果门禁）
+     */
+    Boolean submitTerminate(Long projectId, String remark);
+
+    /**
+     * 工作流审批通过后执行项目终止（内部/流程回调）
+     */
+    Boolean applyTerminateFromWorkflow(Long projectId, String remark, Long operatorId);
+
+    /**
+     * 科研管理员将已终止项目恢复为在研（经费/成果/里程碑等历史数据保留）
+     */
+    Boolean restoreFromTerminate(Long projectId, String restoreRemark, Long operatorId);
+
+    /**
      * 在研业务前置校验：项目必须为在研状态
      */
     void ensureInProgress(Long projectId);

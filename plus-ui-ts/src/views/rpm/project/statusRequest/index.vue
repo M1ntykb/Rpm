@@ -3,7 +3,7 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmStatusRequest.title') }}</span>
+          <span>{{ t('rpmStatusRequest.hubTitle') }}</span>
           <el-select
             v-model="queryParams.projectId"
             filterable
@@ -17,30 +17,36 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmStatusRequest.portfolioOverviewHint')"
-      />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmStatusRequest.alert')" />
+      <el-tabs v-model="activeTab" class="mb-3">
+        <el-tab-pane :label="t('rpmStatusRequest.tabStatusChange')" name="status" />
+        <el-tab-pane :label="t('rpmStatusRequest.tabTerminate')" name="terminate" />
+      </el-tabs>
 
-      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmStatusRequest.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace">{{ t('rpmStatusRequest.goProcessTrace') }}</el-button>
-      </div>
+      <template v-if="activeTab === 'status'">
+        <el-alert
+          v-if="!queryParams.projectId"
+          type="info"
+          :closable="false"
+          show-icon
+          class="mb-3"
+          :title="t('rpmStatusRequest.portfolioOverviewHint')"
+        />
+        <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmStatusRequest.alert')" />
 
-      <el-row :gutter="10" class="mb8">
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:statusReq:add']" type="primary" plain icon="Plus" @click="openSubmit">{{
-            t('rpmStatusRequest.submitApply')
-          }}</el-button>
-        </el-col>
-      </el-row>
+        <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+          <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmStatusRequest.goProjectManage') }}</el-button>
+          <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmStatusRequest.goProcessTrace') }}</el-button>
+        </div>
 
-      <el-table v-loading="loading" border :data="dataList">
+        <el-row :gutter="10" class="mb8">
+          <el-col :span="1.5">
+            <el-button v-hasPermi="['rpm:statusReq:add']" type="primary" plain icon="Plus" @click="openSubmit">{{
+              t('rpmStatusRequest.submitApply')
+            }}</el-button>
+          </el-col>
+        </el-row>
+
+        <el-table v-loading="loading" border :data="dataList">
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmStatusRequest.targetStatus')" prop="toProjectStatus" width="120">
@@ -77,6 +83,9 @@
           </el-table-column>
         </el-table>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      </template>
+
+      <ProjectTerminatePanel v-else :project-id="queryParams.projectId" />
     </el-card>
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmStatusRequest.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
@@ -136,12 +145,15 @@ import {
 } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusRequestVO, submitStatusRequest } from '@/api/rpm/project/statusRequest';
+import ProjectTerminatePanel from '@/views/rpm/project/components/ProjectTerminatePanel.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status') ?? { rpm_project_status: [] });
+
+const activeTab = ref('status');
 
 const forbiddenTargetSet = new Set<string>(RPM_PROJECT_STATUS_FORBIDDEN_STATUS_REQUEST_TARGET);
 
@@ -241,7 +253,9 @@ const getList = async () => {
 
 const handleProjectChange = () => {
   queryParams.pageNum = 1;
-  getList();
+  if (activeTab.value === 'status') {
+    getList();
+  }
 };
 
 const goProjectManage = () => {
@@ -302,6 +316,16 @@ const doApprove = async () => {
   }
 };
 
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'terminate') {
+      activeTab.value = 'terminate';
+    }
+  },
+  { immediate: true }
+);
+
 onMounted(async () => {
   await loadProjectOptions();
   const q = route.query.projectId;
@@ -311,6 +335,8 @@ onMounted(async () => {
       queryParams.projectId = id as string | number;
     }
   }
-  await getList();
+  if (activeTab.value === 'status') {
+    await getList();
+  }
 });
 </script>

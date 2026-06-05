@@ -55,6 +55,11 @@
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudgetExecution.occurDate')" prop="occurDate" width="120" />
           <el-table-column :label="t('rpmBudgetExecution.amountYuan')" prop="amount" width="120" />
+          <el-table-column :label="t('rpmBudgetExecution.executionType')" prop="executionType" width="110">
+            <template #default="scope">
+              <dict-tag :options="rpm_budget_execution_type" :value="scope.row.executionType || 'DAILY'" />
+            </template>
+          </el-table-column>
           <el-table-column :label="t('rpmBudgetExecution.budgetItem')" min-width="150" show-overflow-tooltip>
             <template #default="scope">
               {{ resolveBudgetItemLabel(scope.row) }}
@@ -123,6 +128,11 @@
             {{ t('rpmBudgetExecution.budgetItemExecutableHint') }}
           </div>
         </el-form-item>
+        <el-form-item :label="t('rpmBudgetExecution.executionType')" prop="executionType">
+          <el-select v-model="form.executionType" :placeholder="t('workflowProcessComponents.selectPh')" style="width: 100%">
+            <el-option v-for="d in rpm_budget_execution_type" :key="d.value" :label="d.label" :value="d.value" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('rpmBudgetExecution.voucherNo')" prop="voucherNo">
           <el-input v-model="form.voucherNo" maxlength="64" />
         </el-form-item>
@@ -161,6 +171,7 @@ import { isExecutableBudgetItemSubjectCode } from '@/api/rpm/project/applyBudget
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { rpm_budget_execution_type } = toRefs<any>(proxy?.useDict('rpm_budget_execution_type'));
 const route = useRoute();
 const router = useRouter();
 
@@ -195,6 +206,7 @@ const initForm: BudgetExecutionForm = {
   occurDate: undefined,
   voucherNo: undefined,
   summary: undefined,
+  executionType: 'DAILY',
   remark: undefined
 };
 

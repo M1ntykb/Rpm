@@ -3,6 +3,7 @@ package org.dromara.rpm.service.support;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
+import org.dromara.rpm.handler.RpmCollectionSubmitWorkflowHandler;
 import org.dromara.rpm.handler.RpmProjectChangeWorkflowHandler;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +17,17 @@ import java.util.Map;
 public class RpmProjectChangeWorkflowSupport {
 
     public StartProcessDTO buildStartProcessDto(RpmProjectChange row, RpmProject project) {
+        return buildStartProcessDto(row, project, RpmProjectChangeWorkflowHandler.FLOW_CODE);
+    }
+
+    public StartProcessDTO buildCollectionStartProcessDto(RpmProjectChange row, RpmProject project) {
+        return buildStartProcessDto(row, project, RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
+    }
+
+    private StartProcessDTO buildStartProcessDto(RpmProjectChange row, RpmProject project, String flowCode) {
         StartProcessDTO dto = new StartProcessDTO();
         dto.setBusinessId(String.valueOf(row.getChangeId()));
-        dto.setFlowCode(RpmProjectChangeWorkflowHandler.FLOW_CODE);
+        dto.setFlowCode(flowCode);
         dto.setVariables(buildVariables(row, project));
         return dto;
     }

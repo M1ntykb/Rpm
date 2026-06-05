@@ -27,7 +27,7 @@
       />
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProjectFile.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace">{{ t('rpmProjectFile.goProcessTrace') }}</el-button>
+        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmProjectFile.goProcessTrace') }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">

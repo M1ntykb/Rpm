@@ -14,6 +14,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.common.excel.utils.ExcelUtil;
+import org.dromara.rpm.domain.bo.RpmProjectPeriodGenerateStageBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
@@ -75,6 +76,15 @@ public class RpmProjectPeriodRecordController extends BaseController {
     @PostMapping
     public R<Void> add(@Validated(AddGroup.class) @RequestBody RpmProjectPeriodRecordBo bo) {
         return toAjax(periodRecordService.insertByBo(bo));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:add")
+    @Log(title = "阶段报告自动生成", businessType = BusinessType.INSERT)
+    @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS, message = "{repeat.submit.message}")
+    @PostMapping("/generateStage")
+    public R<Long> generateStage(@Validated @RequestBody RpmProjectPeriodGenerateStageBo bo) {
+        Long recordId = periodRecordService.generateStageReport(bo.getProjectId(), bo.getPhaseName(), bo.getBizYearMonth());
+        return R.ok(recordId);
     }
 
     @SaCheckPermission("rpm:periodRecord:edit")

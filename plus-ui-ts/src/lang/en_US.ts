@@ -358,6 +358,13 @@ export default {
     tabs: { inProgress: 'In-Progress Projects (Approved)', archived: 'Closed & Archived Projects' },
     card: {
       empty: 'No project data',
+      changeMenu: {
+        label: 'Change Requests',
+        field: 'Field Change',
+        member: 'Member Change',
+        statusHub: 'Status & Termination',
+        collection: 'Collection Submit'
+      },
       category: 'Category',
       subjectAttribute: 'Subject Attribute',
       leader: 'Leader',
@@ -383,7 +390,8 @@ export default {
     tableActions: {
       detail: 'Details',
       milestoneDetail: 'Milestone Progress',
-      processTrace: 'Process Trace',
+      processRecord: 'Process Records',
+      processTrace: 'Process Records',
       projectFile: 'Project Materials',
       supplementArchive: 'Supplement Archive'
     },
@@ -391,7 +399,8 @@ export default {
       title: 'Project Details',
       actions: {
         milestoneDetail: 'Milestone Progress',
-        processTrace: 'Process Trace',
+        processTrace: 'Process Records',
+        processRecord: 'Process Records',
         statusLog: 'Status Change Log',
         exportDetail: 'Export Details',
         budgetManage: 'Budget dashboard',
@@ -822,7 +831,8 @@ export default {
       undertakingDeptId: 'Undertaking department',
       planEndDate: 'Planned end date',
       totalBudgetAmount: 'Total budget amount',
-      progressPlan: 'Progress plan'
+      progressPlan: 'Progress plan',
+      memberList: 'Team members (count)'
     },
     taskBanner: {
       flowFallback: 'Workflow',
@@ -1223,7 +1233,14 @@ export default {
     validationProjectRequired: 'Please select a project'
   },
   /** RPM · project status request page */
+  rpmMemberChange: {
+    title: 'Team member change',
+    alert: 'Submit declaration member list updates for in-progress projects. Other fields can be left blank. Shares the field-change approval workflow.'
+  },
   rpmStatusRequest: {
+    hubTitle: 'Status & termination',
+    tabStatusChange: 'Status change',
+    tabTerminate: 'Project termination',
     title: 'Project status change request',
     projectPlaceholder: 'Select a project (no draft/closed/archived; target cannot be Preparing/Approving)',
     alert:
@@ -1231,7 +1248,7 @@ export default {
     portfolioOverviewHint:
       'Without a selected project, the table lists status change requests across projects within the same scope as the dropdown above. Filter by project to focus on that project. Use Process traces to review status and approvals.',
     goProjectManage: 'Go to project management',
-    goProcessTrace: 'Go to process traces',
+    goProcessTrace: 'Go to process records',
     submitApply: 'Submit request',
     emptySelectProject: 'Please select a project first',
     targetStatus: 'Target status',
@@ -1254,6 +1271,72 @@ export default {
     validationApplyReason: 'Please enter request reason',
     submitSuccess: 'Submitted successfully',
     approveSuccess: 'Processed successfully'
+  },
+  /** RPM · project acceptance review request */
+  rpmAcceptance: {
+    title: 'Acceptance review request',
+    alert:
+      'Only in-research projects may apply. Only one pending request at a time. Research admin approves. At least one approved record is required before project closure.',
+    portfolioOverviewHint: 'Without a selected project, lists acceptance requests across projects within your scope.',
+    submitApply: 'Submit request',
+    applyReason: 'Reason',
+    acceptanceStatus: 'Status',
+    statusSubmitted: 'Pending',
+    statusApproved: 'Approved',
+    statusRejected: 'Rejected',
+    submitTime: 'Submitted at',
+    actions: 'Actions',
+    submitDialogTitle: 'Submit acceptance review',
+    approveDialogTitle: 'Acceptance review approval',
+    conclusion: 'Decision',
+    pass: 'Approve',
+    reject: 'Reject',
+    approveRemark: 'Approval remark',
+    validationApplyReason: 'Please enter request reason',
+    submitSuccess: 'Submitted successfully',
+    approveSuccess: 'Processed successfully'
+  },
+  rpmCollectionSubmit: {
+    title: 'Collection submission',
+    alert: 'Submits budget and/or achievement summary for admin approval and audit trail.',
+    submitApply: 'Submit',
+    collectionType: 'Collection type',
+    typeBudget: 'Budget',
+    typeAchievement: 'Achievements',
+    typeBoth: 'Budget + achievements',
+    applyReason: 'Reason',
+    summary: 'Summary',
+    submitDialogTitle: 'Submit collection approval',
+    approveDialogTitle: 'Collection approval',
+    validationType: 'Select collection type',
+    submitSuccess: 'Submitted',
+    approveSuccess: 'Processed'
+  },
+  rpmTerminate: {
+    title: 'Project termination request',
+    alert:
+      'In-research projects only. Approved requests set status to TERMINATED; business data is retained. RPM admins may restore to in-progress.',
+    restoreInProgress: 'Restore to in-progress',
+    restoreHint: 'This project is terminated. An RPM admin can restore it to in-progress; historical data is kept.',
+    restoreDialogTitle: 'Restore to in-progress',
+    restoreRemark: 'Remark',
+    restoreRemarkOptional: 'Optional; recorded in status log',
+    restoreSuccess: 'Restored to in-progress',
+    submitApply: 'Submit termination',
+    applyReason: 'Reason',
+    terminateStatus: 'Status',
+    statusSubmitted: 'Pending',
+    statusApproved: 'Approved',
+    statusRejected: 'Rejected',
+    submitTime: 'Submitted at',
+    submitDialogTitle: 'Submit termination request',
+    approveDialogTitle: 'Termination approval',
+    conclusion: 'Decision',
+    pass: 'Approve',
+    reject: 'Reject',
+    approveRemark: 'Remark',
+    submitSuccess: 'Termination request submitted',
+    approveSuccess: 'Processed'
   },
   /** RPM · project milestone page */
   rpmMilestone: {
@@ -1338,7 +1421,16 @@ export default {
     missingUploadedMaterials: 'Required uploads not detected in Project Materials: {labels} (at least one each).',
     confirmClosureHtml:
       'Confirm to start <strong>project closure</strong>? The system will verify milestones, achievements, budget, and <strong>project materials</strong> (Acceptance Material List and Technology Novelty Search Report, at least one each). If passed, the project will be marked as completed.',
-    closureSubmitSuccess: 'Closure request submitted. Project is marked completed.'
+    closureSubmitSuccess: 'Closure request submitted. Project is marked completed.',
+    terminateTitle: 'Project termination',
+    terminateHint:
+      'Termination does not require all milestones or closure materials. Use when an in-progress project must end early. Status becomes TERMINATED and business writes are blocked.',
+    applyTerminate: 'Terminate project',
+    terminateRemarkPrompt: 'Optional termination reason (leave blank for default note)',
+    terminateRemarkOptional: 'Termination note (optional)',
+    confirmTerminateHtml:
+      'Confirm <strong>project termination</strong>? The project will be marked TERMINATED and cannot return to in-progress.',
+    terminateSubmitSuccess: 'Termination request submitted; awaits approval'
   },
   /** RPM · project budget */
   rpmBudget: {
@@ -1424,7 +1516,20 @@ export default {
     validationTypeRequired: 'Type is required',
     validationTitleRequired: 'Title is required',
     dialogAdd: 'Add achievement',
-    dialogEdit: 'Edit achievement'
+    dialogEdit: 'Edit achievement',
+    portalStatus: 'Portal',
+    published: 'Published',
+    unpublished: 'Unpublished',
+    publish: 'Publish',
+    publishConfirm: 'Publish achievement "{title}" to the public portal?',
+    publishSuccess: 'Achievement published to portal'
+  },
+  /** RPM · achievement publish portal */
+  rpmAchievementPublish: {
+    title: 'Achievement publish portal',
+    hint: 'Read-only list of achievements published to the organization portal.',
+    searchTitle: 'Search by title',
+    portalPublishTime: 'Portal publish time'
   },
   /** RPM · project materials */
   rpmProjectFile: {
@@ -1433,7 +1538,7 @@ export default {
     portfolioOverviewHint:
       'Without a selected project, the table lists materials across projects within your readable in-research scope. After filtering, rows and uploads default to that project. Use Process traces for a timeline of changes and approvals.',
     goProjectManage: 'Go to project management',
-    goProcessTrace: 'Go to process traces',
+    goProcessTrace: 'Go to process records',
     uploadMaterial: 'Upload material',
     emptySelectProject: 'Please select a project first',
     docType: 'Material type',
@@ -1500,7 +1605,11 @@ export default {
     addPersonnelLine: 'Add personnel row',
     addEquipmentLine: 'Add equipment row',
     lineActions: 'Actions',
-    goTimesheetReport: 'Go to timesheet report'
+    goTimesheetReport: 'Go to timesheet report',
+    generateStage: 'Generate stage report',
+    generateStageTitle: 'Auto-generate stage report',
+    generateStageNeedProject: 'Select a project before generating a stage report',
+    generateStageSuccess: 'Stage report generated'
   },
   /** RPM · timesheet report (RPM-EPIC-TIME) */
   rpmTimesheetReport: {
@@ -1538,7 +1647,8 @@ export default {
     validationDateRequired: 'Date is required',
     goBudgetItem: 'Go to budget details',
     dialogAdd: 'Add budget execution',
-    dialogEdit: 'Edit budget execution'
+    dialogEdit: 'Edit budget execution',
+    executionType: 'Reimbursement channel'
   },
   /** RPM · budget domain business error codes (5202xx) */
   rpmBudgetError: {
@@ -1609,7 +1719,9 @@ export default {
     personNameRequired: 'Person name is required',
     workHoursInvalid: 'Work hours must be greater than 0',
     equipmentNameRequired: 'Equipment name is required',
-    usageHoursInvalid: 'Equipment usage hours must be greater than 0 when provided'
+    usageHoursInvalid: 'Equipment usage hours must be greater than 0 when provided',
+    generateNoMonthly: 'No monthly reports for the selected month; cannot auto-generate stage report',
+    generateYearMonthInvalid: 'Month must be in YYYY-MM format'
   },
   rpmProjectFileError: {
     notFound: 'Attachment not found',
@@ -1649,7 +1761,9 @@ export default {
     completeClosureMilestoneRequired: 'Complete a FINAL_CLOSURE milestone before requesting completion',
     completeAchievementEmpty: 'Project has no achievements; completion is not allowed',
     completeBudgetExceeded: 'Total budget execution exceeds project budget; completion is not allowed',
-    approvalFlowStartFailed: 'Failed to start project approval workflow; check flow definition'
+    approvalFlowStartFailed: 'Failed to start project approval workflow; check flow definition',
+    terminateInProgressOnly: 'Only in-progress projects can be terminated',
+    terminateAlreadyTerminal: 'Project is already completed, closed, archived, or terminated'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: 'Only pending requests can be processed',
@@ -1709,11 +1823,11 @@ export default {
     title: 'Project field change request',
     projectPlaceholder: 'Select project (includes pending approval; submission still follows in-research rules)',
     alert:
-      'Used to submit field-level change requests (total budget, leader, undertaking department, planned end date, progress plan). After approval, project fields are updated automatically and recorded in change history.',
+      'Field-level changes (leader, department, planned end date, progress plan, team members). Budget changes must use budget version revise on the Budget page.',
     portfolioOverviewHint:
       'Without a selected project, the table lists field change requests across projects within your readable in-research scope. Filter by project to focus on that project. Use Process traces to review the approval timeline.',
     goProjectManage: 'Go to project management',
-    goProcessTrace: 'Go to process traces',
+    goProcessTrace: 'Go to process records',
     submitApply: 'Submit request',
     changeTitle: 'Title',
     changedFields: 'Changed fields',
@@ -1729,20 +1843,44 @@ export default {
     targetLeaderUserId: 'Target leader',
     targetUndertakingDeptId: 'Target undertaking department',
     targetPlanEndDate: 'Target planned end date',
-    targetTotalBudgetAmount: 'Target total budget (yuan)',
+    targetTotalBudgetAmount: 'Budget change',
+    budgetUseVersionFlowHint: 'Use Budget page → Revise for budget changes. Direct budget edit is disabled here.',
     targetProgressPlan: 'Target progress plan',
+    targetMemberList: 'Target team members',
+    targetMemberListHint: 'Leave empty to keep members unchanged; editing the table replaces declaration member rows.',
+    isOverdueExtension: 'Overdue extension',
+    isOverdueExtensionLabel: 'This is an overdue extension request',
+    overdueReason: 'Overdue extension reason',
     approveDialogTitle: 'Field change approval',
     detailDialogTitle: 'Request details',
     beforeSnapshot: 'Before snapshot',
     afterSnapshot: 'After snapshot',
     close: 'Close'
   },
-  /** RPM · project process traces */
+  /** RPM · project process records */
   rpmProcessTrace: {
-    title: 'Project process traces',
-    statusLog: 'Structured history',
+    title: 'Project process records',
+    subtitle: 'Who did what and when: apply submissions, approvals, status/field/terminate/acceptance requests, budget revisions, milestones, materials, achievements, period reports, budget execution, archive actions, etc.',
+    statusLog: 'Change history',
     approvalTrace: 'Approval trace',
     workflowTask: 'Workflow node',
+    periodRecord: 'Period / monthly report',
+    projectFile: 'Project material',
+    achievement: 'Achievement',
+    budgetExec: 'Budget execution',
+    milestone: 'Milestone',
+    statusRequest: 'Status change request',
+    changeRequest: 'Field / collection request',
+    terminateRequest: 'Project termination',
+    acceptanceReview: 'Acceptance review',
+    budgetRevision: 'Budget revision',
+    archive: 'Archive / supplement',
+    traceTypeFilter: 'Event type',
+    traceTypeAll: 'All types',
+    refresh: 'Refresh',
+    exportExcel: 'Export Excel',
+    exportNeedProject: 'Select a project before exporting',
+    readOnlyHint: 'Read-only timeline; export and other admin actions are for super administrators only',
     pendingAssignee: 'Pending assignee: ',
     viewFlowChart: 'View flow chart',
     flowChartTitle: 'Flow chart',
@@ -1750,11 +1888,13 @@ export default {
     flowInstanceProject: 'Project main flow',
     flowInstanceStatusRequest: 'Status request {id}',
     flowInstanceChange: 'Field change {id}',
+    flowInstanceTerminate: 'Termination {id}',
+    flowInstanceAcceptance: 'Acceptance {id}',
     flowInstanceTrace: 'Trace node {id}',
     operator: 'Operator: ',
-    emptyData: 'No trace data',
+    emptyData: 'No process records',
     portfolioAlert:
-      'Without a selected project, traces from all in-scope projects are merged (time-desc, default max 300 rows). Filter by project to narrow down.',
+      'Without a selected project, process records from all in-scope projects are merged (time-desc, default max 300 rows). Filter by project to narrow down.',
     goProjectManage: 'Go to project management',
     goProjectFile: 'Go to project materials',
     projectLabel: 'Project'

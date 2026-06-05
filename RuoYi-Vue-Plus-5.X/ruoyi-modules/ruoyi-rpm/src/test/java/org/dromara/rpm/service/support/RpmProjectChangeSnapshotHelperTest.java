@@ -15,9 +15,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("dev")
 class RpmProjectChangeSnapshotHelperTest {
 
+    private static RpmProjectChangeSnapshotHelper newHelper() {
+        return new RpmProjectChangeSnapshotHelper(new RpmProjectMemberChangeSupport(null) {
+            @Override
+            public List<org.dromara.rpm.domain.bo.RpmProjectMemberBo> loadDeclMemberBos(Long projectId) {
+                return List.of();
+            }
+
+            @Override
+            public boolean membersEqual(List<org.dromara.rpm.domain.bo.RpmProjectMemberBo> a,
+                                        List<org.dromara.rpm.domain.bo.RpmProjectMemberBo> b) {
+                return java.util.Objects.equals(a, b);
+            }
+
+            @Override
+            public int memberCount(List<org.dromara.rpm.domain.bo.RpmProjectMemberBo> members) {
+                return members == null ? 0 : members.size();
+            }
+        });
+    }
+
     @Test
     void collectChangedItems_shouldEmitStringifiedDiffs() {
-        RpmProjectChangeSnapshotHelper helper = new RpmProjectChangeSnapshotHelper();
+        RpmProjectChangeSnapshotHelper helper = newHelper();
 
         RpmProjectChangeSnapshotHelper.Snapshot before = new RpmProjectChangeSnapshotHelper.Snapshot();
         before.setLeaderUserId(1L);
@@ -49,7 +69,7 @@ class RpmProjectChangeSnapshotHelperTest {
 
     @Test
     void collectChangedItems_shouldOmitUnchangedFields() {
-        RpmProjectChangeSnapshotHelper helper = new RpmProjectChangeSnapshotHelper();
+        RpmProjectChangeSnapshotHelper helper = newHelper();
 
         RpmProjectChangeSnapshotHelper.Snapshot before = new RpmProjectChangeSnapshotHelper.Snapshot();
         before.setLeaderUserId(1L);

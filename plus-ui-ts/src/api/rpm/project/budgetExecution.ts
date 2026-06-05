@@ -11,6 +11,7 @@ export interface BudgetExecutionVO {
   occurDate?: string;
   voucherNo?: string;
   summary?: string;
+  executionType?: string;
 }
 
 export interface BudgetExecutionForm {
@@ -21,6 +22,7 @@ export interface BudgetExecutionForm {
   occurDate?: string;
   voucherNo?: string;
   summary?: string;
+  executionType?: string;
   remark?: string;
 }
 

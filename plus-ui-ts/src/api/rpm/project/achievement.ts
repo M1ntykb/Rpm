@@ -14,6 +14,8 @@ export interface AchievementVO {
   publishOrg?: string;
   authors?: string;
   remark?: string;
+  isPublished?: string;
+  publishTime?: string;
 }
 
 export interface AchievementForm {
@@ -77,5 +79,20 @@ export const delAchievement = (achievementIds: string | number | Array<string | 
   return request({
     url: '/rpm/project/achievement/' + achievementIds,
     method: 'delete'
+  });
+};
+
+export const publishAchievement = (achievementId: string | number) => {
+  return request({
+    url: '/rpm/project/achievement/publish/' + achievementId,
+    method: 'put'
+  });
+};
+
+export const listPublishedAchievement = (query?: Record<string, any>): AxiosPromise<AchievementVO[]> => {
+  return request({
+    url: '/rpm/project/achievement/published/list',
+    method: 'get',
+    params: query
   });
 };

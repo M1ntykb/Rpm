@@ -31,6 +31,9 @@ public class RpmProjectChangeVo implements Serializable {
 
     private String changeContent;
 
+    /** FIELD_CHANGE / COLLECTION_SUBMIT */
+    private String changeKind;
+
     private String beforeSnapshot;
 
     private String afterSnapshot;
@@ -48,6 +51,12 @@ public class RpmProjectChangeVo implements Serializable {
     private Date finishTime;
 
     private String remark;
+
+    /** 是否超期延期申请（0否 1是） */
+    private String isOverdueExtension;
+
+    /** 超期延期原因 */
+    private String overdueReason;
 
     /**
      * 快照差异（仅变化字段）

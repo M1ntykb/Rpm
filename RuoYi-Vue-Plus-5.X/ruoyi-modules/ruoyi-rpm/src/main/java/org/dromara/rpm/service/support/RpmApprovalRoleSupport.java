@@ -22,6 +22,14 @@ public final class RpmApprovalRoleSupport {
         assertRpmAdmin(RpmApprovalErrorMessages.changeApproveForbidden());
     }
 
+    public static void assertRpmAdminForAcceptanceApprove() {
+        assertRpmAdmin(RpmApprovalErrorMessages.acceptanceApproveForbidden());
+    }
+
+    public static void assertRpmAdminForTerminateApprove() {
+        assertRpmAdmin(RpmApprovalErrorMessages.terminateApproveForbidden());
+    }
+
     private static void assertRpmAdmin(ServiceException forbidden) {
         if (LoginHelper.isSuperAdmin()) {
             return;

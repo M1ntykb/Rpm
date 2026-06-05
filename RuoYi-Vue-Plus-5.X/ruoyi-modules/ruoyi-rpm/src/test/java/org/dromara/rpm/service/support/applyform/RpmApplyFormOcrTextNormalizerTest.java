@@ -48,6 +48,15 @@ class RpmApplyFormOcrTextNormalizerTest {
     }
 
     @Test
+    void repairMemberGenderAnchors_shouldRestoreMisreadGender() {
+        String raw = "袁恺擘 囗 23 本科 孙江浩 口 33 中级工程师 吴海霆 O 36 本科";
+        String repaired = RpmApplyFormOcrTextNormalizer.prepareMemberRaw(raw);
+        assertTrue(repaired.contains("袁恺擘 男 23"));
+        assertTrue(repaired.contains("孙江浩 男 33"));
+        assertTrue(repaired.contains("吴海霆 男 36"));
+    }
+
+    @Test
     void collapseCjkSpaces_shouldMergeSpacedKeywords() {
         String raw = "项 目 名 称 科 研 项 目 管 理 系 统 项 目 负 责 人 袁 恺 擘";
         String collapsed = RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(raw);

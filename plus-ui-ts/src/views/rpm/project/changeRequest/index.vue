@@ -3,7 +3,7 @@
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmChangeRequest.title') }}</span>
+          <span>{{ pageTitle }}</span>
           <el-select
             v-model="queryParams.projectId"
             filterable
@@ -25,11 +25,11 @@
         class="mb-3"
         :title="t('rpmChangeRequest.portfolioOverviewHint')"
       />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmChangeRequest.alert')" />
+      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="pageAlert" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmChangeRequest.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace">{{ t('rpmChangeRequest.goProcessTrace') }}</el-button>
+        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmChangeRequest.goProcessTrace') }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">
@@ -40,7 +40,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList">
+      <el-table v-loading="loading" border :data="displayList">
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="220" show-overflow-tooltip />
@@ -94,7 +94,7 @@
         <el-form-item :label="t('rpmChangeRequest.applyReason')" prop="changeContent">
           <el-input v-model="submitForm.changeContent" type="textarea" :rows="3" maxlength="2000" show-word-limit />
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetLeaderUserId')">
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetLeaderUserId')">
           <div class="w-full">
             <el-select
               v-model="submitForm.targetLeaderUserId"
@@ -112,7 +112,7 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetUndertakingDeptId')">
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetUndertakingDeptId')">
           <div class="w-full">
             <el-tree-select
               v-model="submitForm.targetUndertakingDeptId"
@@ -133,14 +133,24 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetPlanEndDate')">
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetPlanEndDate')">
           <el-date-picker v-model="submitForm.targetPlanEndDate" type="date" value-format="YYYY-MM-DD" style="width: 220px" />
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetTotalBudgetAmount')">
-          <el-input-number v-model="submitForm.targetTotalBudgetAmount" :min="0" :precision="2" controls-position="right" style="width: 220px" />
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetTotalBudgetAmount')">
+          <el-alert type="info" :closable="false" show-icon :title="t('rpmChangeRequest.budgetUseVersionFlowHint')" />
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetProgressPlan')">
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetProgressPlan')">
           <el-input v-model="submitForm.targetProgressPlan" type="textarea" :rows="3" maxlength="4000" show-word-limit />
+        </el-form-item>
+        <el-form-item :label="t('rpmChangeRequest.targetMemberList')">
+          <ApplyFormMembersSection v-model:member-list="submitMemberList" />
+          <div class="text-xs text-gray-500 mt-1">{{ t('rpmChangeRequest.targetMemberListHint') }}</div>
+        </el-form-item>
+        <el-form-item v-if="showOverdueFields" :label="t('rpmChangeRequest.isOverdueExtension')">
+          <el-checkbox v-model="submitForm.isOverdueExtension">{{ t('rpmChangeRequest.isOverdueExtensionLabel') }}</el-checkbox>
+        </el-form-item>
+        <el-form-item v-if="showOverdueFields && submitForm.isOverdueExtension" :label="t('rpmChangeRequest.overdueReason')" prop="overdueReason">
+          <el-input v-model="submitForm.overdueReason" type="textarea" :rows="2" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -214,13 +224,48 @@ import {
   ProjectChangeApproveForm,
   ProjectChangeRequestForm,
   ProjectChangeRequestVO,
+  ProjectMemberRow,
   submitProjectChangeRequest
 } from '@/api/rpm/project/changeRequest';
+import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
+import { getProject } from '@/api/rpm/project';
+
+const props = withDefaults(
+  defineProps<{
+    memberFocus?: boolean;
+  }>(),
+  { memberFocus: false }
+);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+
+const memberFocus = computed(
+  () => props.memberFocus || route.path.includes('memberChange') || route.query.memberFocus === '1'
+);
+
+const pageTitle = computed(() =>
+  memberFocus.value ? t('rpmMemberChange.title') : t('rpmChangeRequest.title')
+);
+
+const pageAlert = computed(() =>
+  memberFocus.value ? t('rpmMemberChange.alert') : t('rpmChangeRequest.alert')
+);
+
+const isMemberChangeRow = (row: ProjectChangeRequestVO) => {
+  const diffs = row.snapshotDiffs || [];
+  if (diffs.some((d) => (d.fieldKey || '').toLowerCase().includes('member'))) {
+    return true;
+  }
+  const title = row.changeTitle || '';
+  return title.includes('成员') || title.toLowerCase().includes('member');
+};
+
+const displayList = computed(() =>
+  memberFocus.value ? dataList.value.filter(isMemberChangeRow) : dataList.value
+);
 const RECENT_DEPT_KEY = 'rpm_change_recent_depts';
 const RECENT_DEPT_LIMIT = 5;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -260,6 +305,9 @@ const detailDiffRows = computed(() => {
   return buildDiffRows(detailRow.value?.beforeSnapshot, detailRow.value?.afterSnapshot);
 });
 
+const submitMemberList = ref<ProjectMemberRow[]>([]);
+const currentPlanEndDate = ref<string | undefined>();
+
 const submitForm = reactive<ProjectChangeRequestForm>({
   projectId: undefined,
   changeContent: undefined,
@@ -267,7 +315,19 @@ const submitForm = reactive<ProjectChangeRequestForm>({
   targetUndertakingDeptId: undefined,
   targetPlanEndDate: undefined,
   targetTotalBudgetAmount: undefined,
-  targetProgressPlan: undefined
+  targetProgressPlan: undefined,
+  isOverdueExtension: false,
+  overdueReason: undefined
+});
+
+const showOverdueFields = computed(() => {
+  if (!currentPlanEndDate.value || !submitForm.targetPlanEndDate) {
+    return false;
+  }
+  const original = new Date(currentPlanEndDate.value);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return original < today && submitForm.targetPlanEndDate !== currentPlanEndDate.value;
 });
 
 const submitRules = computed(() => ({
@@ -333,7 +393,8 @@ const getList = async () => {
   try {
     const params: Record<string, unknown> = {
       pageNum: queryParams.pageNum,
-      pageSize: queryParams.pageSize
+      pageSize: queryParams.pageSize,
+      changeKind: 'FIELD_CHANGE'
     };
     if (queryParams.projectId != null && queryParams.projectId !== '') {
       params.projectId = queryParams.projectId;
@@ -359,7 +420,7 @@ const goProcessTrace = () => {
   router.push({ path: '/rpm/processTrace' });
 };
 
-const openSubmit = () => {
+const openSubmit = async () => {
   submitForm.projectId = queryParams.projectId ?? undefined;
   submitForm.changeContent = undefined;
   submitForm.targetLeaderUserId = undefined;
@@ -367,8 +428,23 @@ const openSubmit = () => {
   submitForm.targetPlanEndDate = undefined;
   submitForm.targetTotalBudgetAmount = undefined;
   submitForm.targetProgressPlan = undefined;
+  submitForm.isOverdueExtension = false;
+  submitForm.overdueReason = undefined;
+  submitMemberList.value = [];
+  currentPlanEndDate.value = undefined;
   leaderOptions.value = [];
   selectedLeaderName.value = '';
+  const pid = queryParams.projectId ?? submitForm.projectId;
+  if (pid != null && pid !== '') {
+    try {
+      const res = await getProject(pid);
+      const p = res.data;
+      currentPlanEndDate.value = p?.planEndDate ? String(p.planEndDate).slice(0, 10) : undefined;
+      submitMemberList.value = (p?.memberList || []).map((m) => ({ ...m }));
+    } catch {
+      /* ignore preload */
+    }
+  }
   submitDialog.visible = true;
   nextTick(() => submitRef.value?.resetFields());
 };
@@ -417,6 +493,9 @@ const doSubmit = () => {
     submitLoading.value = true;
     try {
       submitForm.projectId = pid;
+      if (submitMemberList.value.length) {
+        submitForm.targetMemberList = submitMemberList.value;
+      }
       await submitProjectChangeRequest(submitForm);
       proxy?.$modal.msgSuccess(t('rpmStatusRequest.submitSuccess'));
       submitDialog.visible = false;
@@ -542,6 +621,9 @@ onMounted(async () => {
     }
   }
   await getList();
+  if (memberFocus.value && route.query.autoSubmit === '1') {
+    openSubmit();
+  }
 });
 
 function getDeptIdLabelMap(nodes: DeptTreeVO[], map: Map<string, string> = new Map<string, string>()): Map<string, string> {

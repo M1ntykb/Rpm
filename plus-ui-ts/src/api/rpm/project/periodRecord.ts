@@ -119,3 +119,13 @@ export interface TimesheetReport {
 export const getTimesheetReport = (query: TimesheetQuery) => {
   return request({ url: '/rpm/project/periodRecord/timesheet/report', method: 'get', params: query });
 };
+
+export interface GenerateStageForm {
+  projectId: string | number;
+  phaseName: string;
+  bizYearMonth: string;
+}
+
+export const generateStageReport = (data: GenerateStageForm): AxiosPromise<number> => {
+  return request({ url: '/rpm/project/periodRecord/generateStage', method: 'post', data });
+};

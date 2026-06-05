@@ -168,11 +168,9 @@
                 <el-button link type="primary" @click="openMilestoneDetail(scope.row)">{{
                   t('projectManage.tableActions.milestoneDetail')
                 }}</el-button>
-                <el-button v-hasPermi="['rpm:project:list']" link type="primary" @click="goProcessTrace(scope.row)">{{
-                  t('projectManage.tableActions.processTrace')
-                }}</el-button>
-                <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="goProjectFile(scope.row)">{{
-                  t('projectManage.tableActions.projectFile')
+                <project-change-quick-menu :project-id="scope.row.projectId" />
+                <el-button v-hasPermi="['rpm:processRecord:query']" link type="primary" @click="goProcessRecord(scope.row)">{{
+                  t('projectManage.tableActions.processRecord')
                 }}</el-button>
               </template>
             </el-table-column>
@@ -186,10 +184,10 @@
                   :category-options="rpm_project_category"
                   :status-options="rpm_project_status"
                   :subject-attribute-options="rpm_subject_attribute"
+                  show-change-actions
                   @detail="openDetail"
                   @milestone="openMilestoneDetail"
-                  @process-trace="goProcessTrace"
-                  @project-file="goProjectFile"
+                  @process-record="goProcessRecord"
                 />
               </el-col>
             </el-row>
@@ -237,11 +235,8 @@
                 <el-button link type="primary" @click="openMilestoneDetail(scope.row)">{{
                   t('projectManage.tableActions.milestoneDetail')
                 }}</el-button>
-                <el-button v-hasPermi="['rpm:project:list']" link type="primary" @click="goProcessTrace(scope.row)">{{
-                  t('projectManage.tableActions.processTrace')
-                }}</el-button>
-                <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="goProjectFile(scope.row)">{{
-                  t('projectManage.tableActions.projectFile')
+                <el-button v-hasPermi="['rpm:processRecord:query']" link type="primary" @click="goProcessRecord(scope.row)">{{
+                  t('projectManage.tableActions.processRecord')
                 }}</el-button>
                 <el-button v-hasPermi="['rpm:projectArchive:supplement']" link type="warning" @click="goHistoricalSupplement(scope.row)">{{
                   t('projectManage.tableActions.supplementArchive')
@@ -260,8 +255,7 @@
                   :subject-attribute-options="rpm_subject_attribute"
                   @detail="openDetail"
                   @milestone="openMilestoneDetail"
-                  @process-trace="goProcessTrace"
-                  @project-file="goProjectFile"
+                  @process-record="goProcessRecord"
                 />
               </el-col>
             </el-row>
@@ -286,8 +280,8 @@
             <el-button v-if="detail?.projectId" type="primary" plain @click="openMilestoneDetail(detail!)">{{
               t('projectManage.drawer.actions.milestoneDetail')
             }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProcessTrace(detail!)">
-              {{ t('projectManage.drawer.actions.processTrace') }}
+            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessRecord(detail!)">
+              {{ t('projectManage.drawer.actions.processRecord') }}
             </el-button>
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goDrawerBudgetManage">{{
               t('projectManage.drawer.actions.budgetManage')
@@ -295,12 +289,23 @@
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goDrawerAchievementCollection">{{
               t('projectManage.drawer.actions.achievementCollection')
             }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:changeReq:query']" type="primary" plain @click="goDrawerChangeRequest">{{
-              t('projectManage.drawer.actions.changeRequest')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:statusReq:list']" type="primary" plain @click="goDrawerStatusRequest">{{
-              t('projectManage.drawer.actions.statusRequest')
-            }}</el-button>
+            <project-change-quick-menu
+              v-if="detail?.projectId && activeTab === 'inProgress'"
+              :project-id="detail.projectId"
+              :link-style="false"
+              plain
+              button-type="primary"
+              size="default"
+            />
+            <el-button
+              v-if="detail?.projectStatus === 'TERMINATED'"
+              v-hasPermi="['rpm:terminate:approve']"
+              type="warning"
+              plain
+              @click="handleRestoreFromTerminate"
+            >
+              {{ t('rpmTerminate.restoreInProgress') }}
+            </el-button>
             <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goDrawerBudget">{{
               t('projectManage.drawer.actions.budget')
             }}</el-button>
@@ -495,7 +500,14 @@
       @opened="loadStatusLogs"
     >
       <div class="mb-2 flex justify-end">
-        <el-button type="primary" plain icon="Download" :disabled="!detail?.projectId" @click="exportStatusLog">{{
+        <el-button
+          v-hasPermi="['rpm:processRecord:edit']"
+          type="primary"
+          plain
+          icon="Download"
+          :disabled="!detail?.projectId"
+          @click="exportStatusLog"
+        >{{
           t('projectManage.statusLogDialog.actions.exportExcel')
         }}</el-button>
       </div>
@@ -543,8 +555,11 @@ import { getProjectClosure, ProjectClosureVO } from '@/api/rpm/project/closure';
 import { useDictStore } from '@/store/modules/dict';
 import ProjectStatusTag from '../components/ProjectStatusTag.vue';
 import ProjectPortfolioCard from '../components/ProjectPortfolioCard.vue';
+import ProjectChangeQuickMenu from '../components/ProjectChangeQuickMenu.vue';
 import { useI18n } from 'vue-i18n';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
+import { restoreFromTerminate } from '@/api/rpm/project/terminate';
+import { ElMessageBox } from 'element-plus';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
@@ -674,7 +689,7 @@ const loadArchived = async () => {
       leaderUserId: filters.leaderUserId,
       projectStatusEq: filters.projectStatusEq || undefined,
       applyStatusEq: '2',
-      projectStatusIn: 'CLOSED,ARCHIVED',
+      projectStatusIn: 'CLOSED,ARCHIVED,TERMINATED',
       approvePassTimeBegin: begin || undefined,
       approvePassTimeEnd: end || undefined
     } as ProjectQuery);
@@ -713,7 +728,8 @@ const goProjectFile = (row: ProjectVO) => {
   router.push({ path: '/rpm/projectFile', query: { projectId: String(row.projectId) } });
 };
 
-const goProcessTrace = (row: ProjectVO) => {
+/** 项目过程记录：谁在何时对该项目做了什么（审计时间线） */
+const goProcessRecord = (row: ProjectVO) => {
   if (!row.projectId) return;
   router.push({ path: '/rpm/processTrace', query: { projectId: String(row.projectId) } });
 };
@@ -735,18 +751,6 @@ const goDrawerAchievementCollection = () => {
   router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(id) } });
 };
 
-const goDrawerChangeRequest = () => {
-  const id = detail.value?.projectId;
-  if (!id) return;
-  router.push({ path: '/rpm/changeRequest/index', query: { projectId: String(id) } });
-};
-
-const goDrawerStatusRequest = () => {
-  const id = detail.value?.projectId;
-  if (!id) return;
-  router.push({ path: '/rpm/statusRequest', query: { projectId: String(id) } });
-};
-
 const goDrawerBudget = () => {
   const id = detail.value?.projectId;
   if (!id) return;
@@ -763,6 +767,26 @@ const goDrawerBudgetExecution = () => {
   const id = detail.value?.projectId;
   if (!id) return;
   router.push({ path: '/rpm/funding/budgetExecution', query: { projectId: String(id) } });
+};
+
+const handleRestoreFromTerminate = async () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  try {
+    const { value } = await ElMessageBox.prompt(t('rpmTerminate.restoreHint'), t('rpmTerminate.restoreDialogTitle'), {
+      confirmButtonText: t('workflowProcessDefinition.msgBoxConfirm'),
+      cancelButtonText: t('workflowProcessDefinition.dialogCancel'),
+      inputPlaceholder: t('rpmTerminate.restoreRemarkOptional'),
+      inputType: 'textarea'
+    });
+    await restoreFromTerminate(id, value || undefined);
+    proxy?.$modal.msgSuccess(t('rpmTerminate.restoreSuccess'));
+    const refreshed = await getProject(id);
+    detail.value = refreshed.data;
+    await loadAll();
+  } catch {
+    /* 用户取消 */
+  }
 };
 
 const openDetail = async (row: ProjectVO) => {

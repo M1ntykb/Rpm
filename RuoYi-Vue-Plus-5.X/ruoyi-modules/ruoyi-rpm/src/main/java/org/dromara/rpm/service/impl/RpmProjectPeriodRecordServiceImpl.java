@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmBudgetExecution;
 import org.dromara.rpm.domain.RpmProjectPeriodEquipment;
 import org.dromara.rpm.domain.RpmProjectPeriodPersonnel;
 import org.dromara.rpm.domain.RpmProjectPeriodRecord;
@@ -21,6 +22,7 @@ import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
 import org.dromara.rpm.domain.vo.RpmProjectTimesheetReportVo;
 import org.dromara.rpm.domain.vo.RpmProjectTimesheetRowVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodEquipmentMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodPersonnelMapper;
@@ -32,8 +34,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Date;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -56,6 +62,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     private final RpmProjectPeriodRecordMapper recordMapper;
     private final RpmProjectPeriodPersonnelMapper personnelMapper;
     private final RpmProjectPeriodEquipmentMapper equipmentMapper;
+    private final RpmBudgetExecutionMapper budgetExecutionMapper;
     private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
 
@@ -239,6 +246,120 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
         report.setRows(allRows.subList(from, to));
         report.setTotal(allRows.size());
         return report;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long generateStageReport(Long projectId, String phaseName, String bizYearMonth) {
+        projectService.ensureInProgressOrCompleted(projectId);
+        projectService.ensureNotCompleted(projectId);
+        if (StringUtils.isBlank(bizYearMonth) || !bizYearMonth.trim().matches("\\d{4}-(0[1-9]|1[0-2])")) {
+            throw RpmPeriodRecordErrorMessages.generateYearMonthInvalid();
+        }
+        String ym = bizYearMonth.trim();
+        String phase = StringUtils.trim(phaseName);
+        if (StringUtils.isBlank(phase)) {
+            throw RpmPeriodRecordErrorMessages.phaseNameRequired();
+        }
+
+        List<RpmProjectPeriodRecord> monthlyRecords = recordMapper.selectList(
+            Wrappers.<RpmProjectPeriodRecord>lambdaQuery()
+                .eq(RpmProjectPeriodRecord::getProjectId, projectId)
+                .eq(RpmProjectPeriodRecord::getRecordMode, MODE_MONTHLY)
+                .eq(RpmProjectPeriodRecord::getBizYearMonth, ym)
+                .orderByAsc(RpmProjectPeriodRecord::getRecordId));
+        if (monthlyRecords.isEmpty()) {
+            throw RpmPeriodRecordErrorMessages.generateNoMonthly();
+        }
+
+        YearMonth yearMonth = YearMonth.parse(ym);
+        LocalDate monthStart = yearMonth.atDay(1);
+        LocalDate monthEnd = yearMonth.atEndOfMonth();
+        Date occurBegin = Date.from(monthStart.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        Date occurEnd = Date.from(monthEnd.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant());
+
+        List<RpmBudgetExecution> executions = budgetExecutionMapper.selectList(
+            Wrappers.<RpmBudgetExecution>lambdaQuery()
+                .eq(RpmBudgetExecution::getProjectId, projectId)
+                .ge(RpmBudgetExecution::getOccurDate, occurBegin)
+                .le(RpmBudgetExecution::getOccurDate, occurEnd));
+
+        StringBuilder progress = new StringBuilder();
+        progress.append("【阶段报告自动生成】归属 ").append(ym).append("，阶段：").append(phase).append('\n');
+        for (int i = 0; i < monthlyRecords.size(); i++) {
+            RpmProjectPeriodRecord mr = monthlyRecords.get(i);
+            if (StringUtils.isNotBlank(mr.getProgressSummary())) {
+                progress.append("--- 月度填报 ").append(i + 1).append(" ---\n")
+                    .append(mr.getProgressSummary().trim()).append('\n');
+            }
+        }
+        BigDecimal execTotal = executions.stream()
+            .map(RpmBudgetExecution::getAmount)
+            .filter(a -> a != null)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        progress.append("--- 经费执行（").append(ym).append("）---\n")
+            .append("笔数：").append(executions.size())
+            .append("，合计金额：").append(execTotal).append(" 元\n");
+
+        StringBuilder equipment = new StringBuilder();
+        StringBuilder personnel = new StringBuilder();
+        for (RpmProjectPeriodRecord mr : monthlyRecords) {
+            if (StringUtils.isNotBlank(mr.getEquipmentUsage())) {
+                equipment.append(mr.getEquipmentUsage().trim()).append('\n');
+            }
+            if (StringUtils.isNotBlank(mr.getPersonnelNote())) {
+                personnel.append(mr.getPersonnelNote().trim()).append('\n');
+            }
+        }
+
+        RpmProjectPeriodRecord phaseRecord = new RpmProjectPeriodRecord();
+        phaseRecord.setProjectId(projectId);
+        phaseRecord.setRecordMode(MODE_PHASE);
+        phaseRecord.setBizYearMonth(ym);
+        phaseRecord.setPhaseName(phase);
+        phaseRecord.setReportDate(new java.util.Date());
+        phaseRecord.setProgressSummary(progress.toString().trim());
+        phaseRecord.setEquipmentUsage(equipment.length() > 0 ? equipment.toString().trim() : null);
+        phaseRecord.setPersonnelNote(personnel.length() > 0 ? personnel.toString().trim() : null);
+        phaseRecord.setRemark("由 " + ym + " 月度填报与经费执行自动汇总生成");
+        validBeforeSave(phaseRecord, null);
+        recordMapper.insert(phaseRecord);
+
+        Long phaseRecordId = phaseRecord.getRecordId();
+        int personnelSort = 0;
+        int equipmentSort = 0;
+        for (RpmProjectPeriodRecord mr : monthlyRecords) {
+            List<RpmProjectPeriodPersonnel> personnelRows = personnelMapper.selectList(
+                Wrappers.<RpmProjectPeriodPersonnel>lambdaQuery()
+                    .eq(RpmProjectPeriodPersonnel::getRecordId, mr.getRecordId())
+                    .orderByAsc(RpmProjectPeriodPersonnel::getSortOrder));
+            for (RpmProjectPeriodPersonnel src : personnelRows) {
+                RpmProjectPeriodPersonnel row = new RpmProjectPeriodPersonnel();
+                row.setRecordId(phaseRecordId);
+                row.setProjectId(projectId);
+                row.setPersonName(src.getPersonName());
+                row.setRoleTitle(src.getRoleTitle());
+                row.setWorkHours(src.getWorkHours());
+                row.setWorkContent(src.getWorkContent());
+                row.setSortOrder(personnelSort++);
+                personnelMapper.insert(row);
+            }
+            List<RpmProjectPeriodEquipment> equipmentRows = equipmentMapper.selectList(
+                Wrappers.<RpmProjectPeriodEquipment>lambdaQuery()
+                    .eq(RpmProjectPeriodEquipment::getRecordId, mr.getRecordId())
+                    .orderByAsc(RpmProjectPeriodEquipment::getSortOrder));
+            for (RpmProjectPeriodEquipment src : equipmentRows) {
+                RpmProjectPeriodEquipment row = new RpmProjectPeriodEquipment();
+                row.setRecordId(phaseRecordId);
+                row.setProjectId(projectId);
+                row.setEquipmentName(src.getEquipmentName());
+                row.setUsageHours(src.getUsageHours());
+                row.setUsageDesc(src.getUsageDesc());
+                row.setSortOrder(equipmentSort++);
+                equipmentMapper.insert(row);
+            }
+        }
+        return phaseRecordId;
     }
 
     @Override

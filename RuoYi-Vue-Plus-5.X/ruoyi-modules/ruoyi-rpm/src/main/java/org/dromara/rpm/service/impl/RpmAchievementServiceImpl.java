@@ -21,6 +21,7 @@ import org.dromara.rpm.service.IRpmAchievementService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmAchievementErrorMessages;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -176,6 +177,37 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean publishAchievement(Long achievementId) {
+        RpmAchievement entity = mustGet(achievementId);
+        projectService.ensureInProgressOrCompleted(entity.getProjectId());
+        if ("1".equals(entity.getIsPublished())) {
+            throw RpmAchievementErrorMessages.alreadyPublished();
+        }
+        RpmAchievement update = new RpmAchievement();
+        update.setAchievementId(achievementId);
+        update.setIsPublished("1");
+        update.setPublishTime(new Date());
+        return achievementMapper.updateById(update) > 0;
+    }
+
+    @Override
+    public TableDataInfo<RpmAchievementVo> queryPublishedPageList(RpmAchievementBo bo, PageQuery pageQuery) {
+        LambdaQueryWrapper<RpmAchievement> lqw = Wrappers.lambdaQuery();
+        lqw.eq(RpmAchievement::getIsPublished, "1");
+        if (bo != null) {
+            lqw.eq(bo.getProjectId() != null, RpmAchievement::getProjectId, bo.getProjectId());
+            lqw.eq(StringUtils.isNotBlank(bo.getAchvType()), RpmAchievement::getAchvType, bo.getAchvType());
+            lqw.like(StringUtils.isNotBlank(bo.getAchvTitle()), RpmAchievement::getAchvTitle, bo.getAchvTitle());
+        }
+        lqw.orderByDesc(RpmAchievement::getPublishTime)
+            .orderByDesc(RpmAchievement::getAchievementId);
+        Page<RpmAchievementVo> page = achievementMapper.selectVoPage(pageQuery.build(), lqw);
+        fillProjectInfo(page.getRecords());
+        return TableDataInfo.build(page);
+    }
+
+    @Override
     public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
         if (isValid) {
             List<RpmAchievement> list = achievementMapper.selectByIds(ids);
@@ -222,6 +254,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         e.setMainOssId(bo.getMainOssId());
         e.setExtraOssIds(bo.getExtraOssIds());
         e.setRemark(bo.getRemark());
+        e.setIsPublished(bo.getIsPublished());
         e.setCreateDept(bo.getCreateDept());
         e.setCreateBy(bo.getCreateBy());
         e.setCreateTime(bo.getCreateTime());
@@ -244,6 +277,8 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         vo.setMainOssId(entity.getMainOssId());
         vo.setExtraOssIds(entity.getExtraOssIds());
         vo.setRemark(entity.getRemark());
+        vo.setIsPublished(entity.getIsPublished());
+        vo.setPublishTime(entity.getPublishTime());
         vo.setCreateTime(entity.getCreateTime());
         vo.setUpdateTime(entity.getUpdateTime());
         return vo;

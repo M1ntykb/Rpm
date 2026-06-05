@@ -36,13 +36,17 @@
     <div class="card-footer">
       <span class="footer-item">{{ t('projectManage.card.approvePassTime') }}: {{ project.approvePassTime || '-' }}</span>
       <div class="card-actions" @click.stop>
-        <el-button link type="primary" @click="emit('detail', project)">{{ t('projectManage.tableActions.detail') }}</el-button>
-        <el-button link type="primary" @click="emit('milestone', project)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
-        <el-button v-hasPermi="['rpm:project:list']" link type="primary" @click="emit('processTrace', project)">
-          {{ t('projectManage.tableActions.processTrace') }}
-        </el-button>
-        <el-button v-hasPermi="['rpm:projectFile:list']" link type="primary" @click="emit('projectFile', project)">
-          {{ t('projectManage.tableActions.projectFile') }}
+        <el-button link type="primary" size="small" @click="emit('detail', project)">{{ t('projectManage.tableActions.detail') }}</el-button>
+        <el-button link type="primary" size="small" @click="emit('milestone', project)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
+        <project-change-quick-menu v-if="showChangeActions" :project-id="project.projectId" />
+        <el-button
+          v-hasPermi="['rpm:processRecord:query']"
+          link
+          type="primary"
+          size="small"
+          @click="emit('processRecord', project)"
+        >
+          {{ t('projectManage.tableActions.processRecord') }}
         </el-button>
       </div>
     </div>
@@ -52,21 +56,26 @@
 <script setup lang="ts">
 import { ProjectManageOverviewVO, ProjectVO } from '@/api/rpm/project/types';
 import ProjectStatusTag from './ProjectStatusTag.vue';
+import ProjectChangeQuickMenu from './ProjectChangeQuickMenu.vue';
 import { useI18n } from 'vue-i18n';
 
-defineProps<{
-  project: ProjectVO;
-  overview?: ProjectManageOverviewVO;
-  categoryOptions: any[];
-  statusOptions: any[];
-  subjectAttributeOptions: any[];
-}>();
+withDefaults(
+  defineProps<{
+    project: ProjectVO;
+    overview?: ProjectManageOverviewVO;
+    categoryOptions: any[];
+    statusOptions: any[];
+    subjectAttributeOptions: any[];
+    /** 在研卡片展示「变动申请」入口；归档卡片默认不展示 */
+    showChangeActions?: boolean;
+  }>(),
+  { showChangeActions: false }
+);
 
 const emit = defineEmits<{
   detail: [ProjectVO];
   milestone: [ProjectVO];
-  processTrace: [ProjectVO];
-  projectFile: [ProjectVO];
+  processRecord: [ProjectVO];
 }>();
 
 const { t } = useI18n();
@@ -151,6 +160,10 @@ const { t } = useI18n();
 }
 
 .card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   margin-top: 8px;
 }
 </style>

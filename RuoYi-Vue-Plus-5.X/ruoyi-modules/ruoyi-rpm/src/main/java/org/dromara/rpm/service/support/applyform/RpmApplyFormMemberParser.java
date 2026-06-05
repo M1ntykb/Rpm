@@ -36,6 +36,10 @@ final class RpmApplyFormMemberParser {
     }
 
     private static Matcher findValidMemberLineHead(String text) {
+        return findValidMemberLineHead(text, false);
+    }
+
+    private static Matcher findValidMemberLineHead(String text, boolean ocrRelaxed) {
         if (StringUtils.isBlank(text)) {
             return null;
         }
@@ -45,15 +49,35 @@ final class RpmApplyFormMemberParser {
                 return matcher;
             }
         }
+        if (!ocrRelaxed) {
+            return null;
+        }
+        Matcher ocrMatcher = voc().ocrMemberLineInText().matcher(text);
+        while (ocrMatcher.find()) {
+            if (isLikelyMemberName(StringUtils.trim(ocrMatcher.group(1)))) {
+                return ocrMatcher;
+            }
+        }
         return null;
     }
 
     private static boolean hasValidMemberLineHead(String line) {
+        return hasValidMemberLineHead(line, false);
+    }
+
+    private static boolean hasValidMemberLineHead(String line, boolean ocrRelaxed) {
         Matcher atStart = voc().memberLineHead().matcher(line);
         if (atStart.find() && isLikelyMemberName(StringUtils.trim(atStart.group(1)))) {
             return true;
         }
-        return findValidMemberLineHead(line) != null;
+        if (findValidMemberLineHead(line) != null) {
+            return true;
+        }
+        if (!ocrRelaxed) {
+            return false;
+        }
+        Matcher ocrStart = voc().ocrMemberLineHead().matcher(line);
+        return ocrStart.find() && isLikelyMemberName(StringUtils.trim(ocrStart.group(1)));
     }
 
     static List<RpmProjectMemberBo> parseMemberBlock(String block) {
@@ -76,7 +100,7 @@ final class RpmApplyFormMemberParser {
         }
         String flat = memberFlatText(block, true);
         return bestMemberParse(
-            parseFragmentedMemberBlock(block),
+            parseClusteredMemberBlock(block, true, true),
             parsePdfMemberFlat(flat),
             parsePdfMemberByLines(block),
             parseOcrMemberFlat(flat),
@@ -209,7 +233,7 @@ final class RpmApplyFormMemberParser {
             if (StringUtils.isBlank(line) || isMemberHeaderLine(line) || isMemberNoiseLine(line)) {
                 continue;
             }
-            if (hasValidMemberLineHead(line)) {
+            if (hasValidMemberLineHead(line, ocrPrepare)) {
                 if (current.length() > 0) {
                     buffers.add(current.toString());
                 }
@@ -246,14 +270,14 @@ final class RpmApplyFormMemberParser {
 
     private static String normalizeMemberLine(String rawLine, boolean ocrPrepare) {
         if (ocrPrepare) {
-            return RpmApplyFormOcrTextNormalizer.prepareRaw(rawLine).replaceAll("\\s{2,}", " ").trim();
+            return RpmApplyFormOcrTextNormalizer.prepareMemberRaw(rawLine).replaceAll("\\s{2,}", " ").trim();
         }
         return StringUtils.trim(rawLine).replace('\u00a0', ' ').replaceAll("\\s{2,}", " ").trim();
     }
 
     private static String flattenMemberBuffer(String buffer, boolean ocrPrepare) {
         if (ocrPrepare) {
-            return RpmApplyFormOcrTextNormalizer.prepareRaw(buffer)
+            return RpmApplyFormOcrTextNormalizer.prepareMemberRaw(buffer)
                 .replaceAll("\\R+", " ")
                 .replaceAll("\\s{2,}", " ")
                 .trim();
@@ -306,7 +330,7 @@ final class RpmApplyFormMemberParser {
         if (StringUtils.isBlank(line)) {
             return false;
         }
-        if (hasValidMemberLineHead(line)) {
+        if (hasValidMemberLineHead(line, true)) {
             return false;
         }
         if (line.startsWith("硕士研") || line.startsWith("博士研") || line.startsWith("计算机科学")) {
@@ -344,7 +368,7 @@ final class RpmApplyFormMemberParser {
             return null;
         }
         String flat = flattenMemberBuffer(buffer, ocrPrepare);
-        RpmProjectMemberBo anchored = parseMemberFromHeadAnchoredFlat(flat);
+        RpmProjectMemberBo anchored = parseMemberFromHeadAnchoredFlat(flat, ocrPrepare);
         if (anchored != null) {
             return anchored;
         }
@@ -352,15 +376,15 @@ final class RpmApplyFormMemberParser {
         if (row != null) {
             return row;
         }
-        Matcher head = voc().memberBufferHead().matcher(flat);
-        if (!head.matches()) {
+        BufferHeadMatch head = matchMemberBufferHead(flat, ocrPrepare);
+        if (head == null) {
             return null;
         }
-        String name = StringUtils.trim(head.group(1));
+        String name = StringUtils.trim(head.name());
         if (!isLikelyMemberName(name)) {
             return null;
         }
-        String tail = StringUtils.trim(head.group(4));
+        String tail = StringUtils.trim(head.tail());
         String role = popSuffix(tail, voc().projectRoles());
         if (role == null) {
             role = inferRoleFromText(flat);
@@ -375,7 +399,27 @@ final class RpmApplyFormMemberParser {
         } else if (tail.contains(role)) {
             body = tail.replace(role, " ").replaceAll("\\s{2,}", " ").trim();
         }
-        return buildPdfMemberRow(name, head.group(2), Integer.parseInt(head.group(3)), body, role);
+        return buildPdfMemberRow(name, head.gender(), head.age(), body, role);
+    }
+
+    private record BufferHeadMatch(String name, String gender, int age, String tail) {
+    }
+
+    private static BufferHeadMatch matchMemberBufferHead(String flat, boolean ocrPrepare) {
+        Matcher strict = voc().memberBufferHead().matcher(flat);
+        if (strict.matches()) {
+            return new BufferHeadMatch(
+                strict.group(1), strict.group(2), Integer.parseInt(strict.group(3)), strict.group(4));
+        }
+        if (!ocrPrepare) {
+            return null;
+        }
+        Matcher relaxed = voc().ocrMemberBufferHead().matcher(flat);
+        if (!relaxed.matches()) {
+            return null;
+        }
+        return new BufferHeadMatch(
+            relaxed.group(1), "男", Integer.parseInt(relaxed.group(2)), relaxed.group(3));
     }
 
     private static RpmProjectMemberBo tryParseMemberFlat(String flat) {
@@ -420,22 +464,22 @@ final class RpmApplyFormMemberParser {
     }
 
     /** 姓名行首 + 前缀/后缀碎片合并为完整成员（PDF 多行成员表核心路径）。 */
-    private static RpmProjectMemberBo parseMemberFromHeadAnchoredFlat(String flat) {
-        Matcher headSearch = findValidMemberLineHead(flat);
+    private static RpmProjectMemberBo parseMemberFromHeadAnchoredFlat(String flat, boolean ocrPrepare) {
+        Matcher headSearch = findValidMemberLineHead(flat, ocrPrepare);
         if (headSearch == null) {
             return null;
         }
         String prefix = flat.substring(0, headSearch.start()).trim();
         String after = flat.substring(headSearch.start()).trim();
-        Matcher head = voc().memberBufferHead().matcher(after);
-        if (!head.matches()) {
+        BufferHeadMatch head = matchMemberBufferHead(after, ocrPrepare);
+        if (head == null) {
             return null;
         }
-        String name = StringUtils.trim(head.group(1));
+        String name = StringUtils.trim(head.name());
         if (!isLikelyMemberName(name)) {
             return null;
         }
-        String tail = StringUtils.trim(head.group(4));
+        String tail = StringUtils.trim(head.tail());
         String rawRole = popSuffix(tail, voc().projectRoles());
         if (rawRole == null) {
             rawRole = inferRoleFromText(after);
@@ -445,8 +489,7 @@ final class RpmApplyFormMemberParser {
         }
         String body = stripRoleFromTail(tail, rawRole);
         String blob = StringUtils.isBlank(prefix) ? body : (prefix + " " + body).trim();
-        return buildPdfMemberRow(name, head.group(2), Integer.parseInt(head.group(3)), blob,
-            normalizeProjectRole(rawRole));
+        return buildPdfMemberRow(name, head.gender(), head.age(), blob, normalizeProjectRole(rawRole));
     }
 
     private static String stripRoleFromTail(String tail, String role) {
@@ -465,7 +508,7 @@ final class RpmApplyFormMemberParser {
     private static String memberFlatText(String block, boolean ocrPrepare) {
         String stripped = stripMemberHeader(block);
         String flat = ocrPrepare
-            ? RpmApplyFormOcrTextNormalizer.prepareRaw(stripped)
+            ? RpmApplyFormOcrTextNormalizer.prepareMemberRaw(stripped)
             : RpmApplyFormOcrTextNormalizer.collapseCjkSpaces(stripped);
         flat = flat.replaceAll("\\R+", " ").replaceAll("\\s{2,}", " ").trim();
         int budgetIdx = indexOfAny(flat, "科研项目费用预算表", "科研项目资金概算表", "科研项目管理系统");
@@ -496,7 +539,7 @@ final class RpmApplyFormMemberParser {
     private static List<RpmProjectMemberBo> parseOcrMemberLines(String block) {
         List<RpmProjectMemberBo> members = new ArrayList<>();
         for (String rawLine : block.split("\\R")) {
-            String line = RpmApplyFormOcrTextNormalizer.prepareRaw(rawLine)
+            String line = RpmApplyFormOcrTextNormalizer.prepareMemberRaw(rawLine)
                 .replaceAll("\\s{2,}", " ").trim();
             if (StringUtils.isBlank(line) || isMemberHeaderLine(line) || isMemberNoiseLine(line)) {
                 continue;

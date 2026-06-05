@@ -115,6 +115,16 @@
         <span v-if="!closurePreOk" class="ml-2 text-sm text-gray-500">{{ closurePreHint }}</span>
       </el-card>
 
+      <el-card v-if="showClosureCard" shadow="hover" class="mb-3">
+        <template #header>
+          <span>{{ t('rpmMilestoneDetail.terminateTitle') }}</span>
+        </template>
+        <el-alert type="warning" show-icon :closable="false" class="mb-3" :title="t('rpmMilestoneDetail.terminateHint')" />
+        <el-button v-hasPermi="['rpm:project:submitTerminate']" type="warning" @click="handleSubmitTerminate">
+          {{ t('rpmMilestoneDetail.applyTerminate') }}
+        </el-button>
+      </el-card>
+
       <el-card v-else-if="project && project.projectStatus !== 'IN_PROGRESS'" shadow="hover">
         <el-descriptions :title="t('rpmMilestoneDetail.afterClosureNote')" :column="1" border size="small">
           <el-descriptions-item :label="t('rpmMilestone.status')">{{ t('rpmMilestoneDetail.afterClosureStatusDesc') }}</el-descriptions-item>
@@ -164,7 +174,8 @@
 
 <script setup name="RpmProjectMilestoneDetail" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { getProject, submitProjectComplete } from '@/api/rpm/project';
+import { ElMessageBox } from 'element-plus';
+import { getProject, submitProjectComplete, submitProjectTerminate } from '@/api/rpm/project';
 import { ProjectVO } from '@/api/rpm/project/types';
 import { getProjectMilestone, listProjectMilestone, ProjectMilestoneVO } from '@/api/rpm/project/milestone';
 import { listProjectDocTypes, listProjectFile, ProjectDocTypeVO, ProjectFileVO } from '@/api/rpm/project/projectFile';
@@ -351,6 +362,27 @@ const handleSubmitClosure = async () => {
   proxy?.$modal.msgSuccess(t('rpmMilestoneDetail.closureSubmitSuccess'));
   await loadProject();
   await getList(true);
+};
+
+const handleSubmitTerminate = async () => {
+  if (!projectId.value) return;
+  let remark: string | undefined;
+  try {
+    const { value } = await ElMessageBox.prompt(t('rpmMilestoneDetail.terminateRemarkPrompt'), t('rpmMilestoneDetail.terminateTitle'), {
+      confirmButtonText: t('workflowProcessDefinition.msgBoxConfirm'),
+      cancelButtonText: t('workflowProcessDefinition.dialogCancel'),
+      inputPlaceholder: t('rpmMilestoneDetail.terminateRemarkOptional'),
+      inputType: 'textarea'
+    });
+    remark = value?.trim() || undefined;
+  } catch {
+    return;
+  }
+  await proxy?.$modal.confirm(t('rpmMilestoneDetail.confirmTerminateHtml'));
+  await submitProjectTerminate(projectId.value, remark);
+  proxy?.$modal.msgSuccess(t('rpmMilestoneDetail.terminateSubmitSuccess'));
+  await loadProject();
+  await getList(false);
 };
 
 const goBack = () => {

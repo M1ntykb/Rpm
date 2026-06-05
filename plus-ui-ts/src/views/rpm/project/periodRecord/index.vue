@@ -51,6 +51,17 @@
             t('workflowProcessDefinition.delete')
           }}</el-button>
         </el-col>
+        <el-col :span="1.5">
+          <el-button
+            v-hasPermi="['rpm:periodRecord:add']"
+            type="warning"
+            plain
+            icon="Document"
+            :disabled="!queryParams.projectId"
+            @click="openGenerateStage"
+            >{{ t('rpmPeriodRecord.generateStage') }}</el-button
+          >
+        </el-col>
       </el-row>
 
       <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
@@ -204,17 +215,39 @@
         <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="generateDialog.visible" :title="t('rpmPeriodRecord.generateStageTitle')" width="480px" append-to-body destroy-on-close>
+      <el-form ref="generateFormRef" :model="generateForm" :rules="generateRules" label-width="110px">
+        <el-form-item :label="t('rpmPeriodRecord.phaseName')" prop="phaseName">
+          <el-input v-model="generateForm.phaseName" maxlength="200" show-word-limit :placeholder="t('rpmPeriodRecord.phaseNamePlaceholder')" />
+        </el-form-item>
+        <el-form-item :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth">
+          <el-date-picker
+            v-model="generateForm.bizYearMonth"
+            type="month"
+            value-format="YYYY-MM"
+            :placeholder="t('rpmPeriodRecord.bizYearMonthPlaceholder')"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :loading="generateLoading" type="primary" @click="submitGenerateStage">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="generateDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="RpmPeriodRecord" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { listProject } from '@/api/rpm/project';
+import { getProject, listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import {
   addPeriodRecord,
   delPeriodRecord,
+  generateStageReport,
   getPeriodRecord,
   listPeriodRecord,
   PeriodRecordEquipmentLine,
@@ -243,6 +276,17 @@ const single = ref(true);
 const multiple = ref(true);
 const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
+const generateDialog = reactive({ visible: false });
+const generateLoading = ref(false);
+const generateFormRef = ref<ElFormInstance>();
+const generateForm = reactive({
+  phaseName: '',
+  bizYearMonth: undefined as string | undefined
+});
+const generateRules = computed(() => ({
+  phaseName: [{ required: true, message: t('rpmPeriodRecord.validationPhaseNameRequired'), trigger: 'blur' }],
+  bizYearMonth: [{ required: true, message: t('rpmPeriodRecord.validationBizYearMonthRequired'), trigger: 'change' }]
+}));
 
 const queryParams = reactive({
   pageNum: 1,
@@ -476,6 +520,35 @@ const handleDelete = async (row?: PeriodRecordVO) => {
   await getList();
 };
 
+const openGenerateStage = () => {
+  if (!queryParams.projectId) {
+    proxy?.$modal.msgWarning(t('rpmPeriodRecord.generateStageNeedProject'));
+    return;
+  }
+  generateForm.phaseName = '';
+  generateForm.bizYearMonth = undefined;
+  generateDialog.visible = true;
+};
+
+const submitGenerateStage = () => {
+  generateFormRef.value?.validate(async (valid: boolean) => {
+    if (!valid || !queryParams.projectId || !generateForm.bizYearMonth) return;
+    generateLoading.value = true;
+    try {
+      await generateStageReport({
+        projectId: queryParams.projectId,
+        phaseName: generateForm.phaseName.trim(),
+        bizYearMonth: generateForm.bizYearMonth
+      });
+      proxy?.$modal.msgSuccess(t('rpmPeriodRecord.generateStageSuccess'));
+      generateDialog.visible = false;
+      await getList();
+    } finally {
+      generateLoading.value = false;
+    }
+  });
+};
+
 const goMilestone = () => {
   router.push({ path: '/rpm/milestone' });
 };
@@ -489,18 +562,34 @@ const goTimesheetReport = () => {
   router.push({ path: '/rpm/timesheetReport', query: q });
 };
 
+const applyRouteProjectFilter = async () => {
+  const q = route.query.projectId;
+  if (!q) return;
+  const id = Array.isArray(q) ? q[0] : q;
+  if (id == null || String(id) === '') return;
+  queryParams.projectId = id as string | number;
+  const inList = projectOptions.value.some((o) => String(o.value) === String(id));
+  if (inList) return;
+  try {
+    const res = await getProject(id as string | number);
+    const p = res.data;
+    if (p?.projectId) {
+      projectOptions.value = [
+        {
+          label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || String(p.projectId)),
+          value: p.projectId as string | number
+        },
+        ...projectOptions.value
+      ];
+    }
+  } catch {
+    proxy?.$modal.msgWarning(t('rpmPeriodRecord.projectNotInScopeWarn'));
+  }
+};
+
 onMounted(async () => {
   await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    const inList = projectOptions.value.some((o) => String(o.value) === String(id));
-    if (inList) {
-      queryParams.projectId = id as string | number;
-    } else if (id != null && String(id) !== '') {
-      proxy?.$modal.msgWarning(t('rpmPeriodRecord.projectNotInScopeWarn'));
-    }
-  }
+  await applyRouteProjectFilter();
   await getList();
 });
 </script>

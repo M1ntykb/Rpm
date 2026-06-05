@@ -38,5 +38,7 @@ public class RpmBudgetExecutionBo extends BaseEntity {
 
     private String summary;
 
+    private String executionType;
+
     private String remark;
 }

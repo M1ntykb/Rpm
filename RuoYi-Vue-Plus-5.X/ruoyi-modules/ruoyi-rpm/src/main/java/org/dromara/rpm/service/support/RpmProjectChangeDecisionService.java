@@ -6,6 +6,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
+import org.dromara.rpm.domain.constant.RpmProjectChangeKind;
 import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
@@ -25,6 +26,7 @@ import java.util.Date;
 public class RpmProjectChangeDecisionService {
 
     private static final String CHANGE_TYPE = "PROJECT_CHANGE";
+    private static final String COLLECTION_TYPE = "COLLECTION_SUBMIT";
 
     private final RpmProjectMapper projectMapper;
     private final RpmProjectChangeMapper changeMapper;
@@ -34,6 +36,9 @@ public class RpmProjectChangeDecisionService {
 
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishRequest(RpmProjectChange req, boolean approved, String remark, Long operatorId) {
+        if (RpmProjectChangeKind.isCollectionSubmit(req.getChangeKind())) {
+            return finishCollectionRequest(req, approved, remark, operatorId);
+        }
         projectService.ensureEligibleForStatusRequest(req.getProjectId());
         RpmProject project = projectMapper.selectByIdForUpdate(req.getProjectId());
         if (project == null) {
@@ -47,9 +52,30 @@ public class RpmProjectChangeDecisionService {
         if (approved) {
             snapshotHelper.applyProjectChanges(project, after);
             projectMapper.updateById(project);
+            snapshotHelper.applyMemberChanges(req.getProjectId(), after);
             projectService.refreshChildDataScopeForProject(req.getProjectId());
             writeFieldLogs(project, before, after, remark, operatorId);
             req.setChangeStatus(RpmProjectChangeStatus.APPROVED);
+        } else {
+            req.setChangeStatus(RpmProjectChangeStatus.REJECTED);
+        }
+        req.setFinishTime(now);
+        req.setRemark(RpmApprovalCommonSupport.clipRemark(remark));
+        return changeMapper.updateById(req) > 0;
+    }
+
+    private Boolean finishCollectionRequest(RpmProjectChange req, boolean approved, String remark, Long operatorId) {
+        projectService.ensureInProgressOrCompleted(req.getProjectId());
+        RpmProject project = projectMapper.selectById(req.getProjectId());
+        if (project == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        Date now = new Date();
+        if (approved) {
+            req.setChangeStatus(RpmProjectChangeStatus.APPROVED);
+            projectStatusLogService.save(project, COLLECTION_TYPE, "collection_submit",
+                req.getChangeTitle(), "APPROVED",
+                "归集报批通过：" + StringUtils.blankToDefault(remark, ""), operatorId, now);
         } else {
             req.setChangeStatus(RpmProjectChangeStatus.REJECTED);
         }
@@ -73,6 +99,12 @@ public class RpmProjectChangeDecisionService {
         projectStatusLogService.saveIfChanged(project, CHANGE_TYPE, "progress_plan",
             StringUtils.blankToDefault(before.getProgressPlan(), ""),
             StringUtils.blankToDefault(after.getProgressPlan(), ""), reason, operatorId, now);
+        if (!snapshotHelper.memberListUnchanged(before, after)) {
+            projectStatusLogService.save(project, CHANGE_TYPE, "member_list",
+                String.valueOf(snapshotHelper.memberCount(before)),
+                String.valueOf(snapshotHelper.memberCount(after)),
+                reason + "（项目组成员已更新）", operatorId, now);
+        }
     }
 
 }

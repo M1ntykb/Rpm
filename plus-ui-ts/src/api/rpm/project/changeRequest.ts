@@ -14,8 +14,21 @@ export interface ProjectChangeRequestVO {
   applyTime?: string;
   finishTime?: string;
   remark?: string;
+  isOverdueExtension?: string;
+  overdueReason?: string;
   flowInstanceId?: string | number;
   snapshotDiffs?: ProjectChangeDiffItemVO[];
+}
+
+export interface ProjectMemberRow {
+  name?: string;
+  gender?: string;
+  age?: number;
+  education?: string;
+  major?: string;
+  title?: string;
+  position?: string;
+  projectRole?: string;
 }
 
 export interface ProjectChangeDiffItemVO {
@@ -32,6 +45,9 @@ export interface ProjectChangeRequestForm {
   targetPlanEndDate?: string;
   targetTotalBudgetAmount?: number;
   targetProgressPlan?: string;
+  targetMemberList?: ProjectMemberRow[];
+  isOverdueExtension?: boolean;
+  overdueReason?: string;
 }
 
 export interface ProjectChangeApproveForm {

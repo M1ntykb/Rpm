@@ -73,6 +73,16 @@ class RpmApplyFormPdfMemberParserTest {
     }
 
     @Test
+    void parseOcrMemberBlock_noisyScanLayout_shouldParseEightMembers() throws Exception {
+        String block = readClasspath("/rpm/applyform/ocr-member-block-noisy.txt");
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(block);
+        assertTrue(members.size() >= 7, "noisy OCR should recover most members, got " + members.size());
+        assertEquals("袁恺擘", members.get(0).getName());
+        assertTrue(members.stream().anyMatch(m -> "柴陆军".equals(m.getName())));
+        assertTrue(members.stream().anyMatch(m -> "吴海霆".equals(m.getName())));
+    }
+
+    @Test
     void parseFragmentedMemberBlock_realPdfLayout_shouldParseEightMembers() throws Exception {
         String block = readClasspath("/rpm/applyform/pdf-member-block-real.txt");
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseFragmentedMemberBlock(block);

@@ -46,6 +46,10 @@ public class RpmAchievementVo implements Serializable {
 
     private String remark;
 
+    private String isPublished;
+
+    private Date publishTime;
+
     private Date createTime;
 
     private Date updateTime;

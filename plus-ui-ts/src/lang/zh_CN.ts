@@ -362,6 +362,13 @@ export default {
     tabs: { inProgress: '在研项目（已通过申报）', archived: '结题归档项目' },
     card: {
       empty: '暂无项目数据',
+      changeMenu: {
+        label: '变动申请',
+        field: '字段变更',
+        member: '人员变更',
+        statusHub: '状态与终止',
+        collection: '归集报批'
+      },
       category: '类别',
       subjectAttribute: '课题属性',
       leader: '负责人',
@@ -384,12 +391,20 @@ export default {
       entrySource: '录入来源',
       actions: '操作'
     },
-    tableActions: { detail: '详情', milestoneDetail: '进度里程碑', processTrace: '流程留痕', projectFile: '项目材料', supplementArchive: '补全资料' },
+    tableActions: {
+      detail: '详情',
+      milestoneDetail: '进度里程碑',
+      processRecord: '过程记录',
+      processTrace: '过程记录',
+      projectFile: '项目材料',
+      supplementArchive: '补全资料'
+    },
     drawer: {
       title: '项目详细信息',
       actions: {
         milestoneDetail: '进度里程碑',
-        processTrace: '流程留痕',
+        processRecord: '过程记录',
+        processTrace: '过程记录',
         statusLog: '变更履历',
         exportDetail: '导出详情',
         budgetManage: '经费看板',
@@ -806,7 +821,8 @@ export default {
       undertakingDeptId: '承担部门',
       planEndDate: '计划截止日期',
       totalBudgetAmount: '预算总额',
-      progressPlan: '任务安排'
+      progressPlan: '任务安排',
+      memberList: '项目组成员（人数）'
     },
     taskBanner: {
       flowFallback: '流程',
@@ -1202,15 +1218,22 @@ export default {
     validationProjectRequired: '请选择所属项目'
   },
   /** RPM · 项目状态变更申请页 */
+  rpmMemberChange: {
+    title: '人员变更申请',
+    alert: '在研项目可通过本页提交申报成员（项目组主要成员）调整；留空其他字段则仅变更成员表。与「字段变更」共用同一审批流。'
+  },
   rpmStatusRequest: {
+    hubTitle: '状态与终止',
+    tabStatusChange: '状态变更',
+    tabTerminate: '项目终止',
     title: '项目状态变更申请',
     projectPlaceholder: '选择项目（非草稿、非结题/归档；目标状态不可选筹备/立项审批中）',
     alert:
       '非草稿且未结题/归档的项目均可发起（含筹备、立项审批中、变更审批中等）。目标状态不可选「筹备」「立项审批中」。每次仅可有一条待审批申请；审批由科研管理员办理，通过后写入项目状态履历。',
     portfolioOverviewHint:
-      '未选项目时列表为跨项目状态变更申请汇总（权限内、与上方项目下拉一致范围）；筛选项目后列表聚焦该项目。可与「流程留痕」对照查看状态与审批记录。',
+      '未选项目时列表为跨项目状态变更申请汇总（权限内、与上方项目下拉一致范围）；筛选项目后列表聚焦该项目。可与「过程记录」对照查看状态与审批记录。',
     goProjectManage: '去项目管理',
-    goProcessTrace: '去流程留痕',
+    goProcessTrace: '去过程记录',
     submitApply: '提交申请',
     emptySelectProject: '请先选择项目',
     targetStatus: '目标状态',
@@ -1232,6 +1255,73 @@ export default {
     validationTargetStatus: '请选择目标状态',
     validationApplyReason: '请填写申请说明',
     submitSuccess: '提交成功',
+    approveSuccess: '已处理'
+  },
+  /** RPM · 项目验收评审申请 */
+  rpmAcceptance: {
+    title: '验收评审申请',
+    alert:
+      '仅在研项目可发起验收评审；每次仅可有一条待审批申请。审批由科研管理员办理；至少一条已通过记录后方可申请项目完结（结题）。',
+    portfolioOverviewHint: '未选项目时列表为跨项目验收评审汇总（权限内）；筛选项目后聚焦该项目。',
+    submitApply: '提交申请',
+    applyReason: '申请说明',
+    acceptanceStatus: '申请状态',
+    statusSubmitted: '待审批',
+    statusApproved: '已通过',
+    statusRejected: '已驳回',
+    submitTime: '提交时间',
+    actions: '操作',
+    submitDialogTitle: '提交验收评审申请',
+    approveDialogTitle: '验收评审审批',
+    conclusion: '结论',
+    pass: '通过',
+    reject: '驳回',
+    approveRemark: '审批意见',
+    validationApplyReason: '请填写申请说明',
+    submitSuccess: '提交成功',
+    approveSuccess: '已处理'
+  },
+  /** RPM · 归集报批 */
+  rpmCollectionSubmit: {
+    title: '归集报批',
+    alert: '提交后将自动汇总当前项目的经费总览与/或成果统计写入报批快照，经科研管理员审批后留痕。与「字段变更申请」共用审批权限。',
+    submitApply: '提交报批',
+    collectionType: '归集类型',
+    typeBudget: '经费归集',
+    typeAchievement: '成果归集',
+    typeBoth: '经费 + 成果',
+    applyReason: '报批说明',
+    summary: '归集摘要',
+    submitDialogTitle: '提交归集报批',
+    approveDialogTitle: '归集报批审批',
+    validationType: '请选择归集类型',
+    submitSuccess: '报批申请已提交',
+    approveSuccess: '已处理'
+  },
+  /** RPM · 项目终止申请 */
+  rpmTerminate: {
+    title: '项目终止申请',
+    alert: '仅在研项目可发起终止申请；审批通过后项目状态变为「已终止」，经费/成果/里程碑等数据保留。科研管理员可将已终止项目恢复为在研。每次仅可有一条待审批申请。',
+    restoreInProgress: '恢复在研',
+    restoreHint: '当前项目已终止。科研管理员确认后可恢复为在研状态，历史业务数据将保留。',
+    restoreDialogTitle: '恢复在研',
+    restoreRemark: '恢复说明',
+    restoreRemarkOptional: '可选，将写入变更履历',
+    restoreSuccess: '已恢复为在研',
+    submitApply: '提交终止申请',
+    applyReason: '终止说明',
+    terminateStatus: '申请状态',
+    statusSubmitted: '待审批',
+    statusApproved: '已通过',
+    statusRejected: '已驳回',
+    submitTime: '提交时间',
+    submitDialogTitle: '提交项目终止申请',
+    approveDialogTitle: '项目终止审批',
+    conclusion: '结论',
+    pass: '通过',
+    reject: '驳回',
+    approveRemark: '审批意见',
+    submitSuccess: '终止申请已提交，请等待审批',
     approveSuccess: '已处理'
   },
   /** RPM · 项目进度与里程碑 */
@@ -1315,7 +1405,14 @@ export default {
     missingUploadedMaterials: '当前尚未检测到项目材料中上传：{labels}（各至少 1 份）',
     confirmClosureHtml:
       '确认发起<strong>项目完结（结题）</strong>？提交后系统将校验里程碑、成果、预算及<strong>项目材料</strong>（验收资料清单、科技查新报告各至少 1 份），通过后项目将标记为已完结。',
-    closureSubmitSuccess: '结题申请已提交，项目已完结'
+    closureSubmitSuccess: '结题申请已提交，项目已完结',
+    terminateTitle: '项目终止',
+    terminateHint: '终止无需完成全部里程碑与结题材料，适用于在研项目提前结束；提交后项目状态变为「已终止」，相关业务将禁止写入。',
+    applyTerminate: '申请项目终止',
+    terminateRemarkPrompt: '可填写终止原因（可选），留空则仅记录默认说明',
+    terminateRemarkOptional: '终止说明（可选）',
+    confirmTerminateHtml: '确认发起<strong>项目终止</strong>？提交后项目将标记为已终止，且不可恢复为在研。',
+    terminateSubmitSuccess: '终止申请已提交，审批通过后将变为已终止'
   },
   /** RPM · 项目预算 */
   rpmBudget: {
@@ -1452,7 +1549,9 @@ export default {
     personNameRequired: '人员姓名不能为空',
     workHoursInvalid: '工时必须大于 0',
     equipmentNameRequired: '设备名称不能为空',
-    usageHoursInvalid: '设备使用时长须大于 0'
+    usageHoursInvalid: '设备使用时长须大于 0',
+    generateNoMonthly: '指定归属年月无月度填报记录，无法自动生成阶段报告',
+    generateYearMonthInvalid: '归属年月格式须为 YYYY-MM'
   },
   rpmProjectFileError: {
     notFound: '附件不存在',
@@ -1491,7 +1590,9 @@ export default {
     completeClosureMilestoneRequired: '请先登记并完成「结题/验收报告」类里程碑后，再申请项目完结（结题）',
     completeAchievementEmpty: '项目成果为空，不能申请完结',
     completeBudgetExceeded: '预算执行总额超出项目预算，不能申请完结',
-    approvalFlowStartFailed: '立项审批流程发起失败，请检查流程定义'
+    approvalFlowStartFailed: '立项审批流程发起失败，请检查流程定义',
+    terminateInProgressOnly: '仅在研状态项目允许申请终止',
+    terminateAlreadyTerminal: '项目已完结、结题、归档或已终止，不能重复终止'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: '仅待审批的申请可办理',
@@ -1564,16 +1665,29 @@ export default {
     validationTypeRequired: '类型不能为空',
     validationTitleRequired: '名称不能为空',
     dialogAdd: '新增成果',
-    dialogEdit: '修改成果'
+    dialogEdit: '修改成果',
+    portalStatus: '门户',
+    published: '已发布',
+    unpublished: '未发布',
+    publish: '发布',
+    publishConfirm: '确认将成果「{title}」发布至成果门户？',
+    publishSuccess: '成果已发布至门户'
+  },
+  /** RPM · 成果发布门户 */
+  rpmAchievementPublish: {
+    title: '成果发布门户',
+    hint: '仅展示已发布至门户的成果，供全院查阅（只读）。',
+    searchTitle: '按成果名称搜索',
+    portalPublishTime: '门户发布时间'
   },
   /** RPM · 项目材料 */
   rpmProjectFile: {
     title: '项目材料',
     projectPlaceholder: '选择项目',
     portfolioOverviewHint:
-      '未选项目时列表为跨项目汇总（权限内在研模块可读范围）；筛选项目后列表与上传默认归属该项目。可与「流程留痕」对照查阅变更与审批时间线。',
+      '未选项目时列表为跨项目汇总（权限内在研模块可读范围）；筛选项目后列表与上传默认归属该项目。可与「过程记录」对照查阅变更与审批时间线。',
     goProjectManage: '去项目管理',
-    goProcessTrace: '去流程留痕',
+    goProcessTrace: '去过程记录',
     uploadMaterial: '上传材料',
     emptySelectProject: '请先选择项目',
     docType: '材料类型',
@@ -1639,7 +1753,11 @@ export default {
     addPersonnelLine: '添加工时行',
     addEquipmentLine: '添加设备行',
     lineActions: '操作',
-    goTimesheetReport: '去工时报表'
+    goTimesheetReport: '去工时报表',
+    generateStage: '生成阶段报告',
+    generateStageTitle: '自动生成阶段报告',
+    generateStageNeedProject: '请先筛选项目后再生成阶段报告',
+    generateStageSuccess: '阶段报告已自动生成'
   },
   /** RPM · 工时报表（RPM-EPIC-TIME） */
   rpmTimesheetReport: {
@@ -1676,17 +1794,18 @@ export default {
     validationDateRequired: '日期不能为空',
     goBudgetItem: '去预算明细',
     dialogAdd: '新增预算执行',
-    dialogEdit: '修改预算执行'
+    dialogEdit: '修改预算执行',
+    executionType: '报销通道'
   },
   /** RPM · 项目字段变更申请 */
   rpmChangeRequest: {
     title: '项目字段变更申请',
     projectPlaceholder: '选择项目（含待审批；提交仍须满足在研等业务规则）',
-    alert: '用于发起字段级变更申请（预算总额、负责人、承担部门、计划截止日期、任务安排）。审批通过后自动写入项目字段并留痕到变更履历。',
+    alert: '用于发起字段级变更申请（负责人、承担部门、计划截止日期、任务安排、项目组成员）。预算变更请使用「项目预算」页的变更修订流程。计划截止日已过期时延期须勾选超期申请并填写原因。',
     portfolioOverviewHint:
-      '未选项目时列表为跨项目字段变更申请汇总（权限内在研等范围内可读）；筛选项目后列表聚焦该项目的申请记录。可与「流程留痕」对照查看审批时间线。',
+      '未选项目时列表为跨项目字段变更申请汇总（权限内在研等范围内可读）；筛选项目后列表聚焦该项目的申请记录。可与「过程记录」对照查看审批时间线。',
     goProjectManage: '去项目管理',
-    goProcessTrace: '去流程留痕',
+    goProcessTrace: '去过程记录',
     submitApply: '提交申请',
     changeTitle: '标题',
     changedFields: '变更字段',
@@ -1702,20 +1821,44 @@ export default {
     targetLeaderUserId: '目标负责人',
     targetUndertakingDeptId: '目标承担部门',
     targetPlanEndDate: '目标计划截止日期',
-    targetTotalBudgetAmount: '目标预算总额(元)',
+    targetTotalBudgetAmount: '预算变更',
+    budgetUseVersionFlowHint: '预算总额变更请前往「项目预算」使用「变更修订」流程，本页不再支持直接修改预算总额。',
     targetProgressPlan: '目标任务安排',
+    targetMemberList: '目标项目组成员',
+    targetMemberListHint: '留空表示不修改成员；编辑表格后将按整表替换申报成员行。',
+    isOverdueExtension: '超期延期',
+    isOverdueExtensionLabel: '本次为超期延期申请',
+    overdueReason: '超期延期原因',
     approveDialogTitle: '字段变更审批',
     detailDialogTitle: '申请详情',
     beforeSnapshot: '变更前快照',
     afterSnapshot: '变更后快照',
     close: '关闭'
   },
-  /** RPM · 项目流程与留痕 */
+  /** RPM · 项目过程记录 */
   rpmProcessTrace: {
-    title: '项目流程与留痕',
-    statusLog: '结构化履历',
+    title: '项目过程记录',
+    subtitle: '按时间展示「谁在何时对该项目做了什么」：预/正式申报、审批、状态/字段/终止/验收申请、预算变更修订、里程碑、材料与成果登记、阶段填报、经费执行、归档补全等系统操作',
+    statusLog: '变更履历',
     approvalTrace: '审批留痕',
     workflowTask: '流程节点',
+    periodRecord: '阶段/月度填报',
+    projectFile: '项目材料',
+    achievement: '成果登记',
+    budgetExec: '预算执行',
+    milestone: '里程碑',
+    statusRequest: '状态变更申请',
+    changeRequest: '变动/归集申请',
+    terminateRequest: '项目终止',
+    acceptanceReview: '验收评审',
+    budgetRevision: '预算变更修订',
+    archive: '归档/补全',
+    traceTypeFilter: '事件类型',
+    traceTypeAll: '全部类型',
+    refresh: '刷新',
+    exportExcel: '导出 Excel',
+    exportNeedProject: '请先选择项目后再导出',
+    readOnlyHint: '本页为只读时间线；导出等管理操作仅超级管理员可用',
     pendingAssignee: '待办人：',
     viewFlowChart: '查看流程图',
     flowChartTitle: '流程图',
@@ -1723,10 +1866,12 @@ export default {
     flowInstanceProject: '项目主流程',
     flowInstanceStatusRequest: '状态申请 {id}',
     flowInstanceChange: '字段变更 {id}',
+    flowInstanceTerminate: '项目终止 {id}',
+    flowInstanceAcceptance: '验收评审 {id}',
     flowInstanceTrace: '留痕节点 {id}',
     operator: '操作人：',
-    emptyData: '暂无留痕数据',
-    portfolioAlert: '未选项目时展示权限内各项目的流程与留痕（按时间混合排序，默认最多 300 条）。筛选项目后仅看该项目。',
+    emptyData: '暂无过程记录',
+    portfolioAlert: '未选项目时展示权限内各项目的过程记录（按操作时间倒序，默认最多 300 条）。筛选项目后仅看该项目。',
     goProjectManage: '去项目管理',
     goProjectFile: '去项目材料',
     projectLabel: '所属项目'

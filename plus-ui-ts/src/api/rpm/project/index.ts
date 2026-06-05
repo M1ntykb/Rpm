@@ -101,6 +101,15 @@ export const submitProjectComplete = (projectId: string | number) => {
   });
 };
 
+/** 在研项目主动终止（无结题门禁，可选备注） */
+export const submitProjectTerminate = (projectId: string | number, remark?: string) => {
+  return request({
+    url: '/rpm/project/submit/terminate/' + projectId,
+    method: 'put',
+    data: remark ? { remark } : undefined
+  });
+};
+
 export const getDashboardSummary = (): AxiosPromise<DashboardSummaryVO> => {
   return request({
     url: '/rpm/project/dashboard/summary',
@@ -130,15 +139,19 @@ export const listProjectStatusLogs = (projectId: string | number): AxiosPromise<
   });
 };
 
-/** 流程与留痕（status_log + 预/正式申报审批记录，按时间倒序） */
-export const listProjectProcessTrace = (projectId: string | number): AxiosPromise<ProjectProcessTraceVO[]> => {
+/** 项目过程记录（单项目，支持 traceType 等筛选参数） */
+export const listProjectProcessTrace = (
+  projectId: string | number,
+  params?: Record<string, unknown>
+): AxiosPromise<ProjectProcessTraceVO[]> => {
   return request({
     url: '/rpm/project/' + projectId + '/processTrace/list',
-    method: 'get'
+    method: 'get',
+    params
   });
 };
 
-/** 流程留痕：不传 projectId 时为权限内跨项目聚合（后端默认 maxRows=300） */
+/** 项目过程记录：不传 projectId 时为权限内跨项目聚合（后端默认 maxRows=300） */
 export const listProjectProcessTraceQuery = (params?: Record<string, unknown>): AxiosPromise<ProjectProcessTraceVO[]> => {
   return request({
     url: '/rpm/project/processTrace/list',

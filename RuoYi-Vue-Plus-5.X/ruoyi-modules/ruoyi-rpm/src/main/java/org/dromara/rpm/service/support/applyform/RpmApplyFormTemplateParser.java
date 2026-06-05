@@ -444,7 +444,8 @@ public final class RpmApplyFormTemplateParser {
         if (idx > 0) {
             char before = text.charAt(idx - 1);
             if (before != ' ' && before != '\t' && before != '：' && before != ':'
-                && before != '）' && before != ')' && before != '；' && before != ';') {
+                && before != '）' && before != ')' && before != '；' && before != ';'
+                && before != '。' && before != '！' && before != '!' && before != '?' && before != '？') {
                 if (!Character.isWhitespace(before) && isCjk(before)) {
                     return false;
                 }

@@ -15,7 +15,9 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   520508: 'rpmPeriodRecordError.personNameRequired',
   520509: 'rpmPeriodRecordError.workHoursInvalid',
   520510: 'rpmPeriodRecordError.equipmentNameRequired',
-  520511: 'rpmPeriodRecordError.usageHoursInvalid'
+  520511: 'rpmPeriodRecordError.usageHoursInvalid',
+  520512: 'rpmPeriodRecordError.generateNoMonthly',
+  520513: 'rpmPeriodRecordError.generateYearMonthInvalid'
 };
 
 export function isRpmPeriodRecordErrorCode(code: unknown): code is number {

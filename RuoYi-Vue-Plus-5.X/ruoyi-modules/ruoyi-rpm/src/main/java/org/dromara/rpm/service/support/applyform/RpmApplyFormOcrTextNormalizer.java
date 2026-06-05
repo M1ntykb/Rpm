@@ -27,6 +27,14 @@ final class RpmApplyFormOcrTextNormalizer {
     /** OCR 常把「项目」识别成「目」（项字丢失） */
     private static final Pattern DROPPED_XIANG = Pattern.compile("目(?=组|进|创)");
 
+    /** 成员行：姓名与年龄之间性别误识为囗/口/O 等 */
+    private static final Pattern MISREAD_GENDER_BEFORE_AGE = Pattern.compile(
+        "([\\u4e00-\\u9fa5·]{2,12})\\s*[囗口〇O0oQqIl1|]\\s*(\\d{1,2})\\b");
+
+    /** 成员行：姓名后直接跟年龄（性别列丢失） */
+    private static final Pattern MISSING_GENDER_BEFORE_AGE = Pattern.compile(
+        "([\\u4e00-\\u9fa5·]{2,12})\\s+(\\d{1,2})\\s+(本科|硕士|博士|专科|高中|职高|中级|高级|技术员|工程师|主任)");
+
     /** 成员区起始锚点（按优先级） */
     private static final String[] MEMBER_START_ANCHORS = {
         "项目组主要成员情况",
@@ -65,11 +73,19 @@ final class RpmApplyFormOcrTextNormalizer {
         return repairDroppedXiang(text);
     }
 
+    /** 成员表专用归一化：在 {@link #prepareRaw} 基础上修复性别锚点与学历拆行。 */
+    static String prepareMemberRaw(String rawText) {
+        String text = prepareRaw(rawText);
+        text = repairMemberGenderAnchors(text);
+        text = repairEducationLineBreaks(text);
+        return text;
+    }
+
     static String extractMemberBlock(String rawText) {
         if (rawText == null || rawText.isBlank()) {
             return "";
         }
-        String text = prepareRaw(rawText);
+        String text = prepareMemberRaw(rawText);
         int start = indexOfAny(text, MEMBER_START_ANCHORS);
         if (start < 0) {
             return "";
@@ -86,7 +102,7 @@ final class RpmApplyFormOcrTextNormalizer {
         if (regionText == null || regionText.isBlank()) {
             return "";
         }
-        String prepared = prepareRaw(regionText);
+        String prepared = prepareMemberRaw(regionText);
         if (prepared.contains("主要成员") || prepared.contains("项目组主要成员")) {
             return prepared;
         }
@@ -148,5 +164,25 @@ final class RpmApplyFormOcrTextNormalizer {
             .replace("Exce1l", "Excel")
             .replace("exce1l", "excel")
             .replace("OCR", "OCR");
+    }
+
+    static String repairMemberGenderAnchors(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        String repaired = MISREAD_GENDER_BEFORE_AGE.matcher(text).replaceAll("$1 男 $2");
+        return MISSING_GENDER_BEFORE_AGE.matcher(repaired).replaceAll("$1 男 $2");
+    }
+
+    /** 将「硕士研」+换行+「究生」等拆行合并，便于行首锚点聚类。 */
+    static String repairEducationLineBreaks(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        return text
+            .replaceAll("硕士研\\s*\\R+\\s*究生", "硕士研究生")
+            .replaceAll("博士研\\s*\\R+\\s*究生", "博士研究生")
+            .replaceAll("硕士研\\s+究生", "硕士研究生")
+            .replaceAll("博士研\\s+究生", "博士研究生");
     }
 }
