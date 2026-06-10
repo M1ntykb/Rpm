@@ -302,7 +302,12 @@ const goProjectManage = () => {
 };
 
 const goProcessTrace = () => {
-  router.push({ path: '/rpm/processTrace' });
+  const query: Record<string, string> = {};
+  const pid = queryParams.projectId;
+  if (pid !== undefined && pid !== null && pid !== '') {
+    query.projectId = String(pid);
+  }
+  router.push({ path: '/rpm/processTrace', query });
 };
 
 const handleSelectionChange = (selection: ProjectFileVO[]) => {

@@ -4404,8 +4404,8 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTes
 |----|------|
 | 远程库菜单 SQL | ⏳ |
 | 业务角色 re-login | ⏳ |
-| Playwright UI 截图 | ⏳ |
-| Git commit | ⏳ |
+| Playwright UI 截图 | ✅ |
+| Git commit | ✅ `f0b1aac`（未 push） |
 
 ---
 
@@ -4453,5 +4453,25 @@ node script/shell/rpm_process_record_ui_verify.mjs
 
 | 项 | 说明 |
 |----|------|
-| 远程/联调库 SQL | 需在对应环境执行 `rpm_process_record_menu_patch.sql` 后业务用户 **重新登录** |
-| Git commit | 代码与脚本尚未提交 |
+| 远程/联调库 SQL | ⏳ 执行 `rpm_process_record_menu_patch.sql` 或新版 `rpm_project_process_trace_menu_patch.sql` |
+| Git commit（过程记录主体） | ✅ `f0b1aac`（**未 push**） |
+
+---
+
+## 续接工作记录（2026-06-06，过程记录入口与安装脚本）
+
+### 一、前端
+
+- 变动申请 / 状态与终止 / 项目材料页「去过程记录」：若已选项目，跳转 `?projectId=` 深链（与项目管理页一致）。
+
+### 二、SQL
+
+- `rpm_project_process_trace_menu_patch.sql` 新环境直接创建 **过程记录** 菜单（1920~1922，`rpm:processRecord:*`）。
+- 旧环境仍用 `rpm_process_record_menu_patch.sql` 升级。
+
+### 三、仍待办
+
+| 项 | 说明 |
+|----|------|
+| 远程库 SQL + 业务用户 re-login | ⏳ |
+| 可选本地 commit | 入口深链 + SQL 脚本（未 push） |
