@@ -104,14 +104,18 @@
 import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import { approveChangeRequest, ChangeRequestVO, listChangeRequest } from '@/api/rpm/project/changeRequest';
+import {
+  approveProjectChangeRequest,
+  listProjectChangeRequest,
+  ProjectChangeRequestVO
+} from '@/api/rpm/project/changeRequest';
 import { CollectionSubmitForm, submitCollectionSubmit } from '@/api/rpm/project/collectionSubmit';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
-const dataList = ref<ChangeRequestVO[]>([]);
+const dataList = ref<ProjectChangeRequestVO[]>([]);
 const loading = ref(false);
 const total = ref(0);
 const submitLoading = ref(false);
@@ -167,7 +171,7 @@ const getList = async () => {
     if (queryParams.projectId != null && queryParams.projectId !== '') {
       params.projectId = queryParams.projectId;
     }
-    const res = await listChangeRequest(params);
+    const res = await listProjectChangeRequest(params);
     dataList.value = res.rows || [];
     total.value = res.total || 0;
   } finally {
@@ -204,7 +208,7 @@ const doSubmit = () => {
   });
 };
 
-const openApprove = (row: ChangeRequestVO) => {
+const openApprove = (row: ProjectChangeRequestVO) => {
   approveForm.changeId = row.changeId;
   approveForm.approved = true;
   approveForm.approveRemark = undefined;
@@ -215,7 +219,7 @@ const doApprove = async () => {
   if (!approveForm.changeId) return;
   approveLoading.value = true;
   try {
-    await approveChangeRequest({
+    await approveProjectChangeRequest({
       changeId: approveForm.changeId,
       approved: approveForm.approved,
       approveRemark: approveForm.approveRemark

@@ -8,7 +8,12 @@
 - `%TEMP%\rpm_apply_sample.doc`，或
 - `src/test/resources/rpm/applyform/科研项目申报表-科研项目管理系统.doc`
 
-用于 `RpmApplyFormDocParserTest` 集成校验（无文件时该用例自动跳过）。
+用于 `RpmApplyFormDocParserTest` / `RpmApplyFormDocRegressionTest` 集成校验（无文件时该用例自动跳过）。
+
+**Kanuka 段边界样表（可选，不提交仓库）：**
+
+- 源文件示例：`3.科研项目申报表-刚果（金）kanuka矿区锂的成矿规律及赋存状态研究.doc`
+- 复制到 `%TEMP%\rpm_kanuka_sample.doc` 后跑 `RpmApplyFormDocRegressionTest`
 
 ## 放置样表步骤（开发者/测试执行一次）
 1. 在本地已验证通过的草稿项目中，下载「华北有色《科技研发项目申报表》」docx（或使用 5-25 联调样表 `科研项目申报表-科研项目管理系统.docx`）。
@@ -31,7 +36,7 @@
 
 ## 验证
 ```powershell
-mvn -pl ruoyi-modules/ruoyi-rpm -am test "-Dtest=RpmApplyFormDocxStructureReaderTest,RpmApplyFormTemplateParserTest,RpmApplyFormMemberParserTest" -q
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmApplyFormDocRegressionTest,RpmApplyFormSectionBoundaryTest,RpmApplyFormDocxStructureReaderTest,RpmApplyFormTemplateParserTest,RpmApplyFormMemberParserTest"
 ```
 期望：8 人成员 + 职称/职务分列断言通过，无 "sample not found" 跳过。
 

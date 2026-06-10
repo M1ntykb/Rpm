@@ -4475,3 +4475,36 @@ node script/shell/rpm_process_record_ui_verify.mjs
 |----|------|
 | 远程库 SQL + 业务用户 re-login | ⏳ |
 | 可选本地 commit | ✅ `3cd0b64` 入口深链（**未 push**） |
+
+---
+
+## 收尾完成清单（2026-06-10，开发阶段收口）
+
+> 依据《RPM 系统开发收尾工作规划》执行登记；远程 `172.16.17.102` 本机不可达，远程项待运维网络恢复后补跑。
+
+| 项 | 本机 | 远程/联调 |
+|----|------|-----------|
+| 主库 SQL（workflow + bind + 过程记录菜单） | ✅ 幂等重跑 | ⏳ 待执行 |
+| 从库表与二期补丁（terminate/change_kind 等） | ✅ 28 张 rpm_* 表 | ⏳ 待核对 |
+| 三角色 HTTP 权限（过程记录读/导出） | ✅ `rpm_process_record_role_smoke.ps1` | ⏳ re-login 后人工抽查 |
+| `rpm_p0_guard.ps1` | ✅ exit 0 | — |
+| `rpm_integration_acceptance.ps1` | ✅ **11/11** | — |
+| 过程记录专项冒烟 | ✅ 490003 234 条 + export | — |
+| `RpmProjectServiceImplTraceFilterTest` | ✅ 14/14 | — |
+| `plus-ui-ts` `npm run build:prod` | ✅ exit 0 | — |
+| Git push | ⏳ 未要求（领先远程 3+ commit） | — |
+| 运维交付包 | ✅ `script/shell/rpm_pack_deployment_assets.ps1` | 发版前打包 zip |
+
+**交付策略（方案 A，维持现状）：** `docs/`、`script/` 不进 Git（`.gitignore`）；发版时用打包脚本交付运维。代码仓库仅跟踪 `ruoyi-rpm`、`plus-ui-ts` 等业务源码。
+
+**明确延期（不阻塞发版）：** 云之家/短信/移动端；扫描 PDF OCR 8 人；历史归档「成果」Tab；完整 `ApplyFormCorePanel`；经费入口推荐路径文案。详见 `docs/rpm_lifecycle_acceptance.md` §6.1。
+
+**建议运维第一动作：**
+
+```powershell
+cmd /c "chcp 65001>nul && mysql -h<host> -uroot -p --default-character-set=utf8mb4 ry_vue_5.x < script\sql\rpm_role_permission_bind_patch.sql"
+cmd /c "chcp 65001>nul && mysql -h<host> -uroot -p --default-character-set=utf8mb4 ry_vue_5.x < script\sql\rpm_project_process_trace_menu_patch.sql"
+# 重启后端 → rpm_specialist / rpm_manager / rpm_admin 重新登录
+$env:RPM_MYSQL_PWD='<密码>'
+.\script\shell\rpm_integration_acceptance.ps1
+```
