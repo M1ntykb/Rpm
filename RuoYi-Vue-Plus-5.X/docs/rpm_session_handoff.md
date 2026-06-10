@@ -4093,7 +4093,7 @@ mvn -pl ruoyi-admin -am package -DskipTests -q
 
 ---
 
-## 续接工作记录（2026-06-05，二期缺口 + OCR 优化 + 仓库卫生）
+## 续接工作记录（2026-06-10，二期缺口 + OCR 优化 + 仓库卫生）
 
 ### 一、二期内部缺口（云之家/短信/移动端未做）
 
@@ -4171,7 +4171,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile
 
 ---
 
-## 续接工作记录（2026-06-05，过程记录模块完善 + 产品口径确认）
+## 续接工作记录（2026-06-10，过程记录模块完善 + 产品口径确认）
 
 ### 一、产品口径（本会话已确认）
 
@@ -4282,7 +4282,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile
 
 ---
 
-## 续接工作记录（2026-06-05 晚，过程记录续完善）
+## 续接工作记录（2026-06-10 晚，过程记录续完善）
 
 ### 一、新增 traceType
 
@@ -4328,7 +4328,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTes
 
 ---
 
-## 续接工作记录（2026-06-05 夜，TERMINATE_EFFECT + 事件分布标签）
+## 续接工作记录（2026-06-10 夜，TERMINATE_EFFECT + 事件分布标签）
 
 ### 一、新增 traceType
 
@@ -4371,7 +4371,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTes
 
 ---
 
-## 续接工作记录（2026-06-05 夜续，过程记录体验完善）
+## 续接工作记录（2026-06-10 夜续，过程记录体验完善）
 
 ### 一、后端
 
@@ -4409,7 +4409,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTes
 
 ---
 
-## 续接工作记录（2026-06-05 代执行验证）
+## 续接工作记录（2026-06-10 代执行验证）
 
 ### 一、本机已代为执行
 
@@ -4458,7 +4458,7 @@ node script/shell/rpm_process_record_ui_verify.mjs
 
 ---
 
-## 续接工作记录（2026-06-06，过程记录入口与安装脚本）
+## 续接工作记录（2026-06-10，过程记录入口与安装脚本）
 
 ### 一、前端
 
@@ -4474,4 +4474,4 @@ node script/shell/rpm_process_record_ui_verify.mjs
 | 项 | 说明 |
 |----|------|
 | 远程库 SQL + 业务用户 re-login | ⏳ |
-| 可选本地 commit | 入口深链 + SQL 脚本（未 push） |
+| 可选本地 commit | ✅ `3cd0b64` 入口深链（**未 push**） |
