@@ -4565,3 +4565,44 @@ $env:RPM_MYSQL_PWD='<密码>'
 | 主库 SQL | ✅ | ⏳ 无 `ry_vue_5.x`，待确认生产主库名 |
 | 从库 terminate 表 | ✅ | ✅ 已补 `rpm_project_terminate` |
 | 三角色 re-login | ✅ HTTP 冒烟 | ⏳ 需连真实 RPM 前端环境 |
+
+---
+
+## 续接工作记录（2026-06-10，远程库对齐 base_hk_project_v2）
+
+### 映射关系
+
+| 角色 | 本机 | 远程 `172.16.17.102` |
+|------|------|----------------------|
+| 主库 | `ry_vue_5.x` | **`base_hk_project_v2`** |
+| 从库 | `rpm_research_project` | `rpm_research_project` |
+
+### 执行方式
+
+```powershell
+$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
+.\script\shell\rpm_remote_db_sync.ps1
+# 补跑：归集/终止流程定义（从本机 mysqldump flow_definition/node/skip id 204105/204106）
+# 补跑：缺失菜单 1780~1783、1888~1892、1910~1914（从本机 sys_menu dump）
+# 字典补丁（含 subject_attribute、budget_execution_type、category O）在主库执行
+```
+
+### 同步结果
+
+| 项 | 同步前 | 同步后 |
+|----|--------|--------|
+| 从库 `rpm_*` 表 | 24~25 | **28**（与本地一致） |
+| 从库 `rpm_project` 列 | 缺 entry_source 等 | ✅ 已补齐 |
+| 主库 RPM 菜单 | ~30 | **108+** `rpm:%` perms |
+| 主库科研角色 | 无 | ✅ 2001~2003 |
+| 主库 `rpm_*` 流程发布 | 0 | **6**（含 collection_submit、terminate） |
+| 主库字典 `rpm_*` | 无 | ✅ 申报/状态/课题属性/执行通道等 |
+
+### 部署后必做（远程应用）
+
+1. `application-*.yml` 主库 URL 指向 `base_hk_project_v2`（非 `ry_vue_5.x`）
+2. 重启 `ruoyi-admin`；**系统管理 → 字典管理 → 刷新缓存**
+3. `rpm_specialist` / `rpm_manager` / `rpm_admin` **重新登录**
+4. 可选核验：`rpm_permission_consistency_check.sql`（主库）、`_health_check_slave.sql`（从库）
+
+**说明：** 本次仅同步**表结构 / 菜单 / 流程 / 字典 / 角色权限**，**未迁移业务数据**（`rpm_project` 等业务行仍以各库既有数据为准）。
