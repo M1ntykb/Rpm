@@ -24,6 +24,9 @@ plus-ui-ts/src/types/auto-imports.d.ts
 plus-ui-ts/auto-imports.d.ts
 plus-ui-ts/components.d.ts
 
+# Local deployment bundle output
+dist/
+
 # Local docs & scripts (do not upload)
 RuoYi-Vue-Plus-5.X/docs/
 RuoYi-Vue-Plus-5.X/script/
