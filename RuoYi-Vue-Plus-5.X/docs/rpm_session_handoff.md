@@ -4508,3 +4508,28 @@ cmd /c "chcp 65001>nul && mysql -h<host> -uroot -p --default-character-set=utf8m
 $env:RPM_MYSQL_PWD='<密码>'
 .\script\shell\rpm_integration_acceptance.ps1
 ```
+
+---
+
+## 续接工作记录（2026-06-10 续，收尾规划继续执行）
+
+### 一、本机补跑
+
+| 项 | 结果 |
+|----|------|
+| 远程 MySQL `172.16.17.102:3306` | ❌ 仍不可达（超时） |
+| 主库菜单 1920~1922 / 1940 / 1945 | ✅ 已存在 |
+| `rpm_process_record_role_smoke.ps1` | ✅ admin 可导出、专员 403 |
+| `rpm_applyform_parse_smoke.ps1` 登录 | ✅ 已修复（登录改字符串 JSON，不再误触 api-decrypt） |
+| `rpm_applyform_parse_smoke.ps1` 解析 | ⏳ MinIO `127.0.0.1:9000` 未启（OSS 下载 500）；需 `rpm_start_minio_vue.ps1` 或跳过 |
+
+### 二、脚本/文档增量
+
+| 文件 | 变更 |
+|------|------|
+| `rpm_applyform_parse_smoke.ps1` | `Get-Token` 与 `Invoke-Json` 默认字符串 JSON；含中文 PUT 保留 `-Utf8Bytes` |
+| `rpm_p0_runbook.md` | 增补过程记录菜单 1920~1922、二期 1940/1945、§5.5 过程记录冒烟、§5.7 交付包 |
+
+### 三、开发阶段结论
+
+**本机开发收尾已完成**；阻塞发版仅剩：**远程库 SQL**、**运维网络下 re-login**、**MinIO/OSS 环境**（申报表解析冒烟依赖）。核心业务回归以 `rpm_integration_acceptance.ps1` **11/11** 为准。
