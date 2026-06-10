@@ -4484,8 +4484,8 @@ node script/shell/rpm_process_record_ui_verify.mjs
 
 | 项 | 本机 | 远程/联调 |
 |----|------|-----------|
-| 主库 SQL（workflow + bind + 过程记录菜单） | ✅ 幂等重跑 | ⏳ 待执行 |
-| 从库表与二期补丁（terminate/change_kind 等） | ✅ 28 张 rpm_* 表 | ⏳ 待核对 |
+| 主库 SQL（workflow + bind + 过程记录菜单） | ✅ 幂等重跑 | ⏳ 远端无 `ry_vue_5.x`（见再试节） |
+| 从库表与二期补丁（terminate/change_kind 等） | ✅ 28 张 rpm_* 表 | ✅ terminate 表已补（25 表） |
 | 三角色 HTTP 权限（过程记录读/导出） | ✅ `rpm_process_record_role_smoke.ps1` | ⏳ re-login 后人工抽查 |
 | `rpm_p0_guard.ps1` | ✅ exit 0 | — |
 | `rpm_integration_acceptance.ps1` | ✅ **11/11** | — |
@@ -4533,3 +4533,35 @@ $env:RPM_MYSQL_PWD='<密码>'
 ### 三、开发阶段结论
 
 **本机开发收尾已完成**；阻塞发版仅剩：**远程库 SQL**、**运维网络下 re-login**、**MinIO/OSS 环境**（申报表解析冒烟依赖）。核心业务回归以 `rpm_integration_acceptance.ps1` **11/11** 为准。
+
+---
+
+## 续接工作记录（2026-06-10 再试，网络恢复后）
+
+### 一、远程 `172.16.17.102`
+
+| 项 | 结果 |
+|----|------|
+| MySQL 连通 | ✅ |
+| 主库 `ry_vue_5.x` | ❌ **不存在**；含 `sys_menu` 的库为 `base_hk_project_v2`（151 行菜单）、`mine`（76 行），**均无 RPM 菜单** |
+| 从库 `rpm_research_project` | ✅ 原 24 表 → 执行 `rpm_project_terminate_slave.sql` 后 **25 表**（含 `rpm_project_terminate`） |
+| 主库菜单/权限 SQL | ⏳ 需在**实际部署主库**（本机为 `ry_vue_5.x`）执行；远端当前无对应库 |
+
+### 二、本机冒烟复跑（全部通过或已说明）
+
+| 脚本 | 结果 |
+|------|------|
+| `rpm_integration_acceptance.ps1` | ✅ **11/11** |
+| `rpm_process_record_smoke.ps1` | ✅ 490003 **255** 条 + export |
+| `rpm_process_record_role_smoke.ps1` | ✅ 专员 403 / admin 导出 |
+| `rpm_applyform_parse_smoke.ps1 -Strict`（docx） | ✅ **13/13** PASS |
+| `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse` | ⚠️ docx 13 PASS；pdf **520308**（样表 PDF 解析异常，建议 docx） |
+| `rpm_process_record_ui_verify.mjs` | ✅ 截图 `docs/_ui_verify/06-*.png`、`07-*.png`（前端 :80 已启） |
+
+### 三、收尾清单更新（远程主库项）
+
+| 项 | 本机 | 远程 172.16.17.102 |
+|----|------|---------------------|
+| 主库 SQL | ✅ | ⏳ 无 `ry_vue_5.x`，待确认生产主库名 |
+| 从库 terminate 表 | ✅ | ✅ 已补 `rpm_project_terminate` |
+| 三角色 re-login | ✅ HTTP 冒烟 | ⏳ 需连真实 RPM 前端环境 |
