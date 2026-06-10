@@ -8,7 +8,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 项目流程与留痕导出行
+ * 项目过程记录导出行
  */
 @Data
 @ExcelIgnoreUnannotated
@@ -17,7 +17,13 @@ public class RpmProjectProcessTraceExportVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @ExcelProperty(value = "留痕类型")
+    @ExcelProperty(value = "项目编号")
+    private String projectNo;
+
+    @ExcelProperty(value = "项目名称")
+    private String projectName;
+
+    @ExcelProperty(value = "事件类型")
     private String traceType;
 
     @ExcelProperty(value = "引用ID")

@@ -4168,3 +4168,290 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile
 2. 二期缺口 + OCR 代码 **squash/分 commit** 后 push（用户未要求 push）。
 3. 流程图 docx：`generate_rpm_approval_flow_docx.py`。
 4. 历史归档 MVP：编辑页「成果」Tab 等待补。
+
+---
+
+## 续接工作记录（2026-06-05，过程记录模块完善 + 产品口径确认）
+
+### 一、产品口径（本会话已确认）
+
+| 议题 | 结论 |
+|------|------|
+| 项目终止后数据 | **B**：`TERMINATED` 为终态但**数据保留**；科研管理员可将终止项目**恢复在研**（`PUT /rpm/project/terminate/restore/{projectId}`，权限 `rpm:terminate:approve`） |
+| 验收评审 | **A**：保持**独立 Warm-Flow 验收评审**；结题前须有 `APPROVED` 验收记录；**不收进**「项目变动申请」大模块 |
+| 「过程记录」定义 | 运行期**系统操作时间线**（谁、何时、做了什么）；**阶段/月度填报只是其中一类事件**；与**里程碑**（计划节点）不冲突 |
+
+### 二、侧栏与权限（流程留痕 → 过程记录）
+
+| 菜单 ID | 名称 | 权限 | 角色绑定 |
+|---------|------|------|----------|
+| **1920** | 过程记录（目录） | `rpm:processRecord:list` | 2001~2003 ✅ |
+| **1921** | 过程记录查询 | `rpm:processRecord:query` | 2001~2003 ✅ |
+| **1922** | 过程记录编辑 | `rpm:processRecord:edit` | **仅超管**（未绑业务角色） |
+
+- **SQL 补丁**：`script/sql/rpm_process_record_menu_patch.sql`（含 `SET NAMES utf8mb4`；幂等）
+- **本机主库**：已执行；菜单 path 仍为 `processTrace`（改路由影响面大，仅改 `menu_name`）
+- **后端**：`RpmProjectController` — 列表/查询 → `rpm:processRecord:query`；`processTrace/export`、`statusLog/export` → `rpm:processRecord:edit`
+- **前端入口**：卡片/项目管理/材料/状态变更/字段变更等跳转过程记录 → `v-hasPermi="['rpm:processRecord:query']"`；详情抽屉「导出变更履历」→ `rpm:processRecord:edit`
+- **用户侧**：改权限后需**重新登录**刷新菜单与按钮
+
+### 三、过程记录时间线聚合（`listProcessTrace` 扩展）
+
+**后端核心**：`RpmProjectServiceImpl.listProcessTrace` + `RpmProjectProcessTraceVo.traceType`
+
+| traceType | 数据来源 | 说明 |
+|-----------|----------|------|
+| `STATUS_LOG` | `rpm_project_status_log` | 通用变更履历（**不含**归档类，见下） |
+| `APPROVAL` | `rpm_project_approval` | 预/正式申报审批 |
+| `WORKFLOW_TASK` | Warm-Flow | 流程节点 |
+| `STATUS_REQUEST` | `rpm_project_status_request` | 提交 + 审批办结 |
+| `CHANGE_REQUEST` | `rpm_project_change` | 字段变更 / 归集报批（`change_kind`） |
+| `TERMINATE_REQUEST` | `rpm_project_terminate` | 终止申请提交 + 审批 |
+| `ACCEPTANCE_REVIEW` | `rpm_project_acceptance` | 验收评审提交 + 办结 |
+| `BUDGET_REVISION` | `rpm_project_budget` | 创建 / 提交 / 锁定 / 作废（版本流） |
+| `MILESTONE` | `rpm_project_milestone` | 登记 + 完成（status=2） |
+| `PERIOD_RECORD` | 阶段/月度填报 | |
+| `PROJECT_FILE` | 材料上传 | |
+| `ACHIEVEMENT` | 成果登记 | |
+| `BUDGET_EXEC` | 预算执行登记 | |
+| `ARCHIVE` | `status_log` 中 `ARCHIVE_CONFIRM` / `ARCHIVE_SUPPLEMENT` | 从 STATUS_LOG **拆出**独立筛选 |
+
+- 跨项目聚合：`GET /rpm/project/processTrace/list`（无 projectId，默认 maxRows=300）
+- 单项目：`GET /rpm/project/{projectId}/processTrace/list`（支持 `traceType` 等筛选）
+- 导出 Excel：标题「项目过程记录」；超管 + 已选项目
+
+**流程实例下拉**（过程记录页）：主流程 + 状态申请 + 字段变更 + **终止** + **验收** + 留痕节点
+
+### 四、前端过程记录页（`processTrace/index.vue`）
+
+- 事件类型筛选、刷新、**导出 Excel**（`rpm:processRecord:edit`，须先选项目）
+- 只读提示：导出等管理操作仅超级管理员
+- i18n：`rpmProcessTrace.*`；全局「流程留痕」文案统一为「过程记录」
+- 项目管理卡片/表格按钮文案：**过程记录** → `/rpm/processTrace?projectId=`
+
+### 五、单测
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTest" -q
+# 10/10 PASS（含 traceType 过滤、里程碑、终止、归档、预算修订）
+```
+
+### 六、关键文件索引
+
+| 区域 | 路径 |
+|------|------|
+| 聚合逻辑 | `ruoyi-modules/ruoyi-rpm/.../RpmProjectServiceImpl.java` |
+| 接口权限 | `.../RpmProjectController.java` |
+| VO | `.../RpmProjectProcessTraceVo.java` |
+| 菜单 SQL | `script/sql/rpm_process_record_menu_patch.sql` |
+| 过程记录页 | `plus-ui-ts/src/views/rpm/project/processTrace/index.vue` |
+| 卡片入口 | `.../components/ProjectPortfolioCard.vue` |
+| 管理页入口 | `.../project/manage/index.vue` |
+| API | `plus-ui-ts/src/api/rpm/project/index.ts` |
+| 单测 | `.../RpmProjectServiceImplTraceFilterTest.java` |
+
+### 七、验证与待办
+
+| 项 | 状态 |
+|----|------|
+| 本机菜单 SQL（1920~1922） | ✅ 已执行 |
+| `RpmProjectServiceImplTraceFilterTest` | ✅ 10/10 |
+| 远程/联调库对等 SQL | ⏳ 待执行 `rpm_process_record_menu_patch.sql` |
+| 业务角色 re-login 验菜单与导出按钮 | ⏳ 用户侧 |
+| UI 冒烟（过程记录页筛选 + 超管导出） | ⏳ 未跑 Playwright |
+| 代码 commit | ⏳ 大量 M/?? 未提交（含 docs/script 已 gitignore） |
+
+### 八、下一会话可选入口
+
+```powershell
+# 远程库菜单（utf8mb4）
+mysql -h <host> -u root -p --default-character-set=utf8mb4 ry_vue_5.x < script/sql/rpm_process_record_menu_patch.sql
+
+# 单测
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTest" -q
+
+# 后端编译
+mvn -pl ruoyi-modules/ruoyi-rpm -am -DskipTests compile
+```
+
+**可选增强（未做）：**
+
+1. 结题申请（`submitComplete` → `COMPLETED`）拆为独立 `traceType`（当前仍在 `STATUS_LOG`）。
+2. 验收/终止/变动等流程图在过程记录页的一键联调截图归档。
+3. `rpm_api_serial_acceptance.ps1` 探测权限改为 `rpm:processRecord:query` / `edit`（若脚本仍用旧 `rpm:project:query` 需对齐）。
+
+---
+
+## 续接工作记录（2026-06-05 晚，过程记录续完善）
+
+### 一、新增 traceType
+
+| traceType | 触发条件 | 标题 |
+|-----------|----------|------|
+| `CLOSURE_APPLY` | `status_log`：`PROJECT_STATUS` 且 `after=COMPLETED` | 在研项目结题完结 |
+| `TERMINATE_RESTORE` | `status_log`：`TERMINATED → IN_PROGRESS` | 终止项目恢复在研 |
+
+- 自 `STATUS_LOG` **拆出**，可独立筛选；与 `TERMINATE_REQUEST`（申请流）/`STATUS_LOG`（其他字段变更）互补。
+
+### 二、过程记录页增强
+
+- **操作时间范围**：`operateTimeBegin` / `operateTimeEnd` 透传后端（与导出一致）
+- **记录条数**：列表上方显示「共 N 条记录」
+- 筛选下拉新增：结题完结、终止恢复在研
+
+### 三、导出 Excel
+
+- 列头「留痕类型」→ **「事件类型」**（`RpmProjectProcessTraceExportVo`）
+
+### 四、冒烟脚本（本机 script，未进 Git 远程）
+
+```powershell
+.\script\shell\rpm_process_record_smoke.ps1 -ProjectId <在研项目ID>
+# admin 登录 → portfolio list → 单项目 list（traceType 分布）→ export
+```
+
+### 五、单测
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTest" -q
+# 12/12 PASS
+```
+
+### 六、过程记录 traceType 完整清单（截至本段）
+
+`STATUS_LOG` · `APPROVAL` · `WORKFLOW_TASK` · `STATUS_REQUEST` · `CHANGE_REQUEST` · `TERMINATE_REQUEST` · `ACCEPTANCE_REVIEW` · `BUDGET_REVISION` · `MILESTONE` · `PERIOD_RECORD` · `PROJECT_FILE` · `ACHIEVEMENT` · `BUDGET_EXEC` · `ARCHIVE` · **`CLOSURE_APPLY`** · **`TERMINATE_RESTORE`**
+
+### 七、仍可选
+
+1. UI Playwright 截图（过程记录页时间筛选 + 超管导出）。
+2. ~~终止生效（`IN_PROGRESS→TERMINATED` 履历）是否也从 `STATUS_LOG` 拆出~~ → **已实现 `TERMINATE_EFFECT`（见下节）**。
+
+---
+
+## 续接工作记录（2026-06-05 夜，TERMINATE_EFFECT + 事件分布标签）
+
+### 一、新增 traceType
+
+| traceType | 触发条件 | 标题 |
+|-----------|----------|------|
+| `TERMINATE_EFFECT` | `status_log`：`PROJECT_STATUS` 且 `before=IN_PROGRESS`、`after=TERMINATED` | 项目终止生效 |
+
+- 自 `STATUS_LOG` **拆出**；与 `TERMINATE_REQUEST`（申请/审批流）和 `TERMINATE_RESTORE`（恢复在研）形成终止三件套。
+- 实现：`RpmProjectServiceImpl.toTerminateEffectTrace()`，`toTraceFromStatusLog()` 路由优先于通用 `STATUS_LOG`。
+
+### 二、过程记录页：事件分布标签
+
+- 列表加载后基于 **`traceListAll`** 统计各 `traceType` 数量，展示可点击标签（`traceTypeDistribution`）。
+- 点击标签 → 前端 **`displayedTraceList`** 按类型过滤（`filterByTraceType`）；「全部」清空筛选。
+- 下拉筛选、导出仍走 `traceType` 参数；**操作时间范围**仍透传后端。
+- i18n：`rpmProcessTrace.traceTypeDistribution`、`traceTypeAll`、`terminateEffect`。
+
+### 三、单测与冒烟
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTest" -q
+# 13/13 PASS（含 TERMINATE_EFFECT 筛选用例）
+
+.\script\shell\rpm_process_record_smoke.ps1 -ProjectId <在研或已终止项目ID>
+# 新增 CLOSURE_APPLY / TERMINATE_EFFECT / TERMINATE_RESTORE / BUDGET_REVISION 后端 filter 探测
+```
+
+### 四、过程记录 traceType 完整清单（截至本段，共 17 种）
+
+`STATUS_LOG` · `APPROVAL` · `WORKFLOW_TASK` · `STATUS_REQUEST` · `CHANGE_REQUEST` · `TERMINATE_REQUEST` · `ACCEPTANCE_REVIEW` · `BUDGET_REVISION` · `MILESTONE` · `PERIOD_RECORD` · `PROJECT_FILE` · `ACHIEVEMENT` · `BUDGET_EXEC` · `ARCHIVE` · `CLOSURE_APPLY` · `TERMINATE_RESTORE` · **`TERMINATE_EFFECT`**
+
+### 五、仍待办
+
+| 项 | 状态 |
+|----|------|
+| 远程库菜单 SQL | ⏳ |
+| 业务角色 re-login 验菜单/导出 | ⏳ 用户侧 |
+| Playwright 过程记录页截图 | ⏳ |
+| 代码 commit | ⏳ |
+
+---
+
+## 续接工作记录（2026-06-05 夜续，过程记录体验完善）
+
+### 一、后端
+
+| 项 | 说明 |
+|----|------|
+| 审批留痕 `flowInstanceId` | `toApprovalTrace()` 透传 Warm-Flow 实例 ID，前端可跳转流程图 |
+| 导出 Excel | 新增「项目编号」「项目名称」列；「事件类型」输出中文标签（非枚举码） |
+
+### 二、前端过程记录页
+
+| 项 | 说明 |
+|----|------|
+| `traceType` 后端筛选 | 下拉/分布标签点击均透传 API，组合视图下不再只在前端 300 条内过滤 |
+| 事件分布 | 未筛选时刷新 `traceDistributionSource`；筛选后保留全量分布供对照 |
+| 流程图入口 | 凡带 `flowInstanceId` 的事件（审批/申请/流程节点等）均显示「查看流程图」 |
+| 组合视图钻取 | 点击项目编号/名称 → 选中该项目并刷新 |
+| URL 深链 | 支持 `?projectId=&traceType=` 分享/书签 |
+| 标签渲染 | 统一 `traceTagType` 映射，去除 17 路 `v-if` |
+
+### 三、验证
+
+```powershell
+mvn -pl ruoyi-modules/ruoyi-rpm test "-Dtest=RpmProjectServiceImplTraceFilterTest" -q
+# 14/14 PASS（含 approval flowInstanceId）
+```
+
+### 四、仍待办
+
+| 项 | 状态 |
+|----|------|
+| 远程库菜单 SQL | ⏳ |
+| 业务角色 re-login | ⏳ |
+| Playwright UI 截图 | ⏳ |
+| Git commit | ⏳ |
+
+---
+
+## 续接工作记录（2026-06-05 代执行验证）
+
+### 一、本机已代为执行
+
+| 项 | 结果 |
+|----|------|
+| 菜单 SQL | ✅ `rpm_process_record_menu_patch.sql` 已落盘并确认本机库 1920~1922 正确 |
+| 后端启动 | ✅ `rpm_start_admin_local.ps1`（8080 + 本地 Redis） |
+| 前端启动 | ✅ `rpm_start_minio_vue.ps1 -VueOnly`（:80） |
+| API 冒烟 | ✅ `rpm_process_record_smoke.ps1 -ProjectId 490003`（122 条、filter、export） |
+| 权限冒烟 | ✅ `rpm_process_record_role_smoke.ps1`：admin 可导出；`rpm_specialist` 可读、导出 403 |
+| Playwright | ✅ `rpm_process_record_ui_verify.mjs` → `docs/_ui_verify/06-process-record-single.png`、`07-process-record-filter.png` |
+| 后端重编译 | ✅ 停止旧 jar 后 `mvn -pl ruoyi-admin -am package -DskipTests` 并重启（490003 由 122→234 条，含 BUDGET_REVISION 等） |
+| 单测 | ✅ 14/14（前序已跑） |
+
+### 二、新增脚本
+
+| 脚本 | 用途 |
+|------|------|
+| `script/sql/rpm_process_record_menu_patch.sql` | 过程记录菜单改名 + 权限拆分（幂等） |
+| `script/shell/rpm_process_record_role_smoke.ps1` | 业务角色只读 / 超管导出探测 |
+| `script/shell/rpm_process_record_ui_verify.mjs` | Playwright 过程记录页截图 |
+
+### 三、一键复现（本机）
+
+```powershell
+# 1. 菜单（远程库同样执行）
+mysql -h127.0.0.1 -uroot -p --default-character-set=utf8mb4 ry_vue_5.x < script/sql/rpm_process_record_menu_patch.sql
+
+# 2. 启服务
+.\script\shell\rpm_start_admin_local.ps1          # 另开窗口
+.\script\shell\rpm_start_minio_vue.ps1 -VueOnly   # 另开窗口
+
+# 3. 验收
+.\script\shell\rpm_process_record_smoke.ps1 -ProjectId 490003
+.\script\shell\rpm_process_record_role_smoke.ps1 -ProjectId 490003
+cd ..; npx playwright install chromium            # 首次
+node script/shell/rpm_process_record_ui_verify.mjs
+```
+
+### 四、仍待办
+
+| 项 | 说明 |
+|----|------|
+| 远程/联调库 SQL | 需在对应环境执行 `rpm_process_record_menu_patch.sql` 后业务用户 **重新登录** |
+| Git commit | 代码与脚本尚未提交 |

@@ -19,11 +19,22 @@
             clearable
             :placeholder="t('rpmProcessTrace.traceTypeFilter')"
             style="width: 200px"
-            @change="loadTrace"
+            @change="handleTraceTypeChange"
           >
             <el-option :label="t('rpmProcessTrace.traceTypeAll')" value="" />
             <el-option v-for="opt in traceTypeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
+          <el-date-picker
+            v-model="operateTimeRange"
+            type="datetimerange"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            :start-placeholder="t('rpmProcessTrace.operateTimeStart')"
+            :end-placeholder="t('rpmProcessTrace.operateTimeEnd')"
+            range-separator="-"
+            style="width: 360px"
+            clearable
+            @change="loadTrace"
+          />
           <el-button icon="Refresh" @click="loadTrace">{{ t('rpmProcessTrace.refresh') }}</el-button>
           <el-button
             v-hasPermi="['rpm:processRecord:edit']"
@@ -59,47 +70,60 @@
       <el-alert v-if="!projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.portfolioAlert')" />
       <el-alert type="warning" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.readOnlyHint')" />
 
+      <div v-if="traceListAll.length" class="mb-2 flex flex-wrap items-center gap-2">
+        <span class="text-sm text-gray-500">{{ t('rpmProcessTrace.recordCount', { count: traceListAll.length }) }}</span>
+        <span v-if="traceType" class="text-sm text-gray-400">{{ t('rpmProcessTrace.filteredHint') }}</span>
+        <template v-if="traceTypeDistribution.length > 1">
+          <span class="text-sm text-gray-400">|</span>
+          <span class="text-sm text-gray-500">{{ t('rpmProcessTrace.traceTypeDistribution') }}：</span>
+          <el-tag
+            v-for="item in traceTypeDistribution"
+            :key="item.type"
+            size="small"
+            :type="traceType === item.type ? 'primary' : 'info'"
+            class="cursor-pointer"
+            @click="filterByTraceType(item.type)"
+          >
+            {{ traceTypeLabel(item.type) }} {{ item.count }}
+          </el-tag>
+          <el-button v-if="traceType" link type="primary" size="small" @click="filterByTraceType('')">{{
+            t('rpmProcessTrace.traceTypeAll')
+          }}</el-button>
+        </template>
+      </div>
+
       <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProcessTrace.goProjectManage') }}</el-button>
         <el-button v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile">{{ t('rpmProcessTrace.goProjectFile') }}</el-button>
       </div>
 
       <div v-loading="loading">
-        <el-timeline v-if="traceList.length">
+        <el-timeline v-if="traceListAll.length">
           <el-timeline-item
-            v-for="row in traceList"
+            v-for="row in traceListAll"
             :key="traceRowKey(row)"
             :timestamp="row.occurTime || '-'"
             placement="top"
           >
             <el-card shadow="never" class="trace-card">
-              <div v-if="!projectId && (row.projectNo || row.projectName)" class="text-xs text-gray-500 mb-1">
-                {{ t('rpmProcessTrace.projectLabel') }}：{{ row.projectNo || '' }} {{ row.projectName || '' }}
+              <div v-if="!projectId && row.projectId" class="text-xs text-gray-500 mb-1">
+                {{ t('rpmProcessTrace.projectLabel') }}：
+                <el-button link type="primary" size="small" class="!align-baseline" @click="selectProjectFromTrace(row.projectId!)">
+                  {{ row.projectNo || '' }} {{ row.projectName || '' }}
+                </el-button>
               </div>
               <div class="flex flex-wrap items-center gap-2 mb-1">
-                <el-tag v-if="row.traceType === 'STATUS_LOG'" type="info" size="small">{{ t('rpmProcessTrace.statusLog') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'APPROVAL'" type="warning" size="small">{{ t('rpmProcessTrace.approvalTrace') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'WORKFLOW_TASK'" type="success" size="small">{{ t('rpmProcessTrace.workflowTask') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'PERIOD_RECORD'" type="primary" size="small">{{ t('rpmProcessTrace.periodRecord') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'PROJECT_FILE'" size="small">{{ t('rpmProcessTrace.projectFile') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'ACHIEVEMENT'" type="success" size="small">{{ t('rpmProcessTrace.achievement') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'BUDGET_EXEC'" type="warning" size="small">{{ t('rpmProcessTrace.budgetExec') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'MILESTONE'" type="primary" size="small">{{ t('rpmProcessTrace.milestone') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'STATUS_REQUEST'" type="warning" size="small">{{ t('rpmProcessTrace.statusRequest') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'CHANGE_REQUEST'" type="warning" size="small">{{ t('rpmProcessTrace.changeRequest') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'TERMINATE_REQUEST'" type="danger" size="small">{{ t('rpmProcessTrace.terminateRequest') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'ACCEPTANCE_REVIEW'" type="success" size="small">{{ t('rpmProcessTrace.acceptanceReview') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'BUDGET_REVISION'" type="warning" size="small">{{ t('rpmProcessTrace.budgetRevision') }}</el-tag>
-                <el-tag v-else-if="row.traceType === 'ARCHIVE'" type="info" size="small">{{ t('rpmProcessTrace.archive') }}</el-tag>
-                <el-tag v-else size="small">{{ row.traceType || '-' }}</el-tag>
+                <el-tag :type="traceTagType(row.traceType)" size="small">
+                  {{ traceTypeLabel(row.traceType || '-') }}
+                </el-tag>
                 <span class="font-medium">{{ row.title || '-' }}</span>
               </div>
               <div v-if="row.summary" class="text-sm text-gray-600 whitespace-pre-wrap">{{ row.summary }}</div>
               <div v-if="row.operatorNickName" class="text-xs text-gray-500 mt-2">
                 {{ row.workflowWaiting ? t('rpmProcessTrace.pendingAssignee') : t('rpmProcessTrace.operator') }}{{ row.operatorNickName }}
               </div>
-              <div v-if="row.traceType === 'WORKFLOW_TASK' && row.flowInstanceId" class="mt-2">
-                <el-button link type="primary" @click="openFlowChart(row.flowInstanceId)">{{ t('rpmProcessTrace.viewFlowChart') }}</el-button>
+              <div v-if="row.flowInstanceId" class="mt-2">
+                <el-button link type="primary" @click="openFlowChart(row.flowInstanceId!)">{{ t('rpmProcessTrace.viewFlowChart') }}</el-button>
               </div>
             </el-card>
           </el-timeline-item>
@@ -134,7 +158,9 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>(undefined);
 const traceType = ref('');
-const traceList = ref<ProjectProcessTraceVO[]>([]);
+const operateTimeRange = ref<[string, string] | undefined>(undefined);
+const traceListAll = ref<ProjectProcessTraceVO[]>([]);
+const traceDistributionSource = ref<ProjectProcessTraceVO[]>([]);
 const loading = ref(false);
 const flowChartVisible = ref(false);
 const flowChartInsId = ref<string | number | null>(null);
@@ -152,6 +178,9 @@ const traceTypeOptions = computed(() => [
   { value: 'ACCEPTANCE_REVIEW', label: t('rpmProcessTrace.acceptanceReview') },
   { value: 'BUDGET_REVISION', label: t('rpmProcessTrace.budgetRevision') },
   { value: 'ARCHIVE', label: t('rpmProcessTrace.archive') },
+  { value: 'CLOSURE_APPLY', label: t('rpmProcessTrace.closureApply') },
+  { value: 'TERMINATE_RESTORE', label: t('rpmProcessTrace.terminateRestore') },
+  { value: 'TERMINATE_EFFECT', label: t('rpmProcessTrace.terminateEffect') },
   { value: 'PERIOD_RECORD', label: t('rpmProcessTrace.periodRecord') },
   { value: 'PROJECT_FILE', label: t('rpmProcessTrace.projectFile') },
   { value: 'ACHIEVEMENT', label: t('rpmProcessTrace.achievement') },
@@ -160,14 +189,92 @@ const traceTypeOptions = computed(() => [
 
 const traceQueryParams = () => {
   const params: Record<string, unknown> = {};
+  if (operateTimeRange.value && operateTimeRange.value.length === 2) {
+    params.operateTimeBegin = operateTimeRange.value[0];
+    params.operateTimeEnd = operateTimeRange.value[1];
+  }
   if (traceType.value) {
     params.traceType = traceType.value;
   }
   return params;
 };
 
+const traceExportParams = () => {
+  const params = traceQueryParams();
+  if (traceType.value) {
+    params.traceType = traceType.value;
+  }
+  return params;
+};
+
+const traceTagTypeMap: Record<string, '' | 'success' | 'warning' | 'danger' | 'info' | 'primary'> = {
+  STATUS_LOG: 'info',
+  APPROVAL: 'warning',
+  WORKFLOW_TASK: 'success',
+  PERIOD_RECORD: 'primary',
+  ACHIEVEMENT: 'success',
+  BUDGET_EXEC: 'warning',
+  MILESTONE: 'primary',
+  STATUS_REQUEST: 'warning',
+  CHANGE_REQUEST: 'warning',
+  TERMINATE_REQUEST: 'danger',
+  ACCEPTANCE_REVIEW: 'success',
+  BUDGET_REVISION: 'warning',
+  ARCHIVE: 'info',
+  CLOSURE_APPLY: 'success',
+  TERMINATE_RESTORE: 'danger',
+  TERMINATE_EFFECT: 'danger'
+};
+
+const traceTagType = (type?: string) => traceTagTypeMap[type || ''] ?? '';
+
 const traceRowKey = (row: ProjectProcessTraceVO) =>
   `${row.traceType ?? ''}-${row.refId ?? ''}-${row.projectId ?? ''}-${row.occurTime ?? ''}-${row.title ?? ''}`;
+
+const traceTypeLabelMap = computed(() =>
+  Object.fromEntries(traceTypeOptions.value.map((opt) => [opt.value, opt.label]))
+);
+
+const traceTypeLabel = (type: string) => traceTypeLabelMap.value[type] || type;
+
+const traceTypeDistribution = computed(() => {
+  const map = new Map<string, number>();
+  for (const row of traceDistributionSource.value) {
+    const type = row.traceType || '-';
+    map.set(type, (map.get(type) || 0) + 1);
+  }
+  return Array.from(map.entries())
+    .map(([type, count]) => ({ type, count }))
+    .sort((a, b) => b.count - a.count);
+});
+
+const syncRouteQuery = () => {
+  const query: Record<string, string> = {};
+  if (projectId.value !== undefined && projectId.value !== null && projectId.value !== '') {
+    query.projectId = String(projectId.value);
+  }
+  if (traceType.value) {
+    query.traceType = traceType.value;
+  }
+  router.replace({ path: route.path, query });
+};
+
+const filterByTraceType = (type: string) => {
+  traceType.value = type;
+  loadTrace();
+  syncRouteQuery();
+};
+
+const handleTraceTypeChange = () => {
+  loadTrace();
+  syncRouteQuery();
+};
+
+const selectProjectFromTrace = (pid: string | number) => {
+  projectId.value = pid;
+  handleProjectChange();
+  syncRouteQuery();
+};
 
 const openFlowChart = (instanceId: string | number) => {
   flowChartInsId.value = instanceId;
@@ -194,27 +301,35 @@ const loadFlowInstanceOptions = async (pid: string | number) => {
   try {
     const projectRes = await getProject(pid);
     pushInstance(projectRes.data?.flowInstanceId, t('rpmProcessTrace.flowInstanceProject'));
-    const [statusRes, changeRes, terminateRes, acceptanceRes] = await Promise.all([
-      listStatusRequest({ projectId: pid, pageNum: 1, pageSize: 100 }),
-      listProjectChangeRequest({ projectId: pid, pageNum: 1, pageSize: 100 }),
-      listTerminate({ projectId: pid, pageNum: 1, pageSize: 100 }),
-      listAcceptance({ projectId: pid, pageNum: 1, pageSize: 100 })
+    const safeList = async (fn: () => Promise<{ rows?: unknown[] }>) => {
+      try {
+        return (await fn()).rows || [];
+      } catch {
+        return [];
+      }
+    };
+    const [statusRows, changeRows, terminateRows, acceptanceRows] = await Promise.all([
+      safeList(() => listStatusRequest({ projectId: pid, pageNum: 1, pageSize: 100 })),
+      safeList(() => listProjectChangeRequest({ projectId: pid, pageNum: 1, pageSize: 100 })),
+      safeList(() => listTerminate({ projectId: pid, pageNum: 1, pageSize: 100 })),
+      safeList(() => listAcceptance({ projectId: pid, pageNum: 1, pageSize: 100 }))
     ]);
-    for (const row of statusRes.rows || []) {
+    for (const row of statusRows as Array<{ flowInstanceId?: string | number; requestId?: string | number }>) {
       pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceStatusRequest', { id: row.requestId }));
     }
-    for (const row of changeRes.rows || []) {
+    for (const row of changeRows as Array<{ flowInstanceId?: string | number; changeId?: string | number }>) {
       pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceChange', { id: row.changeId }));
     }
-    for (const row of terminateRes.rows || []) {
+    for (const row of terminateRows as Array<{ flowInstanceId?: string | number; terminateId?: string | number }>) {
       pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceTerminate', { id: row.terminateId }));
     }
-    for (const row of acceptanceRes.rows || []) {
+    for (const row of acceptanceRows as Array<{ flowInstanceId?: string | number; acceptanceId?: string | number }>) {
       pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceAcceptance', { id: row.acceptanceId }));
     }
-    for (const row of traceList.value) {
-      if (row.traceType === 'WORKFLOW_TASK') {
-        pushInstance(row.flowInstanceId, t('rpmProcessTrace.flowInstanceTrace', { id: row.refId }));
+    for (const row of traceListAll.value) {
+      if (row.flowInstanceId) {
+        const label = `${traceTypeLabel(row.traceType || '')} · ${row.title || row.refId || ''}`.trim();
+        pushInstance(row.flowInstanceId, label);
       }
     }
   } finally {
@@ -243,15 +358,18 @@ const loadTrace = async () => {
   try {
     const params = traceQueryParams();
     if (projectId.value === undefined || projectId.value === null || projectId.value === '') {
-      traceList.value = [];
+      traceListAll.value = [];
       flowInstanceOptions.value = [];
       selectedFlowInstanceId.value = undefined;
       const res = await listProjectProcessTraceQuery(params);
-      traceList.value = res.data || [];
+      traceListAll.value = res.data || [];
     } else {
       const res = await listProjectProcessTrace(projectId.value, params);
-      traceList.value = res.data || [];
+      traceListAll.value = res.data || [];
       await loadFlowInstanceOptions(projectId.value);
+    }
+    if (!traceType.value) {
+      traceDistributionSource.value = traceListAll.value;
     }
   } finally {
     loading.value = false;
@@ -260,6 +378,7 @@ const loadTrace = async () => {
 
 const handleProjectChange = () => {
   loadTrace();
+  syncRouteQuery();
 };
 
 const exportTrace = () => {
@@ -267,7 +386,7 @@ const exportTrace = () => {
     proxy?.$modal?.msgWarning(t('rpmProcessTrace.exportNeedProject'));
     return;
   }
-  const params = traceQueryParams();
+  const params = traceExportParams();
   download(
     '/rpm/project/' + projectId.value + '/processTrace/export',
     params,
@@ -289,6 +408,10 @@ onMounted(async () => {
   if (q) {
     const id = Array.isArray(q) ? q[0] : q;
     projectId.value = id as string | number;
+  }
+  const tt = route.query.traceType;
+  if (tt) {
+    traceType.value = (Array.isArray(tt) ? tt[0] : tt) as string;
   }
   await loadTrace();
 });

@@ -141,6 +141,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String TRACE_TYPE_ACCEPTANCE_REVIEW = "ACCEPTANCE_REVIEW";
     private static final String TRACE_TYPE_BUDGET_REVISION = "BUDGET_REVISION";
     private static final String TRACE_TYPE_ARCHIVE = "ARCHIVE";
+    private static final String TRACE_TYPE_CLOSURE_APPLY = "CLOSURE_APPLY";
+    private static final String TRACE_TYPE_TERMINATE_RESTORE = "TERMINATE_RESTORE";
+    private static final String TRACE_TYPE_TERMINATE_EFFECT = "TERMINATE_EFFECT";
+    private static final String CHANGE_TYPE_PROJECT_STATUS = "PROJECT_STATUS";
+    private static final String FIELD_PROJECT_STATUS = "project_status";
     private static final String APPROVAL_STAGE_PRE = "PRE_APPLY";
     private static final String APPROVAL_STAGE_FORMAL = "FORMAL_APPLY";
     private static final String APPROVAL_RESULT_PENDING = "0";
@@ -406,11 +411,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
         List<RpmProjectProcessTraceVo> merged = new ArrayList<>(logs.size() + approvals.size());
         for (RpmProjectStatusLog log : logs) {
-            if (isArchiveChangeType(log.getChangeType())) {
-                merged.add(toArchiveTrace(log));
-            } else {
-                merged.add(toStatusLogTrace(log));
-            }
+            merged.add(toTraceFromStatusLog(log));
         }
         for (RpmProjectApproval approval : approvals) {
             merged.add(toApprovalTrace(approval));
@@ -586,7 +587,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         List<RpmProjectProcessTraceExportVo> rows = new ArrayList<>(traces.size());
         for (RpmProjectProcessTraceVo trace : traces) {
             RpmProjectProcessTraceExportVo row = new RpmProjectProcessTraceExportVo();
-            row.setTraceType(trace.getTraceType());
+            row.setProjectNo(trace.getProjectNo());
+            row.setProjectName(trace.getProjectName());
+            row.setTraceType(traceTypeExportLabel(trace.getTraceType()));
             row.setRefId(trace.getRefId());
             row.setOccurTimeStr(trace.getOccurTime() == null ? "" : sdf.format(trace.getOccurTime()));
             row.setTitle(trace.getTitle());
@@ -596,6 +599,32 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             rows.add(row);
         }
         ExcelUtil.exportExcel(rows, "项目过程记录", RpmProjectProcessTraceExportVo.class, response);
+    }
+
+    private static String traceTypeExportLabel(String traceType) {
+        if (StringUtils.isBlank(traceType)) {
+            return "";
+        }
+        return switch (traceType) {
+            case TRACE_TYPE_STATUS_LOG -> "变更履历";
+            case TRACE_TYPE_APPROVAL -> "审批留痕";
+            case "WORKFLOW_TASK" -> "流程节点";
+            case TRACE_TYPE_PERIOD_RECORD -> "阶段/月度填报";
+            case TRACE_TYPE_PROJECT_FILE -> "项目材料";
+            case TRACE_TYPE_ACHIEVEMENT -> "成果登记";
+            case TRACE_TYPE_BUDGET_EXEC -> "预算执行";
+            case TRACE_TYPE_MILESTONE -> "里程碑";
+            case TRACE_TYPE_STATUS_REQUEST -> "状态变更申请";
+            case TRACE_TYPE_CHANGE_REQUEST -> "变动/归集申请";
+            case TRACE_TYPE_TERMINATE_REQUEST -> "项目终止";
+            case TRACE_TYPE_ACCEPTANCE_REVIEW -> "验收评审";
+            case TRACE_TYPE_BUDGET_REVISION -> "预算变更修订";
+            case TRACE_TYPE_ARCHIVE -> "归档/补全";
+            case TRACE_TYPE_CLOSURE_APPLY -> "结题完结";
+            case TRACE_TYPE_TERMINATE_RESTORE -> "终止恢复在研";
+            case TRACE_TYPE_TERMINATE_EFFECT -> "终止生效";
+            default -> traceType;
+        };
     }
 
     private void ensureTraceReadable(Long projectId) {
@@ -651,6 +680,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         vo.setSummary(sb.toString());
         vo.setOperatorUserId(approval.getApproverUserId());
+        vo.setFlowInstanceId(approval.getFlowInstanceId());
         return vo;
     }
 
@@ -995,6 +1025,80 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             }
         }
         return traces;
+    }
+
+    private static RpmProjectProcessTraceVo toTraceFromStatusLog(RpmProjectStatusLog log) {
+        if (isArchiveChangeType(log.getChangeType())) {
+            return toArchiveTrace(log);
+        }
+        if (isClosureApplyLog(log)) {
+            return toClosureApplyTrace(log);
+        }
+        if (isTerminateRestoreLog(log)) {
+            return toTerminateRestoreTrace(log);
+        }
+        if (isTerminateEffectLog(log)) {
+            return toTerminateEffectTrace(log);
+        }
+        return toStatusLogTrace(log);
+    }
+
+    private static boolean isClosureApplyLog(RpmProjectStatusLog log) {
+        return CHANGE_TYPE_PROJECT_STATUS.equals(log.getChangeType())
+            && FIELD_PROJECT_STATUS.equals(log.getFieldCode())
+            && "COMPLETED".equals(log.getAfterValue());
+    }
+
+    private static boolean isTerminateRestoreLog(RpmProjectStatusLog log) {
+        if (!CHANGE_TYPE_PROJECT_STATUS.equals(log.getChangeType())
+            || !FIELD_PROJECT_STATUS.equals(log.getFieldCode())) {
+            return false;
+        }
+        return "TERMINATED".equals(log.getBeforeValue()) && "IN_PROGRESS".equals(log.getAfterValue());
+    }
+
+    private static boolean isTerminateEffectLog(RpmProjectStatusLog log) {
+        if (!CHANGE_TYPE_PROJECT_STATUS.equals(log.getChangeType())
+            || !FIELD_PROJECT_STATUS.equals(log.getFieldCode())) {
+            return false;
+        }
+        return "IN_PROGRESS".equals(log.getBeforeValue()) && "TERMINATED".equals(log.getAfterValue());
+    }
+
+    private static RpmProjectProcessTraceVo toClosureApplyTrace(RpmProjectStatusLog log) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_CLOSURE_APPLY);
+        vo.setProjectId(log.getProjectId());
+        vo.setRefId(log.getLogId());
+        vo.setOccurTime(log.getOperateTime());
+        vo.setOperatorUserId(log.getOperatorId());
+        vo.setTitle("在研项目结题完结");
+        vo.setSummary(buildStatusTransitionSummary(log.getBeforeValue(), log.getAfterValue(), log.getChangeReason()));
+        return vo;
+    }
+
+    private static RpmProjectProcessTraceVo toTerminateRestoreTrace(RpmProjectStatusLog log) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_TERMINATE_RESTORE);
+        vo.setProjectId(log.getProjectId());
+        vo.setRefId(log.getLogId());
+        vo.setOccurTime(log.getOperateTime());
+        vo.setOperatorUserId(log.getOperatorId());
+        vo.setTitle("终止项目恢复在研");
+        vo.setSummary(buildStatusTransitionSummary(log.getBeforeValue(), log.getAfterValue(), log.getChangeReason()));
+        return vo;
+    }
+
+    private static RpmProjectProcessTraceVo toTerminateEffectTrace(RpmProjectStatusLog log) {
+        RpmProjectProcessTraceVo vo = new RpmProjectProcessTraceVo();
+        vo.setTraceType(TRACE_TYPE_TERMINATE_EFFECT);
+        vo.setProjectId(log.getProjectId());
+        vo.setRefId(log.getLogId());
+        vo.setOccurTime(log.getOperateTime());
+        vo.setOperatorUserId(log.getOperatorId());
+        vo.setTitle("项目终止生效");
+        vo.setSummary(buildStatusTransitionSummary(log.getBeforeValue(), log.getAfterValue(), log.getChangeReason()));
+        return vo;
     }
 
     private static boolean isArchiveChangeType(String changeType) {

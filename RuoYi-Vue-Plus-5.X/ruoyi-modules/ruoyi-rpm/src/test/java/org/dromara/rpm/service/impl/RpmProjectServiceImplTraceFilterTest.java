@@ -452,4 +452,130 @@ class RpmProjectServiceImplTraceFilterTest {
         assertEquals("提交预算版本 v2", traces.get(1).getTitle());
         assertEquals("发起预算变更修订 v2", traces.get(2).getTitle());
     }
+
+    @Test
+    void listProcessTrace_closureApplyLog_shouldUseClosureApplyTraceType() {
+        long projectId = 1011L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("COMPLETED");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        RpmProjectStatusLog closureLog = new RpmProjectStatusLog();
+        closureLog.setLogId(601L);
+        closureLog.setProjectId(projectId);
+        closureLog.setChangeType("PROJECT_STATUS");
+        closureLog.setFieldCode("project_status");
+        closureLog.setBeforeValue("IN_PROGRESS");
+        closureLog.setAfterValue("COMPLETED");
+        closureLog.setChangeReason("在研项目完结");
+        closureLog.setOperatorId(2002L);
+        closureLog.setOperateTime(new Date());
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(closureLog));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("CLOSURE_APPLY");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals("CLOSURE_APPLY", traces.get(0).getTraceType());
+        assertEquals("在研项目结题完结", traces.get(0).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_terminateRestoreLog_shouldUseTerminateRestoreTraceType() {
+        long projectId = 1012L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        RpmProjectStatusLog restoreLog = new RpmProjectStatusLog();
+        restoreLog.setLogId(602L);
+        restoreLog.setProjectId(projectId);
+        restoreLog.setChangeType("PROJECT_STATUS");
+        restoreLog.setFieldCode("project_status");
+        restoreLog.setBeforeValue("TERMINATED");
+        restoreLog.setAfterValue("IN_PROGRESS");
+        restoreLog.setChangeReason("科研管理员恢复在研");
+        restoreLog.setOperatorId(2003L);
+        restoreLog.setOperateTime(new Date());
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(restoreLog));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("TERMINATE_RESTORE");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals("TERMINATE_RESTORE", traces.get(0).getTraceType());
+        assertEquals("终止项目恢复在研", traces.get(0).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_terminateEffectLog_shouldUseTerminateEffectTraceType() {
+        long projectId = 1013L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("TERMINATED");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+
+        RpmProjectStatusLog effectLog = new RpmProjectStatusLog();
+        effectLog.setLogId(603L);
+        effectLog.setProjectId(projectId);
+        effectLog.setChangeType("PROJECT_STATUS");
+        effectLog.setFieldCode("project_status");
+        effectLog.setBeforeValue("IN_PROGRESS");
+        effectLog.setAfterValue("TERMINATED");
+        effectLog.setChangeReason("在研项目终止：经费无法继续");
+        effectLog.setOperatorId(2003L);
+        effectLog.setOperateTime(new Date());
+        when(statusLogMapper.selectList(any())).thenReturn(List.of(effectLog));
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("TERMINATE_EFFECT");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals("TERMINATE_EFFECT", traces.get(0).getTraceType());
+        assertEquals("项目终止生效", traces.get(0).getTitle());
+    }
+
+    @Test
+    void listProcessTrace_approvalTrace_shouldExposeFlowInstanceId() {
+        long projectId = 1012L;
+        RpmProject project = new RpmProject();
+        project.setProjectId(projectId);
+        project.setProjectStatus("IN_PROGRESS");
+        when(baseMapper.selectById(projectId)).thenReturn(project);
+        when(statusLogMapper.selectList(any())).thenReturn(List.of());
+
+        RpmProjectApproval approval = new RpmProjectApproval();
+        approval.setApprovalId(88L);
+        approval.setProjectId(projectId);
+        approval.setApprovalStage("FORMAL_APPLY");
+        approval.setApprovalResult("1");
+        approval.setApproverUserId(2003L);
+        approval.setApprovalTime(new Date());
+        approval.setFlowInstanceId(99001L);
+        when(projectApprovalMapper.selectList(any())).thenReturn(List.of(approval));
+
+        RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
+        bo.setProjectId(projectId);
+        bo.setTraceType("APPROVAL");
+
+        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+
+        assertEquals(1, traces.size());
+        assertEquals("APPROVAL", traces.get(0).getTraceType());
+        assertEquals(99001L, traces.get(0).getFlowInstanceId());
+    }
 }
