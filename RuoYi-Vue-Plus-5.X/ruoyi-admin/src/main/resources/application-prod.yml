@@ -181,6 +181,27 @@ sms:
       signature: 您的短信签名
       sdk-app-id: 您的sdkAppId
 
+--- # RPM 申报表 OCR（扫描 PDF；默认关闭，启用需部署 tessdata）
+rpm:
+  apply-form:
+    max-members-hint: 10
+    # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
+    ocr-enabled: false
+    ocr-tesseract:
+      # 生产启用步骤：1) 安装 Tesseract + chi_sim/eng 语言包  2) 设置 datapath  3) 改为 enabled: true  4) 重启 ruoyi-admin
+      enabled: false
+      datapath: auto
+      language: chi_sim+eng
+      dpi: 300
+      max-pages: 10
+      page-seg-mode: 3
+      member-region-enabled: true
+      member-region-dpi: 500
+      member-region-page: 3
+      member-region-top-ratio: 0.38
+      member-region-bottom-ratio: 0.96
+      member-region-page-seg-mode: 4
+
 --- # OSS 上传超时（秒）：生产环境建议适当放宽，兼顾稳定性与故障快速感知
 oss:
   upload-subscribe-timeout-seconds: 60

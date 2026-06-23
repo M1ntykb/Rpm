@@ -717,6 +717,7 @@ export default {
       selectAll: '全选',
       selectNone: '清空',
       pdfRecommended: 'PDF 推荐勾选',
+      ocrMemberHint: '扫描 PDF 成员表识别不完整，默认未勾选成员；请优先上传 docx 或手工核对成员信息',
       groupSelectAll: '本组全选',
       memberPreview: '成员预览',
       bodyPreview: '正文预览',

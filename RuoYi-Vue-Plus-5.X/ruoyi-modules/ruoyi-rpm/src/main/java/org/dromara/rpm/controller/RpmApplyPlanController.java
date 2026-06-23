@@ -105,4 +105,5 @@ public class RpmApplyPlanController extends BaseController {
     public R<Void> reopenDraft(@PathVariable Long planId) {
         return toAjax(applyPlanService.reopenDraft(planId));
     }
+
 }

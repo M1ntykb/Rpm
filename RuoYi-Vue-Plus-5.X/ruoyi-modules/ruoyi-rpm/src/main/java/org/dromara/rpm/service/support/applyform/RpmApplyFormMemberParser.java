@@ -32,6 +32,9 @@ final class RpmApplyFormMemberParser {
         if (name.contains("硕士") || name.contains("博士") || name.contains("究生")) {
             return false;
         }
+        if (name.contains("项目") || name.contains("成员") || name.contains("不超过") || name.contains("主要作用")) {
+            return false;
+        }
         return !name.endsWith("科学") && !name.endsWith("工程");
     }
 
@@ -141,10 +144,51 @@ final class RpmApplyFormMemberParser {
             }
             String name = StringUtils.trim(row.getName());
             RpmProjectMemberBo existing = byName.get(name);
-            if (existing == null || memberCompleteness(row) > memberCompleteness(existing)) {
-                byName.put(name, row);
+            if (existing == null) {
+                byName.put(name, copyMemberRow(row));
+            } else {
+                byName.put(name, unionMemberFields(existing, row));
             }
         }
+    }
+
+    private static RpmProjectMemberBo copyMemberRow(RpmProjectMemberBo row) {
+        RpmProjectMemberBo copy = new RpmProjectMemberBo();
+        copy.setName(row.getName());
+        copy.setGender(row.getGender());
+        copy.setAge(row.getAge());
+        copy.setEducation(row.getEducation());
+        copy.setMajor(row.getMajor());
+        copy.setTitle(row.getTitle());
+        copy.setPosition(row.getPosition());
+        copy.setProjectRole(row.getProjectRole());
+        return copy;
+    }
+
+    private static RpmProjectMemberBo unionMemberFields(RpmProjectMemberBo keep, RpmProjectMemberBo fill) {
+        RpmProjectMemberBo out = copyMemberRow(keep);
+        if (StringUtils.isBlank(out.getGender()) && StringUtils.isNotBlank(fill.getGender())) {
+            out.setGender(fill.getGender());
+        }
+        if (out.getAge() == null && fill.getAge() != null) {
+            out.setAge(fill.getAge());
+        }
+        if (StringUtils.isBlank(out.getEducation()) && StringUtils.isNotBlank(fill.getEducation())) {
+            out.setEducation(fill.getEducation());
+        }
+        if (StringUtils.isBlank(out.getMajor()) && StringUtils.isNotBlank(fill.getMajor())) {
+            out.setMajor(fill.getMajor());
+        }
+        if (StringUtils.isBlank(out.getTitle()) && StringUtils.isNotBlank(fill.getTitle())) {
+            out.setTitle(fill.getTitle());
+        }
+        if (StringUtils.isBlank(out.getPosition()) && StringUtils.isNotBlank(fill.getPosition())) {
+            out.setPosition(fill.getPosition());
+        }
+        if (StringUtils.isBlank(out.getProjectRole()) && StringUtils.isNotBlank(fill.getProjectRole())) {
+            out.setProjectRole(fill.getProjectRole());
+        }
+        return out;
     }
 
     private static int memberCompleteness(RpmProjectMemberBo row) {
@@ -407,19 +451,41 @@ final class RpmApplyFormMemberParser {
 
     private static BufferHeadMatch matchMemberBufferHead(String flat, boolean ocrPrepare) {
         Matcher strict = voc().memberBufferHead().matcher(flat);
-        if (strict.matches()) {
-            return new BufferHeadMatch(
-                strict.group(1), strict.group(2), Integer.parseInt(strict.group(3)), strict.group(4));
+        if (strict.matches() && strict.groupCount() >= 4) {
+            try {
+                int age = Integer.parseInt(StringUtils.trim(strict.group(3)));
+                return new BufferHeadMatch(
+                    strict.group(1), strict.group(2), age, strict.group(4));
+            } catch (NumberFormatException ignored) {
+                // strict head matched but age column is OCR noise; try relaxed head below
+            }
         }
         if (!ocrPrepare) {
             return null;
         }
         Matcher relaxed = voc().ocrMemberBufferHead().matcher(flat);
-        if (!relaxed.matches()) {
-            return null;
+        if (relaxed.matches() && relaxed.groupCount() >= 3) {
+            try {
+                String name = StringUtils.trim(relaxed.group(1));
+                if (!isLikelyMemberName(name)) {
+                    return null;
+                }
+                int age = Integer.parseInt(StringUtils.trim(relaxed.group(2)));
+                String gender = extractGenderFromFlat(flat);
+                return new BufferHeadMatch(name, gender, age, relaxed.group(3));
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
         }
-        return new BufferHeadMatch(
-            relaxed.group(1), "男", Integer.parseInt(relaxed.group(2)), relaxed.group(3));
+        return null;
+    }
+
+    private static String extractGenderFromFlat(String flat) {
+        Matcher gender = Pattern.compile("[男女]").matcher(flat);
+        if (gender.find()) {
+            return gender.group();
+        }
+        return "男";
     }
 
     private static RpmProjectMemberBo tryParseMemberFlat(String flat) {
@@ -443,11 +509,17 @@ final class RpmApplyFormMemberParser {
      */
     private static RpmProjectMemberBo parsePdfMemberLineNoEducation(String line) {
         Matcher head = voc().memberBufferHead().matcher(line.trim());
-        if (!head.matches()) {
+        if (!head.matches() || head.groupCount() < 4) {
             return null;
         }
         String name = StringUtils.trim(head.group(1));
         if (!isLikelyMemberName(name)) {
+            return null;
+        }
+        int age;
+        try {
+            age = Integer.parseInt(StringUtils.trim(head.group(3)));
+        } catch (NumberFormatException ex) {
             return null;
         }
         String tail = StringUtils.trim(head.group(4));
@@ -459,7 +531,7 @@ final class RpmApplyFormMemberParser {
             return null;
         }
         String body = stripRoleFromTail(tail, rawRole);
-        return buildPdfMemberRow(name, head.group(2), Integer.parseInt(head.group(3)), body,
+        return buildPdfMemberRow(name, head.group(2), age, body,
             normalizeProjectRole(rawRole));
     }
 
@@ -545,6 +617,9 @@ final class RpmApplyFormMemberParser {
                 continue;
             }
             RpmProjectMemberBo row = parseOcrMemberLine(line);
+            if (row == null) {
+                row = parseMemberBufferRelaxed(line, true);
+            }
             if (row != null && StringUtils.isNotBlank(row.getName())) {
                 members.add(row);
             }
@@ -558,7 +633,7 @@ final class RpmApplyFormMemberParser {
             return null;
         }
         String name = StringUtils.trim(m.group(1));
-        if (!voc().validMemberName().matcher(name).matches()) {
+        if (!isLikelyMemberName(name)) {
             return null;
         }
         String gender = m.group(2) != null ? m.group(2) : "男";

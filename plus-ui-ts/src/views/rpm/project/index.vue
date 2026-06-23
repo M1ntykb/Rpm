@@ -291,11 +291,7 @@
                   <el-option v-for="opt in parseAttachmentOptions" :key="opt.ossId" :label="opt.label" :value="opt.ossId">
                     <span class="flex items-center justify-between gap-2 w-full">
                       <span class="truncate">{{ opt.fileName }}</span>
-                      <el-tag
-                        size="small"
-                        :type="opt.fileType === 'pdf' ? 'warning' : opt.fileType === 'doc' ? 'info' : 'success'"
-                        effect="plain"
-                      >
+                      <el-tag size="small" :type="opt.fileType === 'pdf' ? 'warning' : opt.fileType === 'doc' ? 'info' : 'success'" effect="plain">
                         {{ opt.fileType.toUpperCase() }}
                       </el-tag>
                     </span>
@@ -687,75 +683,12 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="parseDialog.visible" :title="t('projectApply.parse.previewTitle')" width="860px" append-to-body destroy-on-close>
-      <div v-if="parseDialog.result" class="parse-preview text-sm">
-        <el-descriptions :column="2" border size="small" class="mb-3">
-          <el-descriptions-item :label="t('projectApply.parse.template')">{{ parseDialog.result.templateName }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.parse.file')">{{ parseDialog.result.originalFileName }}</el-descriptions-item>
-        </el-descriptions>
-
-        <el-alert
-          v-for="(note, idx) in parseDialog.result.parseNotes"
-          :key="'note-' + idx"
-          :type="parseNoteAlertType(note)"
-          :closable="false"
-          class="!mb-2"
-          show-icon
-        >
-          <template #title>{{ note }}</template>
-        </el-alert>
-
-        <div class="flex flex-wrap gap-2 mb-3">
-          <el-button size="small" @click="selectAllParseFields">{{ t('projectApply.parse.selectAll') }}</el-button>
-          <el-button size="small" @click="clearParseFieldSelection">{{ t('projectApply.parse.selectNone') }}</el-button>
-          <el-button v-if="isPdfParseResult" size="small" type="warning" plain @click="selectPdfRecommendedFields">
-            {{ t('projectApply.parse.pdfRecommended') }}
-          </el-button>
-        </div>
-
-        <template v-for="group in parseFieldGroups" :key="group.key">
-          <div v-if="group.fields.some((f) => parseDialog.availableFields.includes(f))" class="mb-3">
-            <div class="flex items-center justify-between mb-1">
-              <span class="font-medium text-gray-700">{{ t(group.titleKey) }}</span>
-              <el-button link type="primary" size="small" @click="toggleParseGroup(group.fields, true)">{{ t('projectApply.parse.groupSelectAll') }}</el-button>
-            </div>
-            <el-checkbox-group v-model="parseDialog.selectedFields" class="flex flex-col gap-1 pl-1">
-              <el-checkbox v-for="key in group.fields.filter((f) => parseDialog.availableFields.includes(f))" :key="key" :label="key">
-                {{ parseFieldLabel(key) }}
-              </el-checkbox>
-            </el-checkbox-group>
-          </div>
-        </template>
-
-        <div v-if="parseBodyPreview.length" class="mt-2">
-          <div class="font-medium text-gray-700 mb-1">{{ t('projectApply.parse.bodyPreview') }}（{{ parseBodyPreview.length }}/8）</div>
-          <el-table :data="parseBodyPreview" border size="small" max-height="200">
-            <el-table-column prop="label" :label="t('projectApply.parse.bodyPreviewSection')" min-width="140" show-overflow-tooltip />
-            <el-table-column prop="length" :label="t('projectApply.parse.bodyPreviewLength')" width="72" align="center" />
-            <el-table-column prop="snippet" :label="t('projectApply.parse.bodyPreviewSnippet')" min-width="280" show-overflow-tooltip />
-          </el-table>
-        </div>
-
-        <div v-if="parseMemberPreview.length" class="mt-2">
-          <div class="font-medium text-gray-700 mb-1">{{ t('projectApply.parse.memberPreview') }}（{{ parseMemberPreview.length }}）</div>
-          <el-table :data="parseMemberPreview" border size="small" max-height="220">
-            <el-table-column prop="name" :label="t('projectApply.form.members.columns.name')" min-width="88" />
-            <el-table-column prop="projectRole" :label="t('projectApply.form.members.columns.projectRole')" min-width="100" />
-            <el-table-column prop="title" :label="t('projectApply.form.members.columns.title')" min-width="88" />
-            <el-table-column prop="position" :label="t('projectApply.form.members.columns.position')" min-width="88" />
-            <el-table-column prop="education" :label="t('projectApply.form.members.columns.education')" min-width="88" />
-          </el-table>
-        </div>
-
-        <el-checkbox v-model="parseDialog.overwrite" class="mt-3">{{ t('projectApply.parse.overwrite') }}</el-checkbox>
-      </div>
-      <template #footer>
-        <el-button type="primary" :disabled="!parseDialog.selectedFields.length" @click="applyParsedForm">
-          {{ t('projectApply.parse.apply') }}
-        </el-button>
-        <el-button @click="parseDialog.visible = false">{{ t('projectApply.dialog.cancel') }}</el-button>
-      </template>
-    </el-dialog>
+    <ApplyFormParsePreviewDialog
+      v-model="parseDialog.visible"
+      :result="parseDialog.result"
+      :available-fields="parseDialog.availableFields"
+      @apply="onParsePreviewApply"
+    />
   </div>
 </template>
 
@@ -778,6 +711,8 @@ import {
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
 import { useUserStore } from '@/store/modules/user';
 import FileUpload from '@/components/FileUpload/index.vue';
+import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
+import { listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
 import { ProjectForm, ProjectMemberRow, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -840,10 +775,8 @@ const parseAttachmentOssId = ref<string | number | undefined>();
 const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string; fileName: string; fileType: string }>>([]);
 const parseDialog = reactive({
   visible: false,
-  overwrite: false,
   result: null as ApplyFormParseVO | null,
-  availableFields: [] as string[],
-  selectedFields: [] as string[]
+  availableFields: [] as string[]
 });
 const userStore = useUserStore();
 
@@ -941,155 +874,6 @@ const isDraftApplyForm = computed(() => {
 
 const formRules = computed(() => (isDraftApplyForm.value ? buildDraftRules() : buildFullRules()));
 
-const PARSE_FIELD_LABEL_KEYS: Record<string, string> = {
-  projectName: 'projectApply.form.projectName.label',
-  reportingUnit: 'projectApply.form.reportingUnit.label',
-  applyFillDate: 'projectApply.form.applyFillDate.label',
-  leaderName: 'projectApply.parse.fields.leaderName',
-  planStartDate: 'projectApply.form.planStartDate.label',
-  planEndDate: 'projectApply.form.planEndDate.label',
-  totalBudgetWan: 'projectApply.form.totalBudgetAmount.label',
-  appliedBudgetWan: 'projectApply.form.appliedBudgetAmount.label',
-  backgroundNecessity: 'projectApply.form.backgroundNecessity.label',
-  researchFoundation: 'projectApply.form.researchFoundation.label',
-  progressPlan: 'projectApply.form.progressPlan.label',
-  expectedTarget: 'projectApply.form.expectedTarget.label',
-  researchSummary: 'projectApply.form.researchSummary.label',
-  innovationPoints: 'projectApply.form.innovationPoints.label',
-  technicalRoute: 'projectApply.form.technicalRoute.label',
-  expectedBenefits: 'projectApply.form.expectedBenefits.label',
-  memberList: 'projectApply.parse.fields.memberList',
-  budgetLines: 'projectApply.parse.fields.budgetLines'
-};
-
-const PARSE_COVER_FIELDS = [
-  'projectName',
-  'reportingUnit',
-  'applyFillDate',
-  'leaderName',
-  'planStartDate',
-  'planEndDate',
-  'totalBudgetWan',
-  'appliedBudgetWan'
-];
-const PARSE_BODY_FIELDS = [
-  'backgroundNecessity',
-  'researchFoundation',
-  'progressPlan',
-  'expectedTarget',
-  'researchSummary',
-  'innovationPoints',
-  'technicalRoute',
-  'expectedBenefits'
-];
-const PARSE_MEMBER_FIELDS = ['memberList'];
-const PARSE_BUDGET_FIELDS = ['budgetLines'];
-
-const parseFieldGroups = [
-  { key: 'cover', titleKey: 'projectApply.parse.groups.cover', fields: PARSE_COVER_FIELDS },
-  { key: 'body', titleKey: 'projectApply.parse.groups.body', fields: PARSE_BODY_FIELDS },
-  { key: 'members', titleKey: 'projectApply.parse.groups.members', fields: PARSE_MEMBER_FIELDS },
-  { key: 'budget', titleKey: 'projectApply.parse.groups.budget', fields: PARSE_BUDGET_FIELDS }
-];
-
-const isPdfParseResult = computed(() => {
-  const name = parseDialog.result?.templateName ?? parseDialog.result?.originalFileName ?? '';
-  return /pdf/i.test(name);
-});
-
-const parseMemberPreview = computed(() => parseDialog.result?.memberList ?? []);
-
-const parseBodyPreview = computed(() => {
-  const r = parseDialog.result;
-  if (!r) return [];
-  return PARSE_BODY_FIELDS.filter((key) => {
-    const v = (r as Record<string, unknown>)[key];
-    return typeof v === 'string' && v.trim().length > 0;
-  }).map((key) => {
-    const text = String((r as Record<string, unknown>)[key]).trim();
-    return {
-      key,
-      label: t(PARSE_FIELD_LABEL_KEYS[key] ?? key),
-      length: text.length,
-      snippet: text.length > 96 ? `${text.slice(0, 96)}…` : text
-    };
-  });
-});
-
-const parseFieldLabel = (key: string) => {
-  const path = PARSE_FIELD_LABEL_KEYS[key];
-  let label = path ? t(path) : key;
-  if (PARSE_BODY_FIELDS.includes(key)) {
-    const v = parseDialog.result?.[key as keyof ApplyFormParseVO];
-    const len = typeof v === 'string' ? v.trim().length : 0;
-    if (len > 0) {
-      label = `${label}（${len}${t('projectApply.parse.charCountSuffix')}）`;
-    }
-  }
-  if (key === 'memberList') {
-    const n = parseDialog.result?.memberList?.length ?? 0;
-    if (n > 0) {
-      const suffix = t('projectApply.parse.memberCountSuffix');
-      label = suffix ? `${label}（${n}${suffix}）` : `${label} (${n})`;
-    }
-  }
-  if (key === 'budgetLines') {
-    const n = parseDialog.result?.budgetLines?.filter((r) => Number(r.amountWan) > 0).length ?? 0;
-    if (n > 0) {
-      label = `${label}（${n} 行有金额）`;
-    }
-  }
-  return label;
-};
-
-const parseNoteAlertType = (note: string): 'info' | 'warning' | 'error' => {
-  if (/扫描|OCR|人工|核对|异常|scan|ocr|manual|review/i.test(note)) {
-    return 'warning';
-  }
-  return 'info';
-};
-
-const selectAllParseFields = () => {
-  parseDialog.selectedFields = [...parseDialog.availableFields];
-};
-
-const clearParseFieldSelection = () => {
-  parseDialog.selectedFields = [];
-};
-
-const toggleParseGroup = (fields: string[], select: boolean) => {
-  const set = new Set(parseDialog.selectedFields);
-  for (const f of fields) {
-    if (!parseDialog.availableFields.includes(f)) continue;
-    if (select) {
-      set.add(f);
-    } else {
-      set.delete(f);
-    }
-  }
-  parseDialog.selectedFields = [...set];
-};
-
-/** PDF 推荐：正文 + 成员 + 预算 + 计划日期；封面单位易错位默认不勾选 */
-const selectPdfRecommendedFields = () => {
-  const avail = new Set(parseDialog.availableFields);
-  const pick: string[] = [];
-  for (const f of [
-    ...PARSE_BODY_FIELDS,
-    ...PARSE_MEMBER_FIELDS,
-    ...PARSE_BUDGET_FIELDS,
-    'leaderName',
-    'projectName',
-    'planStartDate',
-    'planEndDate'
-  ]) {
-    if (avail.has(f)) {
-      pick.push(f);
-    }
-  }
-  parseDialog.selectedFields = pick;
-};
-
 const detectAttachmentFileType = (name?: string) => {
   if (/\.pdf$/i.test(name ?? '')) return 'pdf';
   if (/\.docx$/i.test(name ?? '')) return 'docx';
@@ -1152,32 +936,6 @@ const refreshParseAttachmentOptions = async () => {
   }
 };
 
-const isPdfParseResultFromData = (data: ApplyFormParseVO) => {
-  const name = data.templateName ?? data.originalFileName ?? '';
-  return /pdf/i.test(name);
-};
-
-const buildPdfDefaultSelection = (available: string[]) => {
-  const avail = new Set(available);
-  const pick: string[] = [];
-  for (const f of [
-    ...PARSE_BODY_FIELDS,
-    ...PARSE_MEMBER_FIELDS,
-    ...PARSE_BUDGET_FIELDS,
-    'leaderName',
-    'projectName',
-    'planStartDate',
-    'planEndDate',
-    'totalBudgetWan',
-    'appliedBudgetWan'
-  ]) {
-    if (avail.has(f)) {
-      pick.push(f);
-    }
-  }
-  return pick.length ? pick : [...available];
-};
-
 const handleParseApplyAttachment = async () => {
   await refreshParseAttachmentOptions();
   const projectId = form.value.projectId;
@@ -1194,17 +952,13 @@ const handleParseApplyAttachment = async () => {
   try {
     const res = await parseApplyFormFromAttachment(projectId, ossId);
     const data = res.data as ApplyFormParseVO;
-    const available = Object.entries(data.recognizedFields ?? {})
-      .filter(([, ok]) => ok)
-      .map(([k]) => k);
+    const available = listAvailableParseFields(data);
     if (!available.length) {
       proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
       return;
     }
     parseDialog.result = data;
     parseDialog.availableFields = available;
-    parseDialog.selectedFields = isPdfParseResultFromData(data) ? buildPdfDefaultSelection(available) : [...available];
-    parseDialog.overwrite = false;
     parseDialog.visible = true;
   } catch {
     /* 错误文案由 axios 拦截器根据业务码展示；520308 已与里程碑 520302 错开 */
@@ -1213,11 +967,10 @@ const handleParseApplyAttachment = async () => {
   }
 };
 
-const applyParsedForm = async () => {
-  const parsed = parseDialog.result;
-  if (!parsed) return;
-  const overwrite = parseDialog.overwrite;
-  const selected = new Set(parseDialog.selectedFields);
+const onParsePreviewApply = async (payload: { selectedFields: string[]; overwrite: boolean; result: ApplyFormParseVO }) => {
+  const parsed = payload.result;
+  const overwrite = payload.overwrite;
+  const selected = new Set(payload.selectedFields);
   const setText = (key: keyof ProjectForm, value?: string) => {
     if (!selected.has(String(key)) || !value) return;
     if (!overwrite && form.value[key]) return;
@@ -1244,16 +997,14 @@ const applyParsedForm = async () => {
   }
   if (selected.has('leaderName') && parsed.leaderName) {
     await loadLeaders(form.value.undertakingDeptId);
-    const hit = leaderOptions.value.find(
-      (u) => u.nickName === parsed.leaderName || u.userName === parsed.leaderName
-    );
+    const hit = leaderOptions.value.find((u) => u.nickName === parsed.leaderName || u.userName === parsed.leaderName);
     if (hit && (overwrite || !form.value.leaderUserId)) {
       form.value.leaderUserId = hit.userId;
     } else if (!hit) {
       parsed.parseNotes = [...(parsed.parseNotes ?? []), `未在承担部门用户列表中匹配负责人「${parsed.leaderName}」，请手工选择`];
     }
   }
-  if (selected.has('memberList') && parsed.memberList?.length && (overwrite || !(form.value.memberList?.length))) {
+  if (selected.has('memberList') && parsed.memberList?.length && (overwrite || !form.value.memberList?.length)) {
     form.value.memberList = parsed.memberList.map((m) => ({
       name: m.name ?? '',
       gender: m.gender ?? '',
@@ -1285,7 +1036,6 @@ const applyParsedForm = async () => {
     syncMajorEnabledFromLines();
   }
   syncTotalFromLines();
-  parseDialog.visible = false;
   proxy?.$modal.msgSuccess(t('projectApply.parse.success'));
 };
 
@@ -1648,8 +1398,7 @@ const handleUpdate = async (row?: ProjectVO) => {
   await loadApplyBudgetForForm(pid);
   await refreshParseAttachmentOptions();
   dialog.visible = true;
-  dialog.title =
-    form.value.applyStatus === '0' ? t('projectApply.dialog.titleDraft') : t('projectApply.dialog.titleFormal');
+  dialog.title = form.value.applyStatus === '0' ? t('projectApply.dialog.titleDraft') : t('projectApply.dialog.titleFormal');
 };
 
 const persistForm = async () => {

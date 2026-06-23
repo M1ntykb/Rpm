@@ -3,6 +3,7 @@ package org.dromara.rpm.service.support.applyform;
 import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -21,7 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 扫描 PDF → Tesseract OCR → 申报表解析（需 tessdata + 可选从 OSS 下载样例 PDF）。
  */
+@Tag("dev")
 class RpmApplyFormOcrIntegrationTest {
+
+    private static final int MIN_OCR_MEMBERS = 7;
+    private static final int MIN_OCR_RECOGNIZED_FIELDS = 8;
 
     private static final long SAMPLE_PDF_OSS_ID = 2058835477618741250L;
 
@@ -39,6 +44,11 @@ class RpmApplyFormOcrIntegrationTest {
         props.getOcrTesseract().setDatapath("auto");
         props.getOcrTesseract().setDpi(150);
         props.getOcrTesseract().setMaxPages(10);
+        props.getOcrTesseract().setMemberRegionEnabled(true);
+        props.getOcrTesseract().setMemberRegionDpi(500);
+        props.getOcrTesseract().setMemberRegionPage(3);
+        props.getOcrTesseract().setMemberRegionTopRatio(0.38f);
+        props.getOcrTesseract().setMemberRegionBottomRatio(0.96f);
 
         RpmApplyFormTesseractOcrTextExtractor ocr = new RpmApplyFormTesseractOcrTextExtractor(props);
         Assumptions.assumeTrue(ocr.isAvailable(), "skip: Tesseract/tessdata not available");
@@ -52,9 +62,11 @@ class RpmApplyFormOcrIntegrationTest {
         assertTrue(vo.getParseNotes().stream().anyMatch(n -> n.contains("OCR")),
             "parseNotes should mention OCR");
 
-        boolean hasField = vo.getRecognizedFields().values().stream().anyMatch(Boolean::booleanValue);
-        assertTrue(hasField || (vo.getMemberList() != null && !vo.getMemberList().isEmpty()),
-            "OCR should recognize at least one field or member");
+        int memberCount = vo.getMemberList() == null ? 0 : vo.getMemberList().size();
+        long recognizedCount = vo.getRecognizedFields().values().stream().filter(Boolean::booleanValue).count();
+        assertTrue(memberCount >= MIN_OCR_MEMBERS || recognizedCount >= MIN_OCR_RECOGNIZED_FIELDS,
+            "OCR should recognize >=" + MIN_OCR_MEMBERS + " members or >=" + MIN_OCR_RECOGNIZED_FIELDS
+                + " fields; got members=" + memberCount + " fields=" + recognizedCount);
     }
 
     private static Path moduleTarget(String name) {

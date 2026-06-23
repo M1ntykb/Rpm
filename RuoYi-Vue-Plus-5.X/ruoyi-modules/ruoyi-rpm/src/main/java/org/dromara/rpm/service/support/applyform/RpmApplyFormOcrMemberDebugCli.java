@@ -28,8 +28,10 @@ public final class RpmApplyFormOcrMemberDebugCli {
         props.getOcrTesseract().setDpi(300);
         props.getOcrTesseract().setMaxPages(10);
         props.getOcrTesseract().setMemberRegionEnabled(true);
-        props.getOcrTesseract().setMemberRegionDpi(450);
+        props.getOcrTesseract().setMemberRegionDpi(500);
         props.getOcrTesseract().setMemberRegionPage(3);
+        props.getOcrTesseract().setMemberRegionTopRatio(0.38f);
+        props.getOcrTesseract().setMemberRegionBottomRatio(0.96f);
 
         RpmApplyFormTesseractOcrTextExtractor ocr = new RpmApplyFormTesseractOcrTextExtractor(props);
         if (!ocr.isAvailable()) {

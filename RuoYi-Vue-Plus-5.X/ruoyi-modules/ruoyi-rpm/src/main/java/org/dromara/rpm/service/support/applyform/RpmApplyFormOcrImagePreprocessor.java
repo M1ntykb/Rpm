@@ -15,7 +15,8 @@ final class RpmApplyFormOcrImagePreprocessor {
             return null;
         }
         BufferedImage gray = toGrayscale(source);
-        return enhanceContrast(gray, 1.35f, 12f);
+        BufferedImage contrast = enhanceContrast(gray, 1.45f, 14f);
+        return sharpenLight(contrast);
     }
 
     private static BufferedImage toGrayscale(BufferedImage src) {
@@ -28,6 +29,22 @@ final class RpmApplyFormOcrImagePreprocessor {
 
     private static BufferedImage enhanceContrast(BufferedImage src, float scale, float offset) {
         RescaleOp op = new RescaleOp(new float[] {scale}, new float[] {offset}, null);
+        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
+        op.filter(src, out);
+        return out;
+    }
+
+    /** 3x3 轻度锐化，提升成员表细线字体边缘。 */
+    private static BufferedImage sharpenLight(BufferedImage src) {
+        float[] kernel = {
+            0f, -0.5f, 0f,
+            -0.5f, 3f, -0.5f,
+            0f, -0.5f, 0f
+        };
+        java.awt.image.ConvolveOp op = new java.awt.image.ConvolveOp(
+            new java.awt.image.Kernel(3, 3, kernel),
+            java.awt.image.ConvolveOp.EDGE_NO_OP,
+            null);
         BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
         op.filter(src, out);
         return out;

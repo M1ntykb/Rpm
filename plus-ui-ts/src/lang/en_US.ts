@@ -727,6 +727,7 @@ export default {
       selectAll: 'Select all',
       selectNone: 'Clear',
       pdfRecommended: 'PDF recommended',
+      ocrMemberHint: 'Scan PDF member table is incomplete; members are unchecked by default. Prefer docx or enter members manually.',
       groupSelectAll: 'Select group',
       memberPreview: 'Member preview',
       bodyPreview: 'Body preview',

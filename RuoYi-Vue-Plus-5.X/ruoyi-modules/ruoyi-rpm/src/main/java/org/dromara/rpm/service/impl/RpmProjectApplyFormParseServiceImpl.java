@@ -193,17 +193,13 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
                     return parser;
 
                 }
-
             }
-
         } catch (Exception ex) {
 
             log.debug("applyForm parser resolve failed filename={}", filename, ex);
 
         }
-
         return null;
-
     }
 
 

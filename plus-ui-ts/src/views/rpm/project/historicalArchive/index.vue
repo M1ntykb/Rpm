@@ -195,12 +195,16 @@
               <span v-else>{{ form.applyAttachmentOssIds || '-' }}</span>
             </el-form-item>
             <el-form-item v-if="!editor.readonly && form.projectId">
-              <el-select v-model="parseOssId" :placeholder="t('historicalArchive.parse.selectAttachment')" clearable class="mr-2" style="width: 280px">
+              <el-select
+                v-model="parseOssId"
+                :placeholder="t('historicalArchive.parse.selectAttachment')"
+                clearable
+                class="mr-2"
+                style="width: 280px"
+              >
                 <el-option v-for="opt in parseAttachmentOptions" :key="String(opt.ossId)" :label="opt.label" :value="opt.ossId" />
               </el-select>
-              <el-button type="primary" plain :loading="parseLoading" @click="runParse">{{
-                t('projectApply.form.parseFromAttachment')
-              }}</el-button>
+              <el-button type="primary" plain :loading="parseLoading" @click="runParse">{{ t('projectApply.form.parseFromAttachment') }}</el-button>
             </el-form-item>
           </el-form>
         </el-tab-pane>
@@ -224,6 +228,13 @@
         </div>
       </template>
     </el-drawer>
+
+    <ApplyFormParsePreviewDialog
+      v-model="parsePreview.visible"
+      :result="parsePreview.result"
+      :available-fields="parsePreview.availableFields"
+      @apply="onParsePreviewApply"
+    />
   </div>
 </template>
 
@@ -254,6 +265,8 @@ import FileUpload from '@/components/FileUpload/index.vue';
 import ProjectStatusTag from '@/views/rpm/project/components/ProjectStatusTag.vue';
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
 import ApplyFormBudgetSection from '@/views/rpm/project/components/ApplyFormBudgetSection.vue';
+import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
+import { listAvailableParseFields, shouldAutoApplyParseResult } from '@/utils/rpm/rpmApplyFormParse';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
@@ -282,6 +295,11 @@ const budgetSectionRef = ref<InstanceType<typeof ApplyFormBudgetSection>>();
 const parseLoading = ref(false);
 const parseOssId = ref<string | number>();
 const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string }>>([]);
+const parsePreview = reactive({
+  visible: false,
+  result: null as ApplyFormParseVO | null,
+  availableFields: [] as string[]
+});
 
 const queryParams = reactive({
   pageNum: 1,
@@ -530,9 +548,15 @@ const handleDelete = async () => {
   await getList();
 };
 
-const applyParseToForm = (data: ApplyFormParseVO) => {
+const applyParseToForm = (data: ApplyFormParseVO, options?: { selectedFields?: string[]; overwrite?: boolean }) => {
+  const selected = options?.selectedFields ? new Set(options.selectedFields) : null;
+  const overwrite = options?.overwrite ?? true;
+  const shouldApply = (key: string) => !selected || selected.has(key);
   const assign = (key: keyof HistoricalArchiveSaveForm, val: unknown) => {
-    if (val !== undefined && val !== null && val !== '') (form.value as any)[key] = val;
+    if (!shouldApply(String(key))) return;
+    if (val === undefined || val === null || val === '') return;
+    if (!overwrite && (form.value as any)[key]) return;
+    (form.value as any)[key] = val;
   };
   assign('projectName', data.projectName);
   assign('reportingUnit', data.reportingUnit);
@@ -547,23 +571,32 @@ const applyParseToForm = (data: ApplyFormParseVO) => {
   assign('innovationPoints', data.innovationPoints);
   assign('technicalRoute', data.technicalRoute);
   assign('expectedBenefits', data.expectedBenefits);
-  if (data.memberList?.length) form.value.memberList = data.memberList;
-  if (data.budgetLines?.length) {
+  if (shouldApply('memberList') && data.memberList?.length && (overwrite || !form.value.memberList?.length)) {
+    form.value.memberList = data.memberList;
+  }
+  if (shouldApply('budgetLines') && data.budgetLines?.length) {
     const merged = cloneDefaultBudgetLines();
     for (const row of merged) {
       const hit = data.budgetLines.find((b) => b.subjectCode === row.subjectCode);
       if (hit?.amountWan != null) row.amountWan = Number(hit.amountWan);
     }
-    applyBudgetLines.value = mergeApplyBudgetFromApi(
-      merged.map((r) => ({ ...r, amount: Number(r.amountWan ?? 0) * BUDGET_YUAN_PER_WAN }))
-    );
+    applyBudgetLines.value = mergeApplyBudgetFromApi(merged.map((r) => ({ ...r, amount: Number(r.amountWan ?? 0) * BUDGET_YUAN_PER_WAN })));
     nextTick(() => {
       budgetSectionRef.value?.syncMajorEnabledFromLines();
       budgetSectionRef.value?.syncTotalFromLines();
     });
   }
-  if (data.totalBudgetWan != null) form.value.totalBudgetAmount = Number(data.totalBudgetWan) * BUDGET_YUAN_PER_WAN;
-  if (data.appliedBudgetWan != null) form.value.appliedBudgetAmount = Number(data.appliedBudgetWan) * BUDGET_YUAN_PER_WAN;
+  if (data.totalBudgetWan != null && shouldApply('totalBudgetWan') && (overwrite || !form.value.totalBudgetAmount)) {
+    form.value.totalBudgetAmount = Number(data.totalBudgetWan) * BUDGET_YUAN_PER_WAN;
+  }
+  if (data.appliedBudgetWan != null && shouldApply('appliedBudgetWan') && (overwrite || !form.value.appliedBudgetAmount)) {
+    form.value.appliedBudgetAmount = Number(data.appliedBudgetWan) * BUDGET_YUAN_PER_WAN;
+  }
+};
+
+const onParsePreviewApply = (payload: { selectedFields: string[]; overwrite: boolean; result: ApplyFormParseVO }) => {
+  applyParseToForm(payload.result, { selectedFields: payload.selectedFields, overwrite: payload.overwrite });
+  proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
 };
 
 const runParse = async () => {
@@ -571,8 +604,20 @@ const runParse = async () => {
   parseLoading.value = true;
   try {
     const res = await parseApplyFormFromAttachment(form.value.projectId, parseOssId.value);
-    applyParseToForm(res.data as ApplyFormParseVO);
-    proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
+    const data = res.data as ApplyFormParseVO;
+    const available = listAvailableParseFields(data);
+    if (!available.length) {
+      proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
+      return;
+    }
+    if (shouldAutoApplyParseResult(data)) {
+      applyParseToForm(data);
+      proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
+      return;
+    }
+    parsePreview.result = data;
+    parsePreview.availableFields = available;
+    parsePreview.visible = true;
   } finally {
     parseLoading.value = false;
   }
