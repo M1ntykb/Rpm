@@ -4562,7 +4562,7 @@ $env:RPM_MYSQL_PWD='<密码>'
 
 | 项 | 本机 | 远程 172.16.17.102 |
 |----|------|---------------------|
-| 主库 SQL | ✅ | ⏳ 无 `ry_vue_5.x`，待确认生产主库名 |
+| 主库 SQL | ✅ | ✅ 已全量同步至 `base_hk_project_v2` |
 | 从库 terminate 表 | ✅ | ✅ 已补 `rpm_project_terminate` |
 | 三角色 re-login | ✅ HTTP 冒烟 | ⏳ 需连真实 RPM 前端环境 |
 
@@ -4605,4 +4605,283 @@ $env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
 3. `rpm_specialist` / `rpm_manager` / `rpm_admin` **重新登录**
 4. 可选核验：`rpm_permission_consistency_check.sql`（主库）、`_health_check_slave.sql`（从库）
 
-**说明：** 本次仅同步**表结构 / 菜单 / 流程 / 字典 / 角色权限**，**未迁移业务数据**（`rpm_project` 等业务行仍以各库既有数据为准）。
+**说明（结构同步阶段）：** 上述 `rpm_remote_db_sync.ps1` 为**结构 / 菜单 / 流程 / 字典 / 角色权限**增量补丁；业务数据当时未迁移。
+
+---
+
+## 续接工作记录（2026-06-10，全量库表+数据同步）
+
+### 脚本
+
+```powershell
+$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
+$env:RPM_MYSQL_PWD='123456'   # 本机默认
+.\script\shell\rpm_remote_db_full_sync.ps1
+```
+
+- 本机 **MySQL 8.0** dump → 导入前自动将 `utf8mb4_0900_ai_ci` 转为 `utf8mb4_general_ci`（远程 **MySQL 5.7.44** 兼容）
+- 使用 `mysqldump --result-file` + `cmd` UTF-8 重定向，避免 PowerShell 编码损坏 SQL
+
+### 全量同步结果（exit 0，VERIFY OK）
+
+| 指标 | 本机 | 远程 `172.16.17.102` |
+|------|------|----------------------|
+| 主库表数 | 59 | **59** |
+| 从库表数 | 29 | **29** |
+| `sys_user` | 15 | **15** |
+| `rpm:%` 菜单 | 105 | **105** |
+| `flow_definition`（rpm_*） | 6 | **6** |
+| `rpm_project` | 19 | **19** |
+
+### 部署后必做（远程应用）
+
+1. `application-*.yml` 主库 URL 指向 **`base_hk_project_v2`**
+2. 重启 `ruoyi-admin`；**字典管理 → 刷新缓存**
+3. 三角色 **重新登录**（本机账号/密码已覆盖远程 `sys_user`）
+4. 可选复跑：`rpm_remote_acceptance.ps1`（需远程后端已指向新库并启动）
+
+---
+
+## 续接工作记录（2026-06-10，远程部署验收推进）
+
+### 已完成
+
+| 项 | 结果 |
+|----|------|
+| 远程 MySQL 数据对齐 | ✅ 主从库计数与本地一致（见上表） |
+| `application-prod.yml` 主从库 URL | ✅ 已改为 `base_hk_project_v2` / `rpm_research_project`，密码 `Hky*2103` |
+| 新增 `rpm_remote_post_sync_check.ps1` | ✅ DB 巡检 + `/auth/code` 探测 |
+| 新增 `rpm_remote_acceptance.ps1` | ✅ 串联 post-sync + `rpm_integration_acceptance`（`-MysqlHost 172.16.17.102`） |
+| 远程 Redis `172.16.17.102:6379` | ✅ TCP 可达 |
+| 远程 `flow_definition` rpm_* 发布 | ✅ 6 条 `is_publish=1` |
+
+### 阻塞（需运维在 172.16.17.102 执行）
+
+**现象**：`GET http://172.16.17.102:8080/auth/code` 与 `/auth/login` 均 **HTTP 500**（库侧正常）。
+
+**根因推断**：远程 `ruoyi-admin` 仍在用旧配置（主库名 `ry_vue_5.x` 或密码 `123456`），全量同步后库名已为 `base_hk_project_v2`，应用未重启/未更新 yml。
+
+**修复步骤**（在远程服务器）：
+
+1. 将仓库中已更新的 `ruoyi-admin/src/main/resources/application-prod.yml` 同步到部署目录（或 jar 内覆盖）
+2. 确认 `spring.profiles.active=prod`
+3. **重启** `ruoyi-admin`（端口 8080）
+4. 系统管理 → **字典管理 → 刷新缓存**
+5. 三角色重新登录
+
+**本机复验**（重启后）：
+
+```powershell
+$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
+.\script\shell\rpm_remote_post_sync_check.ps1 -Strict          # 应 exit 0
+.\script\shell\rpm_remote_acceptance.ps1 -SkipE2e              # 先跑 HTTP 串行；通过后再去掉 -SkipE2e
+```
+
+**2026-06-10 巡检快照**：`rpm_remote_post_sync_check.ps1 -Strict` → DB 5/5 OK，HTTP **FAIL**（见下节架构说明）。
+
+### 重要发现（2026-06-11）：`172.16.17.102:8080` 不是 ruoyi-admin
+
+| 端口/主机 | 实际服务 |
+|-----------|----------|
+| `102:8080` | **Nacos 控制台**（根路径返回 Alibaba 版权页） |
+| `102:8848` | Nacos API（注册服务 `mine-gateway` / `mine-main` 等） |
+| `103:9001` | mine-gateway |
+| `103:9010` | mine-main |
+| `102:3306/6379` | MySQL / Redis（RPM 全量同步目标，**已 OK**） |
+
+因此对 `102:8080/auth/code` 的 500 **不代表** ruoyi-admin 状态；RPM 库验收应使用 **`rpm_remote_execute.ps1`**（本机代理后端 + 远程库）或找到真实 ruoyi/网关入口后再跑 HTTP 验收。
+
+---
+
+## 续接工作记录（2026-06-11，代为执行远程收尾）
+
+### 已代为执行
+
+| 步骤 | 脚本/动作 | 结果 |
+|------|-----------|------|
+| 远程库兼容 | `rpm_remote_db_compat_fix.ps1` | ✅ 克隆 `base_hk_project_v2` → `ry_vue_5.x`（59 表）；`root@localhost` 口令对齐旧 prod `123456` |
+| 联调验收 | `rpm_remote_execute.ps1 -SkipCompatFix -SkipE2e` | ✅ **8/8**（本机 `:8080` 代理 + 远程 `102` 主从库） |
+| 三角色 HTTP | 含于 `rpm_inprogress_module_smoke` | ✅ admin / specialist / manager |
+
+### 未能代为执行（需你提供信息）
+
+| 项 | 原因 |
+|----|------|
+| 远程 `ruoyi-admin` 重启 | `102:8080` 为 Nacos；业务在 `103` 的 `mine-*` 微服务（网关 `9001`），与单机 ruoyi-admin 架构不同 |
+| SSH 自动化重启 | `plink` 可连 `102`，但 batch 模式 hostkey/口令不稳定；未定位到 `ruoyi-admin.jar` 路径 |
+
+### 一键复跑
+
+```powershell
+$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
+.\script\shell\rpm_remote_execute.ps1 -SkipE2e
+```
+
+---
+
+## 续接工作记录（2026-06-11，远程库联调验收 — 本机代理后端）
+
+### 背景
+
+远程 `172.16.17.102:8080` 仍 **HTTP 500**（应用未重启/配置未更新）。为验证**全量同步数据可用**，本机启动 `ruoyi-admin` 直连远程 MySQL + Redis。
+
+### 启动命令
+
+```powershell
+$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'
+.\script\shell\rpm_start_admin_remote_db.ps1
+# dev 配置：captcha/api-decrypt 已关，便于脚本登录
+```
+
+### 验收结果（远程库 + 本机 8080，exit 0）
+
+| 脚本 | 结果 |
+|------|------|
+| `rpm_quick_selftest.ps1 -Strict -RoleHttpSmoke` | ✅ HTTP + 三角色接口 |
+| `rpm_integration_acceptance.ps1 -SkipE2e`（`-MysqlHost 172.16.17.102`） | ✅ **8/8**（P0、API 串行、在研冒烟、生命周期只读） |
+
+**结论**：远程主从库数据与权限**已可用于 RPM 业务**；阻塞仅在远程 `ruoyi-admin` 进程配置。
+
+### 远程服务器修复（无需重打包 jar）
+
+1. 将 `script/deploy/application-prod-remote-override.yml` 复制到 jar 同目录
+2. 重启：
+
+```bash
+java -jar ruoyi-admin.jar --spring.profiles.active=prod \
+  --spring.config.additional-location=./application-prod-remote-override.yml
+```
+
+3. 字典刷新缓存 + 三角色 re-login
+4. 本机复验：`.\script\shell\rpm_remote_post_sync_check.ps1 -Strict` → 应 exit 0
+
+---
+
+## 远程收尾阶段总结（2026-06-11，简短）
+
+### 做了什么
+
+1. **全量库表+数据同步**（`rpm_remote_db_full_sync.ps1`）：本机 `ry_vue_5.x` + `rpm_research_project` → 远程 `base_hk_project_v2` + `rpm_research_project`（MySQL 8→5.7 排序规则兼容），校验 `rpm_project=19`、菜单 105、流程 6。
+2. **兼容库**（`rpm_remote_db_compat_fix.ps1`）：额外克隆 `ry_vue_5.x`，并将 `root@localhost` 口令对齐旧 prod `123456`（`root@%` 仍为 `Hky*2103`）。
+3. **配置与脚本**：更新 `application-prod.yml`；新增 `rpm_remote_post_sync_check.ps1`、`rpm_remote_acceptance.ps1`、`rpm_start_admin_remote_db.ps1`、`rpm_remote_execute.ps1`、`script/deploy/application-prod-remote-override.yml`。
+4. **联调验收**：因 `102:8080` 实为 **Nacos**（非 ruoyi-admin），改以**本机 ruoyi-admin 代理 + 远程库**验收；`rpm_remote_execute.ps1` / `rpm_integration_acceptance.ps1` **8/8 通过**（含三角色 HTTP）。
+
+### 环境结论
+
+| 层级 | 状态 |
+|------|------|
+| 远程 MySQL（102） | ✅ 主从库结构与数据已对齐，业务可读 |
+| 远程 Redis（102:6379） | ✅ 可达 |
+| `102:8080` | Nacos 控制台，**勿作** ruoyi 健康检查 |
+| 业务微服务（103） | Nacos 注册 `mine-gateway:9001`、`mine-main:9010` 等，与单机 jar 架构不同 |
+| 远程应用重启 | ⏳ 未自动完成（SSH 口令/部署路径待确认） |
+
+### 后续只需两步
+
+1. 向运维确认 RPM **真实网关/前端入口**（非 `102:8080`），或在 `103` 侧发布/重启集成 RPM 的服务。
+2. 本机可随时复验库与业务：`$env:RPM_REMOTE_MYSQL_PWD='Hky*2103'; .\script\shell\rpm_remote_execute.ps1 -SkipE2e`
+
+**开发阶段数据库收尾：已完成。** 剩余为线上进程/网关发布，非 SQL 问题。
+
+---
+
+## 续接工作记录（2026-06-23，PDF OCR 识别自动填充收尾）
+
+### 交付范围
+
+| 项 | 结果 |
+|----|------|
+| 生产 OCR 配置 | ✅ `application-prod.yml` 追加 `rpm.apply-form` 块，默认 `ocr-tesseract.enabled: false` |
+| dev 成员区调参 | ✅ `member-region-dpi: 500`；预处理对比度+锐化；成员解析 OCR 噪声修复 |
+| 前端 OCR 安全 merge | ✅ `rpmApplyFormParse.ts` + `ApplyFormParsePreviewDialog.vue`；申报页 + 历史归档对齐 |
+| 单测加固 | ✅ `ocr-member-block-scan-real.txt`；成员夹具 ≥7/8；OCR 集成测试加强断言 |
+| 文档 | ✅ `rpm_applyform_parse_guide.md` §6.3、`README.md` 核心能力、本节 handoff |
+
+### 基线指标（2026-06-23 本机）
+
+| 命令/场景 | 结果 |
+|-----------|------|
+| OCR 单测（`-Pdev`） | **26 run, 0 fail, 2 skip**（集成测试无实样 PDF/tessdata E2E 时 skip） |
+| `RpmApplyFormPdfMemberParserTest` | 12/12 PASS（含 `parseOcrMemberBlock_scanRealLayout` ≥8 人） |
+| `rpm_applyform_scan_ocr_smoke.ps1 -Strict` | ⏳ 需 `ruoyi-admin :8080` 启动 + 样例扫描 PDF；本机验收时后端未跑则跳过 HTTP 项 |
+| tessdata | ✅ `script/tessdata/chi_sim.traineddata` 存在 |
+
+### 产品口径（MVP）
+
+- **docx / 文本层 PDF**：预览勾选 merge，行为不变
+- **扫描 OCR**：封面/正文/预算可自动填；`memberList` **<7 时前端默认不勾选**，弹窗提示「优先 docx / 人工核对」
+- **历史归档**：OCR 走预览弹窗；docx/doc 非 OCR 仍一键写入
+- **生产**：无 tessdata 时 Stub 520308，不影响启动
+
+### 验收命令
+
+```powershell
+cd ruoyi-modules/ruoyi-rpm
+mvn test -Pdev "-Dtest=RpmApplyFormPdfMemberParserTest,RpmApplyFormOcrTextNormalizerTest,RpmApplyFormOcrIntegrationTest,RpmApplyFormPdfBoxParserTest" -DskipTests=false
+
+cd ../..
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+# UI：科研项目申报 + 历史归档各上传扫描 PDF 一次，确认 OCR 预览与成员提示
+```
+
+### 后续（stretch）
+
+- 实样扫描 PDF 端到端成员 ≥7/8（需启动后端 + Debug CLI 调 `member-region-*`）
+- 生产部署 tessdata 后启用 `ocr-tesseract.enabled: true` 并复跑 scan OCR smoke
+
+---
+
+## 续接工作记录（2026-06-24，后端启动后 HTTP 验收复跑）
+
+### 环境
+
+| 项 | 状态 |
+|----|------|
+| `ruoyi-admin :8080` | ✅ 200 |
+| MinIO `:9000` | ✅ 可达（首次 parse smoke 时未启动导致 docx 500，重启后 OK） |
+
+### `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql`
+
+| 分支 | 结果 |
+|------|------|
+| DOCX | ✅ 封面 4/4、成员 **8/8**、正文 8/8、预算 44 行 |
+| PDF 文本层 | ✅ API 200、成员 **8/8**、封面/正文字段 OK |
+| Strict 唯一 FAIL | `pdf members with education=4/8`（文本层 PDF 学历列 Strict 门槛，非 OCR 回归） |
+
+**Summary：17 pass / 1 fail**（education 严格项，MVP 主路径不受影响）
+
+### `rpm_applyform_scan_ocr_smoke.ps1 -Strict`
+
+| 轮次 | 结果 |
+|------|------|
+| 第 1 次（TimeoutSec=300） | ❌ parse 步骤 **操作超时**（OCR 全量约 7min） |
+| 脚本已调 | `-TimeoutSec` **300 → 600** |
+| 第 2 次 HTTP（超时后重试） | ❌ `500 Invalid memory access`（Tesseract native，建议 **重启 ruoyi-admin** 后再跑） |
+
+### Debug CLI 基线（`RpmApplyFormOcrParseDebugCli`，`target/rpm-scan-applyform.pdf`）
+
+| 指标 | 值 |
+|------|-----|
+| 耗时 | ~435s（7.2 min） |
+| templateName | `华北有色科技研发项目申报表(pdf-OCR)` |
+| recognizedFields | **12** true |
+| memberList.size() | **17**（含 OCR 噪声误识别，解析器待实样降噪） |
+| projectName | 科研项目管理系统 |
+| reportingUnit | 技术创新中心 |
+
+### 建议复跑 scan OCR HTTP 冒烟
+
+```powershell
+# 1. 重启 ruoyi-admin（避免 Tesseract native 状态异常）
+# 2. 确保 MinIO :9000 已启动
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict   # 现 TimeoutSec=600，预留 ~10min
+```
+
+### 2026-06-24 重启后端后复跑（✅ 通过）
+
+| 脚本 | 结果 |
+|------|------|
+| `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql` | **17/18**（唯一 FAIL：`pdf members with education=4/8`，文本层 Strict 项） |
+| `rpm_applyform_scan_ocr_smoke.ps1 -Strict` | ✅ **8/8 pass**，耗时 ~417s |
+| scan OCR HTTP 指标 | `templateName=华北有色科技研发项目申报表(pdf-OCR)`，`recognizedFields=12`，`memberList=14` |

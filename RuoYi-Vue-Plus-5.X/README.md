@@ -260,12 +260,13 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 ## RPM 科研项目管理定制模块（RuoYi-Vue-Plus 外扩）
 本框架基础上扩展的**全生命周期科研项目管理系统（RPM）**，已完成核心申报-审批-在研执行-结题归档 + 5 个外扩 Epic + MinIO 附件 + DOCX 智能解析 MVP。
 
-### 核心能力（2026-05-25 状态）
+### 核心能力（2026-06-23 状态）
 - 申报计划/规则/草稿/预/正式/审批（Warm-Flow 集成，统一办理页）
 - 在研：预算执行、里程碑、成果、材料、过程填报、状态/变更申请、流程时间线聚合
 - 权限矩阵（专员/负责人/管理员 + workflow 二次鉴权）
 - 附件全场景 MinIO（预签名 URL、头像/申报/计划/材料）
 - DOCX 申报表自动识别填充（封面+8段正文+成员职称/职务分列，草稿免校验）
+- **PDF 文本层 + 扫描 OCR MVP**：文本层 PDF 与 DOCX parity；扫描件 Tesseract OCR 自动填封面/正文/预算；成员表 OCR 仍建议 docx 优先 + 预览勾选（OCR 时成员默认不勾选）
 
 ### 文档与路线图
 - 全生命周期验收：`docs/rpm_lifecycle_acceptance.md`
@@ -278,12 +279,14 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 ### 自动化门禁与脚本
 - `script/shell/rpm_p0_guard.ps1`（全量发版前）
 - `script/shell/rpm_integration_acceptance.ps1 -IncludeMinio`（13/13 pass）
-- `script/shell/rpm_applyform_parse_smoke.ps1`（DOCX 解析 + UI 回归步骤）
+- `script/shell/rpm_applyform_parse_smoke.ps1`（DOCX/PDF 解析 + UI 回归步骤）
+- `script/shell/rpm_applyform_scan_ocr_smoke.ps1`（扫描 PDF OCR Strict 冒烟，需 tessdata + 后端 :8080）
 - 单测：`mvn -pl ruoyi-modules/ruoyi-rpm -am test`（当前 130+/130+）
 
 ### 规划与演进
 - 短期（5.26-6.10）：DOCX 4 遗留项 100% 收尾、MinIO 生产加固、P0 稳定。
-- 中期（6-7 月）：PDF/OCR Epic 设计评审 + MVP（Strategy 架构重构）。
+- **PDF 扫描 OCR MVP（2026-06-23）**：Tesseract 全链路 + 前端 OCR 安全 merge + prod 配置模板；成员 8 人仍为 stretch goal。
+- 中期（6-7 月）：OCR 实样调参、Strategy 架构重构、多格式覆盖提升。
 - 长期：AI 辅助解析、多格式 95% 覆盖、全模块 E2E + 性能基线。
 - 所有变更遵循「简单可控、文档先行、SOLID、自动化验证、增量交接」原则。
 
