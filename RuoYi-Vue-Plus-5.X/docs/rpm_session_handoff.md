@@ -4885,3 +4885,78 @@ cd ../..
 | `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql` | **17/18**（唯一 FAIL：`pdf members with education=4/8`，文本层 Strict 项） |
 | `rpm_applyform_scan_ocr_smoke.ps1 -Strict` | ✅ **8/8 pass**，耗时 ~417s |
 | scan OCR HTTP 指标 | `templateName=华北有色科技研发项目申报表(pdf-OCR)`，`recognizedFields=12`，`memberList=14` |
+
+---
+
+## 续接工作记录（2026-06-24，PDF OCR 收尾 — 会话总结）
+
+> 对应计划 `pdf_ocr_收尾`；计划内 7 项 todo 均已关闭。本节供下一窗口快速续接。
+
+### 交付清单（代码 + 配置）
+
+| 类别 | 内容 | 关键路径 |
+|------|------|----------|
+| 生产 OCR 配置 | 默认关闭 + tessdata 部署注释 | `ruoyi-admin/.../application-prod.yml` |
+| dev OCR 调参 | `member-region-dpi: 500`，ratio 0.38–0.96 | `application-dev.yml` |
+| OCR 预处理 | 对比度增强 + 轻度锐化（成员区） | `RpmApplyFormOcrImagePreprocessor.java` |
+| 成员 OCR 解析 | 噪声修复、表头误识别过滤、merge 合并策略 | `RpmApplyFormMemberParser.java` |
+| 单测夹具 | `ocr-member-block-scan-real.txt`、noisy 夹具 ≥7 人 | `test/resources/rpm/applyform/` |
+| 前端 OCR 安全 merge | OCR 判定、默认勾选策略、共用预览弹窗 | `rpmApplyFormParse.ts`、`ApplyFormParsePreviewDialog.vue` |
+| 申报页 | 预览组件接入，OCR 成员 <7 不默认勾选 | `plus-ui-ts/.../project/index.vue` |
+| 历史归档 | OCR → 预览；docx/doc 非 OCR 仍一键写入 | `historicalArchive/index.vue` |
+| i18n | `projectApply.parse.ocrMemberHint` | `zh_CN.ts` / `en_US.ts` |
+
+### 技术栈说明（Tesseract）
+
+- **属于 RPM 模块可选能力**，非 RuoYi 框架主栈。
+- Java 侧：**Tess4j 5.13.0**（`ruoyi-rpm/pom.xml`）；引擎侧需本机/服务器 **Tesseract native + tessdata**（`chi_sim`/`eng`）。
+- 链路：PDFBox 渲染 → Tesseract OCR → 成员区高 DPI 二次 OCR → `TemplateParser.parseOcr` + `MemberParser.parseOcrMemberBlock`。
+- 生产默认 `ocr-tesseract.enabled: false`；无 tessdata 时 Stub **520308**，不影响启动。
+
+### 验收汇总
+
+| 门禁 | 结果 | 备注 |
+|------|------|------|
+| OCR 单测 `-Pdev` | ✅ 26 run / 0 fail / 2 skip | 集成测试无实样 PDF 时 skip |
+| parse 冒烟 Strict | ✅ 17/18 | 唯一 FAIL：PDF 学历 4/8（Strict，非 OCR） |
+| scan OCR 冒烟 Strict | ✅ 8/8，~417s | 需 MinIO + 后端；TimeoutSec 已调 **600** |
+| scan OCR HTTP 指标 | 字段 **12**，成员 **14** | 成员含噪声；前端默认不勾选 memberList |
+| UI 手测 | ⏳ 建议人工 | 申报 + 历史归档各上传扫描 PDF 一次 |
+
+### 产品口径（MVP 已定）
+
+1. **docx / 文本层 PDF**：预览勾选 merge，行为不变。
+2. **扫描 OCR**：自动填封面/正文/预算；成员表 **docx 优先 + 人工核对**；`memberList` <7 时前端**默认不勾选**并弹窗提示。
+3. **历史归档**：OCR 走预览，不静默全量覆盖。
+4. **生产**：按需部署 tessdata 后开启 OCR；成员 8 人仍为 stretch goal。
+
+### Git 提交（已 push `origin/master`）
+
+| 提交 | 说明 |
+|------|------|
+| `184755d` | feat(rpm): OCR 成员解析 + 前端预览组件化 + prod 配置 + 单测 |
+| `9e6a6e8` | docs(rpm): README + handoff 验收登记 |
+
+**未进仓库（`.gitignore`）**：`docs/rpm_applyform_parse_guide.md`、`script/shell/*`（含 scan OCR 冒烟 TimeoutSec=600 本机改动）。关键说明已写入 **README + 本节 handoff**。
+
+### 运维注意
+
+- OCR 全量 HTTP 解析约 **7 分钟**；冒烟/联调请预留 ≥10min，或提高客户端 TimeoutSec。
+- Tesseract native 异常（`Invalid memory access`）时 **重启 ruoyi-admin** 后再跑 scan OCR。
+- 跑 parse 冒烟前确认 **MinIO :9000** 已启动（否则 docx 下载 500）。
+
+### 下一窗口建议（stretch）
+
+1. 成员 OCR 实样降噪（Debug CLI 导出成员区文本 → 调 `member-region-*` / 解析规则，目标 ≥7/8 准确成员）。
+2. 生产部署 tessdata → `ocr-tesseract.enabled: true` → 复跑 scan OCR smoke。
+3. 可选：放宽或修复 PDF 文本层 Strict 学历 4/8 断言（与 OCR MVP 无关）。
+
+### 一键复验
+
+```powershell
+cd ruoyi-modules/ruoyi-rpm
+mvn test -Pdev "-Dtest=RpmApplyFormPdfMemberParserTest,RpmApplyFormOcrIntegrationTest" -DskipTests=false
+cd ../..
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+```
