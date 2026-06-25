@@ -4936,27 +4936,219 @@ cd ../..
 |------|------|
 | `184755d` | feat(rpm): OCR 成员解析 + 前端预览组件化 + prod 配置 + 单测 |
 | `9e6a6e8` | docs(rpm): README + handoff 验收登记 |
+| `fe7a459` | docs(rpm): handoff 追加 PDF OCR 收尾会话总结 |
 
-**未进仓库（`.gitignore`）**：`docs/rpm_applyform_parse_guide.md`、`script/shell/*`（含 scan OCR 冒烟 TimeoutSec=600 本机改动）。关键说明已写入 **README + 本节 handoff**。
+**未进仓库（`.gitignore`）**：`docs/rpm_applyform_parse_guide.md`、`script/shell/*`（含 scan OCR 冒烟 TimeoutSec=600 本机改动）。关键说明已写入 **README + 本节 handoff**；guide/脚本变更需团队内另行同步或考虑 `.gitignore` 例外。
+
+### MVP 完成度定义（便于下一窗口对齐）
+
+| 维度 | 状态 | 说明 |
+|------|------|------|
+| 扫描 PDF → OCR 分支触发 | ✅ 完成 | HTTP 冒烟 8/8；`templateName` 含 `pdf-OCR` |
+| 封面 + 正文 + 预算自动填 | ✅ 完成 | HTTP 识别字段 12；正文段可 merge |
+| 成员表 OCR 准确率 | ⚠️ 部分 | HTTP 14 人（含噪声）；夹具 8/8；**产品默认不勾选** |
+| 前端安全 merge | ✅ 完成 | 申报 + 历史归档预览；OCR 成员提示 |
+| 生产可配置 | ✅ 完成 | prod yml 模板；默认关闭 |
+| 自动化门禁 | ✅ 基本完成 | 单测绿；parse 17/18；scan OCR Strict 绿 |
+| UI 人工回归 | ⏳ 待做 | 见下「UI 手测清单」 |
+| 生产 tessdata 部署 | ⏳ 待运维 | 见下「生产上线 Checklist」 |
+
+**结论**：**申报表智能填充 MVP 可继续推进业务**（docx / 文本层 PDF 为主路径）；扫描 OCR 作为**增强能力**已可用，成员表仍按「docx 优先 + 人工核对」口径交付。
+
+### 已知差距与根因（攻关优先级）
+
+| 差距 | 现象 | 根因推断 | 优先级 |
+|------|------|----------|--------|
+| 成员 OCR 噪声 | HTTP 14 人 vs 真实 8 人 | Tesseract 成员区 OCR 文本质量 + 解析器对弱行过宽 | **P1** |
+| OCR 耗时长 | HTTP ~7min | 全页 300dpi + 成员区 500dpi 二次 OCR | P2（可异步/限页） |
+| native 偶发崩溃 | `Invalid memory access` | Tess4j/JNA 长任务后 native 状态；**重启 admin 可恢复** | P2（监控+重启） |
+| PDF 学历 Strict | parse 冒烟 4/8 education | 文本层 PDF 列对齐，与 OCR 无关 | P3（调断言或 Reader） |
+
+### P0 — 下一窗口立即推进（建议 1～2 天内）
+
+- [ ] **UI 手测闭环**（申报页 + 历史归档，见下清单）→ 通过后可在内网演示「扫描 PDF 识别填充」
+- [ ] **确认 MinIO + 后端 + tessdata 三联就绪**后再跑一遍 scan OCR smoke（约 10min）
+- [ ] **向业务方同步产品口径**：扫描 PDF 自动填正文/预算；成员请用 docx 或识别后人工勾选
+
+### P1 — 成员 OCR 降噪（stretch，约 3～5 天）
+
+1. 导出成员区 OCR 原文（脱敏后入夹具）：
+
+```powershell
+cd RuoYi-Vue-Plus-5.X
+$pdf = "ruoyi-modules\ruoyi-rpm\target\rpm-scan-applyform.pdf"
+mvn -pl ruoyi-modules/ruoyi-rpm -q compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java `
+  "-Dexec.mainClass=org.dromara.rpm.service.support.applyform.RpmApplyFormOcrMemberDebugCli" `
+  "-Dexec.args=$pdf"
+# 输出成员区 OCR 文本 → 对照裁剪是否含表头+8 行
+```
+
+2. 调参顺序（改一项、复跑 Debug CLI + scan smoke）：
+
+| 参数 | 配置键 | 建议方向 |
+|------|--------|----------|
+| 成员页码 | `member-region-page: 3` | 确认样表成员在第 4 页 |
+| 裁剪比例 | `top-ratio 0.38` / `bottom-ratio 0.96` | 不含页眉页脚、含完整表格 |
+| DPI | `member-region-dpi: 500` | 可试 450～550 权衡速度 |
+| 解析 | `RpmApplyFormMemberParser` / `OcrTextNormalizer` | 针对实样噪声增规则；过滤非姓名行 |
+
+3. 验收目标：HTTP `memberList` **准确 7～8 人**（非 14 人噪声）；单测 `parseOcrMemberBlock_scanReal` 保持 ≥7。
+
+### P2 — 工程化与生产（可与 P1 并行）
+
+- [ ] 生产机安装 Tesseract + 挂载 `tessdata`（`chi_sim` + `eng`）
+- [ ] `application-prod.yml`：`ocr-enabled: true`、`ocr-tesseract.enabled: true`、`datapath` 指向挂载路径
+- [ ] 网关/反向代理 **读超时 ≥600s**（OCR 接口否则被截断）
+- [ ] 可选：申报表 parse 接口异步化（上传 jobId + 轮询），降低 HTTP 长时间阻塞（中期 Epic）
+
+### UI 手测清单（MVP 闭环最后一项）
+
+**前置**：`ruoyi-admin :8080`、MinIO `:9000`、前端 dev；草稿项目 `2058808855381372929`；扫描 PDF 可用 `target/rpm-scan-applyform.pdf` 或业务真实扫描件。
+
+| # | 入口 | 操作 | 预期 |
+|---|------|------|------|
+| 1 | 科研项目申报 | 草稿 → 上传扫描 PDF → 识别填充 | 弹出预览；`parseNotes` 含 OCR/扫描提示 |
+| 2 | 同上 | 查看默认勾选 | 封面/正文/预算多已勾选；**成员默认未勾选**（或 <7 时不勾选） |
+| 3 | 同上 | 顶部 OCR 提示 | 显示「优先 docx / 人工核对」类文案 |
+| 4 | 同上 | 手动勾选成员 → 应用 | 仅选中字段写入表单；可保存草稿 |
+| 5 | 历史归档 | 上传扫描 PDF → 识别 | **弹出预览**，非静默全量写入 |
+| 6 | 历史归档 | 上传 docx → 识别 | 仍可**一键写入**（非 OCR 快捷路径） |
+| 7 | 文本层 PDF / docx | 识别填充 | 行为与改前一致；成员 8 人可默认勾选 |
+
+### 生产上线 Checklist（运维）
+
+```text
+[ ] 服务器安装 Tesseract（版本与 dev 接近）+ chi_sim/eng tessdata
+[ ] tessdata 目录只读挂载，application-prod.yml datapath 指向该目录
+[ ] rpm.apply-form.ocr-enabled=true & ocr-tesseract.enabled=true
+[ ] 重启 ruoyi-admin；POST 扫描 PDF parse 返回 200（非 520308）
+[ ] Nginx/网关 proxy_read_timeout >= 600s
+[ ] 业务培训：扫描件成员表建议 docx 导入或识别后人工核对
+```
+
+### 与系统下一阶段工作衔接
+
+| 系统模块 | OCR MVP 后状态 | 建议下一步 |
+|----------|----------------|------------|
+| 申报 / 草稿 / 审批 | **不阻塞** | 继续 P0 业务流程、Warm-Flow 联调、权限矩阵 |
+| 申报表识别（docx） | **稳定** | 主路径推广；parse 冒烟 17/18 可接受上线 |
+| 申报表识别（扫描 PDF） | **增强可用** | 内网试点；成员 docx 优先；P1 降噪后再放宽默认勾选 |
+| 历史归档补录 | **安全** | OCR 已预览；可开放给专员试用 |
+| 远程 / 生产部署 | 见 §2026-06-10～11 | 库已同步；应用发布与网关入口仍待运维确认 |
+| 首页 / 经费看板 UI | 见 §2026-06-25 | 趋势图首屏化本地改动待 commit |
+
+**推荐执行顺序**：① UI 手测（P0）→ ② 内网演示 docx+扫描 OCR → ③ P1 成员降噪（有空再做）→ ④ 生产 tessdata（运维）→ ⑤ 合并 §2026-06-25 前端 commit。
 
 ### 运维注意
 
-- OCR 全量 HTTP 解析约 **7 分钟**；冒烟/联调请预留 ≥10min，或提高客户端 TimeoutSec。
+- OCR 全量 HTTP 解析约 **7 分钟**；冒烟/联调请预留 ≥10min，客户端 TimeoutSec **600**。
 - Tesseract native 异常（`Invalid memory access`）时 **重启 ruoyi-admin** 后再跑 scan OCR。
 - 跑 parse 冒烟前确认 **MinIO :9000** 已启动（否则 docx 下载 500）。
-
-### 下一窗口建议（stretch）
-
-1. 成员 OCR 实样降噪（Debug CLI 导出成员区文本 → 调 `member-region-*` / 解析规则，目标 ≥7/8 准确成员）。
-2. 生产部署 tessdata → `ocr-tesseract.enabled: true` → 复跑 scan OCR smoke。
-3. 可选：放宽或修复 PDF 文本层 Strict 学历 4/8 断言（与 OCR MVP 无关）。
+- OCR 单测须加 **`-Pdev`**（Surefire groups 与 profile 绑定）。
 
 ### 一键复验
 
 ```powershell
+# 前置：8080 admin + 9000 MinIO + script/tessdata
 cd ruoyi-modules/ruoyi-rpm
 mvn test -Pdev "-Dtest=RpmApplyFormPdfMemberParserTest,RpmApplyFormOcrIntegrationTest" -DskipTests=false
 cd ../..
 .\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
-.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict   # ~7min，TimeoutSec=600
 ```
+
+### 续接口令（下一 Agent / 下一窗口）
+
+> 「PDF OCR MVP 已交付；请按 handoff §2026-06-24 P0 完成 UI 手测，或按 P1 用 OcrMemberDebugCli 降噪成员至 7～8 人。」
+
+---
+
+## 续接工作记录（2026-06-25，工作台 / 经费看板 UI 优化 — 会话总结）
+
+> 本节记录当日会话内已完成的前端布局与看板可视化改动；**未提交 Git**（工作区本地改动）。下一窗口可直接按路径续接或提交。
+
+### 背景与目标
+
+用户希望登录后**首屏即见趋势总览**，减少快捷入口冗余，经费看板与首页保持一致的「图表优先、明细下沉」信息架构。
+
+### 交付清单（前端）
+
+| 页面 | 改动摘要 | 关键路径 |
+|------|----------|----------|
+| **系统首页** | 趋势图移至 Banner 下方首屏；快捷入口精简为 6 项；近期事项左 / 快捷入口右；两栏等高 | `plus-ui-ts/src/views/index.vue` |
+| **经费看板** | 顶部新增「预算执行趋势」ECharts（柱+线）；筛选器迁入图表卡片 Header；移除月度汇总表；近期预算版本下移至底部 | `plus-ui-ts/src/views/rpm/project/budgetManage/index.vue` |
+| **i18n** | 首页快捷入口文案、经费看板趋势标题 | `plus-ui-ts/src/lang/zh_CN.ts`、`en_US.ts` |
+
+### 首页（`/index`）具体变更
+
+**布局顺序（自上而下）：**
+
+1. Banner（科研项目管理系统 + 简介）
+2. **趋势图**（立项数 / 预算执行额，近 6/12/24 月切换）— 用户一进系统可见
+3. 8 项统计卡片
+4. 近期事项（左）+ 快捷入口（右，等高占位）
+
+**快捷入口保留 6 项（按权限过滤显示）：**
+
+| 入口 | 路由 | 权限 |
+|------|------|------|
+| 项目申报 | `/rpm/project` | `rpm:project:list` |
+| 项目管理 | `/rpm/projectManage` | `rpm:project:list` |
+| 经费看板 | `/rpm/funding/budgetManage` | `rpm:budgetManage:query` |
+| 预算执行 | `/rpm/funding/budgetExecution` | `rpm:budgetExec:list` |
+| 过程流痕 | `/rpm/processTrace` | `rpm:processRecord:list` |
+| 成果发布 | `/rpm/achievementPublish` | `rpm:achievementPublish:list` |
+
+**已移除快捷入口：** 申报预算、项目预算、申报计划、申报规则、组织与用户。
+
+**样式：** 快捷入口 3×2 紧凑网格（小屏 2 列）；面板 `min-height: 168px`；图表区与下方内容间距 16px。
+
+### 经费看板（`/rpm/funding/budgetManage`）具体变更
+
+**布局顺序（自上而下）：**
+
+1. Hero（经费管理标题区）
+2. **预算执行趋势图**（首屏总览）
+   - 柱状图：当月执行额（元）
+   - 折线图：累计执行额（元）
+   - Header 内：项目筛选（可选）+ 近 6/12/24 月
+   - 未选项目时为跨项目聚合（与原 API 一致）
+3. 指标卡片（预算版本数 / 执行记录条数 / 当前版本明细行）
+4. 单项目经费总览（Descriptions，仅选项目时）
+5. 快捷操作（维护预算、登记执行、导出等）
+6. **近期预算版本** 表格（最多 10 条，已下移）
+
+**已移除：** 「近 N 个月预算执行汇总」明细表（数据已由趋势图覆盖；导出仍可用「导出按月归集」按钮）。
+
+**技术：** ECharts 实例在 `loadDashboard` 后 `nextTick` 渲染；监听 `locale` 与 `window.resize`；`onBeforeUnmount` 销毁实例。
+
+### 后端 / API
+
+**无后端改动。** 趋势图数据仍来自既有接口：
+
+- 首页：`GET /rpm/project/dashboard/trends?months=`
+- 经费看板：`GET /rpm/project/budgetManage/dashboard` 或 `.../dashboard/{projectId}` → `monthlyExecutionSummaries`
+
+### 验证建议（手测）
+
+| 场景 | 预期 |
+|------|------|
+| 登录进首页 | Banner 下立即见双轴趋势图；下方统计与近期事项/快捷入口 |
+| 快捷入口 | 仅见 6 项；左近期事项、右快捷入口；高度大致对齐 |
+| 进经费看板 | Hero 下见执行趋势图；切换 6/12/24 月图表与数据刷新 |
+| 经费看板选项目 | 图表切单项目；底部出现经费总览与导出按钮 |
+| 经费看板 | **无**月度汇总表；底部为近期预算版本 |
+| 切换中英文 | 图表图例与快捷入口文案更新 |
+
+### Git 状态
+
+| 项 | 说明 |
+|----|------|
+| 变更文件 | 4 个（见上表），约 +216 / -128 行 |
+| 提交 | **尚未 commit**；需用户确认后自行提交 |
+
+### 下一窗口建议
+
+1. 浏览器手测上述场景；有数据的项目下确认经费看板柱/线非全 0。
+2. 满意后提交：`feat(ui): 首页与经费看板趋势图首屏化及快捷入口精简`。
+3. 可选 stretch：经费看板趋势图增加「当年累计执行额」第三序列；或首页 Banner 与图表合并为一卡以进一步压缩首屏高度。
