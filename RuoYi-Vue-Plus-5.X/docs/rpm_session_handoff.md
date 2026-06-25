@@ -4946,11 +4946,11 @@ cd ../..
 |------|------|------|
 | 扫描 PDF → OCR 分支触发 | ✅ 完成 | HTTP 冒烟 8/8；`templateName` 含 `pdf-OCR` |
 | 封面 + 正文 + 预算自动填 | ✅ 完成 | HTTP 识别字段 12；正文段可 merge |
-| 成员表 OCR 准确率 | ⚠️ 部分 | HTTP 14 人（含噪声）；夹具 8/8；**产品默认不勾选** |
-| 前端安全 merge | ✅ 完成 | 申报 + 历史归档预览；OCR 成员提示 |
+| 成员表 OCR 准确率 | ⚠️ 部分 | HTTP 14 人（含噪声）；夹具 8/8；**OCR 成员永不默认勾选** |
+| 前端安全 merge | ✅ 完成 | 申报 + 历史归档预览；**OCR 始终显示成员提示** |
 | 生产可配置 | ✅ 完成 | prod yml 模板；默认关闭 |
 | 自动化门禁 | ✅ 基本完成 | 单测绿；parse 17/18；scan OCR Strict 绿 |
-| UI 人工回归 | ⏳ 待做 | 见下「UI 手测清单」 |
+| UI 人工回归 | ⏳ 浏览器手测待做 | API 契约 9/9 已通过；见 UI 手测清单 |
 | 生产 tessdata 部署 | ⏳ 待运维 | 见下「生产上线 Checklist」 |
 
 **结论**：**申报表智能填充 MVP 可继续推进业务**（docx / 文本层 PDF 为主路径）；扫描 OCR 作为**增强能力**已可用，成员表仍按「docx 优先 + 人工核对」口径交付。
@@ -4966,9 +4966,33 @@ cd ../..
 
 ### P0 — 下一窗口立即推进（建议 1～2 天内）
 
-- [ ] **UI 手测闭环**（申报页 + 历史归档，见下清单）→ 通过后可在内网演示「扫描 PDF 识别填充」
-- [ ] **确认 MinIO + 后端 + tessdata 三联就绪**后再跑一遍 scan OCR smoke（约 10min）
-- [ ] **向业务方同步产品口径**：扫描 PDF 自动填正文/预算；成员请用 docx 或识别后人工勾选
+- [x] **MinIO + 后端 + tessdata 三联就绪** → 2026-06-25 已启动 MinIO；scan OCR smoke **8/8**（~512s）
+- [x] **API 层 UI 契约校验** → `rpm_applyform_ocr_p0_verify.ps1` **9/9 pass**（docx 一键 + OCR 预览路径）
+- [x] **parse 冒烟复跑** → **17/18**（PDF 学历 Strict 4/8，非阻塞）
+- [x] **OCR 前端安全策略加固** → OCR **永不默认勾选 memberList**；**始终显示** `ocrMemberHint`（fix `rpmApplyFormParse.ts`）
+- [ ] **浏览器 UI 手测**（见下清单，约 15min）→ 通过后可内网演示
+- [ ] **向业务方同步产品口径**（见下「业务口径一句话」）
+
+### P0 执行记录（2026-06-25）
+
+| 步骤 | 命令/动作 | 结果 |
+|------|-----------|------|
+| 启动 MinIO | `rpm_start_minio_vue.ps1 -MinioOnly` | ✅ `:9000` 就绪 |
+| parse 冒烟 | `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql` | ✅ 17/18 |
+| scan OCR 冒烟 | `rpm_applyform_scan_ocr_smoke.ps1 -Strict` | ✅ 8/8，字段 12、成员 14 |
+| UI 契约校验 | `rpm_applyform_ocr_p0_verify.ps1 -ScanOssId 2069977587919020033` | ✅ 9/9 |
+| 前端策略 fix | `shouldIncludeMemberListInDefaultSelection` OCR→false；`needsOcrMemberHint` OCR→true | ✅ 已改，待 commit |
+
+**业务口径一句话（可直接发业务群）：**
+
+> 申报表识别：**Word/docx 为主路径**（8 人成员+正文全自动）；**扫描 PDF** 可自动填封面/正文/预算，**成员表请务必用 docx 或识别后人工勾选**，系统会对扫描件弹出核对提示。
+
+```powershell
+# P0 一键复验（MinIO+8080 就绪后，scan 约 8～10min）
+.\script\shell\rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql
+.\script\shell\rpm_applyform_scan_ocr_smoke.ps1 -Strict
+.\script\shell\rpm_applyform_ocr_p0_verify.ps1 -ScanOssId <scan_ocr_smoke 输出的 ossId>
+```
 
 ### P1 — 成员 OCR 降噪（stretch，约 3～5 天）
 
@@ -5008,8 +5032,8 @@ mvn -pl ruoyi-modules/ruoyi-rpm -q compile org.codehaus.mojo:exec-maven-plugin:3
 | # | 入口 | 操作 | 预期 |
 |---|------|------|------|
 | 1 | 科研项目申报 | 草稿 → 上传扫描 PDF → 识别填充 | 弹出预览；`parseNotes` 含 OCR/扫描提示 |
-| 2 | 同上 | 查看默认勾选 | 封面/正文/预算多已勾选；**成员默认未勾选**（或 <7 时不勾选） |
-| 3 | 同上 | 顶部 OCR 提示 | 显示「优先 docx / 人工核对」类文案 |
+| 2 | 同上 | 查看默认勾选 | 封面/正文/预算多已勾选；**成员永不默认勾选**（OCR 需人工勾选） |
+| 3 | 同上 | 顶部 OCR 提示 | **始终**显示「优先 docx / 人工核对」类文案 |
 | 4 | 同上 | 手动勾选成员 → 应用 | 仅选中字段写入表单；可保存草稿 |
 | 5 | 历史归档 | 上传扫描 PDF → 识别 | **弹出预览**，非静默全量写入 |
 | 6 | 历史归档 | 上传 docx → 识别 | 仍可**一键写入**（非 OCR 快捷路径） |

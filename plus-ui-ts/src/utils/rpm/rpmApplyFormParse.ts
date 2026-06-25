@@ -83,12 +83,11 @@ export function shouldAutoApplyParseResult(data: ApplyFormParseVO): boolean {
 }
 
 export function shouldIncludeMemberListInDefaultSelection(data: ApplyFormParseVO): boolean {
-  if (!isOcrParseResult(data)) {
-    return true;
+  // 扫描 OCR 成员噪声高：一律不默认勾选，由用户人工核对后勾选
+  if (isOcrParseResult(data)) {
+    return false;
   }
-  const count = data.memberList?.length ?? 0;
-  const flagged = data.recognizedFields?.memberList === true;
-  return flagged && count >= OCR_MEMBER_TRUST_COUNT;
+  return true;
 }
 
 export function buildPdfDefaultSelection(available: string[], data?: ApplyFormParseVO): string[] {
@@ -120,9 +119,5 @@ export function listAvailableParseFields(data: ApplyFormParseVO): string[] {
 }
 
 export function needsOcrMemberHint(data: ApplyFormParseVO): boolean {
-  if (!isOcrParseResult(data)) {
-    return false;
-  }
-  const count = data.memberList?.length ?? 0;
-  return count < OCR_MEMBER_TRUST_COUNT;
+  return isOcrParseResult(data);
 }
