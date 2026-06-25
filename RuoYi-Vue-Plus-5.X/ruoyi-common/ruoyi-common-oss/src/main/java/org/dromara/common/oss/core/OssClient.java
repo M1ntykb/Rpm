@@ -119,11 +119,14 @@ public class OssClient {
             S3Configuration config = S3Configuration.builder().chunkedEncodingEnabled(false)
                 .pathStyleAccessEnabled(isStyle).build();
 
+            // 预签名 URL 必须与 S3 API 使用同一 endpoint；Nginx 路径型 domain 会导致签名后 404
+            URI presignEndpoint = URI.create(isCloudService() ? getDomain() : getEndpoint());
+
             // 创建 预签名 URL 的生成器 实例，用于生成 S3 预签名 URL
             this.presigner = S3Presigner.builder()
                 .region(of())
                 .credentialsProvider(credentialsProvider)
-                .endpointOverride(URI.create(getDomain()))
+                .endpointOverride(presignEndpoint)
                 .serviceConfiguration(config)
                 .build();
 
