@@ -4981,7 +4981,7 @@ cd ../..
 | parse 冒烟 | `rpm_applyform_parse_smoke.ps1 -Strict -IncludePdfParse -SkipMysql` | ✅ 17/18 |
 | scan OCR 冒烟 | `rpm_applyform_scan_ocr_smoke.ps1 -Strict` | ✅ 8/8，字段 12、成员 14 |
 | UI 契约校验 | `rpm_applyform_ocr_p0_verify.ps1 -ScanOssId 2069977587919020033` | ✅ 9/9 |
-| 前端策略 fix | `shouldIncludeMemberListInDefaultSelection` OCR→false；`needsOcrMemberHint` OCR→true | ✅ 已改，待 commit |
+| 前端策略 fix | `shouldIncludeMemberListInDefaultSelection` OCR→false；`needsOcrMemberHint` OCR→true | ✅ `6aeea03` 已 push |
 
 **业务口径一句话（可直接发业务群）：**
 
@@ -5168,11 +5168,65 @@ cd ../..
 
 | 项 | 说明 |
 |----|------|
-| 变更文件 | 4 个（见上表），约 +216 / -128 行 |
-| 提交 | **尚未 commit**；需用户确认后自行提交 |
+| 变更文件 | 4 个前端 + i18n（见上表）；约 +216 / -128 行 |
+| 提交 | 见文末 §2026-06-25 每日工作总结 |
 
 ### 下一窗口建议
 
 1. 浏览器手测上述场景；有数据的项目下确认经费看板柱/线非全 0。
-2. 满意后提交：`feat(ui): 首页与经费看板趋势图首屏化及快捷入口精简`。
-3. 可选 stretch：经费看板趋势图增加「当年累计执行额」第三序列；或首页 Banner 与图表合并为一卡以进一步压缩首屏高度。
+2. 可选 stretch：经费看板趋势图增加「当年累计执行额」第三序列；或首页 Banner 与图表合并为一卡以进一步压缩首屏高度。
+
+---
+
+## 续接工作记录（2026-06-25，每日工作总结）
+
+> 汇总当日 OCR P0 推进 + 工作台 UI 优化 + OSS 预签名修复；供下一窗口续接。
+
+### 一、PDF OCR P0 推进（主线）
+
+| 项 | 结果 |
+|----|------|
+| 环境 | MinIO `:9000` + `ruoyi-admin :8080` + tessdata |
+| parse 冒烟 | **17/18**（PDF 学历 Strict 4/8，非阻塞） |
+| scan OCR 冒烟 | **8/8**，~512s；字段 **12**、成员 **14** |
+| UI 契约校验 | 新增 `rpm_applyform_ocr_p0_verify.ps1`，**9/9 pass** |
+| 前端安全 fix | OCR **永不默认勾选** memberList；**始终显示**核对提示（`6aeea03`） |
+
+**业务口径（可发业务群）：** docx 为主路径；扫描 PDF 自动填封面/正文/预算；成员请 docx 或人工勾选。
+
+**仍待人工：** 申报页 + 历史归档浏览器手测（handoff「UI 手测清单」）。
+
+### 二、工作台 / 经费看板 UI（§2026-06-25 上文）
+
+- 首页趋势图首屏化、快捷入口精简 6 项
+- 经费看板新增预算执行趋势 ECharts，移除月度汇总表
+- 无后端 API 变更
+
+### 三、OSS 预签名修复
+
+- `OssClient.java`：预签名 URL 与 S3 API 共用 endpoint，修复 Nginx 路径型 domain 签名后 404
+
+### 四、Git 提交（当日，已 push `origin/master`）
+
+| 提交 | 说明 |
+|------|------|
+| `b51873e` | docs: PDF OCR 推进计划与手测清单 |
+| `6aeea03` | fix(rpm): OCR 成员永不默认勾选 + 始终提示 |
+| `69671b6` | feat(ui): 首页与经费看板趋势图首屏化 |
+| `9c80887` | fix(oss): MinIO 预签名 endpoint 对齐 |
+
+**未进仓库（`.gitignore`）：** `script/shell/rpm_applyform_ocr_p0_verify.ps1`、scan OCR TimeoutSec=600 等脚本改动；团队内本机同步。
+
+### 五、下一窗口优先级
+
+| 优先级 | 任务 |
+|--------|------|
+| P0 | OCR 申报/归档 UI 浏览器手测 → 内网演示 |
+| P0 | 向业务方同步申报表识别口径 |
+| P1 | 成员 OCR 降噪（Debug CLI → 准确 7～8 人） |
+| P2 | 生产 tessdata 部署 + 网关超时 ≥600s |
+| 可选 | 首页/经费看板 UI 手测 + stretch 第三序列 |
+
+### 续接口令
+
+> 「OCR MVP 与 P0 自动化已通过；请做 UI 手测或启动 P1 成员降噪。」
