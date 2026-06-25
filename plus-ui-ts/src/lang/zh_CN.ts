@@ -138,14 +138,11 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
-      projectPortfolio: { title: '项目组合', desc: '在研与归档项目总览、里程碑与材料' },
-      applyBudget: { title: '申报预算', desc: '同「项目申报」入口；立项前申报经费请在项目「编辑」弹窗的预算分区填写' },
-      projectBudget: { title: '项目预算', desc: '立项在研后维护版本化预算与科目；可从侧栏「科研经费」进入并筛选项目' },
-      budgetExecution: { title: '预算执行', desc: '立项在研后登记单笔执行流水；与「项目预算」科目对应' },
-      budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出；对应侧栏「经费管理 / 经费看板」' },
-      applyPlan: { title: '申报计划', desc: '维护申报起止与计划状态；与「申报规则」类别/阶段保持一致' },
-      applyRule: { title: '申报规则', desc: '维护预/正式申报字段校验；与「申报计划」时间窗及类别对齐' },
-      orgUsers: { title: '组织与用户', desc: '维护部门与负责人' }
+      projectManage: { title: '项目管理', desc: '在研与归档项目总览、里程碑与材料' },
+      budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出' },
+      budgetExecution: { title: '预算执行', desc: '登记单笔执行流水，与预算科目对应' },
+      processTrace: { title: '过程流痕', desc: '查看项目操作时间线与审批留痕' },
+      achievementPublish: { title: '成果发布', desc: '浏览已发布至门户的成果' }
     },
     stats: {
       totalProjects: { label: '项目总数', tip: '含草稿/申报/在研' },
@@ -1914,6 +1911,7 @@ export default {
     title: '经费管理',
     projectPlaceholder: '选择项目（正式申报通过：在研 / 完结 / 归档均可查看）',
     recentMonths: '近{n}个月',
+    executionTrendTitle: '预算执行趋势（按发生日期）',
     metricBudgetVersions: '预算版本数',
     metricBudgetVersionsDesc: '近期开启与维护的预算版本',
     metricExecutionRecords: '执行记录条数',

@@ -9,43 +9,9 @@
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" class="mb16">
-      <el-col v-for="item in stats" :key="item.key" :xs="24" :sm="12" :lg="6">
-        <el-card shadow="hover" class="stat-card">
-          <div class="stat-label">{{ t(item.labelKey) }}</div>
-          <div class="stat-value">{{ item.value }}</div>
-          <div class="stat-tip">{{ t(item.tipKey) }}</div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16">
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="hover" class="panel-card">
-          <template #header>{{ t('dashboard.quickAccessHeader') }}</template>
-          <div class="quick-grid">
-            <div v-for="entry in visibleQuickEntries" :key="entry.key" class="quick-item" @click="goPage(entry.path)">
-              <div class="quick-title">{{ t(entry.titleKey) }}</div>
-              <div class="quick-desc">{{ t(entry.descKey) }}</div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card shadow="hover" class="panel-card">
-          <template #header>{{ t('dashboard.recentItemsHeader') }}</template>
-          <el-timeline>
-            <el-timeline-item v-for="todo in recentTodos" :key="todo.title" :type="todo.type" :timestamp="todo.time">
-              {{ todo.title }}
-            </el-timeline-item>
-          </el-timeline>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16">
+    <el-row :gutter="16" class="chart-row">
       <el-col :span="24">
-        <el-card shadow="hover" class="panel-card mt16">
+        <el-card shadow="hover" class="panel-card">
           <template #header>
             <div class="trend-header">
               <span>{{ t('dashboard.trendTitle') }}</span>
@@ -57,6 +23,40 @@
             </div>
           </template>
           <div ref="trendChartRef" class="trend-chart"></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="16" class="mb16">
+      <el-col v-for="item in stats" :key="item.key" :xs="24" :sm="12" :lg="6">
+        <el-card shadow="hover" class="stat-card">
+          <div class="stat-label">{{ t(item.labelKey) }}</div>
+          <div class="stat-value">{{ item.value }}</div>
+          <div class="stat-tip">{{ t(item.tipKey) }}</div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-row :gutter="16" class="panel-row">
+      <el-col :xs="24" :lg="12">
+        <el-card shadow="hover" class="panel-card panel-card--equal">
+          <template #header>{{ t('dashboard.recentItemsHeader') }}</template>
+          <el-timeline class="recent-timeline">
+            <el-timeline-item v-for="todo in recentTodos" :key="todo.title" :type="todo.type" :timestamp="todo.time">
+              {{ todo.title }}
+            </el-timeline-item>
+          </el-timeline>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :lg="12">
+        <el-card shadow="hover" class="panel-card panel-card--equal">
+          <template #header>{{ t('dashboard.quickAccessHeader') }}</template>
+          <div class="quick-grid">
+            <div v-for="entry in visibleQuickEntries" :key="entry.key" class="quick-item" @click="goPage(entry.path)">
+              <div class="quick-title">{{ t(entry.titleKey) }}</div>
+              <div class="quick-desc">{{ t(entry.descKey) }}</div>
+            </div>
+          </div>
         </el-card>
       </el-col>
     </el-row>
@@ -87,32 +87,11 @@ const stats = ref([
 const quickEntries = [
   { key: 'applyProject', titleKey: 'dashboard.quickEntries.applyProject.title', descKey: 'dashboard.quickEntries.applyProject.desc', path: '/rpm/project', perm: 'rpm:project:list' },
   {
-    key: 'projectPortfolio',
-    titleKey: 'dashboard.quickEntries.projectPortfolio.title',
-    descKey: 'dashboard.quickEntries.projectPortfolio.desc',
+    key: 'projectManage',
+    titleKey: 'dashboard.quickEntries.projectManage.title',
+    descKey: 'dashboard.quickEntries.projectManage.desc',
     path: '/rpm/projectManage',
     perm: 'rpm:project:list'
-  },
-  {
-    key: 'applyBudget',
-    titleKey: 'dashboard.quickEntries.applyBudget.title',
-    descKey: 'dashboard.quickEntries.applyBudget.desc',
-    path: '/rpm/project',
-    perm: 'rpm:project:list'
-  },
-  {
-    key: 'projectBudget',
-    titleKey: 'dashboard.quickEntries.projectBudget.title',
-    descKey: 'dashboard.quickEntries.projectBudget.desc',
-    path: '/rpm/funding/budget',
-    perm: 'rpm:budget:list'
-  },
-  {
-    key: 'budgetExecution',
-    titleKey: 'dashboard.quickEntries.budgetExecution.title',
-    descKey: 'dashboard.quickEntries.budgetExecution.desc',
-    path: '/rpm/funding/budgetExecution',
-    perm: 'rpm:budgetExec:list'
   },
   {
     key: 'budgetManage',
@@ -122,20 +101,26 @@ const quickEntries = [
     perm: 'rpm:budgetManage:query'
   },
   {
-    key: 'applyPlan',
-    titleKey: 'dashboard.quickEntries.applyPlan.title',
-    descKey: 'dashboard.quickEntries.applyPlan.desc',
-    path: '/rpm/applyPlan',
-    perm: 'rpm:plan:list'
+    key: 'budgetExecution',
+    titleKey: 'dashboard.quickEntries.budgetExecution.title',
+    descKey: 'dashboard.quickEntries.budgetExecution.desc',
+    path: '/rpm/funding/budgetExecution',
+    perm: 'rpm:budgetExec:list'
   },
   {
-    key: 'applyRule',
-    titleKey: 'dashboard.quickEntries.applyRule.title',
-    descKey: 'dashboard.quickEntries.applyRule.desc',
-    path: '/rpm/applyRule',
-    perm: 'rpm:rule:list'
+    key: 'processTrace',
+    titleKey: 'dashboard.quickEntries.processTrace.title',
+    descKey: 'dashboard.quickEntries.processTrace.desc',
+    path: '/rpm/processTrace',
+    perm: 'rpm:processRecord:list'
   },
-  { key: 'orgUsers', titleKey: 'dashboard.quickEntries.orgUsers.title', descKey: 'dashboard.quickEntries.orgUsers.desc', path: '/system/user', perm: 'system:user:list' }
+  {
+    key: 'achievementPublish',
+    titleKey: 'dashboard.quickEntries.achievementPublish.title',
+    descKey: 'dashboard.quickEntries.achievementPublish.desc',
+    path: '/rpm/achievementPublish',
+    perm: 'rpm:achievementPublish:list'
+  }
 ];
 
 const allPerm = '*:*:*';
@@ -337,13 +322,11 @@ onBeforeUnmount(() => {
 
 .banner-desc {
   color: #5b6b7a;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
-.banner-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+.chart-row {
+  margin-bottom: 16px;
 }
 
 .stat-card {
@@ -368,13 +351,26 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
+.panel-row {
+  margin-bottom: 8px;
+
+  .el-col {
+    display: flex;
+  }
+}
+
 .panel-card {
-  min-height: 260px;
   border-radius: 10px;
 }
 
-.mt16 {
-  margin-top: 16px;
+.panel-card--equal {
+  flex: 1;
+  width: 100%;
+  min-height: 168px;
+}
+
+.recent-timeline {
+  padding-top: 4px;
 }
 
 .trend-chart {
@@ -392,11 +388,15 @@ onBeforeUnmount(() => {
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
+
+  @media (min-width: 992px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .quick-item {
-  padding: 12px;
+  padding: 10px;
   border: 1px solid #ebeef5;
   border-radius: 8px;
   cursor: pointer;

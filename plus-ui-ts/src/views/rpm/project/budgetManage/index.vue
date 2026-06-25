@@ -7,25 +7,27 @@
       </div>
     </div>
 
-    <el-card shadow="never" class="manage-card">
+    <el-card shadow="hover" class="chart-card mb-4">
       <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmBudgetManage.title') }}</span>
-          <el-select
-            v-model="projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 420px"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-          <el-select v-model="recentExecMonths" style="width: 140px" @change="loadDashboard">
-            <el-option :value="6" :label="t('rpmBudgetManage.recentMonths', { n: 6 })" />
-            <el-option :value="12" :label="t('rpmBudgetManage.recentMonths', { n: 12 })" />
-            <el-option :value="24" :label="t('rpmBudgetManage.recentMonths', { n: 24 })" />
-          </el-select>
+        <div class="trend-header">
+          <span>{{ t('rpmBudgetManage.executionTrendTitle') }}</span>
+          <div class="trend-header-actions">
+            <el-select
+              v-model="projectId"
+              filterable
+              clearable
+              :placeholder="t('rpmCommon.filterProjectOptional')"
+              style="width: 420px"
+              @change="handleProjectChange"
+            >
+              <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </el-select>
+            <el-select v-model="recentExecMonths" style="width: 140px" @change="loadDashboard">
+              <el-option :value="6" :label="t('rpmBudgetManage.recentMonths', { n: 6 })" />
+              <el-option :value="12" :label="t('rpmBudgetManage.recentMonths', { n: 12 })" />
+              <el-option :value="24" :label="t('rpmBudgetManage.recentMonths', { n: 24 })" />
+            </el-select>
+          </div>
         </div>
       </template>
 
@@ -38,6 +40,10 @@
         :title="t('rpmBudgetManage.portfolioOverviewHint')"
       />
 
+      <div ref="execTrendChartRef" class="exec-trend-chart" v-loading="dashboardLoading"></div>
+    </el-card>
+
+    <el-card shadow="never" class="manage-card">
       <template v-if="dashboard">
         <el-row :gutter="12" class="mb-3">
           <el-col :xs="24" :sm="8">
@@ -117,7 +123,7 @@
           </template>
         </div>
 
-        <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetManage.recentBudgetVersions') }}</div>
+        <div class="text-sm text-gray-600 mb-2 mt-4">{{ t('rpmBudgetManage.recentBudgetVersions') }}</div>
         <el-table v-loading="dashboardLoading" border stripe :data="dashboard.recentBudgets || []" size="small">
           <el-table-column
             v-if="!projectId"
@@ -146,26 +152,6 @@
             </template>
           </el-table-column>
         </el-table>
-
-        <div class="text-sm text-gray-600 mb-2 mt-4">{{ t('rpmBudgetManage.recentExecutionSummary', { n: recentExecMonths }) }}</div>
-        <el-table v-loading="dashboardLoading" border stripe :data="dashboard.monthlyExecutionSummaries || []" size="small">
-          <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
-          <el-table-column :label="t('rpmBudgetManage.executedAmountYuan')" width="160">
-            <template #default="scope">
-              {{ formatAmount(scope.row.executedAmount) }}
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmBudgetManage.cumulativeExecutedAmountYuan')" width="180">
-            <template #default="scope">
-              {{ formatAmount(scope.row.cumulativeExecutedAmount) }}
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmBudgetManage.yearCumulativeExecutedAmountYuan')" width="190">
-            <template #default="scope">
-              {{ formatAmount(scope.row.yearCumulativeExecutedAmount) }}
-            </template>
-          </el-table-column>
-        </el-table>
       </template>
       <div v-else-if="dashboardLoading" class="min-h-[200px]" v-loading="true" />
       <el-empty v-else :description="t('rpmCommon.filterProjectOptional')" />
@@ -174,7 +160,9 @@
 </template>
 
 <script setup name="RpmBudgetManage" lang="ts">
+import { nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
+import * as echarts from 'echarts';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -190,6 +178,8 @@ const projectId = ref<string | number | undefined>();
 const dashboard = ref<BudgetManageDashboardVO | null>(null);
 const dashboardLoading = ref(false);
 const recentExecMonths = ref<number>(12);
+const execTrendChartRef = ref<HTMLElement>();
+let execTrendChart: echarts.ECharts | null = null;
 
 const formatAmount = (value?: number | string | null) => {
   if (value === null || value === undefined || value === '') return '0';
@@ -212,6 +202,63 @@ const loadProjectOptions = async () => {
   }));
 };
 
+const renderExecTrendChart = () => {
+  if (!execTrendChartRef.value) {
+    return;
+  }
+  if (!execTrendChart) {
+    execTrendChart = echarts.init(execTrendChartRef.value);
+  }
+  const rows = dashboard.value?.monthlyExecutionSummaries || [];
+  const months = rows.map((item) => item.bizYearMonth || '');
+  const executedAmounts = rows.map((item) => Number(item.executedAmount ?? 0));
+  const cumulativeAmounts = rows.map((item) => Number(item.cumulativeExecutedAmount ?? 0));
+  const executedLabel = t('rpmBudgetManage.executedAmountYuan');
+  const cumulativeLabel = t('rpmBudgetManage.cumulativeExecutedAmountYuan');
+
+  execTrendChart.setOption(
+    {
+      tooltip: { trigger: 'axis' },
+      legend: { data: [executedLabel, cumulativeLabel] },
+      grid: { left: 36, right: 36, top: 40, bottom: 30, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: months
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: executedLabel
+        },
+        {
+          type: 'value',
+          name: cumulativeLabel,
+          axisLabel: {
+            formatter: (val: number) => formatAmount(val)
+          }
+        }
+      ],
+      series: [
+        {
+          name: executedLabel,
+          type: 'bar',
+          data: executedAmounts,
+          itemStyle: { color: '#409eff' }
+        },
+        {
+          name: cumulativeLabel,
+          type: 'line',
+          smooth: true,
+          yAxisIndex: 1,
+          data: cumulativeAmounts,
+          itemStyle: { color: '#67c23a' }
+        }
+      ]
+    },
+    true
+  );
+};
+
 const loadDashboard = async () => {
   dashboardLoading.value = true;
   try {
@@ -226,6 +273,9 @@ const loadDashboard = async () => {
     dashboard.value = null;
   } finally {
     dashboardLoading.value = false;
+    await nextTick();
+    renderExecTrendChart();
+    execTrendChart?.resize();
   }
 };
 
@@ -265,9 +315,28 @@ const exportMonthlyExecutionCollection = () => {
   );
 };
 
+const onWindowResize = () => {
+  execTrendChart?.resize();
+};
+
+watch(
+  () => locale.value,
+  async () => {
+    await nextTick();
+    renderExecTrendChart();
+  }
+);
+
 onMounted(async () => {
   await loadProjectOptions();
   await loadDashboard();
+  window.addEventListener('resize', onWindowResize);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize);
+  execTrendChart?.dispose();
+  execTrendChart = null;
 });
 </script>
 
@@ -297,6 +366,29 @@ onMounted(async () => {
 
 .manage-card {
   border-radius: 12px;
+}
+
+.chart-card {
+  border-radius: 12px;
+}
+
+.trend-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.trend-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.exec-trend-chart {
+  width: 100%;
+  height: 340px;
 }
 
 .metric-card {

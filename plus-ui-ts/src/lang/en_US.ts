@@ -139,14 +139,11 @@ export default {
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
       applyProject: { title: 'Project application', desc: 'Create and submit draft/formal applications' },
-      projectPortfolio: { title: 'Project portfolio', desc: 'In-progress and archived overview, milestones, files' },
-      applyBudget: { title: 'Application budget', desc: 'Same entry as project application; enter pre-approval budget in each project Edit dialog (Budget section)' },
-      projectBudget: { title: 'Project budget', desc: 'After approval, maintain versioned budgets and lines; open Research Funding in the sidebar and filter by project' },
-      budgetExecution: { title: 'Budget execution', desc: 'After approval, record execution entries aligned with budget line items' },
-      budgetManage: { title: 'Budget dashboard', desc: 'Monthly rollups across projects, analytics, and exports (Funding Management / Budget Dashboard)' },
-      applyPlan: { title: 'Application plans', desc: 'Publish, close, or disable plans; keep windows aligned with application rules (categories/stages)' },
-      applyRule: { title: 'Application rules', desc: 'Maintain field checks for draft/formal submit; align with plan windows and categories' },
-      orgUsers: { title: 'Organizations and users', desc: 'Maintain departments and leaders' }
+      projectManage: { title: 'Project management', desc: 'In-progress and archived overview, milestones, files' },
+      budgetManage: { title: 'Budget dashboard', desc: 'Monthly rollups across projects, analytics, and exports' },
+      budgetExecution: { title: 'Budget execution', desc: 'Record execution entries aligned with budget lines' },
+      processTrace: { title: 'Process trace', desc: 'View project operation timeline and approval trails' },
+      achievementPublish: { title: 'Achievement publishing', desc: 'Browse achievements published to the portal' }
     },
     stats: {
       totalProjects: { label: 'Total projects', tip: 'Includes drafts, applications, and in-progress' },
@@ -1938,6 +1935,7 @@ export default {
     title: 'Budget control',
     projectPlaceholder: 'Select project (formal approved: in-progress / completed / archived are viewable)',
     recentMonths: 'Recent {n} months',
+    executionTrendTitle: 'Budget execution trend (by occurrence date)',
     metricBudgetVersions: 'Budget versions',
     metricBudgetVersionsDesc: 'Recently opened and maintained budget versions',
     metricExecutionRecords: 'Execution records',
