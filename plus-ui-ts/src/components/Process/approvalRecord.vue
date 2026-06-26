@@ -76,8 +76,14 @@
                         :show-overflow-tooltip="true"
                         :label="t('workflowProcessComponents.attachmentName')"
                       ></el-table-column>
-                      <el-table-column prop="name" width="80" align="center" :show-overflow-tooltip="true" :label="t('workflowTaskWait.actions')">
+                      <el-table-column prop="name" width="180" align="center" :show-overflow-tooltip="true" :label="t('workflowTaskWait.actions')">
                         <template #default="tool">
+                          <el-button v-if="canPreviewAttachment(tool.row)" type="text" @click="handlePreview(tool.row.ossId, 'window')">
+                            {{ t('upload.preview') }}
+                          </el-button>
+                          <el-button v-if="canPreviewAttachment(tool.row)" type="text" :title="t('upload.previewInDialog')" @click="handlePreview(tool.row.ossId, 'dialog')">
+                            <el-icon><Monitor /></el-icon>
+                          </el-button>
                           <el-button type="text" @click="handleDownload(tool.row.ossId)">{{ t('workflowProcessComponents.download') }}</el-button>
                         </template>
                       </el-table-column>
@@ -98,6 +104,8 @@ import { flowHisTaskList } from '@/api/workflow/instance';
 import { propTypes } from '@/utils/propTypes';
 import { listByIds } from '@/api/system/oss';
 import FlowChart from '@/components/Process/flowChart.vue';
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
+import { Monitor } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -145,6 +153,14 @@ const getIds = async (ids: string | number) => {
 /** 下载按钮操作 */
 const handleDownload = (ossId: string) => {
   proxy?.$download.oss(ossId);
+};
+
+const canPreviewAttachment = (row: { originalName?: string; fileName?: string }) => {
+  return isPreviewEnabled() && isPreviewableFileName(row.originalName || row.fileName);
+};
+
+const handlePreview = async (ossId: string | number, mode: FilePreviewMode = 'window') => {
+  await openFilePreview(ossId, mode);
 };
 
 /**

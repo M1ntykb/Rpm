@@ -210,3 +210,16 @@ oss:
   # 运维：sys_oss_config 改 endpoint/密钥后需重启或 PUT /resource/oss/config/changeStatus 刷新 Redis
   presign-duration-seconds: 86400
 
+--- # kkFileView 附件在线预览
+kkfileview:
+  enabled: true
+  base-url: http://server.nceii.cn:9997
+  watermark-txt: ''
+  # 留空：kkFileView 直接用 MinIO 预签名 URL 取文件（kkFileView 与 MinIO 同内网）
+  stream-base-url: ''
+  # 关闭 kkagent：生产环境若 kkFileView 直连 MinIO 即可，无需代理回后端
+  kkagent: false
+  office-preview-type: pdf
+  force-updated-cache: true
+  token-ttl-seconds: 600
+

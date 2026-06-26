@@ -26,22 +26,85 @@ final class RpmApplyFormMemberParser {
 
     /** 排除「硕士研」等学历/专业拆行碎片被误识别为姓名。 */
     private static boolean isLikelyMemberName(String name) {
-        if (StringUtils.isBlank(name) || !voc().validMemberName().matcher(name).matches()) {
+        return isLikelyMemberName(name, false);
+    }
+
+    private static boolean isLikelyMemberName(String name, boolean ocrRelaxed) {
+        String core = ocrRelaxed ? normalizeOcrMemberName(name) : StringUtils.trim(name);
+        if (StringUtils.isBlank(core) || !voc().validMemberName().matcher(core).matches()) {
             return false;
         }
-        if (name.contains("硕士") || name.contains("博士") || name.contains("究生")) {
+        if (core.contains("硕士") || core.contains("博士") || core.contains("究生")) {
             return false;
         }
-        if (name.contains("项目") || name.contains("成员") || name.contains("不超过") || name.contains("主要作用")) {
+        if (core.contains("项目") || core.contains("成员") || core.contains("不超过") || core.contains("主要作用")) {
             return false;
         }
-        if (name.length() < 2 || name.length() > 4) {
+        if (core.length() < 2 || core.length() > 4) {
             return false;
         }
-        if (name.matches(".*[A-Za-z].*") || name.matches(".*[|｜_].*")) {
+        if (core.matches(".*[A-Za-z].*") || core.matches(".*[|｜_].*")) {
             return false;
         }
-        return !name.endsWith("科学") && !name.endsWith("工程");
+        if ("九生".equals(core) || "Case".equals(core) || "Caan".equals(core)) {
+            return false;
+        }
+        return !core.endsWith("科学") && !core.endsWith("工程");
+    }
+
+    /** OCR 姓名：优先行首「姓名 性别 年龄」锚点，否则去尾部性别并截取 2～4 汉字。 */
+    private static String normalizeOcrMemberName(String name) {
+        if (StringUtils.isBlank(name)) {
+            return "";
+        }
+        String trimmed = StringUtils.trim(name);
+        Matcher ocrHead = voc().ocrMemberLineHead().matcher(trimmed);
+        if (ocrHead.find()) {
+            return StringUtils.trim(ocrHead.group(1));
+        }
+        Matcher strictHead = voc().memberLineHead().matcher(trimmed);
+        if (strictHead.find()) {
+            return StringUtils.trim(strictHead.group(1));
+        }
+        Matcher glued = Pattern.compile("^([\\u4e00-\\u9fff]{2,4})[男女]\\d{1,2}.*$").matcher(trimmed);
+        if (glued.matches()) {
+            return glued.group(1);
+        }
+        String s = trimmed.replaceAll("[A-Za-z|｜_].*", "");
+        Matcher nameGenderAge = Pattern.compile("^([\\u4e00-\\u9fff]{2,4})\\s*[男女]\\s*\\d{0,2}").matcher(s);
+        if (nameGenderAge.find()) {
+            return nameGenderAge.group(1);
+        }
+        s = s.replaceAll("[男女]+$", "");
+        Matcher han = Pattern.compile("[\\u4e00-\\u9fff]{2,4}").matcher(s);
+        if (han.find()) {
+            return han.group();
+        }
+        return s.length() <= 4 ? s : s.substring(0, 4);
+    }
+
+    private static String ocrMemberDedupKey(String name) {
+        return normalizeOcrMemberName(name);
+    }
+
+    private static String pickOcrDisplayName(RpmProjectMemberBo existing, RpmProjectMemberBo row, String key) {
+        if (existing != null && isLikelyMemberName(existing.getName(), false)) {
+            return StringUtils.trim(existing.getName());
+        }
+        if (row != null && isLikelyMemberName(row.getName(), false)) {
+            return StringUtils.trim(row.getName());
+        }
+        return key;
+    }
+
+    private static void finalizeOcrMemberRow(RpmProjectMemberBo row) {
+        if (row == null) {
+            return;
+        }
+        row.setProjectRole(normalizeProjectRole(row.getProjectRole()));
+        if (StringUtils.isBlank(row.getGender())) {
+            row.setGender("男");
+        }
     }
 
     private static Matcher findValidMemberLineHead(String text) {
@@ -108,7 +171,7 @@ final class RpmApplyFormMemberParser {
             return List.of();
         }
         String flat = memberFlatText(block, true);
-        List<RpmProjectMemberBo> selected = selectBestOcrMemberCandidates(
+        List<RpmProjectMemberBo> merged = bestMemberParse(
             parseClusteredMemberBlock(block, true, true),
             parsePdfMemberFlat(flat),
             parsePdfMemberByLines(block),
@@ -117,7 +180,58 @@ final class RpmApplyFormMemberParser {
             parseSegmentMembers(block),
             parseMembersByHeadAnchors(block)
         );
-        return filterAndCapOcrMembers(selected);
+        return filterAndCapOcrMembers(merged);
+    }
+
+    /**
+     * 合并多路 OCR 成员解析结果（全文 + 成员区裁剪等）：按质量选优并再次降噪封顶，避免 merge 放大至 14+ 人。
+     */
+    @SafeVarargs
+    static List<RpmProjectMemberBo> combineOcrMemberCandidates(List<RpmProjectMemberBo>... candidates) {
+        return filterAndCapOcrMembers(selectBestOcrMemberCandidates(candidates));
+    }
+
+    /** 全文 OCR 与成员区 OCR 合并：按规范化姓名去重、字段互补后封顶。 */
+    static List<RpmProjectMemberBo> mergeAndCapOcrMembers(
+        List<RpmProjectMemberBo> first, List<RpmProjectMemberBo> second) {
+        if ((first == null || first.isEmpty()) && (second == null || second.isEmpty())) {
+            return List.of();
+        }
+        if (first == null || first.isEmpty()) {
+            return filterAndCapOcrMembers(second);
+        }
+        if (second == null || second.isEmpty()) {
+            return filterAndCapOcrMembers(first);
+        }
+        return filterAndCapOcrMembers(mergeOcrMemberResults(first, second));
+    }
+
+    static List<RpmProjectMemberBo> mergeOcrMemberResults(
+        List<RpmProjectMemberBo> first, List<RpmProjectMemberBo> second) {
+        Map<String, RpmProjectMemberBo> byKey = new LinkedHashMap<>();
+        mergeOcrInto(byKey, first);
+        mergeOcrInto(byKey, second);
+        return new ArrayList<>(byKey.values());
+    }
+
+    private static void mergeOcrInto(Map<String, RpmProjectMemberBo> byKey, List<RpmProjectMemberBo> list) {
+        if (list == null) {
+            return;
+        }
+        for (RpmProjectMemberBo row : list) {
+            if (row == null || StringUtils.isBlank(row.getName())) {
+                continue;
+            }
+            String key = ocrMemberDedupKey(row.getName());
+            if (StringUtils.isBlank(key) || !isLikelyMemberName(key, true)) {
+                continue;
+            }
+            RpmProjectMemberBo existing = byKey.get(key);
+            RpmProjectMemberBo merged = existing == null ? copyMemberRow(row) : unionMemberFields(existing, row);
+            merged.setName(pickOcrDisplayName(existing, row, key));
+            finalizeOcrMemberRow(merged);
+            byKey.put(key, merged);
+        }
     }
 
     @SafeVarargs
@@ -130,7 +244,7 @@ final class RpmApplyFormMemberParser {
                 if (list == null || list.isEmpty()) {
                     continue;
                 }
-                List<RpmProjectMemberBo> filtered = filterOcrMemberRows(list);
+                List<RpmProjectMemberBo> filtered = filterOcrMemberRowsRelaxed(list);
                 filteredLists.add(filtered);
                 int score = scoreOcrMemberList(filtered);
                 if (score > bestScore) {
@@ -140,7 +254,7 @@ final class RpmApplyFormMemberParser {
             }
             for (int i = 0; i < filteredLists.size(); i++) {
                 for (int j = i + 1; j < filteredLists.size(); j++) {
-                    List<RpmProjectMemberBo> merged = filterOcrMemberRows(
+                    List<RpmProjectMemberBo> merged = filterOcrMemberRowsRelaxed(
                         mergeMemberResults(filteredLists.get(i), filteredLists.get(j)));
                     int score = scoreOcrMemberList(merged);
                     if (score > bestScore) {
@@ -151,6 +265,31 @@ final class RpmApplyFormMemberParser {
             }
         }
         return best;
+    }
+
+    /** 选优阶段：仅姓名降噪，保留 OCR 年龄噪声行供后续 merge/封顶。 */
+    private static List<RpmProjectMemberBo> filterOcrMemberRowsRelaxed(List<RpmProjectMemberBo> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        Map<String, RpmProjectMemberBo> byName = new LinkedHashMap<>();
+        for (RpmProjectMemberBo row : rows) {
+            if (row == null || StringUtils.isBlank(row.getName())) {
+                continue;
+            }
+            String key = ocrMemberDedupKey(row.getName());
+            if (StringUtils.isBlank(key) || !isLikelyMemberName(key, true)) {
+                continue;
+            }
+            RpmProjectMemberBo existing = byName.get(key);
+            RpmProjectMemberBo candidate = copyMemberRow(row);
+            candidate.setName(pickOcrDisplayName(existing, row, key));
+            if (existing == null || memberOcrRowQualityScore(candidate) > memberOcrRowQualityScore(existing)) {
+                finalizeOcrMemberRow(candidate);
+                byName.put(key, candidate);
+            }
+        }
+        return new ArrayList<>(byName.values());
     }
 
     private static List<RpmProjectMemberBo> filterOcrMemberRows(List<RpmProjectMemberBo> rows) {
@@ -175,7 +314,7 @@ final class RpmApplyFormMemberParser {
         if (row == null || !isLikelyMemberName(row.getName())) {
             return false;
         }
-        if (row.getAge() != null && (row.getAge() < 18 || row.getAge() > 70)) {
+        if (row.getAge() != null && (row.getAge() < 16 || row.getAge() > 75)) {
             return false;
         }
         if (StringUtils.isNotBlank(row.getGender()) && !row.getGender().matches("[男女]")) {
@@ -208,14 +347,37 @@ final class RpmApplyFormMemberParser {
         if (members == null || members.isEmpty()) {
             return List.of();
         }
-        List<RpmProjectMemberBo> filtered = filterOcrMemberRows(members);
+        List<RpmProjectMemberBo> filtered = filterOcrMemberRowsRelaxed(members);
         if (filtered.size() <= 10) {
-            return filtered;
+            return new ArrayList<>(filtered);
         }
         return filtered.stream()
-            .sorted(Comparator.comparingInt(RpmApplyFormMemberParser::memberCompleteness).reversed())
+            .sorted(Comparator.comparingInt(RpmApplyFormMemberParser::memberOcrRowQualityScore).reversed())
             .limit(10)
             .toList();
+    }
+
+    private static int memberOcrRowQualityScore(RpmProjectMemberBo row) {
+        if (row == null) {
+            return 0;
+        }
+        int score = memberCompleteness(row);
+        if (row.getAge() != null && row.getAge() >= 18 && row.getAge() <= 70) {
+            score += 15;
+        } else if (row.getAge() != null && row.getAge() >= 16 && row.getAge() <= 75) {
+            score += 5;
+        }
+        if (isLikelyMemberName(row.getName(), false)) {
+            score += 12;
+        }
+        if (StringUtils.isNotBlank(row.getGender()) && row.getGender().matches("[男女]")) {
+            score += 3;
+        }
+        String role = row.getProjectRole();
+        if (StringUtils.isNotBlank(role) && voc().projectRoles().contains(role)) {
+            score += 4;
+        }
+        return score;
     }
 
     /**

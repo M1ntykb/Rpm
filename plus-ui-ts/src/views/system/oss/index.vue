@@ -104,6 +104,14 @@
             <el-tooltip content="下载" placement="top">
               <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="Download" @click="handleDownload(scope.row)"></el-button>
             </el-tooltip>
+            <el-tooltip v-if="canPreviewRow(scope.row)" content="新窗口预览" placement="top">
+              <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="View" @click="handleFilePreview(scope.row, 'window')"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="canPreviewRow(scope.row)" content="页面内预览" placement="top">
+              <el-button v-hasPermi="['system:oss:download']" link type="primary" @click="handleFilePreview(scope.row, 'dialog')">
+                <el-icon><Monitor /></el-icon>
+              </el-button>
+            </el-tooltip>
             <el-tooltip content="删除" placement="top">
               <el-button v-hasPermi="['system:oss:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
             </el-tooltip>
@@ -135,6 +143,8 @@
 import { listOss, delOss } from '@/api/system/oss';
 import ImagePreview from '@/components/ImagePreview/index.vue';
 import { OssForm, OssQuery, OssVO } from '@/api/system/oss/types';
+import { isPreviewableSuffix, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
+import { Monitor } from '@element-plus/icons-vue';
 
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -305,6 +315,15 @@ const submitForm = () => {
 const handleDownload = (row: OssVO) => {
   proxy?.$download.oss(row.ossId);
 };
+
+const canPreviewRow = (row: OssVO) => {
+  return isPreviewEnabled() && isPreviewableSuffix(row.fileSuffix);
+};
+
+const handleFilePreview = async (row: OssVO, mode: 'window' | 'dialog' = 'window') => {
+  await openFilePreview(row.ossId, mode);
+};
+
 /** 预览开关按钮  */
 const handlePreviewListResource = async (preview: boolean) => {
   const text = preview ? '启用' : '停用';

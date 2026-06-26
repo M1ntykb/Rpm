@@ -1999,7 +1999,13 @@ export default {
     uploadingImage: '正在上传图片，请稍候...',
     failFile: '上传文件失败',
     failImage: '上传图片失败',
-    preview: '预览'
+    preview: '预览',
+    previewInDialog: '页面内预览',
+    previewNotSupported: '当前文件类型不支持在线预览',
+    previewFailed: '预览服务不可用，请尝试下载查看',
+    previewOcrHint: '当前为 OCR/文本识别预览，版式可能与原件不同，如需原版式请下载查看',
+    previewContentMode: '文档识别预览',
+    downloadTitle: '点击下载文件'
   },
   /** 通用 · 图标选择 */
   iconSelect: {

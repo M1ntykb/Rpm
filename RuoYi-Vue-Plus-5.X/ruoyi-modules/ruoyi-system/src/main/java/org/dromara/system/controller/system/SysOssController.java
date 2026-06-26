@@ -2,6 +2,7 @@ package org.dromara.system.controller.system;
 
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaIgnore;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.system.domain.bo.SysOssBo;
+import org.dromara.system.domain.vo.SysOssPreviewVo;
 import org.dromara.system.domain.vo.SysOssUploadVo;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.service.ISysOssService;
@@ -87,6 +89,28 @@ public class SysOssController extends BaseController {
     @GetMapping("/download/{ossId}")
     public void download(@PathVariable Long ossId, HttpServletResponse response) throws IOException {
         ossService.download(ossId, response);
+    }
+
+    /**
+     * 获取 OSS 附件 kkFileView 在线预览地址
+     *
+     * @param ossId OSS对象ID
+     */
+    @SaCheckPermission("system:oss:download")
+    @GetMapping("/preview/{ossId}")
+    public R<SysOssPreviewVo> preview(@PathVariable Long ossId) {
+        return R.ok(ossService.preview(ossId));
+    }
+
+    /**
+     * kkFileView 临时令牌文件流（无需登录，令牌一次性校验）
+     */
+    @SaIgnore
+    @GetMapping("/preview/stream/{ossId}")
+    public void previewStream(@PathVariable Long ossId,
+                              @RequestParam String token,
+                              HttpServletResponse response) throws IOException {
+        ossService.previewStream(ossId, token, response);
     }
 
     /**

@@ -20,3 +20,15 @@ export interface OssQuery extends PageQuery {
 export interface OssForm {
   file: undefined | string;
 }
+
+export interface OssPreviewVO {
+  previewMode?: 'native-pdf' | 'native-image' | 'content-html' | 'content-text' | 'kkfileview';
+  previewUrl?: string;
+  nativeUrl?: string;
+  contentHtml?: string;
+  contentText?: string;
+  ocrUsed?: boolean;
+  previewHint?: string;
+  originalName: string;
+  fileSuffix: string;
+}

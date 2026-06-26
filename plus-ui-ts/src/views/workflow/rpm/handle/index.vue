@@ -84,15 +84,17 @@
         <template v-if="statusRequestAttachments.length > 0">
           <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.statusAttachments') }}</el-divider>
           <div class="oss-link-row">
-            <el-link
-              v-for="f in statusRequestAttachments"
-              :key="String(f.ossId)"
-              type="primary"
-              class="mr-3 mb-1"
-              @click="proxy?.$download.oss(f.ossId)"
-            >
-              {{ f.originalName || f.fileName || f.ossId }}
-            </el-link>
+            <span v-for="f in statusRequestAttachments" :key="String(f.ossId)" class="oss-link-item mr-3 mb-1">
+              <el-link type="primary" @click="proxy?.$download.oss(f.ossId)">
+                {{ f.originalName || f.fileName || f.ossId }}
+              </el-link>
+              <el-button v-if="canPreviewAttachment(f)" type="primary" link class="ml-1" @click="handleAttachmentPreview(f.ossId, 'window')">
+                {{ t('upload.preview') }}
+              </el-button>
+              <el-button v-if="canPreviewAttachment(f)" type="primary" link class="ml-1" :title="t('upload.previewInDialog')" @click="handleAttachmentPreview(f.ossId, 'dialog')">
+                <el-icon><Monitor /></el-icon>
+              </el-button>
+            </span>
           </div>
         </template>
 
@@ -143,6 +145,8 @@ import type { FlowTaskVO } from '@/api/workflow/task/types';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
+import { Monitor } from '@element-plus/icons-vue';
 
 const FLOW_PROJECT_APPROVAL = 'rpm_project_approval';
 const FLOW_STATUS_REQUEST = 'rpm_project_status_request';
@@ -437,6 +441,14 @@ const submitCallback = async () => {
   proxy?.$router.go(-1);
 };
 
+const canPreviewAttachment = (file: OssVO) => {
+  return isPreviewEnabled() && isPreviewableFileName(file.originalName || file.fileName);
+};
+
+const handleAttachmentPreview = async (ossId: string | number, mode: FilePreviewMode = 'window') => {
+  await openFilePreview(ossId, mode);
+};
+
 watch(
   () => [route.query.id, route.query.taskId, route.query.type, route.query.flowCode].join('|'),
   () => {
@@ -475,5 +487,9 @@ watch(locale, () => {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 0;
+}
+.oss-link-item {
+  display: inline-flex;
+  align-items: center;
 }
 </style>

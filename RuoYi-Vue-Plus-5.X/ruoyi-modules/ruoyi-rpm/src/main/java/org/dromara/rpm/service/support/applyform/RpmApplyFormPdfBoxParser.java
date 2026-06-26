@@ -105,7 +105,7 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
                 List<RpmProjectMemberBo> regionMembers =
                     RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
                 if (!regionMembers.isEmpty()) {
-                    pdfMembers = RpmApplyFormMemberParser.mergeMemberResults(pdfMembers, regionMembers);
+                    pdfMembers = RpmApplyFormMemberParser.mergeAndCapOcrMembers(pdfMembers, regionMembers);
                     memberRegionOcrUsed = pdfMembers.size() > beforeMerge || regionMembers.size() > beforeMerge;
                 }
             }

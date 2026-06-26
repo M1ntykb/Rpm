@@ -2024,7 +2024,13 @@ export default {
     uploadingImage: 'Uploading image…',
     failFile: 'Upload failed.',
     failImage: 'Image upload failed.',
-    preview: 'Preview'
+    preview: 'Preview',
+    previewInDialog: 'Preview in page',
+    previewNotSupported: 'Online preview is not supported for this file type.',
+    previewFailed: 'Preview service unavailable. Please download the file.',
+    previewOcrHint: 'Text/OCR preview may differ from the original layout. Download the file for an exact copy.',
+    previewContentMode: 'Document recognition preview',
+    downloadTitle: 'Click to download file'
   },
   /** Common · icon picker */
   iconSelect: {

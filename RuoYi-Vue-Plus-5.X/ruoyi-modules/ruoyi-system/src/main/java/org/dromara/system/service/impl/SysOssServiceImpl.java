@@ -24,25 +24,37 @@ import org.dromara.common.oss.core.OssClient;
 import org.dromara.common.oss.entity.UploadResult;
 import org.dromara.common.oss.enums.AccessPolicyType;
 import org.dromara.common.oss.factory.OssFactory;
+import org.dromara.system.config.properties.KkFileViewProperties;
 import org.dromara.system.domain.SysOss;
 import org.dromara.system.domain.SysOssExt;
 import org.dromara.system.domain.bo.SysOssBo;
+import org.dromara.system.domain.dto.OssPreviewTokenPayload;
+import org.dromara.system.domain.vo.SysOssPreviewVo;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.mapper.SysOssMapper;
+import org.dromara.system.service.ISysOssContentPreviewProvider;
 import org.dromara.system.service.ISysOssService;
+import org.dromara.system.service.OssPreviewTokenService;
+import org.dromara.common.tenant.helper.TenantHelper;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.Base64;
 
 /**
  * 文件上传 服务层实现
@@ -60,7 +72,22 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
     private static final long DEFAULT_PRESIGN_DURATION_SECONDS = 86400L;
     private static final String PRESIGN_DURATION_KEY = "oss.presign-duration-seconds";
 
+    /**
+     * kkFileView 可预览后缀（不含点，小写）
+     */
+    private static final Set<String> PREVIEWABLE_SUFFIXES = Set.of(
+        "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "pdf",
+        "png", "jpg", "jpeg", "gif", "bmp", "webp", "csv", "md"
+    );
+
+    private static final Set<String> NATIVE_IMAGE_SUFFIXES = Set.of(
+        "png", "jpg", "jpeg", "gif", "bmp", "webp"
+    );
+
     private final SysOssMapper baseMapper;
+    private final KkFileViewProperties kkFileViewProperties;
+    private final OssPreviewTokenService ossPreviewTokenService;
+    private final ObjectProvider<ISysOssContentPreviewProvider> contentPreviewProvider;
 
     /**
      * 查询OSS对象存储列表
@@ -188,6 +215,229 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE + "; charset=UTF-8");
         OssClient storage = OssFactory.instance(sysOss.getService());
         storage.download(sysOss.getFileName(), response.getOutputStream(), response::setContentLengthLong);
+    }
+
+    @Override
+    public SysOssPreviewVo preview(Long ossId) {
+        SysOssVo sysOss = SpringUtils.getAopProxy(this).getById(ossId);
+        if (ObjectUtil.isNull(sysOss)) {
+            throw new ServiceException("文件数据不存在!");
+        }
+        String normalizedSuffix = normalizePreviewSuffix(sysOss.getFileSuffix());
+        if (!PREVIEWABLE_SUFFIXES.contains(normalizedSuffix)) {
+            throw new ServiceException("该文件类型不支持在线预览");
+        }
+
+        SysOssPreviewVo previewVo = new SysOssPreviewVo();
+        previewVo.setOriginalName(sysOss.getOriginalName());
+        previewVo.setFileSuffix(sysOss.getFileSuffix());
+
+        if (NATIVE_IMAGE_SUFFIXES.contains(normalizedSuffix)) {
+            previewVo.setPreviewMode("native-image");
+            previewVo.setNativeUrl(this.matchingUrl(sysOss).getUrl());
+            return previewVo;
+        }
+
+        // 纯文本类（txt/csv/md 等）走内容识别预览（POI 解码）
+        ISysOssContentPreviewProvider provider = contentPreviewProvider.getIfAvailable();
+        if (provider != null) {
+            byte[] bytes = downloadOssBytes(sysOss);
+            if (provider.tryFillPreview(sysOss, normalizedSuffix, bytes, previewVo)) {
+                return previewVo;
+            }
+        }
+
+        // Office（doc/docx/xls/xlsx/ppt）+ PDF 走 kkFileView（保留原版式）
+        if (!kkFileViewProperties.isEnabled()) {
+            throw new ServiceException("附件在线预览未启用");
+        }
+        fillKkFileViewPreview(previewVo, sysOss, normalizedSuffix);
+        previewVo.setPreviewMode("kkfileview");
+        return previewVo;
+    }
+
+    private void fillKkFileViewPreview(SysOssPreviewVo previewVo, SysOssVo sysOss, String normalizedSuffix) {
+        String baseUrl = kkFileViewProperties.getBaseUrl();
+        if (StringUtils.isNotBlank(baseUrl) && baseUrl.endsWith("/")) {
+            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+        }
+        if (StringUtils.isBlank(baseUrl)) {
+            throw new ServiceException("kkFileView 服务地址未配置");
+        }
+        String previewFileName = resolvePreviewFileName(sysOss.getOriginalName(), sysOss.getFileSuffix());
+        String originUrl = buildPreviewOriginUrl(sysOss, previewFileName);
+        String encodedUrl = Base64.getEncoder().encodeToString(originUrl.getBytes(StandardCharsets.UTF_8));
+        StringBuilder previewUrl = new StringBuilder(baseUrl)
+            .append("/onlinePreview?url=")
+            .append(URLEncoder.encode(encodedUrl, StandardCharsets.UTF_8));
+        appendPreviewQueryParams(previewUrl, previewFileName, StringUtils.isNotBlank(kkFileViewProperties.getStreamBaseUrl()));
+        previewVo.setPreviewUrl(previewUrl.toString());
+    }
+
+    private byte[] downloadOssBytes(SysOssVo sysOss) {
+        OssClient storage = OssFactory.instance(sysOss.getService());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        storage.download(sysOss.getFileName(), out, null);
+        return out.toByteArray();
+    }
+
+    private String normalizePreviewSuffix(String fileSuffix) {
+        if (StringUtils.isBlank(fileSuffix)) {
+            return "";
+        }
+        String normalized = fileSuffix.trim().toLowerCase();
+        if (normalized.startsWith(".")) {
+            normalized = normalized.substring(1);
+        }
+        return normalized;
+    }
+
+    @Override
+    public void previewStream(Long ossId, String token, HttpServletResponse response) throws IOException {
+        OssPreviewTokenPayload payload = ossPreviewTokenService.consumeToken(token, ossId);
+        if (TenantHelper.isEnable() && StringUtils.isNotBlank(payload.getTenantId())) {
+            try {
+                TenantHelper.dynamic(payload.getTenantId(), () -> {
+                    try {
+                        streamOssForPreview(ossId, response);
+                    } catch (IOException e) {
+                        throw new ServiceException("预览文件读取失败: " + e.getMessage());
+                    }
+                });
+            } catch (ServiceException e) {
+                throw e;
+            }
+            return;
+        }
+        streamOssForPreview(ossId, response);
+    }
+
+    private void streamOssForPreview(Long ossId, HttpServletResponse response) throws IOException {
+        SysOssVo sysOss = SpringUtils.getAopProxy(this).getById(ossId);
+        if (ObjectUtil.isNull(sysOss)) {
+            throw new ServiceException("文件数据不存在!");
+        }
+        String contentType = resolvePreviewContentType(sysOss.getFileSuffix());
+        response.setContentType(contentType);
+        response.setHeader("Content-Disposition", "inline; filename=" + URLEncoder.encode(sysOss.getOriginalName(), StandardCharsets.UTF_8));
+        OssClient storage = OssFactory.instance(sysOss.getService());
+        storage.download(sysOss.getFileName(), response.getOutputStream(), response::setContentLengthLong);
+    }
+
+    private String buildPreviewOriginUrl(SysOssVo sysOss, String previewFileName) {
+        String streamBaseUrl = kkFileViewProperties.getStreamBaseUrl();
+        if (StringUtils.isNotBlank(streamBaseUrl)) {
+            if (streamBaseUrl.endsWith("/")) {
+                streamBaseUrl = streamBaseUrl.substring(0, streamBaseUrl.length() - 1);
+            }
+            String token = ossPreviewTokenService.createToken(sysOss.getOssId(), TenantHelper.getTenantId());
+            return streamBaseUrl + "/resource/oss/preview/stream/" + sysOss.getOssId()
+                + "?token=" + token
+                + "&fullfilename=" + URLEncoder.encode(previewFileName, StandardCharsets.UTF_8);
+        }
+        SysOssVo freshOss = this.matchingUrl(sysOss);
+        return buildOriginUrlForPreview(freshOss.getUrl(), previewFileName);
+    }
+
+    private void appendPreviewQueryParams(StringBuilder previewUrl, String previewFileName, boolean useStreamSource) {
+        if (useStreamSource) {
+            // 后端流式地址 kkFileView 可直接访问，无需 kkagent
+        } else if (kkFileViewProperties.isKkagent()) {
+            previewUrl.append("&kkagent=true");
+        }
+        if (kkFileViewProperties.isForceUpdatedCache()) {
+            previewUrl.append("&forceUpdatedCache=true");
+        }
+        String officePreviewType = kkFileViewProperties.getOfficePreviewType();
+        if (StringUtils.isNotBlank(officePreviewType) && isOfficePreviewSuffix(previewFileName)) {
+            previewUrl.append("&officePreviewType=")
+                .append(URLEncoder.encode(officePreviewType.trim(), StandardCharsets.UTF_8));
+        }
+        if (StringUtils.isNotBlank(kkFileViewProperties.getWatermarkTxt())) {
+            previewUrl.append("&watermarkTxt=")
+                .append(URLEncoder.encode(kkFileViewProperties.getWatermarkTxt(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private boolean isOfficePreviewSuffix(String previewFileName) {
+        if (StringUtils.isBlank(previewFileName)) {
+            return false;
+        }
+        int dotIndex = previewFileName.lastIndexOf('.');
+        if (dotIndex < 0 || dotIndex >= previewFileName.length() - 1) {
+            return false;
+        }
+        String suffix = previewFileName.substring(dotIndex + 1).toLowerCase();
+        return Set.of("doc", "docx", "xls", "xlsx", "ppt", "pptx", "wps", "et", "dps").contains(suffix);
+    }
+
+    private String resolvePreviewContentType(String fileSuffix) {
+        if (StringUtils.isBlank(fileSuffix)) {
+            return MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        }
+        String suffix = fileSuffix.trim().toLowerCase();
+        if (suffix.startsWith(".")) {
+            suffix = suffix.substring(1);
+        }
+        return switch (suffix) {
+            case "pdf" -> "application/pdf";
+            case "doc" -> "application/msword";
+            case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case "xls" -> "application/vnd.ms-excel";
+            case "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "ppt" -> "application/vnd.ms-powerpoint";
+            case "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            case "txt" -> "text/plain;charset=UTF-8";
+            case "png" -> "image/png";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "gif" -> "image/gif";
+            case "bmp" -> "image/bmp";
+            case "webp" -> "image/webp";
+            default -> MediaType.APPLICATION_OCTET_STREAM_VALUE;
+        };
+    }
+
+    private boolean isPreviewableSuffix(String fileSuffix) {
+        return PREVIEWABLE_SUFFIXES.contains(normalizePreviewSuffix(fileSuffix));
+    }
+
+    /**
+     * 为 kkFileView 构造原始文件 URL。
+     * 始终附加 fullfilename，避免 kkagent 代理后无法从 URL 识别 Office 等类型而误判为 PDF。
+     */
+    private String buildOriginUrlForPreview(String fileUrl, String previewFileName) {
+        if (StringUtils.isBlank(fileUrl) || StringUtils.isBlank(previewFileName)) {
+            return fileUrl;
+        }
+        if (fileUrl.contains("fullfilename=")) {
+            return fileUrl;
+        }
+        String separator = fileUrl.contains("?") ? "&" : "?";
+        return fileUrl + separator + "fullfilename=" + URLEncoder.encode(previewFileName, StandardCharsets.UTF_8);
+    }
+
+    private String resolvePreviewFileName(String originalName, String fileSuffix) {
+        if (StringUtils.isBlank(originalName) && StringUtils.isBlank(fileSuffix)) {
+            return null;
+        }
+        if (StringUtils.isBlank(originalName)) {
+            String suffix = fileSuffix.trim();
+            if (!suffix.startsWith(".")) {
+                suffix = "." + suffix;
+            }
+            return "file" + suffix;
+        }
+        if (StringUtils.isBlank(fileSuffix)) {
+            return originalName;
+        }
+        String suffix = fileSuffix.trim().toLowerCase();
+        if (!suffix.startsWith(".")) {
+            suffix = "." + suffix;
+        }
+        if (originalName.toLowerCase().endsWith(suffix)) {
+            return originalName;
+        }
+        return originalName + suffix;
     }
 
     /**

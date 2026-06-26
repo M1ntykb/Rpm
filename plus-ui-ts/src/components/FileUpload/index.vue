@@ -33,10 +33,20 @@
     <!-- 文件列表 -->
     <transition-group class="upload-file-list el-upload-list el-upload-list--text" name="el-fade-in-linear" tag="ul">
       <li v-for="(file, index) in fileList" :key="file.uid" class="el-upload-list__item ele-upload-list__item-content">
-        <el-link :href="`${file.url}`" :underline="false" target="_blank">
+        <el-link :underline="false" :title="t('upload.downloadTitle')" @click="handleFileNameClick(file)">
           <span class="el-icon-document"> {{ getFileName(file.name) }} </span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
+          <el-button v-if="canPreviewFile(file)" type="primary" link @click="handlePreview(file, 'window')">{{ t('upload.preview') }}</el-button>
+          <el-button
+            v-if="canPreviewFile(file)"
+            type="primary"
+            link
+            :title="t('upload.previewInDialog')"
+            @click="handlePreview(file, 'dialog')"
+          >
+            <el-icon><Monitor /></el-icon>
+          </el-button>
           <el-button type="danger" v-if="!disabled" link @click="handleDelete(index)">{{ t('upload.delete') }}</el-button>
         </div>
       </li>
@@ -49,6 +59,8 @@ import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
 import { delOss, listByIds } from '@/api/system/oss';
 import { globalHeaders } from '@/utils/request';
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
+import { Monitor } from '@element-plus/icons-vue';
 
 const props = defineProps({
   modelValue: {
@@ -64,7 +76,9 @@ const props = defineProps({
   // 是否显示提示
   isShowTip: propTypes.bool.def(true),
   // 禁用组件（仅查看文件）
-  disabled: propTypes.bool.def(false)
+  disabled: propTypes.bool.def(false),
+  // 预览模式：window 新窗口 / dialog 弹窗 / both 两种都支持（默认新窗口，both 时显示弹窗入口）
+  previewMode: propTypes.string.def('both')
 });
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -203,6 +217,35 @@ const getFileName = (name: string) => {
   } else {
     return name;
   }
+};
+
+const canPreviewFile = (file: { name?: string; ossId?: string | number }) => {
+  return isPreviewEnabled() && !!file.ossId && isPreviewableFileName(file.name);
+};
+
+const resolvePreviewMode = (mode?: FilePreviewMode): FilePreviewMode => {
+  if (mode) {
+    return mode;
+  }
+  if (props.previewMode === 'dialog') {
+    return 'dialog';
+  }
+  return 'window';
+};
+
+const handlePreview = async (file: { ossId?: string | number }, mode?: FilePreviewMode) => {
+  if (!file.ossId) {
+    return;
+  }
+  await openFilePreview(file.ossId, resolvePreviewMode(mode));
+};
+
+// 点击文件名：始终触发下载（文件名与列表显示一致）
+const handleFileNameClick = (file: { ossId?: string | number }) => {
+  if (!file.ossId) {
+    return;
+  }
+  proxy?.$download.oss(file.ossId);
 };
 
 // 对象转成指定字符串分隔

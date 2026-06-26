@@ -3,6 +3,7 @@ package org.dromara.system.service;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.system.domain.bo.SysOssBo;
+import org.dromara.system.domain.vo.SysOssPreviewVo;
 import org.dromara.system.domain.vo.SysOssVo;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,6 +68,23 @@ public interface ISysOssService {
      * @param response HttpServletResponse对象，用于设置响应头和向客户端发送文件内容
      */
     void download(Long ossId, HttpServletResponse response) throws IOException;
+
+    /**
+     * 生成 kkFileView 在线预览地址
+     *
+     * @param ossId OSS对象ID
+     * @return 预览信息（含完整 previewUrl）
+     */
+    SysOssPreviewVo preview(Long ossId);
+
+    /**
+     * kkFileView 通过临时令牌拉取文件流（无需登录）
+     *
+     * @param ossId    OSS对象ID
+     * @param token    预览令牌
+     * @param response 响应流
+     */
+    void previewStream(Long ossId, String token, HttpServletResponse response) throws IOException;
 
     /**
      * 删除OSS对象存储

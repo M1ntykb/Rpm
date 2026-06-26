@@ -106,6 +106,39 @@ class RpmApplyFormPdfMemberParserTest {
     }
 
     @Test
+    void mergeOcrMemberResults_shouldUnionFieldsByNormalizedName() {
+        RpmProjectMemberBo block = new RpmProjectMemberBo();
+        block.setName("袁恺擘");
+        block.setGender("男");
+        block.setAge(23);
+        block.setProjectRole("项目负责");
+        RpmProjectMemberBo region = new RpmProjectMemberBo();
+        region.setName("袁恺擘");
+        region.setEducation("本科");
+        region.setMajor("软件工程");
+        region.setPosition("技术员");
+        List<RpmProjectMemberBo> merged = RpmApplyFormMemberParser.mergeOcrMemberResults(List.of(block), List.of(region));
+        assertEquals(1, merged.size());
+        assertEquals("袁恺擘", merged.get(0).getName());
+        assertEquals("项目总负责", merged.get(0).getProjectRole());
+        assertEquals("本科", merged.get(0).getEducation());
+        assertEquals("软件工程", merged.get(0).getMajor());
+    }
+
+    @Test
+    void mergeAndCapOcrMembers_shouldCapWhenMergingBlockAndRegion() throws Exception {
+        String block = readClasspath("/rpm/applyform/ocr-member-block-scan-real.txt");
+        String region = readClasspath("/rpm/applyform/ocr-member-block-region-noisy.txt");
+        List<RpmProjectMemberBo> blockMembers = RpmApplyFormMemberParser.parseOcrMemberBlock(block);
+        List<RpmProjectMemberBo> regionMembers = RpmApplyFormMemberParser.parseOcrMemberBlock(region);
+        List<RpmProjectMemberBo> merged = RpmApplyFormMemberParser.mergeAndCapOcrMembers(
+            blockMembers, regionMembers);
+        assertTrue(merged.size() <= 10, "merge+cap should cap at 10, got " + merged.size());
+        assertTrue(merged.size() >= 7, "merge+cap should keep core members, got " + merged.size());
+        assertFalse(merged.stream().anyMatch(m -> "Case".equals(m.getName()) || "九生".equals(m.getName())));
+    }
+
+    @Test
     void mergeMemberResults_shouldUnionByName() {
         RpmProjectMemberBo a = new RpmProjectMemberBo();
         a.setName("张三");

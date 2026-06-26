@@ -56,10 +56,13 @@
         <div class="font-medium text-gray-700 mb-1">{{ t('projectApply.parse.memberPreview') }}（{{ memberPreview.length }}）</div>
         <el-table :data="memberPreview" border size="small" max-height="220">
           <el-table-column prop="name" :label="t('projectApply.form.members.columns.name')" min-width="88" />
-          <el-table-column prop="projectRole" :label="t('projectApply.form.members.columns.projectRole')" min-width="100" />
+          <el-table-column prop="gender" :label="t('projectApply.form.members.columns.gender')" width="72" />
+          <el-table-column prop="age" :label="t('projectApply.form.members.columns.age')" width="72" align="center" />
+          <el-table-column prop="education" :label="t('projectApply.form.members.columns.education')" min-width="88" />
+          <el-table-column prop="major" :label="t('projectApply.form.members.columns.major')" min-width="100" show-overflow-tooltip />
           <el-table-column prop="title" :label="t('projectApply.form.members.columns.title')" min-width="88" />
           <el-table-column prop="position" :label="t('projectApply.form.members.columns.position')" min-width="88" />
-          <el-table-column prop="education" :label="t('projectApply.form.members.columns.education')" min-width="88" />
+          <el-table-column prop="projectRole" :label="t('projectApply.form.members.columns.projectRole')" min-width="100" show-overflow-tooltip />
         </el-table>
       </div>
 
