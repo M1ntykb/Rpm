@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,8 +80,20 @@ class RpmApplyFormPdfMemberParserTest {
         String block = readClasspath("/rpm/applyform/ocr-member-block-noisy.txt");
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(block);
         assertTrue(members.size() >= 7, "noisy OCR should recover most members, got " + members.size());
+        assertTrue(members.size() <= 10, "noisy OCR should cap spurious members, got " + members.size());
         assertEquals("袁恺擘", members.get(0).getName());
         assertTrue(members.stream().anyMatch(m -> "柴陆军".equals(m.getName())));
+        assertTrue(members.stream().anyMatch(m -> "吴海霆".equals(m.getName())));
+    }
+
+    @Test
+    void parseOcrMemberBlock_regionNoisy_shouldFilterSpuriousRows() throws Exception {
+        String block = readClasspath("/rpm/applyform/ocr-member-block-region-noisy.txt");
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(block);
+        assertTrue(members.size() >= 7, "region noisy should keep core members, got " + members.size());
+        assertTrue(members.size() <= 10, "region noisy should not exceed cap, got " + members.size());
+        assertFalse(members.stream().anyMatch(m -> "Case".equals(m.getName()) || "九生".equals(m.getName())));
+        assertTrue(members.stream().anyMatch(m -> "袁恺擘".equals(m.getName())));
         assertTrue(members.stream().anyMatch(m -> "吴海霆".equals(m.getName())));
     }
 
