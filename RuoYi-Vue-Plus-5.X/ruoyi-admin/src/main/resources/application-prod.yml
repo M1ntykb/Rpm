@@ -182,14 +182,18 @@ sms:
       sdk-app-id: 您的sdkAppId
 
 --- # RPM 申报表 OCR（扫描 PDF；默认关闭，启用需部署 tessdata）
+# 生产部署步骤见 docs/rpm_prod_tesseract_deploy.md；验收脚本 script/shell/rpm_prod_tesseract_check.sh
+# 网关 Nginx proxy_read_timeout 建议 ≥600s（扫描 PDF OCR 约 7～10 分钟）
 rpm:
   apply-form:
     max-members-hint: 10
     # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
     ocr-enabled: false
     ocr-tesseract:
-      # 生产启用步骤：1) 安装 Tesseract + chi_sim/eng 语言包  2) 设置 datapath  3) 改为 enabled: true  4) 重启 ruoyi-admin
+      # 生产启用：1) bash script/shell/rpm_prod_tesseract_check.sh  2) datapath 指向 tessdata
+      # 3) ocr-enabled + enabled 改 true  4) 重启 ruoyi-admin  5) 申报页扫描 PDF 手测
       enabled: false
+      # Linux 示例：/opt/rpm/tessdata 或 apt 安装后 auto 探测 /usr/share/tesseract-ocr/*/tessdata
       datapath: auto
       language: chi_sim+eng
       dpi: 300
