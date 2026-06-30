@@ -37,8 +37,8 @@ import org.dromara.rpm.service.support.applyform.ParseProgressCallback;
 
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseException;
 
-import org.dromara.common.json.utils.JsonUtils;
-import org.dromara.system.domain.SysOssExt;
+import org.dromara.rpm.service.support.applyform.RpmApplyFormParseGuards;
+
 import org.dromara.system.domain.vo.SysOssVo;
 
 import org.dromara.system.service.ISysOssService;
@@ -90,11 +90,6 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
     private final RpmApplyFormOcrProperties applyFormOcrProperties;
 
     /**
-     * 申报表解析文件大小上限（50MB）：OCR 全量读入内存 + PDF 渲染，大文件易 OOM。
-     */
-    private static final long PARSE_MAX_FILE_SIZE_BYTES = 50L * 1024 * 1024;
-
-    /**
      * 同步 OCR 并发限流（D 兜底）：扫描 PDF 单次 7-10min、Tesseract native + BufferedImage 占内存，
      * 多并发易 OOM。许可数 2 与异步线程池核心线程对齐；获取超时 30s 避免接口在网关侧先 504。
      * <p>异步化（A 方案）上线后，同步入口仅作 fallback，限流仍保留以防灰度切换瞬时流量。
@@ -130,7 +125,8 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         }
 
-        assertParseFileSize(oss);
+        RpmApplyFormParseGuards.assertOssInProjectApplyAttachments(project, bo.getOssId());
+        RpmApplyFormParseGuards.assertParseFileSize(oss);
 
         boolean acquired = false;
 
@@ -260,18 +256,6 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         vo.setOriginalFileName(oss.getOriginalName());
 
-        if (StringUtils.isNotBlank(project.getApplyAttachmentOssIds())) {
-
-            String ids = "," + project.getApplyAttachmentOssIds() + ",";
-
-            if (!ids.contains("," + ossId + ",")) {
-
-                vo.getParseNotes().add("提示：所选附件未登记在本项目申报附件中，识别结果仅供参考");
-
-            }
-
-        }
-
         if (callback != null) {
 
             callback.update("DONE", 100);
@@ -304,7 +288,8 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         }
 
-        assertParseFileSize(oss);
+        RpmApplyFormParseGuards.assertOssInProjectApplyAttachments(project, ossId);
+        RpmApplyFormParseGuards.assertParseFileSize(oss);
 
         byte[] bytes = downloadOssBytes(oss);
 
@@ -376,31 +361,6 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         return out.toByteArray();
 
-    }
-
-    /**
-     * 申报表解析文件大小校验：与 {@code SysOssServiceImpl#PREVIEW_MAX_FILE_SIZE_BYTES} 对齐 50MB，
-     * 超过则拒绝解析（OCR 全量读入内存 + PDF 渲染，大文件易 OOM），引导用户拆分或手工录入。
-     */
-    private void assertParseFileSize(SysOssVo oss) {
-        String ext1 = oss.getExt1();
-        if (StringUtils.isBlank(ext1)) {
-            return;
-        }
-        try {
-            SysOssExt ext = JsonUtils.parseObject(ext1, SysOssExt.class);
-            if (ext == null || ext.getFileSize() == null) {
-                return;
-            }
-            if (ext.getFileSize() > PARSE_MAX_FILE_SIZE_BYTES) {
-                throw new ServiceException("申报表文件过大(>50MB)，请拆分 PDF 或改用手工录入");
-            }
-        } catch (ServiceException se) {
-            throw se;
-        } catch (Exception ex) {
-            log.warn("applyForm parse file size check skipped, parse ext1 failed ossId={} msg={}",
-                oss.getOssId(), ex.getMessage());
-        }
     }
 
 }

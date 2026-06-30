@@ -146,7 +146,7 @@ watch(
       return [];
     }
   },
-  { deep: true, immediate: true }
+  { immediate: true }
 );
 
 // 上传前校检格式和大小

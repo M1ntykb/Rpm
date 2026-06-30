@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -35,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -212,6 +214,36 @@ class RpmProjectServiceImplWritePathLockTest {
         verify(baseMapper).updateById(any(RpmProject.class));
         verify(projectStatusLogService).save(any(), any(), any(), any(), any(), any(), any(), any());
         verify(projectApprovalMapper, never()).insert(any(RpmProjectApproval.class));
+    }
+
+    @Test
+    void handleProjectApprovalEvent_back_shouldClearFlowInstanceId() {
+        RpmProject p = new RpmProject();
+        p.setProjectId(PID);
+        p.setApplyStatus("2");
+        p.setProjectStatus("APPROVING");
+        p.setFlowInstanceId(88001L);
+        when(baseMapper.selectByIdForUpdate(PID)).thenReturn(p);
+        when(baseMapper.updateById(any(RpmProject.class))).thenReturn(1);
+
+        ProcessEvent e = new ProcessEvent();
+        e.setFlowCode(FLOW_RPM_PROJECT_APPROVAL);
+        e.setBusinessId(String.valueOf(PID));
+        e.setStatus("back");
+
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::getUserId).thenReturn(1L);
+            projectService.handleProjectApprovalEvent(e);
+        }
+
+        ArgumentCaptor<RpmProject> captor = ArgumentCaptor.forClass(RpmProject.class);
+        verify(baseMapper).updateById(captor.capture());
+        RpmProject updated = captor.getValue();
+        assertEquals("1", updated.getApplyStatus());
+        assertEquals("PREPARING", updated.getProjectStatus());
+        assertNull(updated.getFlowInstanceId());
+        verify(projectStatusLogService, org.mockito.Mockito.times(2))
+            .save(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private static RpmProject draftProject(long id) {

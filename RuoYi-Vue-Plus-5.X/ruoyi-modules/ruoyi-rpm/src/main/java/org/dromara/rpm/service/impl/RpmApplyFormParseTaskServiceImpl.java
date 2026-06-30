@@ -10,6 +10,7 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.dromara.rpm.domain.RpmApplyFormParseTask;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseTaskVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.dromara.rpm.mapper.RpmApplyFormParseTaskMapper;
@@ -18,12 +19,14 @@ import org.dromara.rpm.service.IRpmApplyFormParseTaskService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormOcrAsyncExecutor;
+import org.dromara.rpm.service.support.applyform.RpmApplyFormParseGuards;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.service.ISysOssService;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Collections;
 
 /**
  * 申报表解析异步任务服务实现（方案 A）。
@@ -46,14 +49,14 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
     @Override
     public RpmApplyFormParseTaskVo submitTask(Long projectId, Long ossId) {
         // 1. 项目与附件校验（与同步入口一致，提前失败避免无效任务落表）
-        if (projectMapper.selectById(projectId) == null) {
-            throw RpmApprovalErrorMessages.projectNotFound();
-        }
+        RpmProject project = loadParseTaskAccessibleProject(projectId);
         projectService.ensureApplyFormParseAllowed(projectId);
         SysOssVo oss = ossService.getById(ossId);
         if (oss == null) {
             throw new ServiceException("附件不存在或已删除");
         }
+        RpmApplyFormParseGuards.assertOssInProjectApplyAttachments(project, ossId);
+        RpmApplyFormParseGuards.assertParseFileSize(oss);
 
         // 2. 幂等校验：同 project+oss 已有 PENDING/RUNNING 则 409
         Long activeCount = taskMapper.selectCount(new LambdaQueryWrapper<RpmApplyFormParseTask>()
@@ -105,6 +108,8 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
         if (task == null) {
             throw new ServiceException("解析任务不存在", 404);
         }
+        ensureParseTaskProjectAccessible(task.getProjectId());
+        projectService.ensureApplyFormParseAllowed(task.getProjectId());
         return toVo(task);
     }
 
@@ -114,6 +119,8 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
         if (task == null) {
             throw new ServiceException("解析任务不存在", 404);
         }
+        ensureParseTaskProjectAccessible(task.getProjectId());
+        projectService.ensureApplyFormParseAllowed(task.getProjectId());
         String status = task.getTaskStatus();
         if (!RpmApplyFormParseTask.STATUS_PENDING.equals(status)
             && !RpmApplyFormParseTask.STATUS_RUNNING.equals(status)) {
@@ -134,6 +141,8 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
 
     @Override
     public List<RpmApplyFormParseTaskVo> listActiveTasks(Long projectId, Long ossId) {
+        ensureParseTaskProjectAccessible(projectId);
+        projectService.ensureApplyFormParseAllowed(projectId);
         LambdaQueryWrapper<RpmApplyFormParseTask> wrapper = new LambdaQueryWrapper<RpmApplyFormParseTask>()
             .eq(RpmApplyFormParseTask::getProjectId, projectId)
             .in(RpmApplyFormParseTask::getTaskStatus,
@@ -171,5 +180,23 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
             }
         }
         return vo;
+    }
+
+    /**
+     * 数据权限校验：无可见项目时与「项目不存在」同口径，避免 taskId 枚举越权。
+     */
+    private RpmProject loadParseTaskAccessibleProject(Long projectId) {
+        if (projectId == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        List<RpmProject> visible = projectMapper.selectByIds(Collections.singleton(projectId));
+        if (visible == null || visible.isEmpty()) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        return visible.get(0);
+    }
+
+    private void ensureParseTaskProjectAccessible(Long projectId) {
+        loadParseTaskAccessibleProject(projectId);
     }
 }

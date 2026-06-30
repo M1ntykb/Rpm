@@ -24,6 +24,7 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +70,7 @@ class RpmApplyFormParseTaskServiceImplTest {
     private RpmProject newProject() {
         RpmProject p = new RpmProject();
         p.setProjectId(PID);
+        p.setApplyAttachmentOssIds(String.valueOf(OSS_ID));
         return p;
     }
 
@@ -82,7 +84,7 @@ class RpmApplyFormParseTaskServiceImplTest {
 
     @Test
     void submitTask_whenActivePendingExists_shouldThrow409() {
-        when(projectMapper.selectById(PID)).thenReturn(newProject());
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
         doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
         when(ossService.getById(OSS_ID)).thenReturn(newOss());
         when(taskMapper.selectCount(any(Wrapper.class))).thenReturn(1L);
@@ -96,7 +98,7 @@ class RpmApplyFormParseTaskServiceImplTest {
 
     @Test
     void submitTask_whenNoActive_shouldInsertPendingAndSubmitAsync() {
-        when(projectMapper.selectById(PID)).thenReturn(newProject());
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
         doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
         when(ossService.getById(OSS_ID)).thenReturn(newOss());
         when(taskMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
@@ -132,8 +134,11 @@ class RpmApplyFormParseTaskServiceImplTest {
     void cancelTask_whenPending_shouldMarkCanceledWithFinishedTime() {
         RpmApplyFormParseTask pending = new RpmApplyFormParseTask();
         pending.setTaskId(1L);
+        pending.setProjectId(PID);
         pending.setTaskStatus(RpmApplyFormParseTask.STATUS_PENDING);
         when(taskMapper.selectById(1L)).thenReturn(pending);
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
 
         taskService.cancelTask(1L);
 
@@ -148,8 +153,11 @@ class RpmApplyFormParseTaskServiceImplTest {
     void cancelTask_whenRunning_shouldMarkCanceledWithoutFinishedTime() {
         RpmApplyFormParseTask running = new RpmApplyFormParseTask();
         running.setTaskId(2L);
+        running.setProjectId(PID);
         running.setTaskStatus(RpmApplyFormParseTask.STATUS_RUNNING);
         when(taskMapper.selectById(2L)).thenReturn(running);
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
 
         taskService.cancelTask(2L);
 
@@ -165,8 +173,11 @@ class RpmApplyFormParseTaskServiceImplTest {
     void cancelTask_whenTerminalState_shouldBeIdempotentNoUpdate() {
         RpmApplyFormParseTask success = new RpmApplyFormParseTask();
         success.setTaskId(3L);
+        success.setProjectId(PID);
         success.setTaskStatus(RpmApplyFormParseTask.STATUS_SUCCESS);
         when(taskMapper.selectById(3L)).thenReturn(success);
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
 
         taskService.cancelTask(3L);
 
@@ -193,6 +204,8 @@ class RpmApplyFormParseTaskServiceImplTest {
         task.setElapsedMs(120000L);
         // resultVoJson 反序列化依赖 JsonUtils（需 Spring 上下文），单测不覆盖；端到端集成测验证
         when(taskMapper.selectById(10L)).thenReturn(task);
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
 
         RpmApplyFormParseTaskVo vo = taskService.queryTask(10L);
 
@@ -212,6 +225,8 @@ class RpmApplyFormParseTaskServiceImplTest {
         t1.setStage(RpmApplyFormParseTask.STAGE_OCR_FULL);
         t1.setProgress(45);
         when(taskMapper.selectList(any(Wrapper.class))).thenReturn(List.of(t1));
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
 
         List<RpmApplyFormParseTaskVo> list = taskService.listActiveTasks(PID, OSS_ID);
 
@@ -221,5 +236,31 @@ class RpmApplyFormParseTaskServiceImplTest {
         assertEquals(RpmApplyFormParseTask.STAGE_OCR_FULL, vo.getStage());
         assertEquals(45, vo.getProgress());
         assertNull(vo.getViaOcr());
+    }
+
+    @Test
+    void submitTask_whenOssNotInProjectAttachments_shouldThrow() {
+        RpmProject project = newProject();
+        project.setApplyAttachmentOssIds("999");
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(project));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
+        when(ossService.getById(OSS_ID)).thenReturn(newOss());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> taskService.submitTask(PID, OSS_ID));
+        assertEquals("所选附件不属于本项目申报附件，无法识别", ex.getMessage());
+        verify(taskMapper, never()).insert(any(RpmApplyFormParseTask.class));
+    }
+
+    @Test
+    void submitTask_whenFileTooLarge_shouldThrow() {
+        when(projectMapper.selectByIds(Collections.singleton(PID))).thenReturn(List.of(newProject()));
+        doNothing().when(projectService).ensureApplyFormParseAllowed(PID);
+        SysOssVo oss = newOss();
+        oss.setExt1("{\"fileSize\":" + (org.dromara.rpm.service.support.applyform.RpmApplyFormParseGuards.PARSE_MAX_FILE_SIZE_BYTES + 1) + "}");
+        when(ossService.getById(OSS_ID)).thenReturn(oss);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> taskService.submitTask(PID, OSS_ID));
+        assertEquals("申报表文件过大(>50MB)，请拆分 PDF 或改用手工录入", ex.getMessage());
+        verify(taskMapper, never()).insert(any(RpmApplyFormParseTask.class));
     }
 }

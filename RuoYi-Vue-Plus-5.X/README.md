@@ -283,7 +283,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 - **线程池配置**：`rpm.apply-form.ocr-async.pool.{core,max,queue}`（默认 2/4/10），拒绝策略 `AbortPolicy`（队列满标 FAILED「OCR 解析队列已满」）。
 - **回滚**：保留同步 `parseFromOss` 作 fallback；任务表独立，异常时 `DROP TABLE rpm_apply_form_parse_task` + 删除新文件即可；`async-enabled=false` 即回退同步。
 - **验证**：单测 `RpmApplyFormParseTaskServiceImplTest`（8/8 状态机/幂等/取消）+ `RpmApplyFormOcrResultCacheTest`（4/4 缓存键/灰度 gate）。真实 OCR 端到端待用户在 dev 环境手测（需 MinIO + tessdata）。
-- **后续待办**：① Nginx `proxy_read_timeout` 异步化后无需调整（轮询接口 <2s），同步 fallback 仍建议 ≥600s；② `tessdataVersion` 升级流程文档化；③ `historicalArchive` 视图接入异步流（当前仅 `views/rpm/project/index.vue` 接入）；④ OCR 阶段进度细化（按页 progress = 30 + pageIdx/pageCount*50）。
+- **后续待办**：① Nginx `proxy_read_timeout` 异步化后无需调整（轮询接口 <2s），同步 fallback 仍建议 ≥600s；② tessdata 版本管理见 `docs/rpm_ocr_async_plan.md` §11（`bde58b7`）；③ `historicalArchive` 已接入异步流（`1ec509d`，与 `project/index.vue` 共用 `useApplyFormParseTask`）；④ OCR 阶段进度细化（按页 progress = 30 + pageIdx/pageCount*50）。
 
 ### 文档与路线图
 - 全生命周期验收：`docs/rpm_lifecycle_acceptance.md`
@@ -313,7 +313,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 
 ### 已知技术债（待用户确认后处理）
 
-> 以下条目由 2026-06-30 后端代码只读自查登记。**TD-001~005 已于当日修复**（commit 见下），TD-006/008 仍待处理。多实例部署或新一轮重构前需逐项确认。
+> 以下条目由 2026-06-30 后端代码只读自查登记。**TD-001~005 已于当日修复**（commit 见下），**TD-006 已于 2026-06-30 优化**（scopeIds 分批 200/批）。多实例部署或新一轮重构前需逐项确认。
 
 | 编号 | 文件/范围 | 问题 | 当前状态 | 修复 commit / 升级建议 |
 |------|-----------|------|----------|----------|
@@ -322,7 +322,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 | TD-003 | `OssPreviewTokenService#consumeToken` | 注释承诺「一次性令牌」，实现仅校验不删除，TTL 内可重复用 | ✅ 已修复 | `098061d` 校验后 `RedisUtils.deleteObject(key)` 即焚 |
 | TD-004 | `SysOssServiceImpl#downloadOssBytes` / `parseFromOss` | 全量读入 `ByteArrayOutputStream`，无文件大小上限 | ✅ 已修复 | `165f9b8` 入口校验 `ext1.fileSize ≤ 50MB`，超出抛 `ServiceException` |
 | TD-005 | `RpmApplyFormPdfBoxParser#buildVo` | 同一 PDF 被 OCR 两次，单文件 7-10min 阻塞 HTTP 线程 | ✅ 已实现 | 异步化 Epic 落地：`c6ba22a`(D 兜底 Semaphore) → `4f048bd`(A 后端任务表+执行器+Controller) → `e8d1454`(单测) → `ef442cf`(结果缓存) → `5c8d223`(前端进度对话框+轮询)。灰度开关 `rpm.apply-form.async-enabled` 默认 false，详见下文「申报表异步解析」 |
-| TD-006 | `RpmProjectServiceImpl#listProcessTrace` | 聚合视图 11+ 次 `IN(scopeIds)` 查询，`scopeIds` 可达数百 | ⏳ 待处理 | `TRACE_MAX_ROWS_UPPER_BOUND=5000` 封顶已加；建议合并同表查询（UNION）+ `scopeIds` 分批 200/批 |
+| TD-006 | `RpmProjectServiceImpl#listProcessTrace` | 聚合视图 11+ 次 `IN(scopeIds)` 查询，`scopeIds` 可达数百 | ✅ 已优化 | `TRACE_SCOPE_IDS_BATCH_SIZE=200` 分批查询 + `selectByProjectScope` 辅助方法；导出仍 `EXPORT_PROCESS_TRACE_MAX_ROWS=2000` 封顶 |
 | TD-007 | `RpmProjectNoLocks`（已提取公共锁） | 单机 `synchronized` 锁跨 JVM 实例互不可见 | ✅ 已修复（P3#4） | `a5b04a5` 提取公共常量类；多实例部署需替换为 Redisson 分布式锁或 DB 序列表 + 唯一约束 |
 | TD-008 | `SysOssServiceImpl` 三处 `catch (Exception ignored)` | OSS 异常静默返回原始 vo，无日志 | ✅ 已修复 | `165f9b8` 改 `log.warn` 记录 ossId+异常消息，保留降级返回逻辑 |
 

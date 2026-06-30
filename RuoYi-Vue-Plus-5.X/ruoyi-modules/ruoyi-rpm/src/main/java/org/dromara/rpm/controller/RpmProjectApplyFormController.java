@@ -64,7 +64,7 @@ public class RpmProjectApplyFormController extends BaseController {
     /**
      * 查询异步解析任务状态（前端 2s 轮询）。
      */
-    @SaCheckPermission(value = {"rpm:project:list", "rpm:project:list", "rpm:projectArchive:list"}, mode = SaMode.OR)
+    @SaCheckPermission(value = {"rpm:project:list", "rpm:projectArchive:list"}, mode = SaMode.OR)
     @GetMapping("/parseTask/{taskId}")
     public R<RpmApplyFormParseTaskVo> queryParseTask(
         @NotNull(message = "taskId不能为空") @PathVariable Long taskId) {

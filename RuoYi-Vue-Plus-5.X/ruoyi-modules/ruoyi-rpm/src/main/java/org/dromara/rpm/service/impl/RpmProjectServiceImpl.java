@@ -114,6 +114,8 @@ import java.util.ArrayList;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
+import java.util.function.Function;
+import java.util.function.LongFunction;
 
 /**
  * 科研项目（申报）服务实现
@@ -157,6 +159,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 过程流痕导出条数上限：导出走 listProcessTrace（聚合 + 跨年累积），不传 maxRows 时强制封顶，避免大 Excel 内存溢出。
      */
     private static final int EXPORT_PROCESS_TRACE_MAX_ROWS = 2000;
+    /** 过程流痕聚合视图 scopeIds 分批大小，避免单次 IN 列表过大导致 SQL 性能下降 */
+    private static final int TRACE_SCOPE_IDS_BATCH_SIZE = 200;
 
     /**
      * 与 {@link #allowsInResearchBusinessRead(String)} 一致：可查在研业务读路径（里程碑列表等）的项目状态集合。
@@ -393,26 +397,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 return List.of();
             }
         }
-        var logQ = Wrappers.<RpmProjectStatusLog>lambdaQuery()
-            .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
-            .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
-            .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
-            .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd());
-        if (projectId != null) {
-            logQ.eq(RpmProjectStatusLog::getProjectId, projectId);
-        } else {
-            logQ.in(RpmProjectStatusLog::getProjectId, scopeIds);
-        }
-        List<RpmProjectStatusLog> logs = statusLogMapper.selectList(logQ);
+        List<RpmProjectStatusLog> logs = selectByProjectScope(projectId, scopeIds,
+            pid -> statusLogMapper.selectList(buildStatusLogTraceQuery(bo).eq(RpmProjectStatusLog::getProjectId, pid)),
+            ids -> statusLogMapper.selectList(buildStatusLogTraceQuery(bo).in(RpmProjectStatusLog::getProjectId, ids)));
 
-        var apprQ = Wrappers.<RpmProjectApproval>lambdaQuery()
-            .in(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_PRE, APPROVAL_STAGE_FORMAL);
-        if (projectId != null) {
-            apprQ.eq(RpmProjectApproval::getProjectId, projectId);
-        } else {
-            apprQ.in(RpmProjectApproval::getProjectId, scopeIds);
-        }
-        List<RpmProjectApproval> approvals = projectApprovalMapper.selectList(apprQ);
+        List<RpmProjectApproval> approvals = selectByProjectScope(projectId, scopeIds,
+            pid -> projectApprovalMapper.selectList(buildApprovalTraceQuery().eq(RpmProjectApproval::getProjectId, pid)),
+            ids -> projectApprovalMapper.selectList(buildApprovalTraceQuery().in(RpmProjectApproval::getProjectId, ids)));
 
         List<RpmProjectProcessTraceVo> merged = new ArrayList<>(logs.size() + approvals.size());
         for (RpmProjectStatusLog log : logs) {
@@ -500,36 +491,38 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                         .isNotNull(RpmProjectAcceptance::getFlowInstanceId))
                 .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), projectId));
         } else if (scopeIds != null && !scopeIds.isEmpty()) {
-            baseMapper.selectList(
-                    Wrappers.<RpmProject>lambdaQuery()
-                        .in(RpmProject::getProjectId, scopeIds)
-                        .isNotNull(RpmProject::getFlowInstanceId))
-                .forEach(row -> putFlowInstance(instanceToProject, row));
-            projectStatusRequestMapper.selectList(
-                    Wrappers.<RpmProjectStatusRequest>lambdaQuery()
-                        .in(RpmProjectStatusRequest::getProjectId, scopeIds)
-                        .isNotNull(RpmProjectStatusRequest::getFlowInstanceId))
-                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
-            projectChangeMapper.selectList(
-                    Wrappers.<RpmProjectChange>lambdaQuery()
-                        .in(RpmProjectChange::getProjectId, scopeIds)
-                        .isNotNull(RpmProjectChange::getFlowInstanceId))
-                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
-            projectApprovalMapper.selectList(
-                    Wrappers.<RpmProjectApproval>lambdaQuery()
-                        .in(RpmProjectApproval::getProjectId, scopeIds)
-                        .isNotNull(RpmProjectApproval::getFlowInstanceId))
-                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
-            projectTerminateMapper.selectList(
-                    Wrappers.<RpmProjectTerminate>lambdaQuery()
-                        .in(RpmProjectTerminate::getProjectId, scopeIds)
-                        .isNotNull(RpmProjectTerminate::getFlowInstanceId))
-                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
-            projectAcceptanceMapper.selectList(
-                    Wrappers.<RpmProjectAcceptance>lambdaQuery()
-                        .in(RpmProjectAcceptance::getProjectId, scopeIds)
-                        .isNotNull(RpmProjectAcceptance::getFlowInstanceId))
-                .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            forEachScopeIdBatch(scopeIds, batch -> {
+                baseMapper.selectList(
+                        Wrappers.<RpmProject>lambdaQuery()
+                            .in(RpmProject::getProjectId, batch)
+                            .isNotNull(RpmProject::getFlowInstanceId))
+                    .forEach(row -> putFlowInstance(instanceToProject, row));
+                projectStatusRequestMapper.selectList(
+                        Wrappers.<RpmProjectStatusRequest>lambdaQuery()
+                            .in(RpmProjectStatusRequest::getProjectId, batch)
+                            .isNotNull(RpmProjectStatusRequest::getFlowInstanceId))
+                    .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+                projectChangeMapper.selectList(
+                        Wrappers.<RpmProjectChange>lambdaQuery()
+                            .in(RpmProjectChange::getProjectId, batch)
+                            .isNotNull(RpmProjectChange::getFlowInstanceId))
+                    .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+                projectApprovalMapper.selectList(
+                        Wrappers.<RpmProjectApproval>lambdaQuery()
+                            .in(RpmProjectApproval::getProjectId, batch)
+                            .isNotNull(RpmProjectApproval::getFlowInstanceId))
+                    .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+                projectTerminateMapper.selectList(
+                        Wrappers.<RpmProjectTerminate>lambdaQuery()
+                            .in(RpmProjectTerminate::getProjectId, batch)
+                            .isNotNull(RpmProjectTerminate::getFlowInstanceId))
+                    .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+                projectAcceptanceMapper.selectList(
+                        Wrappers.<RpmProjectAcceptance>lambdaQuery()
+                            .in(RpmProjectAcceptance::getProjectId, batch)
+                            .isNotNull(RpmProjectAcceptance::getFlowInstanceId))
+                    .forEach(row -> putFlowInstanceId(instanceToProject, row.getFlowInstanceId(), row.getProjectId()));
+            });
         }
         return instanceToProject;
     }
@@ -583,6 +576,54 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return null;
         }
         return Math.min(maxRows, TRACE_MAX_ROWS_UPPER_BOUND);
+    }
+
+    private LambdaQueryWrapper<RpmProjectStatusLog> buildStatusLogTraceQuery(RpmProjectTraceQueryBo bo) {
+        return Wrappers.<RpmProjectStatusLog>lambdaQuery()
+            .eq(StringUtils.isNotBlank(bo.getChangeType()), RpmProjectStatusLog::getChangeType, bo.getChangeType())
+            .eq(bo.getOperatorUserId() != null, RpmProjectStatusLog::getOperatorId, bo.getOperatorUserId())
+            .ge(bo.getOperateTimeBegin() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeBegin())
+            .le(bo.getOperateTimeEnd() != null, RpmProjectStatusLog::getOperateTime, bo.getOperateTimeEnd());
+    }
+
+    private LambdaQueryWrapper<RpmProjectApproval> buildApprovalTraceQuery() {
+        return Wrappers.<RpmProjectApproval>lambdaQuery()
+            .in(RpmProjectApproval::getApprovalStage, APPROVAL_STAGE_PRE, APPROVAL_STAGE_FORMAL);
+    }
+
+    /**
+     * 单项目或 scopeIds 范围查询；scopeIds 超过 {@link #TRACE_SCOPE_IDS_BATCH_SIZE} 时分批执行后合并。
+     */
+    private <T> List<T> selectByProjectScope(
+        Long projectId,
+        List<Long> scopeIds,
+        LongFunction<List<T>> singleProjectQuery,
+        Function<List<Long>, List<T>> scopeIdsQuery) {
+        if (projectId != null) {
+            return singleProjectQuery.apply(projectId);
+        }
+        if (scopeIds == null || scopeIds.isEmpty()) {
+            return List.of();
+        }
+        if (scopeIds.size() <= TRACE_SCOPE_IDS_BATCH_SIZE) {
+            return scopeIdsQuery.apply(scopeIds);
+        }
+        List<T> merged = new ArrayList<>();
+        forEachScopeIdBatch(scopeIds, batch -> merged.addAll(scopeIdsQuery.apply(batch)));
+        return merged;
+    }
+
+    private void forEachScopeIdBatch(List<Long> scopeIds, java.util.function.Consumer<List<Long>> batchConsumer) {
+        if (scopeIds == null || scopeIds.isEmpty()) {
+            return;
+        }
+        if (scopeIds.size() <= TRACE_SCOPE_IDS_BATCH_SIZE) {
+            batchConsumer.accept(scopeIds);
+            return;
+        }
+        for (int i = 0; i < scopeIds.size(); i += TRACE_SCOPE_IDS_BATCH_SIZE) {
+            batchConsumer.accept(scopeIds.subList(i, Math.min(i + TRACE_SCOPE_IDS_BATCH_SIZE, scopeIds.size())));
+        }
     }
 
     @Override
@@ -695,29 +736,16 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectPeriodRecordTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectPeriodRecord>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectPeriodRecord::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectPeriodRecord::getProjectId, scopeIds);
-        }
-        return periodRecordMapper.selectList(q).stream().map(this::toPeriodRecordTrace).toList();
+        List<RpmProjectPeriodRecord> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> periodRecordMapper.selectList(Wrappers.<RpmProjectPeriodRecord>lambdaQuery().eq(RpmProjectPeriodRecord::getProjectId, pid)),
+            ids -> periodRecordMapper.selectList(Wrappers.<RpmProjectPeriodRecord>lambdaQuery().in(RpmProjectPeriodRecord::getProjectId, ids)));
+        return rows.stream().map(this::toPeriodRecordTrace).toList();
     }
 
     private List<RpmProjectProcessTraceVo> collectProjectFileTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectFile>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectFile::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectFile::getProjectId, scopeIds);
-        }
-        List<RpmProjectFile> files = projectFileMapper.selectList(q);
+        List<RpmProjectFile> files = selectByProjectScope(projectId, scopeIds,
+            pid -> projectFileMapper.selectList(Wrappers.<RpmProjectFile>lambdaQuery().eq(RpmProjectFile::getProjectId, pid)),
+            ids -> projectFileMapper.selectList(Wrappers.<RpmProjectFile>lambdaQuery().in(RpmProjectFile::getProjectId, ids)));
         if (files.isEmpty()) {
             return List.of();
         }
@@ -736,43 +764,25 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectAchievementTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmAchievement>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmAchievement::getProjectId, projectId);
-        } else {
-            q.in(RpmAchievement::getProjectId, scopeIds);
-        }
-        return achievementMapper.selectList(q).stream().map(this::toAchievementTrace).toList();
+        List<RpmAchievement> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> achievementMapper.selectList(Wrappers.<RpmAchievement>lambdaQuery().eq(RpmAchievement::getProjectId, pid)),
+            ids -> achievementMapper.selectList(Wrappers.<RpmAchievement>lambdaQuery().in(RpmAchievement::getProjectId, ids)));
+        return rows.stream().map(this::toAchievementTrace).toList();
     }
 
     private List<RpmProjectProcessTraceVo> collectBudgetExecutionTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmBudgetExecution>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmBudgetExecution::getProjectId, projectId);
-        } else {
-            q.in(RpmBudgetExecution::getProjectId, scopeIds);
-        }
-        return budgetExecutionMapper.selectList(q).stream().map(this::toBudgetExecutionTrace).toList();
+        List<RpmBudgetExecution> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> budgetExecutionMapper.selectList(Wrappers.<RpmBudgetExecution>lambdaQuery().eq(RpmBudgetExecution::getProjectId, pid)),
+            ids -> budgetExecutionMapper.selectList(Wrappers.<RpmBudgetExecution>lambdaQuery().in(RpmBudgetExecution::getProjectId, ids)));
+        return rows.stream().map(this::toBudgetExecutionTrace).toList();
     }
 
     private List<RpmProjectProcessTraceVo> collectMilestoneTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectMilestone>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectMilestone::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectMilestone::getProjectId, scopeIds);
-        }
+        List<RpmProjectMilestone> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> milestoneMapper.selectList(Wrappers.<RpmProjectMilestone>lambdaQuery().eq(RpmProjectMilestone::getProjectId, pid)),
+            ids -> milestoneMapper.selectList(Wrappers.<RpmProjectMilestone>lambdaQuery().in(RpmProjectMilestone::getProjectId, ids)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectMilestone row : milestoneMapper.selectList(q)) {
+        for (RpmProjectMilestone row : rows) {
             if (row.getCreateTime() != null) {
                 traces.add(toMilestoneCreateTrace(row));
             }
@@ -916,17 +926,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectStatusRequestTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectStatusRequest>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectStatusRequest::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectStatusRequest::getProjectId, scopeIds);
-        }
+        List<RpmProjectStatusRequest> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> projectStatusRequestMapper.selectList(Wrappers.<RpmProjectStatusRequest>lambdaQuery().eq(RpmProjectStatusRequest::getProjectId, pid)),
+            ids -> projectStatusRequestMapper.selectList(Wrappers.<RpmProjectStatusRequest>lambdaQuery().in(RpmProjectStatusRequest::getProjectId, ids)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectStatusRequest row : projectStatusRequestMapper.selectList(q)) {
+        for (RpmProjectStatusRequest row : rows) {
             if (row.getSubmitTime() != null) {
                 traces.add(toStatusRequestSubmitTrace(row));
             }
@@ -938,18 +942,15 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectChangeRequestTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectChange>lambdaQuery()
-            .ne(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.DRAFT);
-        if (projectId != null) {
-            q.eq(RpmProjectChange::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectChange::getProjectId, scopeIds);
-        }
+        List<RpmProjectChange> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> projectChangeMapper.selectList(Wrappers.<RpmProjectChange>lambdaQuery()
+                .eq(RpmProjectChange::getProjectId, pid)
+                .ne(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.DRAFT)),
+            ids -> projectChangeMapper.selectList(Wrappers.<RpmProjectChange>lambdaQuery()
+                .in(RpmProjectChange::getProjectId, ids)
+                .ne(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.DRAFT)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectChange row : projectChangeMapper.selectList(q)) {
+        for (RpmProjectChange row : rows) {
             if (row.getApplyTime() != null) {
                 traces.add(toChangeRequestSubmitTrace(row));
             }
@@ -961,17 +962,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectTerminateRequestTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectTerminate>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectTerminate::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectTerminate::getProjectId, scopeIds);
-        }
+        List<RpmProjectTerminate> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> projectTerminateMapper.selectList(Wrappers.<RpmProjectTerminate>lambdaQuery().eq(RpmProjectTerminate::getProjectId, pid)),
+            ids -> projectTerminateMapper.selectList(Wrappers.<RpmProjectTerminate>lambdaQuery().in(RpmProjectTerminate::getProjectId, ids)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectTerminate row : projectTerminateMapper.selectList(q)) {
+        for (RpmProjectTerminate row : rows) {
             if (row.getSubmitTime() != null) {
                 traces.add(toTerminateRequestSubmitTrace(row));
             }
@@ -985,17 +980,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectAcceptanceReviewTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectAcceptance>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectAcceptance::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectAcceptance::getProjectId, scopeIds);
-        }
+        List<RpmProjectAcceptance> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> projectAcceptanceMapper.selectList(Wrappers.<RpmProjectAcceptance>lambdaQuery().eq(RpmProjectAcceptance::getProjectId, pid)),
+            ids -> projectAcceptanceMapper.selectList(Wrappers.<RpmProjectAcceptance>lambdaQuery().in(RpmProjectAcceptance::getProjectId, ids)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectAcceptance row : projectAcceptanceMapper.selectList(q)) {
+        for (RpmProjectAcceptance row : rows) {
             if (row.getSubmitTime() != null) {
                 traces.add(toAcceptanceReviewSubmitTrace(row));
             }
@@ -1007,17 +996,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private List<RpmProjectProcessTraceVo> collectBudgetRevisionTraces(Long projectId, List<Long> scopeIds) {
-        if (projectId == null && (scopeIds == null || scopeIds.isEmpty())) {
-            return List.of();
-        }
-        var q = Wrappers.<RpmProjectBudget>lambdaQuery();
-        if (projectId != null) {
-            q.eq(RpmProjectBudget::getProjectId, projectId);
-        } else {
-            q.in(RpmProjectBudget::getProjectId, scopeIds);
-        }
+        List<RpmProjectBudget> rows = selectByProjectScope(projectId, scopeIds,
+            pid -> projectBudgetMapper.selectList(Wrappers.<RpmProjectBudget>lambdaQuery().eq(RpmProjectBudget::getProjectId, pid)),
+            ids -> projectBudgetMapper.selectList(Wrappers.<RpmProjectBudget>lambdaQuery().in(RpmProjectBudget::getProjectId, ids)));
         List<RpmProjectProcessTraceVo> traces = new ArrayList<>();
-        for (RpmProjectBudget row : projectBudgetMapper.selectList(q)) {
+        for (RpmProjectBudget row : rows) {
             if (row.getCreateTime() != null) {
                 traces.add(toBudgetRevisionCreateTrace(row));
             }
@@ -2436,6 +2419,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             String beforeProject = p.getProjectStatus();
             p.setApplyStatus(APPLY_PRE);
             p.setProjectStatus("PREPARING");
+            p.setFlowInstanceId(null);
             baseMapper.updateById(p);
             projectStatusLogService.save(
                 p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_PRE,
