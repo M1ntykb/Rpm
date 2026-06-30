@@ -71,6 +71,20 @@ function shouldUseDialog(data: OssPreviewVO, mode: FilePreviewMode): boolean {
   return previewMode === 'content-html' || previewMode === 'content-text' || previewMode === 'native-image';
 }
 
+/**
+ * 校验预览跳转 URL：仅允许 http/https 协议，且必须能被 URL 解析。
+ * 拒绝 javascript: / data: / vbscript: 等可执行协议，避免 window.open 注入。
+ */
+function isSafePreviewUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export async function openFilePreview(ossId: string | number, mode: FilePreviewMode = 'window'): Promise<boolean> {
   if (!isPreviewEnabled()) {
     ElMessage.warning(i18n.global.t('upload.previewNotSupported'));
@@ -91,7 +105,15 @@ export async function openFilePreview(ossId: string | number, mode: FilePreviewM
       previewDialogState.visible = true;
       return true;
     }
-    window.open(openUrl, '_blank');
+    // 跳转前校验协议：仅允许 http/https，拒绝 javascript:/data: 等注入；同时加 noopener,noreferrer 防反向劫持。
+    // host 白名单策略：kkFileView baseUrl（server.nceii.cn:9997）与 OSS MinIO 预签名域均由后端下发，
+    // 后端 getOssPreviewUrl 已做服务端校验，故前端只校验协议 + 加 noopener（简化方案，避免前端硬编码域导致 OSS 切换域失效）。
+    if (!isSafePreviewUrl(openUrl)) {
+      ElMessage.error(i18n.global.t('upload.previewUrlBlocked'));
+      previewDialogState.visible = true;
+      return true;
+    }
+    window.open(openUrl, '_blank', 'noopener,noreferrer');
     return true;
   } catch {
     ElMessage.error(i18n.global.t('upload.previewFailed'));

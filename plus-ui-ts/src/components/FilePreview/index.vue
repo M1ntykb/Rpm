@@ -31,7 +31,7 @@
     </div>
 
     <div v-else-if="previewDialogState.previewMode === 'native-pdf' && previewDialogState.nativeUrl" class="file-preview-frame-wrap">
-      <iframe :src="previewDialogState.nativeUrl" class="file-preview-frame" title="pdf-preview" />
+      <iframe :src="previewDialogState.nativeUrl" class="file-preview-frame" title="pdf-preview" sandbox="allow-same-origin allow-scripts" />
     </div>
 
     <div v-else-if="previewDialogState.previewMode === 'content-html' && previewDialogState.contentHtml" class="file-preview-content-wrap">
@@ -43,7 +43,7 @@
     </div>
 
     <div v-else-if="previewDialogState.previewUrl" class="file-preview-frame-wrap">
-      <iframe :src="previewDialogState.previewUrl" class="file-preview-frame" title="file-preview" @error="handleFrameError" />
+      <iframe :src="previewDialogState.previewUrl" class="file-preview-frame" title="file-preview" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" @error="handleFrameError" />
     </div>
 
     <el-empty v-else :description="t('upload.previewFailed')" />

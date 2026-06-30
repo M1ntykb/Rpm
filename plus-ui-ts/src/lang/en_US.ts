@@ -2031,6 +2031,7 @@ export default {
     previewNotSupported: 'Online preview is not supported for this file type.',
     previewFailed: 'Preview service unavailable. Please download the file.',
     previewOcrHint: 'Text/OCR preview may differ from the original layout. Download the file for an exact copy.',
+    previewUrlBlocked: 'The preview URL is not allowed.',
     previewContentMode: 'Document recognition preview',
     downloadTitle: 'Click to download file'
   },
