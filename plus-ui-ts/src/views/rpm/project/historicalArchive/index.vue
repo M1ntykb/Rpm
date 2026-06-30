@@ -235,6 +235,13 @@
       :available-fields="parsePreview.availableFields"
       @apply="onParsePreviewApply"
     />
+
+    <ApplyFormParseProgressDialog
+      v-model="parseProgressDialog.visible"
+      :task="parseProgressDialog.task"
+      @cancel="onParseProgressCancel"
+      @closed="parseTask.stop()"
+    />
   </div>
 </template>
 
@@ -266,6 +273,9 @@ import ProjectStatusTag from '@/views/rpm/project/components/ProjectStatusTag.vu
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
 import ApplyFormBudgetSection from '@/views/rpm/project/components/ApplyFormBudgetSection.vue';
 import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
+import ApplyFormParseProgressDialog from '@/components/rpm/ApplyFormParseProgressDialog.vue';
+import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
+import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
 import { listAvailableParseFields, shouldAutoApplyParseResult } from '@/utils/rpm/rpmApplyFormParse';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { DeptTreeVO } from '@/api/system/dept/types';
@@ -605,25 +615,120 @@ const onParsePreviewApply = (payload: { selectedFields: string[]; overwrite: boo
   proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
 };
 
+// ============ 异步解析（A 方案，灰度开关 APPLY_FORM_ASYNC_ENABLED） ============
+const parseTask = useApplyFormParseTask();
+const parseProgressDialog = reactive<{ visible: boolean; task: ApplyFormParseTaskVO | null }>({
+  visible: false,
+  task: null
+});
+
+/**
+ * 把解析结果按 historicalArchive 既有语义落地：
+ * - 命中自动应用条件（shouldAutoApplyParseResult）则直接写入表单并提示成功
+ * - 否则打开 ApplyFormParsePreviewDialog 让用户选择字段
+ * 与 index.vue 的差异：index.vue 始终打开预览对话框；这里保留 historicalArchive 的自动应用捷径。
+ */
+const applyParseResult = (data: ApplyFormParseVO) => {
+  const available = listAvailableParseFields(data);
+  if (!available.length) {
+    proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
+    return;
+  }
+  if (shouldAutoApplyParseResult(data)) {
+    applyParseToForm(data);
+    proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
+    return;
+  }
+  parsePreview.result = data;
+  parsePreview.availableFields = available;
+  parsePreview.visible = true;
+};
+
+const startAsyncParse = async (projectId: string | number, ossId: string | number) => {
+  parseLoading.value = true;
+  parseProgressDialog.task = null;
+  parseProgressDialog.visible = true;
+  await parseTask.start(projectId, ossId, {
+    onProgress: (vo) => {
+      parseProgressDialog.task = vo;
+    },
+    onSuccess: (resultVo) => {
+      parseProgressDialog.visible = false;
+      parseLoading.value = false;
+      applyParseResult(resultVo);
+    },
+    onFail: (msg, code) => {
+      parseProgressDialog.visible = false;
+      parseLoading.value = false;
+      if (code !== 'CANCELED') {
+        proxy?.$modal.msgError(msg);
+      } else {
+        proxy?.$modal.msgInfo(msg);
+      }
+    }
+  });
+};
+
+const onParseProgressCancel = async () => {
+  await parseTask.cancel();
+  parseProgressDialog.visible = false;
+  parseLoading.value = false;
+};
+
+/**
+ * 重新进入编辑器时按 project+oss 查活跃任务恢复进度（plan §6.4）。
+ * 命中则打开进度对话框并接续轮询，避免重复提交（重复提交会被后端 409 拒绝）。
+ */
+const resumeActiveParseIfNeeded = async (
+  projectId: string | number,
+  ossId: string | number
+): Promise<boolean> => {
+  try {
+    const res = await listActiveParseTasks(projectId, ossId);
+    const list = (res.data as ApplyFormParseTaskVO[]) || [];
+    if (!list.length) return false;
+    const active = list[0];
+    parseLoading.value = true;
+    parseProgressDialog.task = active;
+    parseProgressDialog.visible = true;
+    parseTask.resume(active.taskId, {
+      onProgress: (vo) => {
+        parseProgressDialog.task = vo;
+      },
+      onSuccess: (resultVo) => {
+        parseProgressDialog.visible = false;
+        parseLoading.value = false;
+        applyParseResult(resultVo);
+      },
+      onFail: (msg, code) => {
+        parseProgressDialog.visible = false;
+        parseLoading.value = false;
+        if (code !== 'CANCELED') proxy?.$modal.msgError(msg);
+        else proxy?.$modal.msgInfo(msg);
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const runParse = async () => {
   if (!form.value.projectId || !parseOssId.value) return;
+  const projectId = form.value.projectId;
+  const ossId = parseOssId.value;
+  if (APPLY_FORM_ASYNC_ENABLED) {
+    const resumed = await resumeActiveParseIfNeeded(projectId, ossId);
+    if (!resumed) {
+      await startAsyncParse(projectId, ossId);
+    }
+    return;
+  }
   parseLoading.value = true;
   try {
-    const res = await parseApplyFormFromAttachment(form.value.projectId, parseOssId.value);
+    const res = await parseApplyFormFromAttachment(projectId, ossId);
     const data = res.data as ApplyFormParseVO;
-    const available = listAvailableParseFields(data);
-    if (!available.length) {
-      proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
-      return;
-    }
-    if (shouldAutoApplyParseResult(data)) {
-      applyParseToForm(data);
-      proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
-      return;
-    }
-    parsePreview.result = data;
-    parsePreview.availableFields = available;
-    parsePreview.visible = true;
+    applyParseResult(data);
   } finally {
     parseLoading.value = false;
   }
