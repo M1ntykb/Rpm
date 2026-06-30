@@ -29,15 +29,21 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
 
     private final RpmApplyFormOcrProperties ocrProperties;
 
-    private volatile ITesseract tesseract;
+    /**
+     * 每线程独立 Tesseract 实例：Tess4j 非线程安全，setPageSegMode/doOCR 并发调用会互相覆盖状态甚至 native 崩溃。
+     * <p>Tomcat HTTP 线程为线程池复用，故每次 OCR 入口按需创建并 {@code set}，finally 中 {@code remove} 释放 native 资源，
+     * 避免线程长持有 Tesseract 实例（含 tessdata 句柄）造成内存泄漏。
+     */
+    private final ThreadLocal<ITesseract> tesseractLocal = new ThreadLocal<>();
     private volatile Boolean available;
     private volatile String resolvedDatapath;
+    private volatile RpmApplyFormOcrProperties.Tesseract resolvedConfig;
 
     @PostConstruct
     void warmUp() {
         if (isAvailable()) {
             log.info("Tesseract OCR initialized datapath={} language={}",
-                resolvedDatapath, ocrProperties.getOcrTesseract().getLanguage());
+                resolvedDatapath, resolvedConfig.getLanguage());
         }
     }
 
@@ -65,8 +71,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                 return false;
             }
             try {
-                ITesseract engine = createEngine(resolvedDatapath, cfg);
-                tesseract = engine;
+                // 探测性创建一个实例验证可初始化，不保留（避免在 warmUp 线程上残留 native 资源）
+                createEngine(resolvedDatapath, cfg).getClass();
+                resolvedConfig = cfg;
                 available = true;
             } catch (Exception ex) {
                 available = false;
@@ -76,9 +83,26 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         return available;
     }
 
+    /**
+     * 取当前线程的 Tesseract 实例，不存在则按 {@link #resolvedDatapath} 与 {@link #resolvedConfig} 创建并绑定到 ThreadLocal。
+     * 调用方必须在 finally 中 {@link #tesseractLocal}.remove() 释放 native 资源。
+     */
+    private ITesseract engineForCurrentThread() {
+        if (!isAvailable() || resolvedDatapath == null || resolvedConfig == null) {
+            return null;
+        }
+        ITesseract engine = tesseractLocal.get();
+        if (engine == null) {
+            engine = createEngine(resolvedDatapath, resolvedConfig);
+            tesseractLocal.set(engine);
+        }
+        return engine;
+    }
+
     @Override
     public String extractFromPdf(byte[] pdfBytes) throws IOException {
-        if (!isAvailable() || tesseract == null) {
+        ITesseract engine = engineForCurrentThread();
+        if (engine == null) {
             return "";
         }
         RpmApplyFormOcrProperties.Tesseract cfg = ocrProperties.getOcrTesseract();
@@ -92,11 +116,11 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
             int defaultPsm = cfg.getPageSegMode() > 0 ? cfg.getPageSegMode() : 3;
             for (int page = 0; page < pageCount; page++) {
                 BufferedImage image = renderer.renderImageWithDPI(page, renderDpi);
-                String pageText = tesseract.doOCR(image);
+                String pageText = engine.doOCR(image);
                 if (page == 0) {
                     pageText = mergePageOcrTexts(pageText,
-                        ocrPageWithPsm(image, 4, defaultPsm),
-                        ocrPageWithPsm(image, 6, defaultPsm));
+                        ocrPageWithPsm(engine, image, 4, defaultPsm),
+                        ocrPageWithPsm(engine, image, 6, defaultPsm));
                 }
                 if (StringUtils.isNotBlank(pageText)) {
                     sb.append(pageText.trim()).append('\n');
@@ -108,13 +132,17 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         } catch (Exception ex) {
             log.warn("Tesseract OCR failed on PDF: {}", ex.getMessage());
             throw new IOException("Tesseract OCR failed: " + ex.getMessage(), ex);
+        } finally {
+            // 线程池复用线程，必须释放 ThreadLocal 中的 Tesseract 实例（含 native tessdata 句柄），避免内存泄漏
+            tesseractLocal.remove();
         }
         return sb.toString().trim();
     }
 
     @Override
     public String extractMemberRegionFromPdf(byte[] pdfBytes) throws IOException {
-        if (!isAvailable() || tesseract == null) {
+        ITesseract engine = engineForCurrentThread();
+        if (engine == null) {
             return "";
         }
         RpmApplyFormOcrProperties.Tesseract cfg = ocrProperties.getOcrTesseract();
@@ -144,9 +172,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                     }
                     BufferedImage prepared = RpmApplyFormOcrImagePreprocessor.forMemberRegion(crop);
                     String merged = mergePageOcrTexts(
-                        ocrPageWithPsm(prepared, regionPsm, defaultPsm),
-                        ocrPageWithPsm(prepared, 6, defaultPsm),
-                        ocrPageWithPsm(prepared, 11, defaultPsm));
+                        ocrPageWithPsm(engine, prepared, regionPsm, defaultPsm),
+                        ocrPageWithPsm(engine, prepared, 6, defaultPsm),
+                        ocrPageWithPsm(engine, prepared, 11, defaultPsm));
                     int score = RpmApplyFormMemberRegionOcrSelector.score(merged);
                     if (score > bestScore) {
                         bestScore = score;
@@ -199,6 +227,8 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                 cfg.getMemberRegionDpi(), cfg.getMemberRegionPageSegMode(), cfg.getMemberRegionPage(),
                 ex.getMessage());
             return "";
+        } finally {
+            tesseractLocal.remove();
         }
     }
 
@@ -236,18 +266,18 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         return out;
     }
 
-    private String ocrPageWithPsm(BufferedImage image, int psm, int restorePsm) {
-        if (!(tesseract instanceof Tesseract engine)) {
+    private String ocrPageWithPsm(ITesseract engine, BufferedImage image, int psm, int restorePsm) {
+        if (!(engine instanceof Tesseract tess)) {
             return "";
         }
-        engine.setPageSegMode(psm);
+        tess.setPageSegMode(psm);
         try {
-            return engine.doOCR(image);
+            return tess.doOCR(image);
         } catch (Exception ex) {
             log.debug("Tesseract OCR page psm={} failed: {}", psm, ex.getMessage());
             return "";
         } finally {
-            engine.setPageSegMode(restorePsm > 0 ? restorePsm : 3);
+            tess.setPageSegMode(restorePsm > 0 ? restorePsm : 3);
         }
     }
 
