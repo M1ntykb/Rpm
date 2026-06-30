@@ -212,3 +212,83 @@ Response: { "code": 200, "msg": "已请求取消" }
 ---
 
 *本计划由 2026-06-30 后端自查 P1#4 产出，仅设计文档，不含代码改动。实现需基于上述决策清单确认后另起 Epic。*
+
+---
+
+## 11. tessdata 版本号管理与缓存失效流程（2026-06-30 补充）
+
+> 本节由主 agent 在 Epic 实现完成后追加，文档化 `ocr-cache.tessdata-version` 的升级时机与缓存失效操作，供运维与后续开发参考。
+
+### 11.1 缓存键与版本号
+
+- **完整键**：`ocr:parse:result:{ossId}:{fileMd5}:{tessdataVersion}`
+- **版本号配置**：`rpm.apply-form.ocr-cache.tessdata-version`（默认 `v1`）
+- **TTL**：7 天（`rpm.apply-form.ocr-cache.ttl-days`）
+- **命中位置**：异步执行器内（下载 → 计算 MD5 → 查 Redis 缓存），命中跳过 OCR 直接 SUCCESS，约 1-2s 完成
+
+### 11.2 何时递增 tessdata-version
+
+| 场景 | 是否递增 | 理由 |
+|------|----------|------|
+| 升级 Tesseract 引擎版本（如 5.5.0 → 5.6.0） | ✅ 递增 | 引擎算法变化可能影响识别结果 |
+| 升级 `chi_sim.traineddata` 语言包 | ✅ 递增 | 训练数据变化直接影响识别准确率 |
+| 升级 `eng.traineddata` 或 `osd.traineddata` | ✅ 递增 | 同上 |
+| 仅修改 `application-prod.yml` 的 `datapath` 路径 | ❌ 不递增 | 同一份 tessdata 仅换挂载路径，识别结果不变 |
+| 修改 OCR 预处理参数（对比度/锐化/DPI） | ✅ 递增 | 预处理变化影响输入图像质量 |
+| 修改 `RpmApplyFormMemberParser` 解析规则 | ✅ 递增 | 解析逻辑变化影响输出 |
+| 修改 `RpmApplyFormOcrTextNormalizer` 文本归一化 | ✅ 递增 | 同上 |
+| 仅重启 ruoyi-admin | ❌ 不递增 | 缓存键含版本号，重启不失效 |
+| 仅修改 `member-region-*` 裁剪参数 | ✅ 递增 | 成员区裁剪变化影响 OCR 输入 |
+
+### 11.3 升级流程（运维 SOP）
+
+1. **准备新 tessdata**：在服务器 `/opt/rpm/tessdata`（或现用路径）替换 `chi_sim.traineddata` / `eng.traineddata` / `osd.traineddata`
+2. **递增版本号**：修改 `application-prod.yml`：
+   ```yaml
+   rpm:
+     apply-form:
+       ocr-cache:
+         tessdata-version: v2   # 由 v1 递增
+   ```
+3. **重启 ruoyi-admin**：使新版本号生效
+4. **验证**：上传一份已知扫描 PDF，确认：
+   - 任务表 `via_ocr=1`（走了 OCR 而非缓存）
+   - 识别结果符合预期
+   - Redis 中新键含 `:v2` 后缀（`redis-cli --scan --pattern 'ocr:parse:result:*:v2'`）
+5. **清理旧缓存（可选）**：旧 `:v1` 键将在 7 天 TTL 后自动失效；如需立即清理：
+   ```bash
+   redis-cli --scan --pattern 'ocr:parse:result:*:v1' | xargs redis-cli del
+   ```
+
+### 11.4 紧急缓存清理
+
+如发现缓存结果异常（如识别错误被缓存），可立即清理全部 OCR 缓存：
+
+```bash
+# 清理所有版本
+redis-cli --scan --pattern 'ocr:parse:result:*' | xargs redis-cli del
+
+# 仅清理某 ossId
+redis-cli --scan --pattern 'ocr:parse:result:{ossId}:*' | xargs redis-cli del
+
+# 仅清理某版本
+redis-cli --scan --pattern 'ocr:parse:result:*:v1' | xargs redis-cli del
+```
+
+清理后下次解析将重新走 OCR 全流程（~7-10min），用户体验受影响，建议在低峰期操作。
+
+### 11.5 版本号命名约定
+
+- 格式：`v{正整数}`，如 `v1`、`v2`、`v10`
+- **不要**用语义化版本（`v1.2.3`）或日期（`v20260630`），保持简单
+- 每次递增 +1，不要跳号
+- 在 `application-prod.yml` 注释中记录递增原因，例如：
+  ```yaml
+  tessdata-version: v2  # 2026-07-15 升级 chi_sim 至 5.6.0
+  ```
+
+### 11.6 待办（可选增强）
+
+- [ ] admin 端点 `DELETE /rpm/applyForm/parseCache` 提供可视化缓存清理（按 ossId / 按版本 / 全清）
+- [ ] 启动时日志打印当前 `tessdata-version` 与缓存键数量，便于运维确认
+- [ ] tessdata 文件 MD5 自动校验：启动时计算 `chi_sim.traineddata` MD5 写入版本号，避免人工忘记递增
