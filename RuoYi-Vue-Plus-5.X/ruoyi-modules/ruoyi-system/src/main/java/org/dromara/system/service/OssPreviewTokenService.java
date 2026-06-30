@@ -41,6 +41,10 @@ public class OssPreviewTokenService {
         if (payload == null || payload.getOssId() == null || !payload.getOssId().equals(ossId)) {
             throw new ServiceException("预览令牌无效或已过期");
         }
+        // 即焚：校验通过后立即删除，实现「一次性令牌」语义。
+        // 决策依据：kkFileView 一次性下载源文件后本地渲染（非分页拉取），且有文件缓存，
+        // 即焚不影响单次预览；用户重新点「预览」按钮会拿新 token，仅挡「用旧 URL 重复拉」。
+        RedisUtils.deleteObject(key);
         return payload;
     }
 
