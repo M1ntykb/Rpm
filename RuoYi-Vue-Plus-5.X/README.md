@@ -260,13 +260,30 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 ## RPM 科研项目管理定制模块（RuoYi-Vue-Plus 外扩）
 本框架基础上扩展的**全生命周期科研项目管理系统（RPM）**，已完成核心申报-审批-在研执行-结题归档 + 5 个外扩 Epic + MinIO 附件 + DOCX 智能解析 MVP。
 
-### 核心能力（2026-06-23 状态）
+### 核心能力（2026-06-30 状态）
 - 申报计划/规则/草稿/预/正式/审批（Warm-Flow 集成，统一办理页）
 - 在研：预算执行、里程碑、成果、材料、过程填报、状态/变更申请、流程时间线聚合
 - 权限矩阵（专员/负责人/管理员 + workflow 二次鉴权）
 - 附件全场景 MinIO（预签名 URL、头像/申报/计划/材料）
 - DOCX 申报表自动识别填充（封面+8段正文+成员职称/职务分列，草稿免校验）
 - **PDF 文本层 + 扫描 OCR MVP**：文本层 PDF 与 DOCX parity；扫描件 Tesseract OCR 自动填封面/正文/预算；成员表 OCR 仍建议 docx 优先 + 预览勾选（OCR 时成员默认不勾选）
+- **申报表异步解析（A 方案 + D 兜底，2026-06-30）**：扫描 PDF OCR 由同步 7-10min 改为「提交任务+前端轮询+进度可见」，详见下节「申报表异步解析」
+
+### 申报表异步解析（OCR 异步化 Epic / P1#4）
+> 关联：`docs/rpm_ocr_async_plan.md`；TD-005 修复。方案 A（异步任务表+轮询）+ D（Semaphore 兜底）+ 结果缓存。
+
+- **后端**：任务表 `rpm_apply_form_parse_task`（从库 `@DS("slave")`，建表 SQL `script/sql/rpm_apply_form_parse_task.sql`，需手动执行——`script/` 在 `.gitignore` 中与既有 `rpm_*.sql` 一致不入库）；异步执行器 `@Async("ocrAsyncPool")` core2/max4/queue10；`TenantHelper.dynamic` 恢复租户上下文；回调检查 CANCELED 在下个阶段退出。
+- **API**（前缀 `/rpm/project/applyForm`）：
+  - `POST /parseTask?projectId=&ossId=` 提交（幂等：同 project+oss 有 PENDING/RUNNING 返回 409）
+  - `GET /parseTask/{taskId}` 查询状态（前端 2s 轮询）
+  - `DELETE /parseTask/{taskId}` 取消
+  - `GET /parseTask/active?projectId=&ossId=` 活跃任务（页面重入恢复）
+- **灰度开关**：`rpm.apply-form.async-enabled`（默认 `false`）。`false`=走同步 `parseFromOss`（受 `Semaphore(2)` 限流，30s 获取超时抛「OCR 繁忙」）；`true`=前端走 `/parseTask`。前端 `plus-ui-ts/src/api/rpm/project/applyFormParseTask.ts` 中 `APPLY_FORM_ASYNC_ENABLED` 常量需与后端同步切换。
+- **结果缓存**：键 `ocr:parse:result:{ossId}:{fileMd5}:{tessdataVersion}`，Redis TTL 7d。tessdata 升级后递增 `rpm.apply-form.ocr-cache.tessdata-version`（默认 `v1`）使旧缓存失效，或手动 `redis-cli --scan --pattern 'ocr:parse:result:*' | xargs redis-cli del`。缓存命中时任务 PENDING→SUCCESS 约 1-2s（下载+MD5）完成。
+- **线程池配置**：`rpm.apply-form.ocr-async.pool.{core,max,queue}`（默认 2/4/10），拒绝策略 `AbortPolicy`（队列满标 FAILED「OCR 解析队列已满」）。
+- **回滚**：保留同步 `parseFromOss` 作 fallback；任务表独立，异常时 `DROP TABLE rpm_apply_form_parse_task` + 删除新文件即可；`async-enabled=false` 即回退同步。
+- **验证**：单测 `RpmApplyFormParseTaskServiceImplTest`（8/8 状态机/幂等/取消）+ `RpmApplyFormOcrResultCacheTest`（4/4 缓存键/灰度 gate）。真实 OCR 端到端待用户在 dev 环境手测（需 MinIO + tessdata）。
+- **后续待办**：① Nginx `proxy_read_timeout` 异步化后无需调整（轮询接口 <2s），同步 fallback 仍建议 ≥600s；② `tessdataVersion` 升级流程文档化；③ `historicalArchive` 视图接入异步流（当前仅 `views/rpm/project/index.vue` 接入）；④ OCR 阶段进度细化（按页 progress = 30 + pageIdx/pageCount*50）。
 
 ### 文档与路线图
 - 全生命周期验收：`docs/rpm_lifecycle_acceptance.md`
@@ -296,18 +313,18 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 
 ### 已知技术债（待用户确认后处理）
 
-> 以下条目由 2026-06-30 后端代码只读自查登记，仅记录风险，未在自查修复范围内动手；多实例部署或新一轮重构前需逐项确认。
+> 以下条目由 2026-06-30 后端代码只读自查登记。**TD-001~005 已于当日修复**（commit 见下），TD-006/008 仍待处理。多实例部署或新一轮重构前需逐项确认。
 
-| 编号 | 文件/范围 | 问题 | 当前缓解 | 升级建议 |
+| 编号 | 文件/范围 | 问题 | 当前状态 | 修复 commit / 升级建议 |
 |------|-----------|------|----------|----------|
-| TD-001 | `RpmProjectServiceImpl#submitFormalApply` / `startProjectApprovalFlow` | 流程发起失败仅 `log.warn`，事务不回滚，项目卡在 `APPROVING` 但无 `flowInstanceId` | 注释提示「降级为审批管理手工审批」（补偿路径待核验） | 失败应抛 `ServiceException` 触发回滚，或显式回退 `APPLY_PRE` 并提示用户重试 |
-| TD-002 | `RpmApplyFormTesseractOcrTextExtractor` | `ITesseract` 单实例字段被多 HTTP 线程共享，`setPageSegMode` 并发覆盖，Tess4j 非线程安全 | 无（仅单机串行隐式缓解） | `ThreadLocal<Tesseract>` 或每请求新实例；多实例部署改异步任务表 |
-| TD-003 | `OssPreviewTokenService#consumeToken` | 注释承诺「一次性令牌」，实现仅校验不删除，TTL（默认 600s）内可重复使用 | token 绑定 ossId+tenantId，泄露面有限 | 校验后 `deleteObject`；若 kkFileView 重试需复用，改为「短窗口 + IP 限速 + 即焚」 |
-| TD-004 | `SysOssServiceImpl#downloadOssBytes` / `parseFromOss` | 全量读入 `ByteArrayOutputStream`，无文件大小上限 | 小文件场景未出错 | `ext1.fileSize` 预校验上限（≤50MB），超出提示「请下载后查看」 |
-| TD-005 | `RpmApplyFormPdfBoxParser#buildVo` | 同一 PDF 被 OCR 两次（200 DPI 全文 + 450 DPI 成员区），单文件 7-10min 阻塞 HTTP 线程 | 无 | 异步任务表 + 前端轮询；或合并为一次渲染、成员区从首次图裁剪 |
-| TD-006 | `RpmProjectServiceImpl#listProcessTrace` | 聚合视图 11+ 次 `IN(scopeIds)` 查询，`scopeIds` 可达数百 | `TRACE_MAX_ROWS_UPPER_BOUND=5000` 封顶 | 合并同表查询（UNION）；`scopeIds` 分批 200/批 |
-| TD-007 | `RpmProjectNoLocks`（已提取公共锁） | 单机 `synchronized` 锁跨 JVM 实例互不可见 | 已从两处 `new Object()` 提取为公共常量，跨方法并发已修 | 多实例部署需替换为 Redisson 分布式锁或 DB 序列表 + 唯一约束 |
-| TD-008 | `SysOssServiceImpl` 三处 `catch (Exception ignored)` | OSS 异常静默返回原始 vo，无日志 | 注释「异常无法连接则将数据直接返回」 | 与 TD-004 一并处理：`log.warn` 记录 ossId+异常，再降级返回 |
+| TD-001 | `RpmProjectServiceImpl#submitFormalApply` / `startProjectApprovalFlow` | 流程发起失败仅 `log.warn`，事务不回滚，项目卡在 `APPROVING` 但无 `flowInstanceId` | ✅ 已修复 | `750f139` 抛 `ServiceException` 触发回滚，项目回 `APPLY_PRE`，用户可重试 |
+| TD-002 | `RpmApplyFormTesseractOcrTextExtractor` | `ITesseract` 单实例字段被多 HTTP 线程共享，Tess4j 非线程安全 | ✅ 已修复 | `58ee75d` 改 `ThreadLocal<ITesseract>` + `finally { remove(); }` 避免 native 句柄泄漏 |
+| TD-003 | `OssPreviewTokenService#consumeToken` | 注释承诺「一次性令牌」，实现仅校验不删除，TTL 内可重复用 | ✅ 已修复 | `098061d` 校验后 `RedisUtils.deleteObject(key)` 即焚 |
+| TD-004 | `SysOssServiceImpl#downloadOssBytes` / `parseFromOss` | 全量读入 `ByteArrayOutputStream`，无文件大小上限 | ✅ 已修复 | `165f9b8` 入口校验 `ext1.fileSize ≤ 50MB`，超出抛 `ServiceException` |
+| TD-005 | `RpmApplyFormPdfBoxParser#buildVo` | 同一 PDF 被 OCR 两次，单文件 7-10min 阻塞 HTTP 线程 | ✅ 已实现 | 异步化 Epic 落地：`c6ba22a`(D 兜底 Semaphore) → `4f048bd`(A 后端任务表+执行器+Controller) → `e8d1454`(单测) → `ef442cf`(结果缓存) → `5c8d223`(前端进度对话框+轮询)。灰度开关 `rpm.apply-form.async-enabled` 默认 false，详见下文「申报表异步解析」 |
+| TD-006 | `RpmProjectServiceImpl#listProcessTrace` | 聚合视图 11+ 次 `IN(scopeIds)` 查询，`scopeIds` 可达数百 | ⏳ 待处理 | `TRACE_MAX_ROWS_UPPER_BOUND=5000` 封顶已加；建议合并同表查询（UNION）+ `scopeIds` 分批 200/批 |
+| TD-007 | `RpmProjectNoLocks`（已提取公共锁） | 单机 `synchronized` 锁跨 JVM 实例互不可见 | ✅ 已修复（P3#4） | `a5b04a5` 提取公共常量类；多实例部署需替换为 Redisson 分布式锁或 DB 序列表 + 唯一约束 |
+| TD-008 | `SysOssServiceImpl` 三处 `catch (Exception ignored)` | OSS 异常静默返回原始 vo，无日志 | ✅ 已修复 | `165f9b8` 改 `log.warn` 记录 ossId+异常消息，保留降级返回逻辑 |
 
 
 
