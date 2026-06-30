@@ -744,6 +744,27 @@ export default {
         leaderName: 'Project leader (name)',
         memberList: 'Core project members',
         budgetLines: 'Expense budget lines (detail)'
+      },
+      async: {
+        progressTitle: 'Application form parse progress',
+        progressHint: 'Parsing application form; scan PDF OCR takes ~7-10 min, please wait',
+        cancel: 'Cancel parse',
+        canceling: 'Canceling…',
+        canceled: 'Parse canceled',
+        failed: 'Parse failed',
+        timeout: 'Parse timeout; please enter manually or upload docx',
+        cacheHit: 'Cache hit, finished in seconds',
+        elapsed: 'Elapsed',
+        secondsSuffix: 's',
+        stage: {
+          PENDING: 'Queued',
+          DOWNLOAD: 'Downloading attachment',
+          EXTRACT_TEXT: 'Extracting text',
+          OCR_FULL: 'Full-page OCR',
+          OCR_MEMBER: 'Member region OCR',
+          PARSE_TEMPLATE: 'Template matching',
+          DONE: 'Done'
+        }
       }
     },
     validation: {

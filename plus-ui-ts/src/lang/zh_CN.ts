@@ -734,6 +734,27 @@ export default {
         leaderName: '项目负责人（姓名）',
         memberList: '项目组主要成员',
         budgetLines: '科研项目费用预算表（明细）'
+      },
+      async: {
+        progressTitle: '申报表解析进度',
+        progressHint: '正在解析申报表，扫描 PDF OCR 约 7-10 分钟，请耐心等待',
+        cancel: '取消解析',
+        canceling: '正在取消…',
+        canceled: '解析已取消',
+        failed: '解析失败',
+        timeout: '解析超时，请改用手工录入或上传 docx',
+        cacheHit: '命中缓存，秒级完成',
+        elapsed: '已耗时',
+        secondsSuffix: '秒',
+        stage: {
+          PENDING: '排队中',
+          DOWNLOAD: '下载附件',
+          EXTRACT_TEXT: '提取文本',
+          OCR_FULL: '全文 OCR 识别',
+          OCR_MEMBER: '成员区 OCR 识别',
+          PARSE_TEMPLATE: '模板匹配解析',
+          DONE: '完成'
+        }
       }
     },
     validation: {

@@ -689,6 +689,13 @@
       :available-fields="parseDialog.availableFields"
       @apply="onParsePreviewApply"
     />
+
+    <ApplyFormParseProgressDialog
+      v-model="parseProgressDialog.visible"
+      :task="parseProgressDialog.task"
+      @cancel="onParseProgressCancel"
+      @closed="parseTask.stop()"
+    />
   </div>
 </template>
 
@@ -712,6 +719,9 @@ import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajor
 import { useUserStore } from '@/store/modules/user';
 import FileUpload from '@/components/FileUpload/index.vue';
 import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
+import ApplyFormParseProgressDialog from '@/components/rpm/ApplyFormParseProgressDialog.vue';
+import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
+import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
 import { listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
@@ -948,6 +958,13 @@ const handleParseApplyAttachment = async () => {
     proxy?.$modal.msgWarning(t('projectApply.parse.noAttachment'));
     return;
   }
+  if (APPLY_FORM_ASYNC_ENABLED) {
+    const resumed = await resumeActiveParseIfNeeded(projectId, ossId);
+    if (!resumed) {
+      await startAsyncParse(projectId, ossId);
+    }
+    return;
+  }
   parseLoading.value = true;
   try {
     const res = await parseApplyFormFromAttachment(projectId, ossId);
@@ -964,6 +981,93 @@ const handleParseApplyAttachment = async () => {
     /* 错误文案由 axios 拦截器根据业务码展示；520308 已与里程碑 520302 错开 */
   } finally {
     parseLoading.value = false;
+  }
+};
+
+// ============ 异步解析（A 方案，灰度开关 APPLY_FORM_ASYNC_ENABLED） ============
+const parseTask = useApplyFormParseTask();
+const parseProgressDialog = reactive<{ visible: boolean; task: ApplyFormParseTaskVO | null }>({
+  visible: false,
+  task: null
+});
+
+const applyParseResult = (data: ApplyFormParseVO) => {
+  const available = listAvailableParseFields(data);
+  if (!available.length) {
+    proxy?.$modal.msgWarning(t('projectApply.parse.empty'));
+    return;
+  }
+  parseDialog.result = data;
+  parseDialog.availableFields = available;
+  parseDialog.visible = true;
+};
+
+const startAsyncParse = async (projectId: string | number, ossId: string | number) => {
+  parseLoading.value = true;
+  parseProgressDialog.task = null;
+  parseProgressDialog.visible = true;
+  await parseTask.start(projectId, ossId, {
+    onProgress: (vo) => {
+      parseProgressDialog.task = vo;
+    },
+    onSuccess: (resultVo) => {
+      parseProgressDialog.visible = false;
+      parseLoading.value = false;
+      applyParseResult(resultVo);
+    },
+    onFail: (msg, code) => {
+      parseProgressDialog.visible = false;
+      parseLoading.value = false;
+      if (code !== 'CANCELED') {
+        proxy?.$modal.msgError(msg);
+      } else {
+        proxy?.$modal.msgInfo(msg);
+      }
+    }
+  });
+};
+
+const onParseProgressCancel = async () => {
+  await parseTask.cancel();
+  parseProgressDialog.visible = false;
+  parseLoading.value = false;
+};
+
+/**
+ * 重新进入页面时按 project+oss 查活跃任务恢复进度（plan §6.4）。
+ * 命中则打开进度对话框并接续轮询，避免重复提交（重复提交会被后端 409 拒绝）。
+ */
+const resumeActiveParseIfNeeded = async (
+  projectId: string | number,
+  ossId: string | number
+): Promise<boolean> => {
+  try {
+    const res = await listActiveParseTasks(projectId, ossId);
+    const list = (res.data as ApplyFormParseTaskVO[]) || [];
+    if (!list.length) return false;
+    const active = list[0];
+    parseLoading.value = true;
+    parseProgressDialog.task = active;
+    parseProgressDialog.visible = true;
+    parseTask.resume(active.taskId, {
+      onProgress: (vo) => {
+        parseProgressDialog.task = vo;
+      },
+      onSuccess: (resultVo) => {
+        parseProgressDialog.visible = false;
+        parseLoading.value = false;
+        applyParseResult(resultVo);
+      },
+      onFail: (msg, code) => {
+        parseProgressDialog.visible = false;
+        parseLoading.value = false;
+        if (code !== 'CANCELED') proxy?.$modal.msgError(msg);
+        else proxy?.$modal.msgInfo(msg);
+      }
+    });
+    return true;
+  } catch {
+    return false;
   }
 };
 
