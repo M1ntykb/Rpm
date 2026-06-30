@@ -33,6 +33,8 @@ import org.dromara.rpm.service.support.applyform.IApplyFormParser;
 
 import org.dromara.rpm.service.support.applyform.ParseOptions;
 
+import org.dromara.rpm.service.support.applyform.ParseProgressCallback;
+
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseException;
 
 import org.dromara.common.json.utils.JsonUtils;
@@ -50,6 +52,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 
 import java.util.List;
+
+import java.util.concurrent.Semaphore;
+
+import java.util.concurrent.TimeUnit;
 
 
 
@@ -88,6 +94,18 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
      */
     private static final long PARSE_MAX_FILE_SIZE_BYTES = 50L * 1024 * 1024;
 
+    /**
+     * 同步 OCR 并发限流（D 兜底）：扫描 PDF 单次 7-10min、Tesseract native + BufferedImage 占内存，
+     * 多并发易 OOM。许可数 2 与异步线程池核心线程对齐；获取超时 30s 避免接口在网关侧先 504。
+     * <p>异步化（A 方案）上线后，同步入口仅作 fallback，限流仍保留以防灰度切换瞬时流量。
+     */
+    private static final Semaphore OCR_SYNC_SEMAPHORE = new Semaphore(2);
+
+    /**
+     * 同步 OCR 限流获取许可的最大等待时长（秒）；超时抛「OCR 繁忙」引导用户稍后重试。
+     */
+    private static final long OCR_SYNC_ACQUIRE_TIMEOUT_SECONDS = 30L;
+
 
 
     @Override
@@ -114,7 +132,80 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         assertParseFileSize(oss);
 
+        boolean acquired = false;
+
+        try {
+
+            acquired = OCR_SYNC_SEMAPHORE.tryAcquire(OCR_SYNC_ACQUIRE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            if (!acquired) {
+
+                throw new ServiceException("OCR 繁忙，请稍后重试");
+
+            }
+
+            return doParse(project, oss, null);
+
+        } catch (ServiceException se) {
+
+            throw se;
+
+        } catch (InterruptedException ie) {
+
+            Thread.currentThread().interrupt();
+
+            throw new ServiceException("OCR 解析被中断，请稍后重试");
+
+        } catch (Exception ex) {
+
+            log.warn("applyForm parse unexpected projectId={} ossId={} msg={}", projectId, bo.getOssId(), ex.getMessage());
+
+            throw new ServiceException("申报表解析失败：" + ex.getMessage());
+
+        } finally {
+
+            if (acquired) {
+
+                OCR_SYNC_SEMAPHORE.release();
+
+            }
+
+        }
+
+    }
+
+
+
+    /**
+
+     * 同步与异步共用的核心解析逻辑。
+
+     * <p>异步执行器传入 {@code callback} 用于阶段进度回写；同步入口传 {@code null}（无进度回写）。
+
+     *
+
+     * @param project  已加载的项目实体（同步入口在权限校验后传入；异步执行器在租户上下文内加载）
+
+     * @param oss      已加载的 OSS 附件 VO
+
+     * @param callback 进度回调，null 表示同步调用无需进度
+
+     * @return 解析结果 VO
+
+     */
+
+    RpmApplyFormParseVo doParse(RpmProject project, SysOssVo oss, ParseProgressCallback callback) {
+
+        Long projectId = project.getProjectId();
+        Long ossId = oss.getOssId();
+
         byte[] bytes = downloadOssBytes(oss);
+
+        if (callback != null) {
+
+            callback.update("DOWNLOAD", 5);
+
+        }
 
         String filename = StringUtils.blankToDefault(oss.getOriginalName(), "attachment." + oss.getFileSuffix());
 
@@ -123,6 +214,12 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
         if (parser == null) {
 
             throw RpmApplyFormParseException.unsupportedFormat(filename);
+
+        }
+
+        if (callback != null) {
+
+            callback.update("EXTRACT_TEXT", 15);
 
         }
 
@@ -140,7 +237,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             log.warn("applyForm parse failed projectId={} ossId={} code={} notes={}",
 
-                projectId, bo.getOssId(), ex.getCode(), ex.getParseNotes());
+                projectId, ossId, ex.getCode(), ex.getParseNotes());
 
             String userMsg = StringUtils.isNotBlank(ex.getParseNotes()) ? ex.getParseNotes() : ex.getMessage();
             ServiceException se = new ServiceException(userMsg, ex.getCode());
@@ -149,7 +246,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         } catch (Exception ex) {
 
-            log.warn("applyForm parse unexpected projectId={} ossId={}", projectId, bo.getOssId(), ex);
+            log.warn("applyForm parse unexpected projectId={} ossId={}", projectId, ossId, ex);
 
             throw new ServiceException("申报表解析失败：" + ex.getMessage());
 
@@ -157,11 +254,11 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         log.info("applyForm parse success projectId={} ossId={} parser={} members={}",
 
-            projectId, bo.getOssId(), parser.getClass().getSimpleName(),
+            projectId, ossId, parser.getClass().getSimpleName(),
 
             vo.getMemberList() == null ? 0 : vo.getMemberList().size());
 
-        vo.setOssId(bo.getOssId());
+        vo.setOssId(ossId);
 
         vo.setOriginalFileName(oss.getOriginalName());
 
@@ -169,7 +266,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             String ids = "," + project.getApplyAttachmentOssIds() + ",";
 
-            if (!ids.contains("," + bo.getOssId() + ",")) {
+            if (!ids.contains("," + ossId + ",")) {
 
                 vo.getParseNotes().add("提示：所选附件未登记在本项目申报附件中，识别结果仅供参考");
 
@@ -177,7 +274,41 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         }
 
+        if (callback != null) {
+
+            callback.update("DONE", 100);
+
+        }
+
         return vo;
+
+    }
+
+
+
+    @Override
+
+    public RpmApplyFormParseVo doParseForAsync(Long projectId, Long ossId, ParseProgressCallback callback) {
+
+        RpmProject project = projectMapper.selectById(projectId);
+
+        if (project == null) {
+
+            throw RpmApprovalErrorMessages.projectNotFound();
+
+        }
+
+        SysOssVo oss = ossService.getById(ossId);
+
+        if (oss == null) {
+
+            throw new ServiceException("附件不存在或已删除");
+
+        }
+
+        assertParseFileSize(oss);
+
+        return doParse(project, oss, callback);
 
     }
 
