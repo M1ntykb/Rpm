@@ -25,4 +25,16 @@ public interface IRpmProjectApplyFormParseService {
      * @return 解析结果 VO（成功时序列化为 JSON 写入任务表）
      */
     RpmApplyFormParseVo doParseForAsync(Long projectId, Long ossId, ParseProgressCallback callback);
+
+    /**
+     * 异步执行器：仅下载 OSS 字节（供执行器计算 MD5 + 缓存命中判断后再决定是否调用 doParseWithBytes）。
+     * <p>不含项目/权限/大小校验（已在 submitTask 完成）。
+     */
+    byte[] downloadOssBytesForAsync(Long ossId);
+
+    /**
+     * 异步执行器：基于已下载的字节执行解析（避免执行器下载后又因缓存未命中在 doParse 内重复下载）。
+     * <p>含项目加载与附件归属提示，不含权限/大小校验（已在 submitTask 完成）。
+     */
+    RpmApplyFormParseVo doParseWithBytes(Long projectId, Long ossId, byte[] bytes, ParseProgressCallback callback);
 }

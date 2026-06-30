@@ -144,7 +144,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             }
 
-            return doParse(project, oss, null);
+            return doParse(project, oss, downloadOssBytes(oss), null);
 
         } catch (ServiceException se) {
 
@@ -194,12 +194,10 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
      */
 
-    RpmApplyFormParseVo doParse(RpmProject project, SysOssVo oss, ParseProgressCallback callback) {
+    RpmApplyFormParseVo doParse(RpmProject project, SysOssVo oss, byte[] bytes, ParseProgressCallback callback) {
 
         Long projectId = project.getProjectId();
         Long ossId = oss.getOssId();
-
-        byte[] bytes = downloadOssBytes(oss);
 
         if (callback != null) {
 
@@ -308,8 +306,32 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         assertParseFileSize(oss);
 
-        return doParse(project, oss, callback);
+        byte[] bytes = downloadOssBytes(oss);
 
+        return doParse(project, oss, bytes, callback);
+
+    }
+
+    @Override
+    public byte[] downloadOssBytesForAsync(Long ossId) {
+        SysOssVo oss = ossService.getById(ossId);
+        if (oss == null) {
+            throw new ServiceException("附件不存在或已删除");
+        }
+        return downloadOssBytes(oss);
+    }
+
+    @Override
+    public RpmApplyFormParseVo doParseWithBytes(Long projectId, Long ossId, byte[] bytes, ParseProgressCallback callback) {
+        RpmProject project = projectMapper.selectById(projectId);
+        if (project == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        SysOssVo oss = ossService.getById(ossId);
+        if (oss == null) {
+            throw new ServiceException("附件不存在或已删除");
+        }
+        return doParse(project, oss, bytes, callback);
     }
 
 

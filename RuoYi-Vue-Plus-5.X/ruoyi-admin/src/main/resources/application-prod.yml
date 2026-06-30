@@ -198,6 +198,10 @@ rpm:
         core: 2
         max: 4
         queue: 10
+    # OCR 结果缓存：同 ossId+文件 MD5+tessdata 版本命中则跳过 OCR；tessdata 升级后递增 version 使旧缓存失效
+    ocr-cache:
+      tessdata-version: v1
+      ttl-days: 7
     ocr-tesseract:
       # 生产启用：1) bash script/shell/rpm_prod_tesseract_check.sh  2) datapath 指向 tessdata
       # 3) ocr-enabled + enabled 改 true  4) 重启 ruoyi-admin  5) 申报页扫描 PDF 手测
