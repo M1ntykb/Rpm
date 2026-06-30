@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.CacheNames;
 import org.dromara.common.core.domain.dto.OssDTO;
 import org.dromara.common.core.exception.ServiceException;
@@ -63,6 +64,7 @@ import java.util.Base64;
  */
 @RequiredArgsConstructor
 @Service
+@Slf4j
 public class SysOssServiceImpl implements ISysOssService, OssService {
 
     /**
@@ -71,6 +73,12 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
      */
     private static final long DEFAULT_PRESIGN_DURATION_SECONDS = 86400L;
     private static final String PRESIGN_DURATION_KEY = "oss.presign-duration-seconds";
+
+    /**
+     * 在线预览/解析最大文件大小（50MB）。
+     * <p>超过此阈值的文件走下载而非预览，避免全量读入 {@link ByteArrayOutputStream} 导致 OOM。
+     */
+    private static final long PREVIEW_MAX_FILE_SIZE_BYTES = 50L * 1024 * 1024;
 
     /**
      * kkFileView 可预览后缀（不含点，小写）
@@ -120,8 +128,10 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             if (ObjectUtil.isNotNull(vo)) {
                 try {
                     list.add(this.matchingUrl(vo));
-                } catch (Exception ignored) {
-                    // 如果oss异常无法连接则将数据直接返回
+                } catch (Exception ex) {
+                    // OSS 异常无法连接时将原始数据返回，但需记录便于排查
+                    log.warn("oss matchingUrl failed in listByIds, fallback to raw vo: ossId={} msg={}",
+                        id, ex.getMessage());
                     list.add(vo);
                 }
             }
@@ -144,8 +154,9 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             if (ObjectUtil.isNotNull(vo)) {
                 try {
                     list.add(this.matchingUrl(vo).getUrl());
-                } catch (Exception ignored) {
-                    // 如果oss异常无法连接则将数据直接返回
+                } catch (Exception ex) {
+                    log.warn("oss matchingUrl failed in selectUrlByIds, fallback to raw url: ossId={} msg={}",
+                        id, ex.getMessage());
                     list.add(vo.getUrl());
                 }
             }
@@ -162,8 +173,9 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
                 try {
                     vo.setUrl(this.matchingUrl(vo).getUrl());
                     list.add(BeanUtil.toBean(vo, OssDTO.class));
-                } catch (Exception ignored) {
-                    // 如果oss异常无法连接则将数据直接返回
+                } catch (Exception ex) {
+                    log.warn("oss matchingUrl failed in selectByIds, fallback to raw url: ossId={} msg={}",
+                        id, ex.getMessage());
                     list.add(BeanUtil.toBean(vo, OssDTO.class));
                 }
             }
@@ -227,6 +239,8 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         if (!PREVIEWABLE_SUFFIXES.contains(normalizedSuffix)) {
             throw new ServiceException("该文件类型不支持在线预览");
         }
+        // 文件大小校验：纯文本预览需全量读入内存，Office/PDF 经 kkFileView 也由后端流式中转，过大文件直接拒绝预览
+        assertPreviewFileSize(sysOss);
 
         SysOssPreviewVo previewVo = new SysOssPreviewVo();
         previewVo.setOriginalName(sysOss.getOriginalName());
@@ -279,6 +293,34 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         storage.download(sysOss.getFileName(), out, null);
         return out.toByteArray();
+    }
+
+    /**
+     * 校验预览文件大小：解析 {@code sysOss.ext1} JSON 中的 {@link SysOssExt#getFileSize()}，
+     * 超过 {@link #PREVIEW_MAX_FILE_SIZE_BYTES} 抛 {@link ServiceException}，引导用户走下载。
+     * <p>ext1 为空或 fileSize 为 null 时跳过校验（向后兼容旧数据），由后续下载流程兜底。
+     */
+    private void assertPreviewFileSize(SysOssVo sysOss) {
+        String ext1 = sysOss.getExt1();
+        if (StringUtils.isBlank(ext1)) {
+            return;
+        }
+        try {
+            SysOssExt ext = JsonUtils.parseObject(ext1, SysOssExt.class);
+            if (ext == null || ext.getFileSize() == null) {
+                return;
+            }
+            long size = ext.getFileSize();
+            if (size > PREVIEW_MAX_FILE_SIZE_BYTES) {
+                throw new ServiceException("文件过大(>50MB)，请下载后查看");
+            }
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            // ext1 JSON 解析失败不阻断预览，仅记录；后续下载流程会自然报错
+            log.warn("oss preview file size check skipped, parse ext1 failed ossId={} msg={}",
+                sysOss.getOssId(), ex.getMessage());
+        }
     }
 
     private String normalizePreviewSuffix(String fileSuffix) {

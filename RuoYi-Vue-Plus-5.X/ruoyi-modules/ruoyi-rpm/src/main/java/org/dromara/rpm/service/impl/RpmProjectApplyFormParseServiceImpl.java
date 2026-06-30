@@ -35,6 +35,8 @@ import org.dromara.rpm.service.support.applyform.ParseOptions;
 
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseException;
 
+import org.dromara.common.json.utils.JsonUtils;
+import org.dromara.system.domain.SysOssExt;
 import org.dromara.system.domain.vo.SysOssVo;
 
 import org.dromara.system.service.ISysOssService;
@@ -81,6 +83,11 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
     private final RpmApplyFormOcrProperties applyFormOcrProperties;
 
+    /**
+     * 申报表解析文件大小上限（50MB）：OCR 全量读入内存 + PDF 渲染，大文件易 OOM。
+     */
+    private static final long PARSE_MAX_FILE_SIZE_BYTES = 50L * 1024 * 1024;
+
 
 
     @Override
@@ -104,6 +111,8 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
             throw new ServiceException("附件不存在或已删除");
 
         }
+
+        assertParseFileSize(oss);
 
         byte[] bytes = downloadOssBytes(oss);
 
@@ -214,6 +223,31 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         return out.toByteArray();
 
+    }
+
+    /**
+     * 申报表解析文件大小校验：与 {@code SysOssServiceImpl#PREVIEW_MAX_FILE_SIZE_BYTES} 对齐 50MB，
+     * 超过则拒绝解析（OCR 全量读入内存 + PDF 渲染，大文件易 OOM），引导用户拆分或手工录入。
+     */
+    private void assertParseFileSize(SysOssVo oss) {
+        String ext1 = oss.getExt1();
+        if (StringUtils.isBlank(ext1)) {
+            return;
+        }
+        try {
+            SysOssExt ext = JsonUtils.parseObject(ext1, SysOssExt.class);
+            if (ext == null || ext.getFileSize() == null) {
+                return;
+            }
+            if (ext.getFileSize() > PARSE_MAX_FILE_SIZE_BYTES) {
+                throw new ServiceException("申报表文件过大(>50MB)，请拆分 PDF 或改用手工录入");
+            }
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("applyForm parse file size check skipped, parse ext1 failed ossId={} msg={}",
+                oss.getOssId(), ex.getMessage());
+        }
     }
 
 }
