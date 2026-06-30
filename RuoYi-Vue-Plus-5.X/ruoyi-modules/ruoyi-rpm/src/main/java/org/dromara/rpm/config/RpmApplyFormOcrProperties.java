@@ -17,6 +17,14 @@ public class RpmApplyFormOcrProperties {
     /** 扫描 PDF 是否在文本层不足时尝试 OCR */
     private boolean ocrEnabled = false;
 
+    /**
+     * 申报表解析异步化灰度开关（方案 A）。
+     * <p>false（默认）= 走同步 {@code parseFromOss}（受 Semaphore(2) 限流）；
+     * true = 前端走 {@code /parseTask} 提交 + 轮询。
+     * <p>上线后建议先按租户/角色灰度，确认线程池与任务表稳定后再全量开启。
+     */
+    private boolean asyncEnabled = false;
+
     /** 成员数量建议上限（高难项目一般不超过 10 人；超出时写入 parseNotes 提示） */
     private int maxMembersHint = 10;
 

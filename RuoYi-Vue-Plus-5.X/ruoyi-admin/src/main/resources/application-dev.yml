@@ -317,6 +317,15 @@ rpm:
     max-members-hint: 10
     # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
     ocr-enabled: true
+    # 申报表解析异步化灰度开关（A 方案）：false=走同步 parseFromOss（受 Semaphore(2) 限流）；
+    # true=前端走 /parseTask 提交+轮询。上线后建议先按租户/角色灰度再全量。
+    async-enabled: false
+    # OCR 异步线程池：核心 2 / 最大 4 / 队列 10；拒绝策略 AbortPolicy（队列满抛 503 引导重试）
+    ocr-async:
+      pool:
+        core: 2
+        max: 4
+        queue: 10
     ocr-tesseract:
       enabled: true
       # explicit path avoids relying on Machine TESSDATA_PREFIX (User env or auto still work as fallback)
