@@ -1994,7 +1994,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         try {
             startProjectApprovalFlow(p);
         } catch (Exception ex) {
-            log.warn("立项审批流程发起失败，已降级为审批管理手工审批: projectId={}, error={}", projectId, ex.getMessage());
+            // 流程发起失败：抛异常触发 @Transactional 回滚，避免项目卡在 APPROVING 但无 flowInstanceId 的孤儿状态。
+            // 经 Grep 确认 RpmApprovalManageServiceImpl 无「手工审批兜底」补偿路径，原 log.warn 降级会导致状态与流程脱钩。
+            log.warn("立项审批流程发起失败，将回滚正式申报事务: projectId={}, error={}", projectId, ex.getMessage());
+            throw RpmProjectLifecycleErrorMessages.approvalFlowStartFailed();
         }
         baseMapper.updateById(p);
         projectStatusLogService.save(

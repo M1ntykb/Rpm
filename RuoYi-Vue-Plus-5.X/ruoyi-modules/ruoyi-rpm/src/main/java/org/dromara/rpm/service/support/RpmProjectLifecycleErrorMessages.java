@@ -85,7 +85,7 @@ public final class RpmProjectLifecycleErrorMessages {
         "请先登记并完成「结题/验收报告」类里程碑后，再申请项目完结（结题）";
     public static final String COMPLETE_ACHIEVEMENT_EMPTY = "项目成果为空，不能申请完结";
     public static final String COMPLETE_BUDGET_EXCEEDED = "预算执行总额超出项目预算，不能申请完结";
-    public static final String APPROVAL_FLOW_START_FAILED = "立项审批流程发起失败，请检查流程定义";
+    public static final String APPROVAL_FLOW_START_FAILED = "流程服务暂不可用，请稍后重试；若持续失败请联系管理员检查流程定义";
     public static final String TERMINATE_IN_PROGRESS_ONLY = "仅在研状态项目允许申请终止";
     public static final String TERMINATE_ALREADY_TERMINAL = "项目已完结、结题、归档或已终止，不能重复终止";
     public static final String COMPLETE_ACCEPTANCE_REQUIRED =
