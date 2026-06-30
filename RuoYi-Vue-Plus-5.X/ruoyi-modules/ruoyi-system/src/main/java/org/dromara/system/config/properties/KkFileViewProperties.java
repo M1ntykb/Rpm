@@ -18,9 +18,11 @@ public class KkFileViewProperties {
     private boolean enabled = true;
 
     /**
-     * kkFileView 服务根地址，如 http://server.nceii.cn:9997
+     * kkFileView 服务根地址，如 http://server.nceii.cn:9997。
+     * <p>默认空，启用 kkFileView 预览前必须显式配置（避免开发/测试环境误连生产域名）。
+     * {@link org.dromara.system.service.impl.SysOssServiceImpl#fillKkFileViewPreview} 会在 isBlank 时抛 ServiceException。
      */
-    private String baseUrl = "http://server.nceii.cn:9997";
+    private String baseUrl = "";
 
     /**
      * 预览页动态水印（可为空）

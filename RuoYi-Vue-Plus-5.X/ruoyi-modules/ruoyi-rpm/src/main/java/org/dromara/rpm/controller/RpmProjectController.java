@@ -217,7 +217,7 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.listProcessTrace(bo));
     }
 
-    @SaCheckPermission("rpm:processRecord:edit")
+    @SaCheckPermission("rpm:processRecord:query")
     @Log(title = "项目过程记录", businessType = BusinessType.EXPORT)
     @PostMapping("/{projectId}/processTrace/export")
     public void exportProcessTrace(
@@ -259,7 +259,7 @@ public class RpmProjectController extends BaseController {
         return R.ok(rpmProjectService.listProjectStatusLogs(bo));
     }
 
-    @SaCheckPermission("rpm:processRecord:edit")
+    @SaCheckPermission("rpm:processRecord:query")
     @Log(title = "项目变更履历", businessType = BusinessType.EXPORT)
     @PostMapping("/{projectId}/statusLog/export")
     public void exportStatusLogs(

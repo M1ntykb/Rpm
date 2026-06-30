@@ -26,6 +26,7 @@ import org.dromara.rpm.service.IRpmApprovalManageService;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmProjectNoLocks;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -60,8 +61,8 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     private static final String ROLE_RPM_MANAGER = "rpm_manager";
     private static final String ROLE_RPM_ADMIN = "rpm_admin";
 
-    /** 单机内串行化 project_no 生成；多实例部署建议库表唯一约束 + 重试或序列表。 */
-    private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
+    /** 单机 project_no 生成串行锁，提取至 {@link RpmProjectNoLocks} 供多服务共用。 */
+    private static final Object PROJECT_NO_GENERATE_LOCK = RpmProjectNoLocks.PROJECT_NO_GENERATE_LOCK;
 
     private final RpmProjectMapper projectMapper;
     private final RpmProjectApprovalMapper approvalMapper;

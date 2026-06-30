@@ -294,6 +294,21 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 
 *本节由 AI 编码助手按用户规则（完成任务后反思更新 README）于 2026-05-26 添加，链接完整规划文档。*
 
+### 已知技术债（待用户确认后处理）
+
+> 以下条目由 2026-06-30 后端代码只读自查登记，仅记录风险，未在自查修复范围内动手；多实例部署或新一轮重构前需逐项确认。
+
+| 编号 | 文件/范围 | 问题 | 当前缓解 | 升级建议 |
+|------|-----------|------|----------|----------|
+| TD-001 | `RpmProjectServiceImpl#submitFormalApply` / `startProjectApprovalFlow` | 流程发起失败仅 `log.warn`，事务不回滚，项目卡在 `APPROVING` 但无 `flowInstanceId` | 注释提示「降级为审批管理手工审批」（补偿路径待核验） | 失败应抛 `ServiceException` 触发回滚，或显式回退 `APPLY_PRE` 并提示用户重试 |
+| TD-002 | `RpmApplyFormTesseractOcrTextExtractor` | `ITesseract` 单实例字段被多 HTTP 线程共享，`setPageSegMode` 并发覆盖，Tess4j 非线程安全 | 无（仅单机串行隐式缓解） | `ThreadLocal<Tesseract>` 或每请求新实例；多实例部署改异步任务表 |
+| TD-003 | `OssPreviewTokenService#consumeToken` | 注释承诺「一次性令牌」，实现仅校验不删除，TTL（默认 600s）内可重复使用 | token 绑定 ossId+tenantId，泄露面有限 | 校验后 `deleteObject`；若 kkFileView 重试需复用，改为「短窗口 + IP 限速 + 即焚」 |
+| TD-004 | `SysOssServiceImpl#downloadOssBytes` / `parseFromOss` | 全量读入 `ByteArrayOutputStream`，无文件大小上限 | 小文件场景未出错 | `ext1.fileSize` 预校验上限（≤50MB），超出提示「请下载后查看」 |
+| TD-005 | `RpmApplyFormPdfBoxParser#buildVo` | 同一 PDF 被 OCR 两次（200 DPI 全文 + 450 DPI 成员区），单文件 7-10min 阻塞 HTTP 线程 | 无 | 异步任务表 + 前端轮询；或合并为一次渲染、成员区从首次图裁剪 |
+| TD-006 | `RpmProjectServiceImpl#listProcessTrace` | 聚合视图 11+ 次 `IN(scopeIds)` 查询，`scopeIds` 可达数百 | `TRACE_MAX_ROWS_UPPER_BOUND=5000` 封顶 | 合并同表查询（UNION）；`scopeIds` 分批 200/批 |
+| TD-007 | `RpmProjectNoLocks`（已提取公共锁） | 单机 `synchronized` 锁跨 JVM 实例互不可见 | 已从两处 `new Object()` 提取为公共常量，跨方法并发已修 | 多实例部署需替换为 Redisson 分布式锁或 DB 序列表 + 唯一约束 |
+| TD-008 | `SysOssServiceImpl` 三处 `catch (Exception ignored)` | OSS 异常静默返回原始 vo，无日志 | 注释「异常无法连接则将数据直接返回」 | 与 TD-004 一并处理：`log.warn` 记录 ossId+异常，再降级返回 |
+
 
 
 

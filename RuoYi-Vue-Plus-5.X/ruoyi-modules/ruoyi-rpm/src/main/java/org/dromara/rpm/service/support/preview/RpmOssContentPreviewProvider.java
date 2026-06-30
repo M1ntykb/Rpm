@@ -47,7 +47,13 @@ public class RpmOssContentPreviewProvider implements ISysOssContentPreviewProvid
         if (!utf8.contains("\uFFFD")) {
             return utf8;
         }
-        return new String(bytes, Charset.forName("GBK"));
+        // GBK 回退：GBK 解码仍可能产生 U+FFFD（既非 UTF-8 也非 GBK 的字节序列），记录但不抛异常，
+        // 保持「尽力解码、前端兜底」语义，避免文本预览因编码识别失败而整体不可用。
+        String gbk = new String(bytes, Charset.forName("GBK"));
+        if (gbk.contains("\uFFFD")) {
+            log.warn("oss content preview decode fallback still has U+FFFD, bytes={} gbkLen={}", bytes.length, gbk.length());
+        }
+        return gbk;
     }
 
 }

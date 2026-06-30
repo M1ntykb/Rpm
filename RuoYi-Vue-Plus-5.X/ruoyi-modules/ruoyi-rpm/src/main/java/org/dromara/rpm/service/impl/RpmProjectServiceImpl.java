@@ -81,6 +81,7 @@ import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStor
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
+import org.dromara.rpm.service.support.RpmProjectNoLocks;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
@@ -152,6 +153,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String APPROVAL_RESULT_PASS = "1";
     private static final String APPROVAL_RESULT_REJECT = "2";
     private static final int TRACE_MAX_ROWS_UPPER_BOUND = 5000;
+    /**
+     * 过程流痕导出条数上限：导出走 listProcessTrace（聚合 + 跨年累积），不传 maxRows 时强制封顶，避免大 Excel 内存溢出。
+     */
+    private static final int EXPORT_PROCESS_TRACE_MAX_ROWS = 2000;
 
     /**
      * 与 {@link #allowsInResearchBusinessRead(String)} 一致：可查在研业务读路径（里程碑列表等）的项目状态集合。
@@ -159,8 +164,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final Set<String> IN_RESEARCH_BUSINESS_READ_STATUSES = Set.of(
         "PREPARING", "APPROVING", "CHANGING", "IN_PROGRESS", "COMPLETED", "CLOSED", "ARCHIVED", "SUSPENDED", "PENDING_ACCEPTANCE", "TERMINATED");
 
-    /** 单机内避免并发下重复 project_no；多实例部署建议库表唯一约束 + 重试或序列表。 */
-    private static final Object PROJECT_NO_GENERATE_LOCK = new Object();
+    /** 单机 project_no 生成串行锁，提取至 {@link RpmProjectNoLocks} 供多服务共用。 */
+    private static final Object PROJECT_NO_GENERATE_LOCK = RpmProjectNoLocks.PROJECT_NO_GENERATE_LOCK;
 
     private static final String MEMBER_ROLE_DECL = "DECL";
 
@@ -582,6 +587,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public void exportProcessTrace(RpmProjectTraceQueryBo bo, HttpServletResponse response) {
+        // 导出强制封顶：listProcessTrace 默认 maxRows=null 时不截断，跨年聚合可能数千行，直接落 Excel 易 OOM
+        Integer userMax = bo.getMaxRows();
+        if (userMax == null || userMax <= 0 || userMax > EXPORT_PROCESS_TRACE_MAX_ROWS) {
+            bo.setMaxRows(EXPORT_PROCESS_TRACE_MAX_ROWS);
+        }
         List<RpmProjectProcessTraceVo> traces = listProcessTrace(bo);
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
         List<RpmProjectProcessTraceExportVo> rows = new ArrayList<>(traces.size());

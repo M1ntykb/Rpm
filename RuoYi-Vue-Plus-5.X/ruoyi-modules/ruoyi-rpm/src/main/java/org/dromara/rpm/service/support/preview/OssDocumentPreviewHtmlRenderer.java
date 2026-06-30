@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support.preview;
 
 import cn.hutool.http.HtmlUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.hwpf.HWPFDocument;
 import org.apache.poi.hwpf.usermodel.Range;
@@ -40,6 +41,7 @@ import java.util.Map;
  * 将 Office 文档渲染为 HTML，用于附件「内容识别预览」。
  * 尽量保留原版式：列宽、合并单元格、居中/对齐、加粗、字号、首行缩进。
  */
+@Slf4j
 public final class OssDocumentPreviewHtmlRenderer {
 
     private static final int MAX_EXCEL_ROWS = 200;
@@ -291,7 +293,9 @@ public final class OssDocumentPreviewHtmlRenderer {
                 BigInteger fl = toBigInteger(paragraph.getCTP().getPPr().getInd().getFirstLine());
                 return fl != null ? fl.intValue() : 0;
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            // POI 读取首行缩进偶发 NPE/ClassCast（畸形 docx），降级为 0 缩进即可
+            log.debug("readFirstLineIndent fallback to 0: {}", ex.getMessage());
         }
         return 0;
     }

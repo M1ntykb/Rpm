@@ -101,6 +101,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                 if (StringUtils.isNotBlank(pageText)) {
                     sb.append(pageText.trim()).append('\n');
                 }
+                if (image != null) {
+                    image.flush();
+                }
             }
         } catch (Exception ex) {
             log.warn("Tesseract OCR failed on PDF: {}", ex.getMessage());
@@ -152,6 +155,16 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                         candidateTexts.add(merged);
                         candidateScores.add(score);
                     }
+                    // 高 DPI 成员区裁剪图占用大块图像缓冲，单 band 处理完立即释放，避免多页累积 OOM
+                    if (prepared != null) {
+                        prepared.flush();
+                    }
+                    if (crop != null) {
+                        crop.flush();
+                    }
+                }
+                if (page != null) {
+                    page.flush();
                 }
             }
             if (!RpmApplyFormMemberRegionOcrSelector.isUsable(bestScore) || candidateTexts.isEmpty()) {
@@ -181,7 +194,10 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
                 bestScore, candidateTexts.size(), bestText.length());
             return RpmApplyFormOcrTextNormalizer.wrapMemberRegionOcr(bestText);
         } catch (Exception ex) {
-            log.debug("Member region OCR failed: {}", ex.getMessage());
+            // 仅记录不抛出：成员区 OCR 失败时降级为「未识别」，由上层 parseNotes 提示人工核对
+            log.warn("Member region OCR failed, fallback to empty: dpi={} regionPsm={} hintPage={} msg={}",
+                cfg.getMemberRegionDpi(), cfg.getMemberRegionPageSegMode(), cfg.getMemberRegionPage(),
+                ex.getMessage());
             return "";
         }
     }
