@@ -199,18 +199,19 @@ const handleLogin = () => {
   loginRef.value?.validate(async (valid: boolean, fields: any) => {
     if (valid) {
       loading.value = true;
-      // 勾选了需要记住密码设置在 localStorage 中设置记住用户名和密码
+      // 记住登录信息：tenantId/username/rememberMe 标志长期存 localStorage；
+      // 密码仅存 sessionStorage（关闭标签页即失效），避免明文密码长期持久化被 XSS/扩展窃取。
       if (loginForm.value.rememberMe) {
         localStorage.setItem('tenantId', String(loginForm.value.tenantId));
         localStorage.setItem('username', String(loginForm.value.username));
-        localStorage.setItem('password', String(loginForm.value.password));
         localStorage.setItem('rememberMe', String(loginForm.value.rememberMe));
+        sessionStorage.setItem('password', String(loginForm.value.password));
       } else {
-        // 否则移除
+        // 取消勾选时清空两处存储
         localStorage.removeItem('tenantId');
         localStorage.removeItem('username');
-        localStorage.removeItem('password');
         localStorage.removeItem('rememberMe');
+        sessionStorage.removeItem('password');
       }
       // 调用action的登录方法
       const [err] = await to(userStore.login(loginForm.value));
@@ -263,7 +264,8 @@ const getForgotCode = async () => {
 const getLoginData = () => {
   const tenantId = localStorage.getItem('tenantId');
   const username = localStorage.getItem('username');
-  const password = localStorage.getItem('password');
+  // 密码只在 sessionStorage 内回填（同一会话/标签页内有效），不再从 localStorage 读取
+  const password = sessionStorage.getItem('password');
   const rememberMe = localStorage.getItem('rememberMe');
   loginForm.value = {
     tenantId: tenantId === null ? String(loginForm.value.tenantId) : tenantId,
