@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import DOMPurify from 'dompurify';
 import { getOssPreviewUrl } from '@/api/system/oss';
 import type { OssPreviewVO } from '@/api/system/oss/types';
 import i18n from '@/lang/index';
@@ -54,7 +55,9 @@ function applyPreviewData(data: OssPreviewVO) {
   previewDialogState.previewMode = data.previewMode || 'kkfileview';
   previewDialogState.previewUrl = data.previewUrl || '';
   previewDialogState.nativeUrl = data.nativeUrl || '';
-  previewDialogState.contentHtml = data.contentHtml || '';
+  // v-html 渲染前必须消毒：保留段落/表格/样式，剥离 script/onerror 等危险标签与属性。
+  // 双层防护：前端 DOMPurify + 后端 HTML 渲染器应同时做白名单（后端 OssDocumentPreviewHtmlRenderer）。
+  previewDialogState.contentHtml = data.contentHtml ? DOMPurify.sanitize(data.contentHtml, { USE_PROFILES: { html: true } }) : '';
   previewDialogState.contentText = data.contentText || '';
   previewDialogState.ocrUsed = !!data.ocrUsed;
   previewDialogState.previewHint = data.previewHint || '';
