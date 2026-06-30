@@ -909,7 +909,7 @@ const pickDefaultParseOssId = (files: OssVO[]): string | number | undefined => {
   if (!files.length) return undefined;
   const docx = files.find((f) => /\.docx$/i.test(f.originalName ?? ''));
   if (docx?.ossId) return docx.ossId;
-  const doc = files.find((f) => /\.doc$/i.test(f.originalName ?? '') && !/\.docx$/i.test(f.originalName ?? ''));
+  const doc = files.find((f) => /\.doc$/i.test(f.originalName ?? ''));
   if (doc?.ossId) return doc.ossId;
   const pdf = files.find((f) => /\.pdf$/i.test(f.originalName ?? ''));
   if (pdf?.ossId) return pdf.ossId;

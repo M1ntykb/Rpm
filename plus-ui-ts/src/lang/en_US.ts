@@ -529,7 +529,8 @@ export default {
       saveOk: 'Saved',
       confirmOk: 'Archive confirmed',
       supplementConfirmOk: 'Supplement confirmed',
-      deleteOk: 'Deleted'
+      deleteOk: 'Deleted',
+      deleteFail: 'Delete failed'
     }
   },
   projectApply: {
@@ -1198,6 +1199,7 @@ export default {
     removeSignTitle: 'Remove signers',
     deleteRow: 'Delete',
     approvalRecordTitle: 'Approval history',
+    approvalRecordLoadFail: 'Failed to load approval history',
     tabFlowChart: 'Diagram',
     tabApprovalInfo: 'Details',
     runDuration: 'Duration',

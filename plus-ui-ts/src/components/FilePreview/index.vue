@@ -60,6 +60,8 @@ const handleClosed = () => {
   closePreviewDialog();
 };
 
+// 注意：iframe 的 @error 事件在跨域/404 时大多数浏览器不会触发，这里仅作同源失败兜底；
+// 若需可靠探测，建议改用 fetch HEAD 预检 previewUrl，或在 onLoad 中检测 contentWindow.length（P1#3 iframe sandbox 决策后再统一实现）。
 const handleFrameError = () => {
   ElMessage.error(t('upload.previewFailed'));
 };

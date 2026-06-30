@@ -118,7 +118,7 @@ const loading = ref(false);
 const visible = ref(false);
 const historyList = ref<Array<any>>([]);
 const tabActiveName = ref('image');
-const insId = ref(null);
+const insId = ref<string | null>(null);
 
 //初始化查询审批记录
 const init = async (businessId: string | number) => {
@@ -126,24 +126,37 @@ const init = async (businessId: string | number) => {
   loading.value = true;
   tabActiveName.value = 'image';
   historyList.value = [];
-  flowHisTaskList(businessId).then((resp) => {
-    if (resp.data) {
-      historyList.value = resp.data.list;
-      insId.value = resp.data.instanceId;
-      if (historyList.value.length > 0) {
-        historyList.value.forEach((item) => {
-          if (item.ext) {
-            getIds(item.ext).then((res) => {
-              item.attachmentList = res.data;
-            });
-          } else {
+  insId.value = null;
+  try {
+    const resp = await flowHisTaskList(businessId);
+    if (!resp.data) {
+      return;
+    }
+    historyList.value = resp.data.list;
+    insId.value = resp.data.instanceId;
+    if (historyList.value.length > 0) {
+      // 每个任务附件单独拉取并容错，避免单个失败影响整列
+      await Promise.all(
+        historyList.value.map(async (item) => {
+          if (!item.ext) {
+            item.attachmentList = [];
+            return;
+          }
+          try {
+            const res = await getIds(item.ext);
+            item.attachmentList = res.data || [];
+          } catch {
             item.attachmentList = [];
           }
-        });
-      }
-      loading.value = false;
+        })
+      );
     }
-  });
+  } catch {
+    historyList.value = [];
+    proxy?.$modal.msgError(t('workflowProcessComponents.approvalRecordLoadFail'));
+  } finally {
+    loading.value = false;
+  }
 };
 const getIds = async (ids: string | number) => {
   const res = await listByIds(ids);

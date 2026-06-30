@@ -548,7 +548,8 @@ export default {
       saveOk: '保存成功',
       confirmOk: '确认归档成功',
       supplementConfirmOk: '资料补全已确认',
-      deleteOk: '删除成功'
+      deleteOk: '删除成功',
+      deleteFail: '删除失败'
     }
   },
   projectApply: {
@@ -1183,6 +1184,7 @@ export default {
     removeSignTitle: '减签人员',
     deleteRow: '删除',
     approvalRecordTitle: '审批记录',
+    approvalRecordLoadFail: '审批记录加载失败',
     tabFlowChart: '流程图',
     tabApprovalInfo: '审批信息',
     runDuration: '运行时长',

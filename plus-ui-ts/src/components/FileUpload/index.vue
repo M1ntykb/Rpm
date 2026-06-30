@@ -62,6 +62,13 @@ import { globalHeaders } from '@/utils/request';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
 import { Monitor } from '@element-plus/icons-vue';
 
+interface UploadFileItem {
+  name: string;
+  url?: string;
+  ossId?: string | number;
+  uid?: number;
+}
+
 const props = defineProps({
   modelValue: {
     type: [String, Object, Array],
@@ -85,13 +92,13 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const emit = defineEmits(['update:modelValue']);
 const number = ref(0);
-const uploadList = ref<any[]>([]);
+const uploadList = ref<UploadFileItem[]>([]);
 
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
 const uploadFileUrl = ref(baseUrl + '/resource/oss/upload'); // 上传文件服务器地址
 const headers = ref(globalHeaders());
 
-const fileList = ref<any[]>([]);
+const fileList = ref<UploadFileItem[]>([]);
 const showTip = computed(() => props.isShowTip && (props.fileType || props.fileSize));
 
 const fileUploadRef = ref<ElUploadInstance>();
@@ -99,15 +106,25 @@ const fileUploadRef = ref<ElUploadInstance>();
 // 监听 fileType 变化，更新 fileAccept
 const fileAccept = computed(() => props.fileType.map((type) => `.${type}`).join(','));
 
+// 生成文件 uid：优先用原生 UUID，回退到时间戳+随机数+自增，避免同毫秒多文件撞 uid
+const generateUid = (salt: number): number => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    // 取 UUID 前段哈希成数字，满足 el-upload uid 数字约定
+    const hex = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+    return parseInt(hex, 16) + salt;
+  }
+  return Math.floor(Date.now() + Math.random() * 1e6) + salt;
+};
+
 watch(
   () => props.modelValue,
   async (val) => {
     if (val) {
       let temp = 1;
       // 首先将值转为数组
-      let list: any[] = [];
+      let list: UploadFileItem[] = [];
       if (Array.isArray(val)) {
-        list = val;
+        list = val as UploadFileItem[];
       } else {
         const res = await listByIds(val);
         list = res.data.map((oss) => {
@@ -120,9 +137,9 @@ watch(
       }
       // 然后将数组转为对象数组
       fileList.value = list.map((item) => {
-        item = { name: item.name, url: item.url, ossId: item.ossId };
-        item.uid = item.uid || new Date().getTime() + temp++;
-        return item;
+        const next: UploadFileItem = { name: item.name, url: item.url, ossId: item.ossId };
+        next.uid = item.uid ?? generateUid(temp++);
+        return next;
       });
     } else {
       fileList.value = [];
@@ -191,11 +208,20 @@ const handleUploadSuccess = (res: any, file: UploadFile) => {
 };
 
 // 删除文件
-const handleDelete = (index: number) => {
+const handleDelete = async (index: number) => {
   const ossId = fileList.value[index].ossId;
-  delOss(ossId);
-  fileList.value.splice(index, 1);
-  emit('update:modelValue', listToString(fileList.value));
+  if (ossId === undefined || ossId === null || ossId === '') {
+    fileList.value.splice(index, 1);
+    emit('update:modelValue', listToString(fileList.value));
+    return;
+  }
+  try {
+    await delOss(ossId);
+    fileList.value.splice(index, 1);
+    emit('update:modelValue', listToString(fileList.value));
+  } catch {
+    proxy?.$modal.msgError(t('upload.failFile'));
+  }
 };
 
 // 上传结束处理
@@ -249,7 +275,7 @@ const handleFileNameClick = (file: { ossId?: string | number }) => {
 };
 
 // 对象转成指定字符串分隔
-const listToString = (list: any[], separator?: string) => {
+const listToString = (list: UploadFileItem[], separator?: string) => {
   let strs = '';
   separator = separator || ',';
   list.forEach((item) => {

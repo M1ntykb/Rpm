@@ -227,43 +227,46 @@ const renderTrendChart = () => {
   const initiatedLabel = t('dashboard.chart.legendInitiated');
   const budgetExecutionLabel = t('dashboard.chart.legendBudgetExecution');
 
-  trendChart.setOption({
-    tooltip: { trigger: 'axis' },
-    legend: { data: [initiatedLabel, budgetExecutionLabel] },
-    grid: { left: 36, right: 36, top: 40, bottom: 30, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: months
-    },
-    yAxis: [
-      {
-        type: 'value',
-        name: initiatedLabel
+  trendChart.setOption(
+    {
+      tooltip: { trigger: 'axis' },
+      legend: { data: [initiatedLabel, budgetExecutionLabel] },
+      grid: { left: 36, right: 36, top: 40, bottom: 30, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: months
       },
-      {
-        type: 'value',
-        name: budgetExecutionLabel,
-        axisLabel: {
-          formatter: (val: number) => formatMoney(val)
+      yAxis: [
+        {
+          type: 'value',
+          name: initiatedLabel
+        },
+        {
+          type: 'value',
+          name: budgetExecutionLabel,
+          axisLabel: {
+            formatter: (val: number) => formatMoney(val)
+          }
         }
-      }
-    ],
-    series: [
-      {
-        name: initiatedLabel,
-        type: 'line',
-        smooth: true,
-        data: projectCounts
-      },
-      {
-        name: budgetExecutionLabel,
-        type: 'line',
-        smooth: true,
-        yAxisIndex: 1,
-        data: executionAmounts
-      }
-    ]
-  });
+      ],
+      series: [
+        {
+          name: initiatedLabel,
+          type: 'line',
+          smooth: true,
+          data: projectCounts
+        },
+        {
+          name: budgetExecutionLabel,
+          type: 'line',
+          smooth: true,
+          yAxisIndex: 1,
+          data: executionAmounts
+        }
+      ]
+    },
+    true
+  );
 };
 
 const onWindowResize = () => {

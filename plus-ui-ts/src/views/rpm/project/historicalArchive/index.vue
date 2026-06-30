@@ -542,10 +542,16 @@ const handleCreateDraft = async () => {
 };
 
 const handleDelete = async () => {
-  await proxy?.$modal.confirm(t('historicalArchive.confirmDelete'));
-  await deleteHistoricalDraft(ids.value);
-  proxy?.$modal.msgSuccess(t('historicalArchive.msg.deleteOk'));
-  await getList();
+  try {
+    await proxy?.$modal.confirm(t('historicalArchive.confirmDelete'));
+    await deleteHistoricalDraft(ids.value);
+    proxy?.$modal.msgSuccess(t('historicalArchive.msg.deleteOk'));
+    await getList();
+  } catch (e) {
+    if (e !== 'cancel') {
+      proxy?.$modal.msgError(t('historicalArchive.msg.deleteFail'));
+    }
+  }
 };
 
 const applyParseToForm = (data: ApplyFormParseVO, options?: { selectedFields?: string[]; overwrite?: boolean }) => {

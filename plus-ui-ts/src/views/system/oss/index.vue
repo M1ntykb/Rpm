@@ -200,13 +200,20 @@ const { queryParams, form, rules } = toRefs(data);
 /** 查询OSS对象存储列表 */
 const getList = async () => {
   loading.value = true;
-  const res = await proxy?.getConfigKey('sys.oss.previewListResource');
-  previewListResource.value = res?.data === undefined ? true : res.data === 'true';
-  const response = await listOss(proxy?.addDateRange(queryParams.value, dateRangeCreateTime.value, 'CreateTime'));
-  ossList.value = response.rows;
-  total.value = response.total;
-  loading.value = false;
-  showTable.value = true;
+  try {
+    const res = await proxy?.getConfigKey('sys.oss.previewListResource');
+    previewListResource.value = res?.data === undefined ? true : res.data === 'true';
+    const response = await listOss(proxy?.addDateRange(queryParams.value, dateRangeCreateTime.value, 'CreateTime'));
+    ossList.value = response.rows;
+    total.value = response.total;
+    showTable.value = true;
+  } catch (e) {
+    ossList.value = [];
+    total.value = 0;
+    proxy?.$modal.msgError('加载 OSS 列表失败');
+  } finally {
+    loading.value = false;
+  }
 };
 function checkFileSuffix(fileSuffix: string | string[]) {
   const arr = ['.png', '.jpg', '.jpeg'];
@@ -339,11 +346,17 @@ const handlePreviewListResource = async (preview: boolean) => {
 /** 删除按钮操作 */
 const handleDelete = async (row?: OssVO) => {
   const ossIds = row?.ossId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除OSS对象存储编号为"' + ossIds + '"的数据项?');
-  loading.value = true;
-  await delOss(ossIds).finally(() => (loading.value = false));
-  await getList();
-  proxy?.$modal.msgSuccess('删除成功');
+  try {
+    await proxy?.$modal.confirm('是否确认删除OSS对象存储编号为"' + ossIds + '"的数据项?');
+    loading.value = true;
+    await delOss(ossIds).finally(() => (loading.value = false));
+    await getList();
+    proxy?.$modal.msgSuccess('删除成功');
+  } catch (e) {
+    if (e !== 'cancel') {
+      proxy?.$modal.msgError('删除失败');
+    }
+  }
 };
 
 onMounted(() => {

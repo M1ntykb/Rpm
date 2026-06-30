@@ -322,6 +322,7 @@ const onWindowResize = () => {
 watch(
   () => locale.value,
   async () => {
+    await loadDashboard();
     await nextTick();
     renderExecTrendChart();
   }

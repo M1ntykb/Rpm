@@ -35,8 +35,8 @@
               t('projectApply.parse.groupSelectAll')
             }}</el-button>
           </div>
-          <el-checkbox-group v-model="selectedFields" class="flex flex-col gap-1 pl-1">
-            <el-checkbox v-for="key in group.fields.filter((f) => availableFields.includes(f))" :key="key" :label="key">
+            <el-checkbox-group v-model="selectedFields" class="flex flex-col gap-1 pl-1">
+            <el-checkbox v-for="key in group.fields.filter((f) => availableFields.includes(f))" :key="key" :value="key">
               {{ parseFieldLabel(key) }}
             </el-checkbox>
           </el-checkbox-group>
@@ -104,6 +104,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
+/** 正文摘要截断长度（与表格列宽匹配，超出显示省略号） */
+const SNIPPET_MAX = 120;
+
 const visible = computed({
   get: () => props.modelValue,
   set: (v: boolean) => emit('update:modelValue', v)
@@ -145,7 +148,7 @@ const bodyPreview = computed(() => {
       key,
       label: labelKey ? t(labelKey) : key,
       length: text.length,
-      snippet: text.length > 120 ? `${text.slice(0, 120)}…` : text
+      snippet: text.length > SNIPPET_MAX ? `${text.slice(0, SNIPPET_MAX)}…` : text
     };
   });
 });
