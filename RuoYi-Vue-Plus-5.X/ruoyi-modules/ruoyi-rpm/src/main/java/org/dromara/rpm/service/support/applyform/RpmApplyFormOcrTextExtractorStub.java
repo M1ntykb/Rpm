@@ -10,7 +10,13 @@ import java.io.IOException;
  */
 @Component
 @ConditionalOnProperty(prefix = "rpm.apply-form.ocr-tesseract", name = "enabled", havingValue = "false", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "rpm.apply-form.ocr-unlimited", name = "enabled", havingValue = "false", matchIfMissing = true)
 public class RpmApplyFormOcrTextExtractorStub implements RpmApplyFormOcrTextExtractor {
+
+    @Override
+    public String engineId() {
+        return RpmApplyFormOcrEngineIds.STUB;
+    }
 
     @Override
     public boolean isAvailable() {
@@ -18,7 +24,7 @@ public class RpmApplyFormOcrTextExtractorStub implements RpmApplyFormOcrTextExtr
     }
 
     @Override
-    public String extractFromPdf(byte[] pdfBytes) {
+    public String extractFromPdf(byte[] pdfBytes, OcrExtractOptions opts) {
         return "";
     }
 }

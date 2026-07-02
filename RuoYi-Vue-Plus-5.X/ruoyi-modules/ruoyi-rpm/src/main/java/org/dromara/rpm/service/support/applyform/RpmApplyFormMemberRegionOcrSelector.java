@@ -53,6 +53,9 @@ final class RpmApplyFormMemberRegionOcrSelector {
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseOcrMemberBlock(
             RpmApplyFormOcrTextNormalizer.wrapMemberRegionOcr(ocrText));
         score += members.size() * 25;
+        if (members.size() >= 4) {
+            score += 20;
+        }
         return score;
     }
 

@@ -4,6 +4,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.rpm.domain.RpmApplyFormParseTask;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.springframework.core.annotation.Order;
@@ -23,9 +24,13 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
     private static final byte[] PDF_MAGIC = {'%', 'P', 'D', 'F'};
 
     private final RpmApplyFormOcrTextExtractor ocrTextExtractor;
+    private final RpmApplyFormOcrTextPipeline ocrTextPipeline;
 
-    public RpmApplyFormPdfBoxParser(RpmApplyFormOcrTextExtractor ocrTextExtractor) {
+    public RpmApplyFormPdfBoxParser(
+        RpmApplyFormOcrTextExtractor ocrTextExtractor,
+        RpmApplyFormOcrTextPipeline ocrTextPipeline) {
         this.ocrTextExtractor = ocrTextExtractor;
+        this.ocrTextPipeline = ocrTextPipeline;
     }
 
     @Override
@@ -48,7 +53,9 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             RpmApplyFormParseVo vo = buildVo(extracted.text(), extracted.viaOcr(), bytes, opts);
             if (extracted.viaOcr()) {
                 vo.setTemplateName("华北有色科技研发项目申报表(pdf-OCR)");
-                vo.getParseNotes().add(0, "已使用 Tesseract OCR 识别扫描 PDF，字段与成员表请人工核对");
+                vo.setOcrEngine(ocrTextExtractor.engineId());
+                vo.getParseNotes().add(0, "已使用 " + ocrTextExtractor.engineDisplayName()
+                    + " 识别扫描 PDF，字段与成员表请人工核对");
             }
             return vo;
         } catch (RpmApplyFormParseException ex) {
@@ -71,7 +78,8 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
             return new ExtractedText(text, false);
         }
         if (opts != null && opts.isEnableOcr() && ocrTextExtractor.isAvailable()) {
-            String ocrText = ocrTextExtractor.extractFromPdf(bytes);
+            OcrExtractOptions ocrOpts = OcrExtractOptions.from(opts);
+            String ocrText = ocrTextExtractor.extractFromPdf(bytes, ocrOpts);
             if (StringUtils.isNotBlank(ocrText) && !RpmApplyFormPdfScanDetector.isLikelyScanned(ocrText)) {
                 return new ExtractedText(ocrText, true);
             }
@@ -80,31 +88,39 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         }
         if (opts != null && opts.isEnableOcr() && !ocrTextExtractor.isAvailable()) {
             throw RpmApplyFormParseException.parseFailed("OCR 模块未启用",
-                "已请求 OCR 但服务端未配置 Tesseract/云 OCR 实现，请上传 docx 或联系管理员。");
+                "已请求 OCR 但服务端未配置 Tesseract/Unlimited-OCR 实现，请上传 docx 或联系管理员。");
         }
         throw RpmApplyFormParseException.parseFailed("PDF 疑似扫描件，未提取到有效文本层",
             "可能为扫描件或图片 PDF。请上传 docx、启用 OCR（M2.5）或改用手工录入。");
     }
 
     private RpmApplyFormParseVo buildVo(String text, boolean viaOcr, byte[] pdfBytes, ParseOptions opts) throws IOException {
+        if (opts != null && opts.getProgressCallback() != null) {
+            opts.getProgressCallback().update(RpmApplyFormParseTask.STAGE_PARSE_TEMPLATE, 90);
+        }
+
+        String engineId = viaOcr ? ocrTextExtractor.engineId() : null;
         String normalized = viaOcr
-            ? RpmApplyFormOcrTextNormalizer.forTemplate(text)
+            ? ocrTextPipeline.normalizeForTemplate(text, engineId)
             : RpmApplyFormPdfTextNormalizer.forTemplate(text);
         String memberBlock = viaOcr
-            ? RpmApplyFormOcrTextNormalizer.extractMemberBlock(text)
+            ? ocrTextPipeline.extractMemberBlock(text, engineId)
             : RpmApplyFormPdfTextNormalizer.extractMemberBlock(text);
+
         List<RpmProjectMemberBo> pdfMembers = viaOcr
-            ? RpmApplyFormMemberParser.parseOcrMemberBlock(memberBlock)
+            ? resolveOcrMembers(text, engineId, memberBlock)
             : RpmApplyFormMemberParser.parsePdfMemberBlock(memberBlock);
 
         boolean memberRegionOcrUsed = false;
-        if (viaOcr && pdfBytes != null && ocrTextExtractor.isAvailable()) {
-            int beforeMerge = pdfMembers.size();
-            String regionText = ocrTextExtractor.extractMemberRegionFromPdf(pdfBytes);
+        if (viaOcr && pdfBytes != null && ocrTextExtractor.isAvailable()
+            && shouldRunMemberRegionOcr(pdfMembers, memberBlock)) {
+            OcrExtractOptions ocrOpts = OcrExtractOptions.from(opts);
+            String regionText = ocrTextExtractor.extractMemberRegionFromPdf(pdfBytes, ocrOpts);
             if (StringUtils.isNotBlank(regionText)) {
                 List<RpmProjectMemberBo> regionMembers =
                     RpmApplyFormMemberParser.parseOcrMemberBlock(regionText);
                 if (!regionMembers.isEmpty()) {
+                    int beforeMerge = pdfMembers.size();
                     pdfMembers = RpmApplyFormMemberParser.mergeAndCapOcrMembers(pdfMembers, regionMembers);
                     memberRegionOcrUsed = pdfMembers.size() > beforeMerge || regionMembers.size() > beforeMerge;
                 }
@@ -131,6 +147,44 @@ public class RpmApplyFormPdfBoxParser implements IApplyFormParser {
         RpmApplyFormParseSupport.applyMemberListHints(vo, opts);
         RpmApplyFormBudgetParseSupport.applyBudgetLines(vo, RpmApplyFormPdfBudgetReader.parse(text), opts);
         return vo;
+    }
+
+    private List<RpmProjectMemberBo> resolveOcrMembers(String rawText, String engineId, String memberBlock) {
+        if (RpmApplyFormOcrEngineIds.UNLIMITED.equals(engineId)) {
+            String rawMarkdown = RpmApplyFormUnlimitedOcrTextExtractorHolder.pollLastRawMarkdown();
+            if (StringUtils.isNotBlank(rawMarkdown)) {
+                List<RpmProjectMemberBo> fromTable = ocrTextPipeline.extractMarkdownMembers(rawMarkdown);
+                if (!fromTable.isEmpty()) {
+                    return fromTable;
+                }
+            }
+        }
+        return RpmApplyFormMemberParser.parseOcrMemberBlock(memberBlock);
+    }
+
+    private boolean shouldRunMemberRegionOcr(List<RpmProjectMemberBo> pdfMembers, String memberBlock) {
+        if (ocrTextExtractor.supportsSinglePassMember()) {
+            return false;
+        }
+        if (!ocrTextPipeline.isMemberRegionEnabled()) {
+            return false;
+        }
+        if (!ocrTextPipeline.isMemberRegionFallbackOnly()) {
+            return true;
+        }
+        int minMembers = ocrTextPipeline.memberRegionFallbackMinMembers();
+        if (pdfMembers.size() >= minMembers) {
+            return false;
+        }
+        return !hasMemberAnchors(memberBlock);
+    }
+
+    private static boolean hasMemberAnchors(String memberBlock) {
+        if (StringUtils.isBlank(memberBlock)) {
+            return false;
+        }
+        return memberBlock.contains("项目组主要成员") || memberBlock.contains("姓名")
+            || memberBlock.contains("性别") || memberBlock.contains("年龄");
     }
 
     private static String extractText(byte[] pdfBytes) throws IOException {

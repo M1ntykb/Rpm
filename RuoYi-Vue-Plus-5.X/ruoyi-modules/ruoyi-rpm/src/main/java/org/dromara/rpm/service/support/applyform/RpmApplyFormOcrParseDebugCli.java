@@ -34,7 +34,7 @@ public final class RpmApplyFormOcrParseDebugCli {
             System.out.println("coverSnippet=" + normalized.substring(idx, Math.min(idx + 80, normalized.length())));
         }
 
-        RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser(ocr);
+        RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser(ocr, new RpmApplyFormOcrTextPipeline(props));
         RpmApplyFormParseVo vo = parser.parse(new ByteArrayInputStream(bytes),
             ParseOptions.defaults().setEnableOcr(true));
 

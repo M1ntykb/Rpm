@@ -48,6 +48,16 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
     }
 
     @Override
+    public String engineId() {
+        return RpmApplyFormOcrEngineIds.TESSERACT;
+    }
+
+    @Override
+    public String engineDisplayName() {
+        return "Tesseract OCR";
+    }
+
+    @Override
     public boolean isAvailable() {
         if (available != null) {
             return available;
@@ -100,13 +110,13 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
     }
 
     @Override
-    public String extractFromPdf(byte[] pdfBytes) throws IOException {
+    public String extractFromPdf(byte[] pdfBytes, OcrExtractOptions opts) throws IOException {
         ITesseract engine = engineForCurrentThread();
         if (engine == null) {
             return "";
         }
         RpmApplyFormOcrProperties.Tesseract cfg = ocrProperties.getOcrTesseract();
-        int maxPages = cfg.getMaxPages() > 0 ? cfg.getMaxPages() : 15;
+        int maxPages = resolveMaxPages(cfg, opts);
         float renderDpi = cfg.getDpi() > 0 ? cfg.getDpi() : 200f;
 
         StringBuilder sb = new StringBuilder();
@@ -115,6 +125,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
             int pageCount = Math.min(document.getNumberOfPages(), maxPages);
             int defaultPsm = cfg.getPageSegMode() > 0 ? cfg.getPageSegMode() : 3;
             for (int page = 0; page < pageCount; page++) {
+                if (opts != null) {
+                    opts.reportFullPageProgress(page, pageCount);
+                }
                 BufferedImage image = renderer.renderImageWithDPI(page, renderDpi);
                 String pageText = engine.doOCR(image);
                 if (page == 0) {
@@ -140,7 +153,7 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
     }
 
     @Override
-    public String extractMemberRegionFromPdf(byte[] pdfBytes) throws IOException {
+    public String extractMemberRegionFromPdf(byte[] pdfBytes, OcrExtractOptions opts) throws IOException {
         ITesseract engine = engineForCurrentThread();
         if (engine == null) {
             return "";
@@ -148,6 +161,9 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
         RpmApplyFormOcrProperties.Tesseract cfg = ocrProperties.getOcrTesseract();
         if (!cfg.isMemberRegionEnabled()) {
             return "";
+        }
+        if (opts != null) {
+            opts.reportMemberRegionProgress();
         }
         float dpi = cfg.getMemberRegionDpi() > 0 ? cfg.getMemberRegionDpi() : 450f;
         int regionPsm = cfg.getMemberRegionPageSegMode() > 0 ? cfg.getMemberRegionPageSegMode() : 4;
@@ -299,6 +315,13 @@ public class RpmApplyFormTesseractOcrTextExtractor implements RpmApplyFormOcrTex
             sb.append(line).append('\n');
         }
         return sb.toString();
+    }
+
+    private static int resolveMaxPages(RpmApplyFormOcrProperties.Tesseract cfg, OcrExtractOptions opts) {
+        if (opts != null && opts.maxPages() > 0) {
+            return opts.maxPages();
+        }
+        return cfg.getMaxPages() > 0 ? cfg.getMaxPages() : 15;
     }
 
     private static ITesseract createEngine(String datapath, RpmApplyFormOcrProperties.Tesseract cfg) {

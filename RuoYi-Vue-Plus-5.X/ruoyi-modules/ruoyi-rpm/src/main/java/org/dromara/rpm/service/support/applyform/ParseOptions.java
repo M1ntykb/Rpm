@@ -17,6 +17,12 @@ public class ParseOptions {
     /** 扫描 PDF 是否在文本层不足时尝试 OCR（需部署 OCR 实现，默认 false） */
     private boolean enableOcr = false;
 
+    /** OCR 最大页数（0=使用引擎默认） */
+    private int maxPages = 0;
+
+    /** 异步任务进度回调（同步入口可为 null） */
+    private ParseProgressCallback progressCallback;
+
     public static ParseOptions defaults() {
         return new ParseOptions();
     }
@@ -54,6 +60,24 @@ public class ParseOptions {
 
     public ParseOptions setEnableOcr(boolean enableOcr) {
         this.enableOcr = enableOcr;
+        return this;
+    }
+
+    public int getMaxPages() {
+        return maxPages;
+    }
+
+    public ParseOptions setMaxPages(int maxPages) {
+        this.maxPages = maxPages;
+        return this;
+    }
+
+    public ParseProgressCallback getProgressCallback() {
+        return progressCallback;
+    }
+
+    public ParseOptions setProgressCallback(ParseProgressCallback progressCallback) {
+        this.progressCallback = progressCallback;
         return this;
     }
 }

@@ -33,6 +33,7 @@ public class RpmApplyFormOcrAsyncExecutor {
     private final RpmApplyFormParseTaskMapper taskMapper;
     private final IRpmProjectApplyFormParseService parseService;
     private final RpmApplyFormOcrResultCache resultCache;
+    private final RpmApplyFormDelegatingOcrTextExtractor ocrRouter;
 
     /**
      * 异步执行解析任务。
@@ -63,13 +64,14 @@ public class RpmApplyFormOcrAsyncExecutor {
                 callback.update(RpmApplyFormParseTask.STAGE_DOWNLOAD, 5);
                 byte[] bytes = parseService.downloadOssBytesForAsync(ossId);
                 String md5 = SecureUtil.md5().digestHex(bytes);
+                String engineId = ocrRouter.resolveActiveEngineId();
                 // 回写 file_md5 便于运维排查与缓存键复现
                 RpmApplyFormParseTask md5Update = new RpmApplyFormParseTask();
                 md5Update.setTaskId(taskId);
                 md5Update.setFileMd5(md5);
                 taskMapper.updateById(md5Update);
                 // 缓存命中：跳过 OCR 直接返回
-                RpmApplyFormParseVo cached = resultCache.get(ossId, md5);
+                RpmApplyFormParseVo cached = resultCache.get(ossId, md5, engineId);
                 if (cached != null) {
                     callback.update(RpmApplyFormParseTask.STAGE_DONE, 100);
                     log.info("applyForm parse task cache HIT taskId={} ossId={} md5={}", taskId, ossId, md5);
@@ -77,7 +79,7 @@ public class RpmApplyFormOcrAsyncExecutor {
                 }
                 // 缓存未命中：执行解析，成功后回写缓存
                 RpmApplyFormParseVo parsed = parseService.doParseWithBytes(projectId, ossId, bytes, callback);
-                resultCache.put(ossId, md5, parsed);
+                resultCache.put(ossId, md5, engineId, parsed);
                 return parsed;
             });
 
@@ -88,8 +90,7 @@ public class RpmApplyFormOcrAsyncExecutor {
             success.setStage(RpmApplyFormParseTask.STAGE_DONE);
             success.setProgress(100);
             success.setResultVoJson(JsonUtils.toJsonString(vo));
-            success.setViaOcr(vo != null && vo.getRecognizedFields() != null
-                && Boolean.TRUE.equals(vo.getRecognizedFields().get("memberList")) ? 1 : 0);
+            success.setViaOcr(vo != null && StringUtils.isNotBlank(vo.getOcrEngine()) ? 1 : 0);
             success.setFinishedTime(new Date());
             success.setElapsedMs(System.currentTimeMillis() - startTs);
             taskMapper.updateById(success);

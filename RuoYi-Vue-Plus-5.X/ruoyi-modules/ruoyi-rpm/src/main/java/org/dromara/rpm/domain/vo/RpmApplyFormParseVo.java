@@ -73,4 +73,7 @@ public class RpmApplyFormParseVo implements Serializable {
 
     /** 解析提示（未识别项、格式降级说明等） */
     private List<String> parseNotes = new ArrayList<>();
+
+    /** OCR 引擎标识（tesseract / unlimited），非 OCR 路径为 null */
+    private String ocrEngine;
 }

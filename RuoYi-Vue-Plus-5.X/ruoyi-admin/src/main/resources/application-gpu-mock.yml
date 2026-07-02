@@ -1,0 +1,19 @@
+# Mock Unlimited-OCR 验证配置（无 GPU，模拟 vLLM API）
+# 前置：python script/shell/rpm_unlimited_ocr_mock.py --port 10000
+# 启动：java -jar ruoyi-admin/target/ruoyi-admin.jar --spring.profiles.active=dev,gpu-mock
+
+rpm:
+  apply-form:
+    ocr-engine: unlimited
+    ocr-unlimited:
+      enabled: true
+      backend: vllm
+      base-url: http://127.0.0.1:10000
+      model: baidu/Unlimited-OCR
+      prompt: "<image>Multi page parsing."
+      pdf-dpi: 150
+      max-pages: 3
+      max-tokens: 4096
+      ngram-window: 1024
+      request-timeout-ms: 60000
+      health-path: /health

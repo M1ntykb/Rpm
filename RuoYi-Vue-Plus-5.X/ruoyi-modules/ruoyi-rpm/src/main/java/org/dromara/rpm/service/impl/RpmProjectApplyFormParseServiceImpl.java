@@ -35,6 +35,8 @@ import org.dromara.rpm.service.support.applyform.ParseOptions;
 
 import org.dromara.rpm.service.support.applyform.ParseProgressCallback;
 
+import org.dromara.rpm.service.support.applyform.RpmApplyFormDelegatingOcrTextExtractor;
+import org.dromara.rpm.service.support.applyform.RpmApplyFormOcrResultCache;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseException;
 
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseGuards;
@@ -46,6 +48,8 @@ import org.dromara.system.service.ISysOssService;
 import org.springframework.stereotype.Service;
 
 
+
+import cn.hutool.crypto.SecureUtil;
 
 import java.io.ByteArrayInputStream;
 
@@ -88,6 +92,10 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
     private final List<IApplyFormParser> applyFormParsers;
 
     private final RpmApplyFormOcrProperties applyFormOcrProperties;
+
+    private final RpmApplyFormOcrResultCache resultCache;
+
+    private final RpmApplyFormDelegatingOcrTextExtractor ocrRouter;
 
     /**
      * 同步 OCR 并发限流（D 兜底）：扫描 PDF 单次 7-10min、Tesseract native + BufferedImage 占内存，
@@ -140,7 +148,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             }
 
-            return doParse(project, oss, downloadOssBytes(oss), null);
+            return doParse(project, oss, downloadOssBytes(oss), null, true);
 
         } catch (ServiceException se) {
 
@@ -191,6 +199,37 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
      */
 
     RpmApplyFormParseVo doParse(RpmProject project, SysOssVo oss, byte[] bytes, ParseProgressCallback callback) {
+        return doParse(project, oss, bytes, callback, false);
+    }
+
+    RpmApplyFormParseVo doParse(
+        RpmProject project, SysOssVo oss, byte[] bytes, ParseProgressCallback callback, boolean useSyncCache) {
+
+        Long projectId = project.getProjectId();
+        Long ossId = oss.getOssId();
+        String engineId = ocrRouter.resolveActiveEngineId();
+
+        if (useSyncCache && resultCache.isCacheEnabled()) {
+            String md5 = SecureUtil.md5().digestHex(bytes);
+            RpmApplyFormParseVo cached = resultCache.get(ossId, md5, engineId);
+            if (cached != null) {
+                log.info("applyForm parse sync cache HIT projectId={} ossId={} md5={}", projectId, ossId, md5);
+                cached.setOssId(ossId);
+                cached.setOriginalFileName(oss.getOriginalName());
+                return cached;
+            }
+        }
+
+        RpmApplyFormParseVo vo = doParseInternal(project, oss, bytes, callback);
+        if (useSyncCache && resultCache.isCacheEnabled() && vo != null) {
+            String md5 = SecureUtil.md5().digestHex(bytes);
+            resultCache.put(ossId, md5, engineId, vo);
+        }
+        return vo;
+    }
+
+    private RpmApplyFormParseVo doParseInternal(
+        RpmProject project, SysOssVo oss, byte[] bytes, ParseProgressCallback callback) {
 
         Long projectId = project.getProjectId();
         Long ossId = oss.getOssId();
@@ -225,7 +264,9 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
             vo = parser.parse(in, ParseOptions.defaults()
                 .setEnableOcr(enableOcr)
                 .setMaxMembersHint(applyFormOcrProperties.getMaxMembersHint())
-                .setParseBudgetTable(true));
+                .setParseBudgetTable(true)
+                .setMaxPages(applyFormOcrProperties.getOcrTesseract().getMaxPages())
+                .setProgressCallback(callback));
 
         } catch (RpmApplyFormParseException ex) {
 
@@ -293,7 +334,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
         byte[] bytes = downloadOssBytes(oss);
 
-        return doParse(project, oss, bytes, callback);
+        return doParse(project, oss, bytes, callback, false);
 
     }
 
@@ -316,7 +357,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
         if (oss == null) {
             throw new ServiceException("附件不存在或已删除");
         }
-        return doParse(project, oss, bytes, callback);
+        return doParse(project, oss, bytes, callback, false);
     }
 
 

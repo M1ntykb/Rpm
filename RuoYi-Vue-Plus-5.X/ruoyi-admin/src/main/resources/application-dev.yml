@@ -315,6 +315,8 @@ rpm:
   apply-form:
     # 成员表识别建议上限（高难项目一般不超过 10 人；超出时写入 parseNotes 提示，不截断）
     max-members-hint: 10
+    # OCR 引擎：tesseract | unlimited | composite（Unlimited 可用则优先）
+    ocr-engine: tesseract
     # 扫描 PDF 文本层不足时是否尝试 OCR（需 ocr-tesseract.enabled=true 且 tessdata 就绪）
     ocr-enabled: true
     # 申报表解析异步化灰度开关（A 方案）：false=走同步 parseFromOss（受 Semaphore(2) 限流）；
@@ -326,10 +328,20 @@ rpm:
         core: 2
         max: 4
         queue: 10
-    # OCR 结果缓存：同 ossId+文件 MD5+tessdata 版本命中则跳过 OCR；tessdata 升级后递增 version 使旧缓存失效
+    # OCR 结果缓存：键含 engine+engineVersion；升级 tessdata/模型后递增 engine-version
     ocr-cache:
-      tessdata-version: v1
+      enabled: true
+      engine-version: v1
       ttl-days: 7
+    ocr-unlimited:
+      enabled: false
+      base-url: http://127.0.0.1:10000
+      model: Unlimited-OCR
+      prompt: "Multi page parsing."
+      pdf-dpi: 300
+      image-mode: base
+      request-timeout-ms: 1200000
+      health-path: /health
     ocr-tesseract:
       enabled: true
       # explicit path avoids relying on Machine TESSDATA_PREFIX (User env or auto still work as fallback)
@@ -339,6 +351,8 @@ rpm:
       max-pages: 10
       page-seg-mode: 3
       member-region-enabled: true
+      member-region-fallback-only: true
+      member-region-fallback-min-members: 4
       member-region-dpi: 500
       member-region-page: 3
       member-region-top-ratio: 0.38

@@ -64,7 +64,7 @@ public final class RpmApplyFormMemberVocabulary {
         this.ocrMemberLineInText = Pattern.compile(
             "(?<!\\S)(" + nameGroup + ")\\s*(?:" + looseGenderGroup + "\\s*)?(\\d{1,2})\\b");
         this.memberBufferHead = Pattern.compile(
-            "^(" + nameGroup + ")\\s+" + genderGroup + "\\s+(\\d{1,2})\\s+(.*)$");
+            "^(" + nameGroup + ")\\s+(" + genderGroup + ")\\s+(\\d{1,2})\\s+(.*)$");
         this.ocrMemberBufferHead = Pattern.compile(
             "^(" + nameGroup + ")\\s*(?:" + looseGenderGroup + "\\s*)?(\\d{1,2})\\s+(.*)$");
         this.memberSegment = Pattern.compile(

@@ -53,7 +53,7 @@ class RpmApplyFormOcrIntegrationTest {
         RpmApplyFormTesseractOcrTextExtractor ocr = new RpmApplyFormTesseractOcrTextExtractor(props);
         Assumptions.assumeTrue(ocr.isAvailable(), "skip: Tesseract/tessdata not available");
 
-        RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser(ocr);
+        RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser(ocr, new RpmApplyFormOcrTextPipeline(props));
         RpmApplyFormParseVo vo = parser.parse(new ByteArrayInputStream(scanned),
             ParseOptions.defaults().setEnableOcr(true));
 

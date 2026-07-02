@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.applyform;
 
+import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -30,7 +31,9 @@ class IApplyFormParserTest {
     void parserSupport_matrix() {
         RpmApplyFormDocParser doc = new RpmApplyFormDocParser();
         RpmApplyFormDocxParser docx = new RpmApplyFormDocxParser();
-        RpmApplyFormPdfBoxParser pdf = new RpmApplyFormPdfBoxParser(new RpmApplyFormOcrTextExtractorStub());
+        RpmApplyFormPdfBoxParser pdf = new RpmApplyFormPdfBoxParser(
+            new RpmApplyFormOcrTextExtractorStub(),
+            new RpmApplyFormOcrTextPipeline(new RpmApplyFormOcrProperties()));
         assertTrue(doc.supports("a.doc", new ByteArrayInputStream(new byte[0])));
         assertFalse(doc.supports("a.docx", new ByteArrayInputStream(new byte[0])));
         assertTrue(docx.supports("a.docx", new ByteArrayInputStream(new byte[0])));

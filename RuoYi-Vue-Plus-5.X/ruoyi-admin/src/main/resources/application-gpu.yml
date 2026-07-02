@@ -1,0 +1,19 @@
+# GPU 侧车 OCR 配置（与 dev 叠加：--spring.profiles.active=dev,gpu）
+# 前置：docker compose -f docker/unlimited-ocr/docker-compose.gpu.yml up -d
+# 侧车就绪后 curl http://127.0.0.1:10000/health 应返回 200
+
+rpm:
+  apply-form:
+    ocr-engine: composite
+    ocr-unlimited:
+      enabled: true
+      backend: vllm
+      base-url: http://127.0.0.1:10000
+      model: baidu/Unlimited-OCR
+      prompt: "<image>Multi page parsing."
+      pdf-dpi: 300
+      ngram-window: 1024
+      max-tokens: 8192
+      max-pages: 5
+      request-timeout-ms: 1200000
+      health-path: /health

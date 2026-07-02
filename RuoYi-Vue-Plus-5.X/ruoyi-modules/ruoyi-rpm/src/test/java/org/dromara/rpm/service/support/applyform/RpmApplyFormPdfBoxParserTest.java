@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.applyform;
 
+import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("dev")
 class RpmApplyFormPdfBoxParserTest {
 
-    private final RpmApplyFormPdfBoxParser parser =
-        new RpmApplyFormPdfBoxParser(new RpmApplyFormOcrTextExtractorStub());
+    private final RpmApplyFormPdfBoxParser parser = new RpmApplyFormPdfBoxParser(
+        new RpmApplyFormOcrTextExtractorStub(),
+        new RpmApplyFormOcrTextPipeline(new RpmApplyFormOcrProperties()));
 
     @Test
     void supports_pdfSuffix_shouldReturnTrue() {
