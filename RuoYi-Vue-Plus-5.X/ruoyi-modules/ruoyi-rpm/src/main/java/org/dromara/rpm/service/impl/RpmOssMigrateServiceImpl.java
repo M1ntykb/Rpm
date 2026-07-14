@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * RPM 业务附件与用户头像 OSS 存量迁移实现。
@@ -164,7 +165,8 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
         RpmOssMigrateItemVo item = new RpmOssMigrateItemVo();
         item.setOssId(candidate.ossId);
         try {
-            SysOssVo sysOss = ossService.getById(candidate.ossId);
+            // sys_oss 在 master；本类默认 @DS("slave")，必须切主库查询
+            SysOssVo sysOss = SpringUtils.getAopProxy(this).getOssOnMaster(candidate.ossId);
             if (sysOss == null) {
                 item.setStatus(RpmOssMigrateStatus.FAIL);
                 item.setMessage("sys_oss 记录不存在");
@@ -183,8 +185,8 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
             }
 
             String newKey = candidate.userAvatar
-                ? SpringUtils.getAopProxy(this).buildUserObjectKeyOnMaster(candidate, sysOss, storage)
-                : buildProjectObjectKey(candidate, sysOss, storage, projectCache);
+                ? SpringUtils.getAopProxy(this).buildUserObjectKeyOnMaster(candidate, sysOss, storage, dryRun)
+                : buildProjectObjectKey(candidate, sysOss, storage, projectCache, dryRun);
             item.setNewKey(newKey);
 
             if (dryRun) {
@@ -208,7 +210,7 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
             }
 
             String url = storage.getUrl() + "/" + newKey;
-            ossService.updateObjectKey(candidate.ossId, newKey, url);
+            SpringUtils.getAopProxy(this).updateOssOnMaster(candidate.ossId, newKey, url);
             storage.delete(oldKey);
 
             item.setStatus(RpmOssMigrateStatus.SUCCESS);
@@ -221,8 +223,18 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
         }
     }
 
+    @DS("master")
+    protected SysOssVo getOssOnMaster(Long ossId) {
+        return ossService.getById(ossId);
+    }
+
+    @DS("master")
+    protected void updateOssOnMaster(Long ossId, String objectKey, String url) {
+        ossService.updateObjectKey(ossId, objectKey, url);
+    }
+
     private String buildProjectObjectKey(MigrateCandidate candidate, SysOssVo sysOss, OssClient storage,
-                                         Map<Long, RpmProject> projectCache) {
+                                         Map<Long, RpmProject> projectCache, boolean dryRun) {
         RpmProject project = projectCache.computeIfAbsent(candidate.projectId, projectMapper::selectById);
         if (project == null) {
             throw new IllegalStateException("项目不存在: " + candidate.projectId);
@@ -245,7 +257,9 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
                 if (StringUtils.isBlank(dir)) {
                     dir = RpmOssPathBuilder.buildProjectDir(project.getProjectId(), project.getProjectName());
                 }
-                patchProjectArchivePaths(project, ym, dir);
+                if (!dryRun) {
+                    patchProjectArchivePaths(project, ym, dir);
+                }
                 project.setOssArchiveYm(ym);
                 project.setOssArchiveDir(dir);
             }
@@ -260,7 +274,9 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
                 if (StringUtils.isBlank(dir)) {
                     dir = RpmOssPathBuilder.buildProjectDir(project.getProjectId(), project.getProjectName());
                 }
-                patchProjectStoragePaths(project, ym, dir);
+                if (!dryRun) {
+                    patchProjectStoragePaths(project, ym, dir);
+                }
                 project.setOssStorageYm(ym);
                 project.setOssStorageDir(dir);
             }
@@ -272,16 +288,20 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
         String fileName = StringUtils.isNotBlank(sysOss.getOriginalName())
             ? sysOss.getOriginalName()
             : oldKeyFileName(sysOss.getFileName());
+        // dry-run 不访问 MinIO，避免环境 endpoint 误配导致预演失败
+        Predicate<String> keyExists = dryRun ? key -> false : storage::exists;
         return RpmOssPathBuilder.buildObjectKey(
-            storage.getPrefix(), ym, dir, category, fileName, storage::exists, zone);
+            storage.getPrefix(), ym, dir, category, fileName, keyExists, zone);
     }
 
     @DS("master")
-    protected String buildUserObjectKeyOnMaster(MigrateCandidate candidate, SysOssVo sysOss, OssClient storage) {
-        return buildUserObjectKey(candidate, sysOss, storage);
+    protected String buildUserObjectKeyOnMaster(MigrateCandidate candidate, SysOssVo sysOss,
+                                                OssClient storage, boolean dryRun) {
+        return buildUserObjectKey(candidate, sysOss, storage, dryRun);
     }
 
-    private String buildUserObjectKey(MigrateCandidate candidate, SysOssVo sysOss, OssClient storage) {
+    private String buildUserObjectKey(MigrateCandidate candidate, SysOssVo sysOss, OssClient storage,
+                                      boolean dryRun) {
         SysUser user = userMapper.selectById(candidate.userId);
         if (user == null) {
             throw new IllegalStateException("用户不存在: " + candidate.userId);
@@ -289,12 +309,15 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
         String ym = user.getOssStorageYm();
         if (StringUtils.isBlank(ym)) {
             ym = SysUserOssPathBuilder.resolveYm(new Date());
-            userService.updateUserOssStorageYm(candidate.userId, ym);
+            if (!dryRun) {
+                userService.updateUserOssStorageYm(candidate.userId, ym);
+            }
         }
         String tenantId = StringUtils.isNotBlank(candidate.tenantId) ? candidate.tenantId : user.getTenantId();
         String fileName = StringUtils.isNotBlank(sysOss.getOriginalName()) ? sysOss.getOriginalName() : oldKeyFileName(sysOss.getFileName());
+        Predicate<String> keyExists = dryRun ? key -> false : storage::exists;
         return SysUserOssPathBuilder.buildObjectKey(
-            storage.getPrefix(), tenantId, ym, candidate.userId, UserOssCategory.AVATAR, fileName, storage::exists);
+            storage.getPrefix(), tenantId, ym, candidate.userId, UserOssCategory.AVATAR, fileName, keyExists);
     }
 
     private void patchProjectStoragePaths(RpmProject project, String ym, String dir) {
