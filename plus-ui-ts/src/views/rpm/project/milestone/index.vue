@@ -222,7 +222,13 @@
           <el-input v-model="form.documentUrl" maxlength="500" show-word-limit :placeholder="t('rpmMilestone.documentUrlPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('workflowProcessComponents.attachment')" prop="attachmentOssIds">
-          <FileUpload v-model="form.attachmentOssIds" :limit="5" :file-size="20" />
+          <FileUpload
+            v-model="form.attachmentOssIds"
+            :upload-url="rpmOssUploadUrl"
+            :data="rpmOssData"
+            :limit="5"
+            :file-size="20"
+          />
         </el-form-item>
         <el-form-item :label="t('rpmMilestone.sortOrder')" prop="sortOrder">
           <el-input-number v-model="form.sortOrder" :min="0" :max="9999" controls-position="right" style="width: 160px" />
@@ -306,6 +312,14 @@ const initForm: ProjectMilestoneForm = {
 };
 
 const form = ref<ProjectMilestoneForm>({ ...initForm });
+
+const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
+const rpmOssUploadUrl = computed(() =>
+  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
+);
+const rpmOssData = computed(() =>
+  effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'MILESTONE' } : {}
+);
 
 const rules = computed(() => ({
   projectId: [

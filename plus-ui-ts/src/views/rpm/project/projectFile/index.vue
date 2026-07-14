@@ -107,7 +107,13 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmProjectFile.file')" required>
-          <FileUpload v-model="ossIdStr" :limit="1" :file-size="50" />
+          <FileUpload
+            v-model="ossIdStr"
+            :upload-url="rpmOssUploadUrl"
+            :data="rpmOssData"
+            :limit="1"
+            :file-size="50"
+          />
         </el-form-item>
         <el-form-item :label="t('rpmProjectFile.fileNameDesc')" prop="fileName">
           <el-input v-model="form.fileName" maxlength="500" show-word-limit :placeholder="t('rpmProjectFile.fileNameDescPh')" />
@@ -177,6 +183,23 @@ const initForm: ProjectFileForm = {
 };
 
 const form = ref<ProjectFileForm>({ ...initForm });
+
+const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
+const rpmOssUploadUrl = computed(() =>
+  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
+);
+const rpmOssData = computed(() => {
+  if (!effectiveProjectId.value) {
+    return {};
+  }
+  const payload: { projectId: string | number; docTypeId?: string | number } = {
+    projectId: effectiveProjectId.value
+  };
+  if (form.value.docTypeId != null && form.value.docTypeId !== '') {
+    payload.docTypeId = form.value.docTypeId;
+  }
+  return payload;
+});
 
 const rules = computed(() => ({
   projectId: [

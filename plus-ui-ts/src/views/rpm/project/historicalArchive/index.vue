@@ -191,7 +191,13 @@
         <el-tab-pane :label="t('historicalArchive.editor.tabs.attachment')" name="attachment">
           <el-form label-width="120px">
             <el-form-item :label="t('projectApply.form.applyAttachment.label')">
-              <file-upload v-if="!editor.readonly" v-model="form.applyAttachmentOssIds" :limit="10" />
+              <file-upload
+                v-if="!editor.readonly"
+                v-model="form.applyAttachmentOssIds"
+                :upload-url="rpmOssUploadUrl"
+                :data="rpmOssData"
+                :limit="10"
+              />
               <span v-else>{{ form.applyAttachmentOssIds || '-' }}</span>
             </el-form-item>
             <el-form-item v-if="!editor.readonly && form.projectId">
@@ -338,6 +344,13 @@ const initForm = (): HistoricalArchiveSaveForm => ({
 });
 const form = ref<HistoricalArchiveSaveForm>(initForm());
 const formRef = ref<ElFormInstance>();
+
+const rpmOssUploadUrl = computed(() =>
+  form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
+);
+const rpmOssData = computed(() =>
+  form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM' } : {}
+);
 
 const rules = {
   projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],

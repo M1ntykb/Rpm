@@ -278,7 +278,14 @@
           </el-col>
           <el-col :span="24">
             <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
-              <FileUpload v-model="form.applyAttachmentOssIds" :limit="10" :file-size="20" class="w-full" />
+              <FileUpload
+                v-model="form.applyAttachmentOssIds"
+                :upload-url="rpmOssUploadUrl"
+                :data="rpmOssData"
+                :limit="10"
+                :file-size="20"
+                class="w-full"
+              />
               <div v-if="isDraftApplyForm" class="mt-2 flex flex-wrap items-center gap-2 w-full">
                 <el-select
                   v-if="parseAttachmentOptions.length > 0"
@@ -881,6 +888,13 @@ const isDraftApplyForm = computed(() => {
   const s = form.value.applyStatus;
   return s == null || s === '' || s === '0';
 });
+
+const rpmOssUploadUrl = computed(() =>
+  form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
+);
+const rpmOssData = computed(() =>
+  form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM' } : {}
+);
 
 const formRules = computed(() => (isDraftApplyForm.value ? buildDraftRules() : buildFullRules()));
 
