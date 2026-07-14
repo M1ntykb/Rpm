@@ -23,6 +23,8 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 import software.amazon.awssdk.transfer.s3.model.*;
@@ -331,6 +333,32 @@ public class OssClient {
                     .build());
         } catch (Exception e) {
             throw new OssException("删除文件失败，请检查配置信息:[" + e.getMessage() + "]");
+        }
+    }
+
+    public String getPrefix() {
+        return properties.getPrefix();
+    }
+
+    /**
+     * 判断对象是否已存在（用于同名避让）。
+     */
+    public boolean exists(String key) {
+        try {
+            client.headObject(b -> b.bucket(properties.getBucketName()).key(key)).join();
+            return true;
+        } catch (Exception e) {
+            Throwable cause = e;
+            while (cause != null) {
+                if (cause instanceof NoSuchKeyException) {
+                    return false;
+                }
+                if (cause instanceof S3Exception s3e && s3e.statusCode() == 404) {
+                    return false;
+                }
+                cause = cause.getCause();
+            }
+            return false;
         }
     }
 
