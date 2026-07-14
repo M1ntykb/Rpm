@@ -30,6 +30,9 @@ public class RpmProjectDocType extends TenantEntity {
     /** APPLY 立项 / EXECUTE 执行 / ACCEPTANCE 验收结题 / COMMON 通用 */
     private String bizPhase;
 
+    /** OSS 大类：APPLY_FORM/BUDGET/ACHIEVEMENT/MONTHLY/MID_TERM/MILESTONE/CLOSURE/OTHER */
+    private String ossCategory;
+
     private Integer sortOrder;
 
     /** 0 正常 1 停用 */

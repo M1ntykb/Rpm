@@ -25,6 +25,9 @@ public class RpmProjectDocTypeVo implements Serializable {
 
     private String bizPhase;
 
+    /** OSS 大类：APPLY_FORM/BUDGET/ACHIEVEMENT/MONTHLY/MID_TERM/MILESTONE/CLOSURE/OTHER */
+    private String ossCategory;
+
     private Integer sortOrder;
 
     private String status;
