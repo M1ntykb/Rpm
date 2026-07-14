@@ -535,6 +535,29 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         return buildResultEntity(originalfileName, suffix, storage.getConfigKey(), uploadResult, ext1);
     }
 
+    @Override
+    public SysOssVo upload(MultipartFile file, String objectKey) {
+        if (ObjectUtil.isNull(file) || file.isEmpty()) {
+            throw new ServiceException("上传文件不能为空");
+        }
+        if (StringUtils.isBlank(objectKey)) {
+            throw new ServiceException("对象存储路径不能为空");
+        }
+        String originalfileName = file.getOriginalFilename();
+        String suffix = StringUtils.substring(originalfileName, originalfileName.lastIndexOf("."), originalfileName.length());
+        OssClient storage = OssFactory.instance();
+        UploadResult uploadResult;
+        try {
+            uploadResult = storage.upload(file.getInputStream(), objectKey, file.getSize(), file.getContentType());
+        } catch (IOException e) {
+            throw new ServiceException(e.getMessage());
+        }
+        SysOssExt ext1 = new SysOssExt();
+        ext1.setFileSize(file.getSize());
+        ext1.setContentType(file.getContentType());
+        return buildResultEntity(originalfileName, suffix, storage.getConfigKey(), uploadResult, ext1);
+    }
+
     /**
      * 上传文件到对象存储服务，并保存文件信息到数据库
      *

@@ -54,6 +54,11 @@ public interface ISysOssService {
     SysOssVo upload(MultipartFile file);
 
     /**
+     * 上传到指定对象键并写入 sys_oss。
+     */
+    SysOssVo upload(MultipartFile file, String objectKey);
+
+    /**
      * 上传文件到对象存储服务，并保存文件信息到数据库
      *
      * @param file 要上传的文件对象
