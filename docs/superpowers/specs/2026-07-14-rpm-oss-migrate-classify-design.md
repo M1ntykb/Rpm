@@ -1,7 +1,7 @@
 # 现有附件分类迁移与材料类型映射设计
 
 - 日期：2026-07-14
-- 状态：待实现（设计已确认）
+- 状态：已实现（分支 feat/rpm-minio-storage）
 - 前置：
   - [`2026-07-14-rpm-minio-storage-design.md`](./2026-07-14-rpm-minio-storage-design.md)
   - [`2026-07-14-rpm-minio-storage-zones-design.md`](./2026-07-14-rpm-minio-storage-zones-design.md)
@@ -124,4 +124,10 @@ ALTER TABLE rpm_project_doc_type
 
 ## 11. 与前序设计关系
 
-本设计是分区设计的**存量治理**补充；新上传规则不变。建议在分支 `feat/rpm-minio-storage` 上继续实现。
+本设计是分区设计的**存量治理**补充；新上传规则不变。已在分支 `feat/rpm-minio-storage` 实现。
+
+## 12. 落地说明
+
+- **API**：`POST /rpm/oss/migrate?dryRun=true|false`
+- **权限**：仅超级管理员可调用
+- **注意**：请勿自动执行 `dryRun=false`；正式迁移须由管理员在确认 dry-run 报告后手动触发
