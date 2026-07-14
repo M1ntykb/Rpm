@@ -131,3 +131,5 @@ ALTER TABLE rpm_project_doc_type
 - **API**：`POST /rpm/oss/migrate?dryRun=true|false`
 - **权限**：仅超级管理员可调用
 - **注意**：请勿自动执行 `dryRun=false`；正式迁移须由管理员在确认 dry-run 报告后手动触发
+- **Docker 与 MinIO**：`sys_oss_config.endpoint=127.0.0.1:9000` 在容器内不可达。临时改为 `host.docker.internal:9000`（compose 已配 `extra_hosts`）后重启 admin，再执行正式迁移；迁移完成后建议改回 `127.0.0.1:9000`，以免影响同库其他本机进程
+- **2026-07-14 正式迁移结果**（本机 MinIO）：SUCCESS 13 / SKIP 再跑为 13 / FAIL 3（孤儿 ossId `999991~999993`，`sys_oss` 无记录）
