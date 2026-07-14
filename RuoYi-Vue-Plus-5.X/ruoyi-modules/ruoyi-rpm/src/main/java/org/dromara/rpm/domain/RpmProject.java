@@ -120,6 +120,12 @@ public class RpmProject extends TenantEntity {
     /** 申报附件 OSS，逗号分隔 */
     private String applyAttachmentOssIds;
 
+    /** OSS 固化年月，如 2026/07；首次业务上传写入后不变 */
+    private String ossStorageYm;
+
+    /** OSS 固化项目目录，如 1987…_项目名；首次业务上传写入后不变 */
+    private String ossStorageDir;
+
     /** 录入来源：SYSTEM / HISTORICAL */
     private String entrySource;
 
