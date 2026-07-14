@@ -26,6 +26,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.transfer.s3.S3TransferManager;
 import software.amazon.awssdk.transfer.s3.model.*;
@@ -376,6 +377,8 @@ public class OssClient {
 
     /**
      * 同桶内复制对象（用于存量迁移等场景）。
+     * <p>显式指定 SSE-S3，确保在已开启桶默认加密的 MinIO 上 copy 结果仍落密
+     * （部分兼容实现对跨对象 copy 不会自动继承默认加密）。</p>
      *
      * @param sourceKey 源对象键
      * @param destKey   目标对象键
@@ -388,6 +391,7 @@ public class OssClient {
                 .sourceKey(sourceKey)
                 .destinationBucket(properties.getBucketName())
                 .destinationKey(destKey)
+                .serverSideEncryption(ServerSideEncryption.AES256)
                 .build()).join();
         } catch (Exception e) {
             throw new OssException("复制文件失败，请检查配置信息:[" + e.getMessage() + "]");

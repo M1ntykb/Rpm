@@ -1,0 +1,28 @@
+# MinIO + 内置 KMS（SSE-S3）— 替代过旧本机 minio.exe
+# 用法：复制 .env.example 为 .env 后 docker compose up -d
+
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: rpm-minio-sse
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-M1nt031019}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-M1nt031019}
+      # 单节点内置 KMS，格式 keyName:base64(32bytes)
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:?set MINIO_KMS_SECRET_KEY in .env}
+    volumes:
+      - minio_sse_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  minio_sse_data:

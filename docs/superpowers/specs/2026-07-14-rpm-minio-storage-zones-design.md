@@ -3,7 +3,7 @@
 - 日期：2026-07-14
 - 状态：已实现（分支 feat/rpm-minio-storage）
 - 前置：[`2026-07-14-rpm-minio-storage-design.md`](./2026-07-14-rpm-minio-storage-design.md)（在研 `rpm/` 分区已在分支 `feat/rpm-minio-storage` 落地）
-- 范围：新增 `rpm-archive`、`users` 两个存储分区；扩展统一分区路由；不含历史迁移、不含加密
+- 范围：新增 `rpm-archive`、`users` 两个存储分区；扩展统一分区路由；不含历史迁移（迁移见另文）；加密见 [`2026-07-14-rpm-minio-sse-encryption-design.md`](./2026-07-14-rpm-minio-sse-encryption-design.md)
 
 ## 1. 背景
 
@@ -167,7 +167,7 @@ file, projectId, category?, docTypeId?, zone?=rpm|rpm-archive
 
 1. 历史对象迁移工具（按项目/用户批量搬迁）。
 2. 用户证件等非头像附件入口。
-3. 加密存储。
+3. 加密存储 → 已另开 [`2026-07-14-rpm-minio-sse-encryption-design.md`](./2026-07-14-rpm-minio-sse-encryption-design.md)（SSE-S3）。
 
 ## 11. 决策记录
 
@@ -190,4 +190,5 @@ file, projectId, category?, docTypeId?, zone?=rpm|rpm-archive
 - **SQL 脚本**：[`docs/superpowers/sql/update_rpm_oss_storage_zones.sql`](../sql/update_rpm_oss_storage_zones.sql)（`rpm_project` 增加 `oss_archive_ym` / `oss_archive_dir`；`sys_user` 增加 `oss_storage_ym`）。
 - **分区参数**：项目上传 `POST /rpm/oss/upload` 支持 `zone=rpm|rpm-archive`（默认 `rpm`）；历史归档页传 `rpm-archive`。
 - **头像路径**：`users/{tenantId}/{yyyy}/{MM}/{userId}/头像/{storageFileName}`，经 `POST /system/user/profile/avatar` 落库。
-- **已知限制**：本期不做历史对象迁移；通用用户附件 API（`POST /system/user/oss/upload`）尚未实现，仅头像走 `users` 分区。
+- **已知限制**：通用用户附件 API（`POST /system/user/oss/upload`）尚未实现，仅头像走 `users` 分区。
+- **加密**：SSE 见 [`2026-07-14-rpm-minio-sse-encryption-design.md`](./2026-07-14-rpm-minio-sse-encryption-design.md)。
