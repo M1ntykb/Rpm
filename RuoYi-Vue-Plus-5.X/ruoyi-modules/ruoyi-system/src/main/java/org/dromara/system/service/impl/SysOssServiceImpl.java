@@ -38,6 +38,7 @@ import org.dromara.system.service.ISysOssService;
 import org.dromara.system.service.OssPreviewTokenService;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
@@ -600,6 +601,7 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         return this.matchingUrl(sysOssVo);
     }
 
+    @CacheEvict(cacheNames = CacheNames.SYS_OSS, key = "#ossId")
     @Override
     public void updateObjectKey(Long ossId, String objectKey, String url) {
         SysOss oss = baseMapper.selectById(ossId);
