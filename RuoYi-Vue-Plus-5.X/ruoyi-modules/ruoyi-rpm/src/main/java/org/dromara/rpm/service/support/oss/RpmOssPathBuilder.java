@@ -22,6 +22,8 @@ public final class RpmOssPathBuilder {
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern MULTI_UNDERSCORE = Pattern.compile("_+");
     private static final int MAX_PROJECT_NAME_LEN = 80;
+    private static final int MAX_CONFLICT_SUFFIX = 9999;
+    private static final String UNNAMED = "unnamed";
 
     private RpmOssPathBuilder() {
     }
@@ -51,31 +53,56 @@ public final class RpmOssPathBuilder {
     }
 
     /**
+     * 安全化文件名：去除路径段与非法字符；若结果为空则使用 {@code unnamed}（保留原扩展名）。
+     */
+    public static String sanitizeFileName(String originalName) {
+        if (originalName == null || originalName.isBlank()) {
+            return UNNAMED;
+        }
+        String name = originalName;
+        int lastSlash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (lastSlash >= 0) {
+            name = name.substring(lastSlash + 1);
+        }
+        int dot = name.lastIndexOf('.');
+        String ext = dot > 0 ? name.substring(dot) : "";
+        String sanitized = ILLEGAL_CHARS.matcher(name).replaceAll("_");
+        sanitized = sanitized.replaceAll("^_+|_+$", "");
+        if (sanitized.isEmpty() || sanitized.chars().allMatch(c -> c == '_' || c == '.')) {
+            return UNNAMED + ext;
+        }
+        return sanitized;
+    }
+
+    /**
      * 构建完整 OSS 对象键，同名冲突时自动追加 {@code (1)(2)…} 序号。
      */
     public static String buildObjectKey(String prefix, String ym, String projectDir,
                                         RpmOssCategory category, String fileName,
                                         Predicate<String> keyExists) {
+        RpmOssCategory resolvedCategory = category != null ? category : RpmOssCategory.OTHER;
+        String safeFileName = sanitizeFileName(fileName);
         String basePath = joinPath(
             normalizePrefix(prefix),
             "rpm",
             ym,
             projectDir,
-            category.getFolderName()
+            resolvedCategory.getFolderName()
         );
-        String candidate = basePath + "/" + fileName;
+        String candidate = basePath + "/" + safeFileName;
         if (!keyExists.test(candidate)) {
             return candidate;
         }
-        int dot = fileName.lastIndexOf('.');
-        String baseName = dot > 0 ? fileName.substring(0, dot) : fileName;
-        String ext = dot > 0 ? fileName.substring(dot) : "";
-        for (int i = 1; ; i++) {
+        int dot = safeFileName.lastIndexOf('.');
+        String baseName = dot > 0 ? safeFileName.substring(0, dot) : safeFileName;
+        String ext = dot > 0 ? safeFileName.substring(dot) : "";
+        for (int i = 1; i <= MAX_CONFLICT_SUFFIX; i++) {
             candidate = basePath + "/" + baseName + "(" + i + ")" + ext;
             if (!keyExists.test(candidate)) {
                 return candidate;
             }
         }
+        return basePath + "/" + baseName + "_" + System.currentTimeMillis() + ext;
     }
 
     static String sanitizeProjectName(String projectName) {

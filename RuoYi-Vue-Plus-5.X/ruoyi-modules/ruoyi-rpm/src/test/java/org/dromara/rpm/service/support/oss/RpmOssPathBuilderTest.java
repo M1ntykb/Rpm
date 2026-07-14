@@ -54,6 +54,26 @@ class RpmOssPathBuilderTest {
         assertEquals("prod/rpm/2026/07/1_demo/预算/a.xlsx", key);
     }
 
+    @Test
+    void buildObjectKey_nullCategory_usesOtherFolder() {
+        String key = RpmOssPathBuilder.buildObjectKey(
+            "", "2026/07", "1_demo", null, "doc.pdf", k -> false);
+        assertEquals("rpm/2026/07/1_demo/其他/doc.pdf", key);
+    }
+
+    @Test
+    void sanitizeFileName_stripsPathAndIllegalChars() {
+        assertEquals("evil_name_.pdf",
+            RpmOssPathBuilder.sanitizeFileName("../evil:name?.pdf"));
+    }
+
+    @Test
+    void buildObjectKey_sanitizesFileNameInPath() {
+        String key = RpmOssPathBuilder.buildObjectKey(
+            "", "2026/07", "1_demo", RpmOssCategory.OTHER, "../evil:name?.pdf", k -> false);
+        assertEquals("rpm/2026/07/1_demo/其他/evil_name_.pdf", key);
+    }
+
     private static Date date(int y, int m, int d) {
         return Date.from(LocalDate.of(y, m, d).atStartOfDay(ZoneId.systemDefault()).toInstant());
     }

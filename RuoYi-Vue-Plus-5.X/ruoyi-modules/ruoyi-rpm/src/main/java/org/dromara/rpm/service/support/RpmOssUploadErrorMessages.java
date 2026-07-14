@@ -3,16 +3,16 @@ package org.dromara.rpm.service.support;
 import org.dromara.common.core.exception.ServiceException;
 
 /**
- * RPM OSS 上传域统一业务异常（错误码段 {@code 520901~520903}）。
+ * RPM OSS 上传域统一业务异常（错误码段 {@code 520941~520943}）。
  */
 public final class RpmOssUploadErrorMessages {
 
     /** 项目 ID 不能为空。 */
-    public static final int CODE_PROJECT_REQUIRED = 520901;
+    public static final int CODE_PROJECT_REQUIRED = 520941;
     /** 项目不存在。 */
-    public static final int CODE_PROJECT_NOT_FOUND = 520902;
+    public static final int CODE_PROJECT_NOT_FOUND = 520942;
     /** 附件类别无效。 */
-    public static final int CODE_CATEGORY_INVALID = 520903;
+    public static final int CODE_CATEGORY_INVALID = 520943;
 
     public static final String PROJECT_REQUIRED = "项目ID不能为空";
     public static final String PROJECT_NOT_FOUND = "项目不存在";

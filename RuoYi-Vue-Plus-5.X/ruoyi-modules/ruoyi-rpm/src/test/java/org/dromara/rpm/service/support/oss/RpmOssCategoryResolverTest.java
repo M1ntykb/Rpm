@@ -46,7 +46,7 @@ class RpmOssCategoryResolverTest {
     }
 
     @Test
-    void resolve_invalidCategoryCode_throws520903() {
+    void resolve_invalidCategoryCode_throws520943() {
         ServiceException ex = assertThrows(ServiceException.class,
             () -> categoryResolver.resolve("NOPE", null));
 
