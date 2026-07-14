@@ -15,7 +15,8 @@ public interface IRpmOssUploadService {
      * @param projectId  项目 ID（必填）
      * @param category   可选类别编码（{@link org.dromara.rpm.enums.RpmOssCategory}）
      * @param docTypeId  可选材料类型 ID，用于类别映射
+     * @param zone       可选存储分区（{@link org.dromara.rpm.enums.OssStorageZone}），默认 {@code rpm}
      * @return OSS 元数据
      */
-    SysOssVo upload(MultipartFile file, Long projectId, String category, Long docTypeId);
+    SysOssVo upload(MultipartFile file, Long projectId, String category, Long docTypeId, String zone);
 }

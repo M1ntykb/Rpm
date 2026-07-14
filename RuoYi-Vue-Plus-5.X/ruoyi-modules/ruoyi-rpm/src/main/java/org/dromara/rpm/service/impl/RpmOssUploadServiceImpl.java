@@ -6,6 +6,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.oss.core.OssClient;
 import org.dromara.common.oss.factory.OssFactory;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.enums.OssStorageZone;
 import org.dromara.rpm.enums.RpmOssCategory;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmOssUploadService;
@@ -32,7 +33,7 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public SysOssVo upload(MultipartFile file, Long projectId, String category, Long docTypeId) {
+    public SysOssVo upload(MultipartFile file, Long projectId, String category, Long docTypeId, String zone) {
         if (projectId == null) {
             throw RpmOssUploadErrorMessages.projectRequired();
         }
@@ -41,28 +42,58 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
             throw RpmOssUploadErrorMessages.projectNotFound();
         }
 
+        OssStorageZone storageZone = OssStorageZone.fromParam(zone);
+        if (storageZone == null) {
+            throw RpmOssUploadErrorMessages.zoneInvalid();
+        }
+
         RpmOssCategory cat = categoryResolver.resolve(category, docTypeId);
-        String ym = project.getOssStorageYm();
-        String dir = project.getOssStorageDir();
-        if (StringUtils.isBlank(ym) || StringUtils.isBlank(dir)) {
-            if (StringUtils.isBlank(ym)) {
-                ym = RpmOssPathBuilder.resolveYm(
-                    project.getFormalApplyTime(), project.getApplyFillDate(), project.getCreateTime());
+        String ym;
+        String dir;
+        if (storageZone == OssStorageZone.RPM_ARCHIVE) {
+            ym = project.getOssArchiveYm();
+            dir = project.getOssArchiveDir();
+            if (StringUtils.isBlank(ym) || StringUtils.isBlank(dir)) {
+                if (StringUtils.isBlank(ym)) {
+                    ym = RpmOssPathBuilder.resolveArchiveYm(
+                        project.getArchiveConfirmTime(),
+                        project.getFormalApplyTime(),
+                        project.getApplyFillDate(),
+                        project.getCreateTime());
+                }
+                if (StringUtils.isBlank(dir)) {
+                    dir = RpmOssPathBuilder.buildProjectDir(project.getProjectId(), project.getProjectName());
+                }
+                RpmProject patch = new RpmProject();
+                patch.setProjectId(project.getProjectId());
+                patch.setOssArchiveYm(ym);
+                patch.setOssArchiveDir(dir);
+                patch.setVersion(project.getVersion());
+                projectMapper.updateById(patch);
             }
-            if (StringUtils.isBlank(dir)) {
-                dir = RpmOssPathBuilder.buildProjectDir(project.getProjectId(), project.getProjectName());
+        } else {
+            ym = project.getOssStorageYm();
+            dir = project.getOssStorageDir();
+            if (StringUtils.isBlank(ym) || StringUtils.isBlank(dir)) {
+                if (StringUtils.isBlank(ym)) {
+                    ym = RpmOssPathBuilder.resolveYm(
+                        project.getFormalApplyTime(), project.getApplyFillDate(), project.getCreateTime());
+                }
+                if (StringUtils.isBlank(dir)) {
+                    dir = RpmOssPathBuilder.buildProjectDir(project.getProjectId(), project.getProjectName());
+                }
+                RpmProject patch = new RpmProject();
+                patch.setProjectId(project.getProjectId());
+                patch.setOssStorageYm(ym);
+                patch.setOssStorageDir(dir);
+                patch.setVersion(project.getVersion());
+                projectMapper.updateById(patch);
             }
-            RpmProject patch = new RpmProject();
-            patch.setProjectId(project.getProjectId());
-            patch.setOssStorageYm(ym);
-            patch.setOssStorageDir(dir);
-            patch.setVersion(project.getVersion());
-            projectMapper.updateById(patch);
         }
 
         OssClient storage = OssFactory.instance();
         String key = RpmOssPathBuilder.buildObjectKey(
-            storage.getPrefix(), ym, dir, cat, file.getOriginalFilename(), storage::exists);
+            storage.getPrefix(), ym, dir, cat, file.getOriginalFilename(), storage::exists, storageZone);
         return ossService.upload(file, key);
     }
 }

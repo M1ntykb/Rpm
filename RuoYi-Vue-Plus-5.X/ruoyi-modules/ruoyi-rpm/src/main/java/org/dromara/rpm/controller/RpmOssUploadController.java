@@ -50,8 +50,9 @@ public class RpmOssUploadController extends BaseController {
         @RequestPart("file") MultipartFile file,
         @NotNull(message = "项目ID不能为空") @RequestParam Long projectId,
         @RequestParam(required = false) String category,
-        @RequestParam(required = false) Long docTypeId) {
-        SysOssVo oss = ossUploadService.upload(file, projectId, category, docTypeId);
+        @RequestParam(required = false) Long docTypeId,
+        @RequestParam(value = "zone", required = false) String zone) {
+        SysOssVo oss = ossUploadService.upload(file, projectId, category, docTypeId, zone);
         SysOssUploadVo uploadVo = new SysOssUploadVo();
         uploadVo.setUrl(oss.getUrl());
         uploadVo.setFileName(oss.getOriginalName());
