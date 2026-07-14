@@ -29,10 +29,6 @@
 6. **重加密前缀**：`docs\superpowers\scripts\rpm_minio_reencrypt_prefixes.ps1`
 7. **验收**：`mc encrypt info`、`mc stat` 显示 `Encryption: SSE-S3`；`GET /resource/oss/download/{ossId}` 正常。
 
-## 远端
-
-`172.16.17.102:9000` 当前返回 HTML（非可用 MinIO S3 API），**本期未对远端执行 SSE**。远端具备现代 MinIO + KMS 后再跑同一脚本。
-
 ## KMS 密钥
 
 `.env` 中：
@@ -51,7 +47,7 @@ python -c "import os,base64; print('rpm-sse-key:'+base64.b64encode(os.urandom(32
 
 ## 远端
 
-若远端 MinIO 版本过旧或未配 KMS，勿盲目执行 `encrypt set`。先升级并配置 KMS/KES，再跑同一套脚本（改 `-Endpoint` / `-Alias`）。
+`172.16.17.102:9000` 当前返回 HTML（非可用 MinIO S3 API），**本期未对远端执行 SSE**。远端升级为现代 MinIO 并配置 KMS/KES 后，改 `-Endpoint` 再跑同一套脚本。
 
 ## 回滚注意
 

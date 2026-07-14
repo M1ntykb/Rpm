@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 function Invoke-Mc([string[]]$McArgs) {
-  $all = @("run", "--rm", "--network", "host", "--add-host=host.docker.internal:host-gateway",
+  $all = @("run", "--rm", "--add-host=host.docker.internal:host-gateway",
     "--entrypoint", "mc", "minio/mc:latest") + $McArgs
   & docker @all
   if ($LASTEXITCODE -ne 0) {
