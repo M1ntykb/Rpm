@@ -336,14 +336,24 @@ public class OssClient {
         }
     }
 
+    /**
+     * 返回 OSS 配置中的对象键前缀，供调用方拼接自定义对象路径（如 RPM 存储路径构建）。
+     */
     public String getPrefix() {
         return properties.getPrefix();
     }
 
     /**
      * 判断对象是否已存在（用于同名避让）。
+     *
+     * @param key 对象键
+     * @return 对象存在返回 true；不存在（404）或 key 为空返回 false
+     * @throws OssException 网络、鉴权等非 404 错误时快速失败，避免误判为不存在导致覆盖
      */
     public boolean exists(String key) {
+        if (StringUtils.isBlank(key)) {
+            return false;
+        }
         try {
             client.headObject(b -> b.bucket(properties.getBucketName()).key(key)).join();
             return true;
@@ -358,7 +368,8 @@ public class OssClient {
                 }
                 cause = cause.getCause();
             }
-            return false;
+            log.warn("检查对象是否存在失败，key={}, message={}", key, e.getMessage());
+            throw new OssException("检查对象是否存在失败，请检查配置信息:[" + e.getMessage() + "]");
         }
     }
 
