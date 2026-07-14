@@ -544,7 +544,13 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             throw new ServiceException("对象存储路径不能为空");
         }
         String originalfileName = file.getOriginalFilename();
-        String suffix = StringUtils.substring(originalfileName, originalfileName.lastIndexOf("."), originalfileName.length());
+        if (StringUtils.isBlank(originalfileName)) {
+            throw new ServiceException("原始文件名不能为空");
+        }
+        int dot = originalfileName.lastIndexOf(".");
+        String suffix = dot >= 0
+            ? StringUtils.substring(originalfileName, dot, originalfileName.length())
+            : "";
         OssClient storage = OssFactory.instance();
         UploadResult uploadResult;
         try {
