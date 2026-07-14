@@ -4,6 +4,7 @@
       ref="fileUploadRef"
       multiple
       :action="uploadFileUrl"
+      :data="data"
       :before-upload="handleBeforeUpload"
       :file-list="fileList"
       :limit="limit"
@@ -85,7 +86,14 @@ const props = defineProps({
   // 禁用组件（仅查看文件）
   disabled: propTypes.bool.def(false),
   // 预览模式：window 新窗口 / dialog 弹窗 / both 两种都支持（默认新窗口，both 时显示弹窗入口）
-  previewMode: propTypes.string.def('both')
+  previewMode: propTypes.string.def('both'),
+  // 自定义上传地址；空则用系统 /resource/oss/upload
+  uploadUrl: propTypes.string.def(''),
+  // 额外表单字段，如 { projectId, category, docTypeId }
+  data: {
+    type: Object,
+    default: () => ({})
+  }
 });
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -95,7 +103,9 @@ const number = ref(0);
 const uploadList = ref<UploadFileItem[]>([]);
 
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
-const uploadFileUrl = ref(baseUrl + '/resource/oss/upload'); // 上传文件服务器地址
+const uploadFileUrl = computed(() =>
+  props.uploadUrl ? props.uploadUrl : baseUrl + '/resource/oss/upload'
+);
 const headers = ref(globalHeaders());
 
 const fileList = ref<UploadFileItem[]>([]);
