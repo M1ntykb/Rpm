@@ -46,6 +46,24 @@ class RpmOssCategoryResolverTest {
     }
 
     @Test
+    void fromDocType_prefersOssCategoryColumn() {
+        RpmProjectDocType t = new RpmProjectDocType();
+        t.setOssCategory("BUDGET");
+        t.setTypeCode("EXEC_RECORD");
+        t.setBizPhase("EXECUTE");
+        assertEquals(RpmOssCategory.BUDGET, RpmOssCategoryResolver.fromDocType(t));
+    }
+
+    @Test
+    void fromDocType_invalidOssCategory_fallsBack() {
+        RpmProjectDocType t = new RpmProjectDocType();
+        t.setOssCategory("NOT_A_REAL");
+        t.setTypeCode("FUNDING_ATTACH");
+        t.setTypeName("经费拨付附件");
+        assertEquals(RpmOssCategory.BUDGET, RpmOssCategoryResolver.fromDocType(t));
+    }
+
+    @Test
     void resolve_invalidCategoryCode_throws520943() {
         ServiceException ex = assertThrows(ServiceException.class,
             () -> categoryResolver.resolve("NOPE", null));

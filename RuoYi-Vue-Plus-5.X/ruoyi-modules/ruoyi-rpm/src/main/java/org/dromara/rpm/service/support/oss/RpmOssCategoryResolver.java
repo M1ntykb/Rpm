@@ -12,7 +12,7 @@ import java.util.Set;
 @Component
 public class RpmOssCategoryResolver {
 
-    private static final Set<String> BUDGET_CODES = Set.of("BUDGET", "APPLY_BUDGET");
+    private static final Set<String> BUDGET_CODES = Set.of("BUDGET", "APPLY_BUDGET", "FUNDING_ATTACH");
     private static final Set<String> MONTHLY_CODES = Set.of("MONTHLY", "MONTH_REPORT");
     private static final Set<String> MID_CODES = Set.of("MID_TERM", "MIDTERM");
     private static final Set<String> ACHIEVE_CODES = Set.of("ACHIEVEMENT");
@@ -43,6 +43,13 @@ public class RpmOssCategoryResolver {
     }
 
     static RpmOssCategory fromDocType(RpmProjectDocType docType) {
+        String ossCategory = docType.getOssCategory();
+        if (ossCategory != null && !ossCategory.isBlank()) {
+            RpmOssCategory category = RpmOssCategory.fromCode(ossCategory);
+            if (category != null) {
+                return category;
+            }
+        }
         String typeCode = docType.getTypeCode() == null ? "" : docType.getTypeCode().trim().toUpperCase(Locale.ROOT);
         String typeName = docType.getTypeName() == null ? "" : docType.getTypeName();
         if (BUDGET_CODES.contains(typeCode) || typeName.contains("预算")) {
