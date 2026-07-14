@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.oss;
 
+import org.dromara.rpm.enums.OssStorageZone;
 import org.dromara.rpm.enums.RpmOssCategory;
 
 import java.time.Instant;
@@ -42,6 +43,17 @@ public final class RpmOssPathBuilder {
     }
 
     /**
+     * 解析归档年月：优先 archiveConfirmTime，否则按 {@link #resolveYm} 规则。
+     */
+    public static String resolveArchiveYm(Date archiveConfirmTime, Date formalApplyTime,
+                                          Date applyFillDate, Date createTime) {
+        if (archiveConfirmTime != null) {
+            return Instant.ofEpochMilli(archiveConfirmTime.getTime()).atZone(ZONE).toLocalDate().format(YM_FORMAT);
+        }
+        return resolveYm(formalApplyTime, applyFillDate, createTime);
+    }
+
+    /**
      * 构建项目目录段：{@code {projectId}_{safeProjectName}}，安全化后为空则仅返回 id。
      */
     public static String buildProjectDir(Long projectId, String projectName) {
@@ -74,17 +86,23 @@ public final class RpmOssPathBuilder {
         return sanitized;
     }
 
+    public static String buildObjectKey(String prefix, String ym, String projectDir,
+                                        RpmOssCategory category, String fileName,
+                                        Predicate<String> keyExists) {
+        return buildObjectKey(prefix, ym, projectDir, category, fileName, keyExists, OssStorageZone.RPM);
+    }
+
     /**
      * 构建完整 OSS 对象键，同名冲突时自动追加 {@code (1)(2)…} 序号。
      */
     public static String buildObjectKey(String prefix, String ym, String projectDir,
                                         RpmOssCategory category, String fileName,
-                                        Predicate<String> keyExists) {
+                                        Predicate<String> keyExists, OssStorageZone zone) {
         RpmOssCategory resolvedCategory = category != null ? category : RpmOssCategory.OTHER;
         String safeFileName = sanitizeFileName(fileName);
         String basePath = joinPath(
             normalizePrefix(prefix),
-            "rpm",
+            zone.getRootSegment(),
             ym,
             projectDir,
             resolvedCategory.getFolderName()

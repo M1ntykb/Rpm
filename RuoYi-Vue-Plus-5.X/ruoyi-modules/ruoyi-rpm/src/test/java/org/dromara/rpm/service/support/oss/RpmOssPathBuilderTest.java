@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.oss;
 
+import org.dromara.rpm.enums.OssStorageZone;
 import org.dromara.rpm.enums.RpmOssCategory;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,22 @@ class RpmOssPathBuilderTest {
         String key = RpmOssPathBuilder.buildObjectKey(
             "", "2026/07", "1_demo", RpmOssCategory.OTHER, "../evil:name?.pdf", k -> false);
         assertEquals("rpm/2026/07/1_demo/其他/evil_name_.pdf", key);
+    }
+
+    @Test
+    void buildObjectKey_archiveZone_usesRpmArchiveRoot() {
+        String key = RpmOssPathBuilder.buildObjectKey(
+            "", "2025/11", "1_demo", RpmOssCategory.APPLY_FORM, "a.pdf",
+            k -> false, OssStorageZone.RPM_ARCHIVE);
+        assertEquals("rpm-archive/2025/11/1_demo/申报表/a.pdf", key);
+    }
+
+    @Test
+    void resolveArchiveYm_prefersConfirmThenHybrid() {
+        Date confirm = date(2025, 11, 1);
+        Date formal = date(2024, 1, 1);
+        assertEquals("2025/11", RpmOssPathBuilder.resolveArchiveYm(confirm, formal, null, null));
+        assertEquals("2024/01", RpmOssPathBuilder.resolveArchiveYm(null, formal, null, null));
     }
 
     private static Date date(int y, int m, int d) {
