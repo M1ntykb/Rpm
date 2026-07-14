@@ -3,6 +3,7 @@
 - 日期：2026-07-14
 - 状态：已实现（分支 feat/rpm-minio-storage）
 - 范围：RPM 业务附件上传路径规范化；不含历史迁移、不含加密
+- 扩展：租户用户区 + 历史归档独立分区见 [`2026-07-14-rpm-minio-storage-zones-design.md`](./2026-07-14-rpm-minio-storage-zones-design.md)
 
 ## 1. 背景与问题
 
