@@ -420,6 +420,17 @@ public class SysUserServiceImpl implements ISysUserService, UserService {
     }
 
     /**
+     * 固化用户 OSS 存储年月
+     */
+    @Override
+    public boolean updateUserOssStorageYm(Long userId, String ossStorageYm) {
+        return baseMapper.update(null,
+            new LambdaUpdateWrapper<SysUser>()
+                .set(SysUser::getOssStorageYm, ossStorageYm)
+                .eq(SysUser::getUserId, userId)) > 0;
+    }
+
+    /**
      * 重置用户密码
      *
      * @param userId   用户ID

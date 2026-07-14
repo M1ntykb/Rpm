@@ -139,4 +139,10 @@ public class SysUserVo implements Serializable {
      */
     private Long roleId;
 
+    /**
+     * 用户 OSS 存储年月（内部路径固化，不对外暴露）
+     */
+    @JsonIgnore
+    private String ossStorageYm;
+
 }

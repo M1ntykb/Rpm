@@ -13,6 +13,8 @@ import org.dromara.common.idempotent.annotation.RepeatSubmit;
 import org.dromara.common.log.annotation.Log;
 import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.common.oss.core.OssClient;
+import org.dromara.common.oss.factory.OssFactory;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.system.domain.bo.SysUserBo;
@@ -21,14 +23,17 @@ import org.dromara.system.domain.bo.SysUserProfileBo;
 import org.dromara.system.domain.vo.ProfileUserVo;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.domain.vo.SysUserVo;
+import org.dromara.system.enums.UserOssCategory;
 import org.dromara.system.service.ISysOssService;
 import org.dromara.system.service.ISysUserService;
+import org.dromara.system.service.support.oss.SysUserOssPathBuilder;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
+import java.util.Date;
 
 /**
  * 个人信息 业务处理
@@ -120,9 +125,22 @@ public class SysProfileController extends BaseController {
             if (!StringUtils.equalsAnyIgnoreCase(extension, MimeTypeUtils.IMAGE_EXTENSION)) {
                 return R.fail("文件格式不正确，请上传" + Arrays.toString(MimeTypeUtils.IMAGE_EXTENSION) + "格式");
             }
-            SysOssVo oss = ossService.upload(avatarfile);
+            Long userId = LoginHelper.getUserId();
+            String tenantId = LoginHelper.getTenantId();
+            SysUserVo user = userService.selectUserById(userId);
+            String ym = user.getOssStorageYm();
+            if (StringUtils.isBlank(ym)) {
+                ym = SysUserOssPathBuilder.resolveYm(new Date());
+                String resolvedYm = ym;
+                DataPermissionHelper.ignore(() -> userService.updateUserOssStorageYm(userId, resolvedYm));
+            }
+            OssClient storage = OssFactory.instance();
+            String key = SysUserOssPathBuilder.buildObjectKey(
+                storage.getPrefix(), tenantId, ym, userId, UserOssCategory.AVATAR,
+                avatarfile.getOriginalFilename(), storage::exists);
+            SysOssVo oss = ossService.upload(avatarfile, key);
             String avatar = oss.getUrl();
-            boolean updateSuccess = DataPermissionHelper.ignore(() -> userService.updateUserAvatar(LoginHelper.getUserId(), oss.getOssId()));
+            boolean updateSuccess = DataPermissionHelper.ignore(() -> userService.updateUserAvatar(userId, oss.getOssId()));
             if (updateSuccess) {
                 return R.ok(new AvatarVo(avatar));
             }

@@ -197,6 +197,15 @@ public interface ISysUserService {
     boolean updateUserAvatar(Long userId, Long avatar);
 
     /**
+     * 固化用户 OSS 存储年月
+     *
+     * @param userId       用户ID
+     * @param ossStorageYm 年月，如 2026/07
+     * @return 结果
+     */
+    boolean updateUserOssStorageYm(Long userId, String ossStorageYm);
+
+    /**
      * 重置用户密码
      *
      * @param userId   用户ID
