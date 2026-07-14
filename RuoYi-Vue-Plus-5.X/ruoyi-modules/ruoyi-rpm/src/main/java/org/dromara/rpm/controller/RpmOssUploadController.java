@@ -1,6 +1,7 @@
 package org.dromara.rpm.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
@@ -33,7 +34,16 @@ public class RpmOssUploadController extends BaseController {
     /**
      * 上传 RPM 业务附件到项目固化的 MinIO 路径。
      */
-    @SaCheckPermission("rpm:project:edit")
+    @SaCheckPermission(value = {
+        "rpm:project:edit",
+        "rpm:projectFile:add",
+        "rpm:projectFile:edit",
+        "rpm:milestone:add",
+        "rpm:milestone:edit",
+        "rpm:projectArchive:edit",
+        "rpm:projectArchive:supplement",
+        "rpm:projectArchive:add"
+    }, mode = SaMode.OR)
     @Log(title = "RPM附件上传", businessType = BusinessType.INSERT)
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<SysOssUploadVo> upload(
