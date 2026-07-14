@@ -1,0 +1,60 @@
+package org.dromara.rpm.service.support.oss;
+
+import org.dromara.rpm.enums.RpmOssCategory;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Date;
+import java.util.Set;
+import java.util.function.Predicate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@Tag("dev")
+class RpmOssPathBuilderTest {
+
+    @Test
+    void resolveYm_prefersFormalThenFillThenCreate() {
+        Date formal = date(2026, 8, 1);
+        Date fill = date(2026, 6, 1);
+        Date create = date(2026, 5, 1);
+        assertEquals("2026/08", RpmOssPathBuilder.resolveYm(formal, fill, create));
+        assertEquals("2026/06", RpmOssPathBuilder.resolveYm(null, fill, create));
+        assertEquals("2026/05", RpmOssPathBuilder.resolveYm(null, null, create));
+    }
+
+    @Test
+    void buildProjectDir_sanitizes() {
+        assertEquals("123_智能矿山_关键_技术",
+            RpmOssPathBuilder.buildProjectDir(123L, "智能矿山/关键:技术"));
+    }
+
+    @Test
+    void buildProjectDir_emptyName_usesIdOnly() {
+        assertEquals("123", RpmOssPathBuilder.buildProjectDir(123L, "???"));
+    }
+
+    @Test
+    void allocateFileName_addsSuffixOnConflict() {
+        Predicate<String> exists = Set.of(
+            "rpm/2026/07/1_demo/申报表/申报书.docx",
+            "rpm/2026/07/1_demo/申报表/申报书(1).docx"
+        )::contains;
+        String key = RpmOssPathBuilder.buildObjectKey(
+            "", "2026/07", "1_demo", RpmOssCategory.APPLY_FORM, "申报书.docx", exists);
+        assertEquals("rpm/2026/07/1_demo/申报表/申报书(2).docx", key);
+    }
+
+    @Test
+    void buildObjectKey_withPrefix() {
+        String key = RpmOssPathBuilder.buildObjectKey(
+            "prod", "2026/07", "1_demo", RpmOssCategory.BUDGET, "a.xlsx", k -> false);
+        assertEquals("prod/rpm/2026/07/1_demo/预算/a.xlsx", key);
+    }
+
+    private static Date date(int y, int m, int d) {
+        return Date.from(LocalDate.of(y, m, d).atStartOfDay(ZoneId.systemDefault()).toInstant());
+    }
+}
