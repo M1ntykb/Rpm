@@ -300,20 +300,24 @@ public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
     }
 
     /**
-     * 根据指定日期时间获取时间段（凌晨 / 上午 / 中午 / 下午 / 晚上）
+     * 根据指定日期时间获取时间段（凌晨 / 上午 / 中午 / 下午 / 晚上）。
+     * <p>按 Asia/Shanghai 取小时，避免 Docker 等 UTC 环境下欢迎语与用户本地时间错位。</p>
      *
      * @param date 日期时间
      * @return 时间段描述
      */
     public static String getTodayHour(Date date) {
-        int hour = DateUtil.hour(date, true);
-        if (hour <= 6) {
+        if (date == null) {
+            date = new Date();
+        }
+        int hour = date.toInstant().atZone(ZoneId.of("Asia/Shanghai")).getHour();
+        if (hour < 6) {
             return "凌晨";
         } else if (hour < 12) {
             return "上午";
         } else if (hour == 12) {
             return "中午";
-        } else if (hour <= 18) {
+        } else if (hour < 18) {
             return "下午";
         } else {
             return "晚上";

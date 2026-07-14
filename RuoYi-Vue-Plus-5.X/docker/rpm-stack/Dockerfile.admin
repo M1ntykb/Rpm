@@ -1,0 +1,32 @@
+# 与本机 GraalVM JDK 21 对齐；内置 Tesseract 引擎，语言包用项目 script/tessdata
+# build context: 仓库 RuoYi-Vue-Plus-5.X/ 目录（含 ruoyi-admin/target 与 script/tessdata）
+FROM container-registry.oracle.com/graalvm/jdk:21.0.2-ol9
+
+LABEL maintainer="rpm-docker-stack"
+
+USER root
+
+# OL9：Tesseract 引擎 + 验证码所需字体（缺字体会 NoClassDefFoundError: sun.font.SunFontManager）
+RUN microdnf install -y tesseract fontconfig dejavu-sans-fonts \
+    && microdnf clean all \
+    && mkdir -p /ruoyi/server/logs /ruoyi/server/temp /usr/share/tesseract/tessdata \
+    && fc-cache -f
+
+COPY script/tessdata/chi_sim.traineddata /usr/share/tesseract/tessdata/chi_sim.traineddata
+COPY script/tessdata/eng.traineddata /usr/share/tesseract/tessdata/eng.traineddata
+
+WORKDIR /ruoyi/server
+
+ENV SERVER_PORT=8080 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    TZ=Asia/Shanghai \
+    TESSDATA_PREFIX=/usr/share/tesseract/tessdata \
+    SPRING_PROFILES_ACTIVE=docker \
+    JAVA_OPTS="-XX:+UseZGC -Xms512m -Xmx1536m"
+
+EXPOSE 8080
+
+COPY ruoyi-admin/target/ruoyi-admin.jar ./app.jar
+
+ENTRYPOINT ["bash", "-c", "java -Djava.security.egd=file:/dev/./urandom -Dserver.port=${SERVER_PORT} -Dspring.profiles.active=${SPRING_PROFILES_ACTIVE} ${JAVA_OPTS} -jar app.jar"]

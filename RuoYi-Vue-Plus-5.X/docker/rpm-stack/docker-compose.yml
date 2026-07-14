@@ -1,0 +1,49 @@
+# RPM 实装栈：仅前后端容器；MySQL/Redis/MinIO/kkFileView 走内网
+# 用法见 script/shell/rpm_docker_stack_up.ps1
+
+services:
+  ruoyi-admin:
+    build:
+      context: ../..
+      dockerfile: docker/rpm-stack/Dockerfile.admin
+    image: rpm-ruoyi-admin:local
+    container_name: rpm-ruoyi-admin
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      TZ: Asia/Shanghai
+      TESSDATA_PREFIX: /usr/share/tesseract/tessdata
+      # 容器访问内网宿主机侧服务时，必要时用 host.docker.internal
+      JAVA_OPTS: ${JAVA_OPTS:--XX:+UseZGC -Xms512m -Xmx1536m}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - rpm_admin_logs:/ruoyi/server/logs
+      - rpm_admin_temp:/ruoyi/server/temp
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    restart: unless-stopped
+
+  ruoyi-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: rpm-ruoyi-web:local
+    container_name: rpm-ruoyi-web
+    ports:
+      - "80:80"
+    depends_on:
+      ruoyi-admin:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  rpm_admin_logs:
+  rpm_admin_temp:
