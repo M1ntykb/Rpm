@@ -327,6 +327,19 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 | TD-007 | `RpmProjectNoLocks`（已提取公共锁） | 单机 `synchronized` 锁跨 JVM 实例互不可见 | ✅ 已修复（P3#4） | `a5b04a5` 提取公共常量类；多实例部署需替换为 Redisson 分布式锁或 DB 序列表 + 唯一约束 |
 | TD-008 | `SysOssServiceImpl` 三处 `catch (Exception ignored)` | OSS 异常静默返回原始 vo，无日志 | ✅ 已修复 | `165f9b8` 改 `log.warn` 记录 ossId+异常消息，保留降级返回逻辑 |
 
+### 多租户（管理租户定制）
+
+- **当前管理租户（`tenant_id=000000`）企业名称**：`华北地质勘查局五一七大队`（SQL：`docs/superpowers/sql/update_sys_tenant_company_name_517.sql`）。
+- **权限**：租户管理接口仍要求 `superadmin` 角色；超级管理员可**编辑**管理租户企业信息，但**不可停用/删除**管理租户。
+- **前端**：租户页同步字典/参数改为按 `superadmin` 角色判断；顶栏动态切租户后可「清除动态租户」。
+- 改名后若仍显示旧名，清理 Redis `*sys_tenant*` 缓存或重启 `ruoyi-admin`。
+
+### UI 小修（2026-07-14）
+
+- 里程碑演示数据：`RP2026DEM003` 三条 `MinIO附件冒烟-*` 已改为「阶段节点-材料准备/中期检查/阶段验收」（SQL：`docs/superpowers/sql/fix_rpm_milestone_smoke_names.sql`）。
+- 个人中心「所属部门」仅显示部门名，不再拼接岗位（如「/ 主任」）。
+- 侧栏「部门管理」更名为「组织管理」（`sys_menu.menu_id=103`；SQL：`docs/superpowers/sql/rename_sys_menu_dept_to_org.sql`）。
+
 
 
 
