@@ -1,7 +1,7 @@
 # RPM 项目附件 MinIO 存储路径设计
 
 - 日期：2026-07-14
-- 状态：待实现（设计已确认）
+- 状态：已实现（分支 feat/rpm-minio-storage）
 - 范围：RPM 业务附件上传路径规范化；不含历史迁移、不含加密
 
 ## 1. 背景与问题
@@ -202,3 +202,34 @@ RpmOssUploadController
 | 历史文件 | 本期不迁，另排 |
 | 覆盖入口 | RPM 全部业务附件 |
 | 实现方式 | 新增 `/rpm/oss/upload` |
+
+## 落地说明
+
+**运维 SQL（提交版路径）**
+
+```text
+docs/superpowers/sql/update_rpm_project_oss_storage.sql
+```
+
+部署前在 **master 库**执行上述 ALTER（`rpm_project` 增加 `oss_storage_ym`、`oss_storage_dir`）。
+
+**上传接口**
+
+```http
+POST /rpm/oss/upload
+Content-Type: multipart/form-data
+
+file, projectId（必填）, category（可选）, docTypeId（可选）
+```
+
+**对象键路径**
+
+```text
+{prefix}/rpm/{yyyy}/{MM}/{projectId}_{safeProjectName}/{categoryFolder}/{storageFileName}
+```
+
+**已知限制**
+
+- `rpm/apply/plan` 等入口仍走系统 `/resource/oss/upload`（未接线 RPM 上传）；项目主表单、材料库、里程碑、历史档案等已接 `/rpm/oss/upload`。
+- 首次上传固化 `oss_storage_ym` / `oss_storage_dir` 时使用乐观锁（`version`），并发冲突**无重试**。
+- 须在部署应用前于 master 执行 ALTER；从库随复制同步。
