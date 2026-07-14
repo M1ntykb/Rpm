@@ -67,6 +67,9 @@ public class SysUser extends TenantEntity {
      */
     private Long avatar;
 
+    /** 用户附件 OSS 固化年月，如 2026/07 */
+    private String ossStorageYm;
+
     /**
      * 密码
      */
