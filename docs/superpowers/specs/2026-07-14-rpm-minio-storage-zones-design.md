@@ -1,7 +1,7 @@
 # RPM / 租户用户 / 历史归档 MinIO 存储分区设计
 
 - 日期：2026-07-14
-- 状态：待实现（设计已确认）
+- 状态：已实现（分支 feat/rpm-minio-storage）
 - 前置：[`2026-07-14-rpm-minio-storage-design.md`](./2026-07-14-rpm-minio-storage-design.md)（在研 `rpm/` 分区已在分支 `feat/rpm-minio-storage` 落地）
 - 范围：新增 `rpm-archive`、`users` 两个存储分区；扩展统一分区路由；不含历史迁移、不含加密
 
@@ -184,3 +184,10 @@ file, projectId, category?, docTypeId?, zone?=rpm|rpm-archive
 
 - 不替换 [`2026-07-14-rpm-minio-storage-design.md`](./2026-07-14-rpm-minio-storage-design.md)，本文件为其**分区扩展**。
 - 实现建议在同一功能分支 `feat/rpm-minio-storage` 上继续迭代，或新开 `feat/rpm-minio-storage-zones`。
+
+## 13. 落地说明
+
+- **SQL 脚本**：[`docs/superpowers/sql/update_rpm_oss_storage_zones.sql`](../sql/update_rpm_oss_storage_zones.sql)（`rpm_project` 增加 `oss_archive_ym` / `oss_archive_dir`；`sys_user` 增加 `oss_storage_ym`）。
+- **分区参数**：项目上传 `POST /rpm/oss/upload` 支持 `zone=rpm|rpm-archive`（默认 `rpm`）；历史归档页传 `rpm-archive`。
+- **头像路径**：`users/{tenantId}/{yyyy}/{MM}/{userId}/头像/{storageFileName}`，经 `POST /system/user/profile/avatar` 落库。
+- **已知限制**：本期不做历史对象迁移；通用用户附件 API（`POST /system/user/oss/upload`）尚未实现，仅头像走 `users` 分区。
