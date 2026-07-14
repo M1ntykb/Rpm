@@ -349,7 +349,9 @@ const rpmOssUploadUrl = computed(() =>
   form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
 );
 const rpmOssData = computed(() =>
-  form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM' } : {}
+  form.value.projectId
+    ? { projectId: form.value.projectId, category: 'APPLY_FORM', zone: 'rpm-archive' }
+    : {}
 );
 
 const rules = {
