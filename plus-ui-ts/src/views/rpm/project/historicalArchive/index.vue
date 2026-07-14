@@ -624,9 +624,9 @@ const parseProgressDialog = reactive<{ visible: boolean; task: ApplyFormParseTas
 
 /**
  * 把解析结果按 historicalArchive 既有语义落地：
- * - 命中自动应用条件（shouldAutoApplyParseResult）则直接写入表单并提示成功
- * - 否则打开 ApplyFormParsePreviewDialog 让用户选择字段
- * 与 index.vue 的差异：index.vue 始终打开预览对话框；这里保留 historicalArchive 的自动应用捷径。
+ * - 非 OCR（docx/文本层）：可自动应用（shouldAutoApplyParseResult）
+ * - OCR 扫描件：必须打开 ApplyFormParsePreviewDialog，禁止静默全量覆盖
+ * 与 index.vue 的差异：index.vue 始终打开预览对话框；这里对非 OCR 保留自动应用捷径。
  */
 const applyParseResult = (data: ApplyFormParseVO) => {
   const available = listAvailableParseFields(data);

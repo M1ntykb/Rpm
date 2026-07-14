@@ -23,7 +23,8 @@ export const previewDialogState = reactive({
 });
 
 export function isPreviewEnabled(): boolean {
-  return import.meta.env.VITE_APP_KKFILEVIEW_ENABLED !== 'false';
+  // 在线预览总开关；kkFileView 不可用时后端可回退 content-html，故不再用 KKFILEVIEW_ENABLED 一刀切禁用。
+  return import.meta.env.VITE_APP_OSS_PREVIEW_ENABLED !== 'false';
 }
 
 export function normalizeSuffix(suffix?: string): string {

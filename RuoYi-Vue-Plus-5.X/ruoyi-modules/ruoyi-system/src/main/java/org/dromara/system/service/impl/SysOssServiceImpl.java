@@ -92,6 +92,9 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         "png", "jpg", "jpeg", "gif", "bmp", "webp"
     );
 
+    /** 走 content-text 的后缀（与 RpmOssContentPreviewProvider 文本集对齐的可预览子集） */
+    private static final Set<String> TEXT_CONTENT_PREVIEW_SUFFIXES = Set.of("txt", "csv", "md");
+
     private final SysOssMapper baseMapper;
     private final KkFileViewProperties kkFileViewProperties;
     private final OssPreviewTokenService ossPreviewTokenService;
@@ -252,22 +255,44 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             return previewVo;
         }
 
-        // 纯文本类（txt/csv/md 等）走内容识别预览（POI 解码）
+        // 纯文本类先走 content-text（仅对这些后缀下载字节，避免 Office/PDF 误全量读入）
         ISysOssContentPreviewProvider provider = contentPreviewProvider.getIfAvailable();
-        if (provider != null) {
-            byte[] bytes = downloadOssBytes(sysOss);
-            if (provider.tryFillPreview(sysOss, normalizedSuffix, bytes, previewVo)) {
+        byte[] cachedBytes = null;
+        if (provider != null && TEXT_CONTENT_PREVIEW_SUFFIXES.contains(normalizedSuffix)) {
+            cachedBytes = downloadOssBytes(sysOss);
+            if (provider.tryFillPreview(sysOss, normalizedSuffix, cachedBytes, previewVo)) {
                 return previewVo;
             }
         }
 
-        // Office（doc/docx/xls/xlsx/ppt）+ PDF 走 kkFileView（保留原版式）
-        if (!kkFileViewProperties.isEnabled()) {
-            throw new ServiceException("附件在线预览未启用");
+        // 优先 kkFileView（保留原版式）；未启用/未配置/失败时回退 Office→HTML
+        if (kkFileViewProperties.isEnabled() && StringUtils.isNotBlank(kkFileViewProperties.getBaseUrl())) {
+            try {
+                fillKkFileViewPreview(previewVo, sysOss, normalizedSuffix);
+                previewVo.setPreviewMode("kkfileview");
+                return previewVo;
+            } catch (ServiceException ex) {
+                log.warn("kkFileView preview failed, try office html fallback ossId={} suffix={} msg={}",
+                    ossId, normalizedSuffix, ex.getMessage());
+            }
         }
-        fillKkFileViewPreview(previewVo, sysOss, normalizedSuffix);
-        previewVo.setPreviewMode("kkfileview");
-        return previewVo;
+
+        if (provider != null) {
+            if (cachedBytes == null) {
+                cachedBytes = downloadOssBytes(sysOss);
+            }
+            if (provider.tryFillOfficeHtmlPreview(sysOss, normalizedSuffix, cachedBytes, previewVo)) {
+                return previewVo;
+            }
+        }
+
+        if (!kkFileViewProperties.isEnabled()) {
+            throw new ServiceException("附件在线预览未启用，且该文件类型不支持文档识别回退");
+        }
+        if (StringUtils.isBlank(kkFileViewProperties.getBaseUrl())) {
+            throw new ServiceException("kkFileView 服务地址未配置，且该文件类型不支持文档识别回退");
+        }
+        throw new ServiceException("附件在线预览不可用，请下载后查看");
     }
 
     private void fillKkFileViewPreview(SysOssPreviewVo previewVo, SysOssVo sysOss, String normalizedSuffix) {

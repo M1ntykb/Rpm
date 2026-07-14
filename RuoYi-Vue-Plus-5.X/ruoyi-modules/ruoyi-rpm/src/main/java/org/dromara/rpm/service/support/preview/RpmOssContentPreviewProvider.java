@@ -12,16 +12,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /**
- * OSS 内容识别预览（纯文本类）。
+ * OSS 内容识别预览。
  * <p>
- * 仅处理 txt/csv/md/xml/json/log 等纯文本格式，直接解码为文本在页面内预览。
- * Office（doc/docx/xls/xlsx/ppt）与 PDF 交由 kkFileView 预览，以保留原版式。
+ * 默认：txt/csv/md/xml/json/log → {@code content-text}。<br>
+ * Office HTML：{@link #tryFillOfficeHtmlPreview} 在 kkFileView 不可用或失败时由
+ * {@link org.dromara.system.service.impl.SysOssServiceImpl} 调用，返回 {@code content-html}。
+ * 产品默认仍优先 kkFileView 保留原版式。
  */
 @Slf4j
 @Service
 public class RpmOssContentPreviewProvider implements ISysOssContentPreviewProvider {
 
     private static final Set<String> TEXT_SUFFIXES = Set.of("txt", "csv", "md", "xml", "json", "log");
+
+    /** 支持 POI 渲染为 HTML 的 Office 后缀（不含 ppt，版式复杂且 kkFileView 更合适） */
+    private static final Set<String> OFFICE_HTML_SUFFIXES = Set.of("doc", "docx", "xls", "xlsx");
 
     @Override
     public boolean tryFillPreview(SysOssVo oss, String suffix, byte[] bytes, SysOssPreviewVo target) {
@@ -40,6 +45,46 @@ public class RpmOssContentPreviewProvider implements ISysOssContentPreviewProvid
             log.warn("oss content preview failed ossId={} suffix={} msg={}", oss.getOssId(), suffix, ex.getMessage());
         }
         return false;
+    }
+
+    /**
+     * kkFileView 不可用/失败时的 Office→HTML 回退。
+     *
+     * @return true 表示已填充 {@code content-html}
+     */
+    public boolean tryFillOfficeHtmlPreview(SysOssVo oss, String suffix, byte[] bytes, SysOssPreviewVo target) {
+        if (StringUtils.isBlank(suffix) || bytes == null || bytes.length == 0) {
+            return false;
+        }
+        if (!OFFICE_HTML_SUFFIXES.contains(suffix)) {
+            return false;
+        }
+        try {
+            String html;
+            if ("docx".equals(suffix)) {
+                html = OssDocumentPreviewHtmlRenderer.docxToHtml(bytes);
+            } else if ("doc".equals(suffix)) {
+                html = OssDocumentPreviewHtmlRenderer.docToHtml(bytes);
+            } else {
+                html = OssDocumentPreviewHtmlRenderer.excelToHtml(bytes, suffix);
+            }
+            if (StringUtils.isBlank(html)) {
+                return false;
+            }
+            target.setPreviewMode("content-html");
+            target.setContentHtml(html);
+            target.setOcrUsed(false);
+            target.setPreviewHint("当前为文档识别预览（kkFileView 不可用时的回退），版式可能与原件不同");
+            return true;
+        } catch (Exception ex) {
+            log.warn("oss office html preview failed ossId={} suffix={} msg={}",
+                oss != null ? oss.getOssId() : null, suffix, ex.getMessage());
+            return false;
+        }
+    }
+
+    public static boolean supportsOfficeHtml(String suffix) {
+        return StringUtils.isNotBlank(suffix) && OFFICE_HTML_SUFFIXES.contains(suffix);
     }
 
     private static String decodeText(byte[] bytes) {

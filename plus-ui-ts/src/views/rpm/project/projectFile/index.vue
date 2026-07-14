@@ -54,11 +54,19 @@
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmProjectFile.docType')" prop="docTypeName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmProjectFile.fileName')" prop="fileName" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('rpmProjectFile.file')" min-width="120">
+          <el-table-column :label="t('rpmProjectFile.file')" min-width="200">
             <template #default="scope">
-              <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank">{{
-                t('rpmProjectFile.downloadOpen')
-              }}</el-link>
+              <template v-if="scope.row.ossId">
+                <el-button
+                  v-if="canPreviewRow(scope.row)"
+                  link
+                  type="primary"
+                  @click="handlePreview(scope.row)"
+                >{{ t('upload.preview') }}</el-button>
+                <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank" class="ml-2">{{
+                  t('rpmProjectFile.downloadOpen')
+                }}</el-link>
+              </template>
               <span v-else class="text-gray-400">{{ t('rpmWorkflowHandle.empty') }}</span>
             </template>
           </el-table-column>
@@ -132,6 +140,7 @@ import {
   ProjectFileVO,
   updateProjectFile
 } from '@/api/rpm/project/projectFile';
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -373,6 +382,20 @@ const handleDelete = async (row?: ProjectFileVO) => {
   await delProjectFile(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+};
+
+const canPreviewRow = (row: ProjectFileVO) => {
+  if (!isPreviewEnabled() || row.ossId == null) {
+    return false;
+  }
+  return isPreviewableFileName(row.fileName || row.ossUrl || '');
+};
+
+const handlePreview = async (row: ProjectFileVO) => {
+  if (row.ossId == null) {
+    return;
+  }
+  await openFilePreview(row.ossId, 'dialog');
 };
 
 onMounted(async () => {
