@@ -23,6 +23,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -370,6 +371,56 @@ public class OssClient {
             }
             log.warn("检查对象是否存在失败，key={}, message={}", key, e.getMessage());
             throw new OssException("检查对象是否存在失败，请检查配置信息:[" + e.getMessage() + "]");
+        }
+    }
+
+    /**
+     * 同桶内复制对象（用于存量迁移等场景）。
+     *
+     * @param sourceKey 源对象键
+     * @param destKey   目标对象键
+     * @throws OssException 复制失败时抛出
+     */
+    public void copy(String sourceKey, String destKey) {
+        try {
+            client.copyObject(b -> b
+                .sourceBucket(properties.getBucketName())
+                .sourceKey(sourceKey)
+                .destinationBucket(properties.getBucketName())
+                .destinationKey(destKey)
+                .build()).join();
+        } catch (Exception e) {
+            throw new OssException("复制文件失败，请检查配置信息:[" + e.getMessage() + "]");
+        }
+    }
+
+    /**
+     * 获取对象内容长度（字节）。
+     *
+     * @param key 对象键
+     * @return 内容长度
+     * @throws OssException 对象不存在或查询失败时抛出
+     */
+    public Long contentLength(String key) {
+        if (StringUtils.isBlank(key)) {
+            throw new OssException("对象键不能为空");
+        }
+        try {
+            HeadObjectResponse response = client.headObject(
+                b -> b.bucket(properties.getBucketName()).key(key)).join();
+            return response.contentLength();
+        } catch (Exception e) {
+            Throwable cause = e;
+            while (cause != null) {
+                if (cause instanceof NoSuchKeyException) {
+                    throw new OssException("对象不存在:[" + key + "]");
+                }
+                if (cause instanceof S3Exception s3e && s3e.statusCode() == 404) {
+                    throw new OssException("对象不存在:[" + key + "]");
+                }
+                cause = cause.getCause();
+            }
+            throw new OssException("获取对象大小失败，请检查配置信息:[" + e.getMessage() + "]");
         }
     }
 
