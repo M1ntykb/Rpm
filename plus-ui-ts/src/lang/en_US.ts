@@ -119,6 +119,7 @@ export default {
     message: 'Message',
     layoutSize: 'Layout Size',
     selectTenant: 'Select Tenant',
+    clearDynamicTenant: 'Clear Dynamic Tenant',
     layoutSetting: 'Layout Setting',
     personalCenter: 'Personal Center',
     logout: 'Logout'

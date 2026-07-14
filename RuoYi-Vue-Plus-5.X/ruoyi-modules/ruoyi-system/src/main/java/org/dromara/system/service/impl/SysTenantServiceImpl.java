@@ -283,6 +283,10 @@ public class SysTenantServiceImpl implements ISysTenantService {
         SysTenant tenant = MapstructUtils.convert(bo, SysTenant.class);
         tenant.setTenantId(null);
         tenant.setPackageId(null);
+        // 管理租户不允许通过编辑接口改状态（停用需走 changeStatus，且已被拦截）
+        if (TenantConstants.DEFAULT_TENANT_ID.equals(bo.getTenantId())) {
+            tenant.setStatus(null);
+        }
         return baseMapper.updateById(tenant) > 0;
     }
 
@@ -323,6 +327,12 @@ public class SysTenantServiceImpl implements ISysTenantService {
             // 做一些业务上的校验,判断是否需要校验
             if (ids.contains(TenantConstants.SUPER_ADMIN_ID)) {
                 throw new ServiceException("超管租户不能删除");
+            }
+            List<SysTenant> tenants = baseMapper.selectByIds(ids);
+            boolean hasDefault = tenants.stream()
+                .anyMatch(t -> TenantConstants.DEFAULT_TENANT_ID.equals(t.getTenantId()));
+            if (hasDefault) {
+                throw new ServiceException("不允许删除管理租户");
             }
         }
         return baseMapper.deleteByIds(ids) > 0;

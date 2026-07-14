@@ -45,10 +45,10 @@
             <el-button v-hasPermi="['system:tenant:export']" type="warning" plain icon="Download" @click="handleExport">导出</el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-if="userId === 1" type="success" plain icon="Refresh" @click="handleSyncTenantDict">同步租户字典</el-button>
+            <el-button v-if="isSuperAdmin" type="success" plain icon="Refresh" @click="handleSyncTenantDict">同步租户字典</el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-if="userId === 1" type="success" plain icon="Refresh" @click="handleSyncTenantConfig">同步租户参数配置</el-button>
+            <el-button v-if="isSuperAdmin" type="success" plain icon="Refresh" @click="handleSyncTenantConfig">同步租户参数配置</el-button>
           </el-col>
           <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
         </el-row>
@@ -69,7 +69,13 @@
         </el-table-column>
         <el-table-column label="租户状态" align="center" prop="status">
           <template #default="scope">
-            <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
+            <el-switch
+              v-model="scope.row.status"
+              active-value="0"
+              inactive-value="1"
+              :disabled="isDefaultTenant(scope.row.tenantId)"
+              @change="handleStatusChange(scope.row)"
+            ></el-switch>
           </template>
         </el-table-column>
         <el-table-column width="150" label="操作" align="center" fixed="right" class-name="small-padding fixed-width">
@@ -77,11 +83,11 @@
             <el-tooltip content="修改" placement="top">
               <el-button v-hasPermi="['system:tenant:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip content="同步套餐" placement="top">
+            <el-tooltip v-if="!isDefaultTenant(scope.row.tenantId)" content="同步套餐" placement="top">
               <el-button v-hasPermi="['system:tenant:edit']" link type="primary" icon="Refresh" @click="handleSyncTenantPackage(scope.row)">
               </el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip v-if="!isDefaultTenant(scope.row.tenantId)" content="删除" placement="top">
               <el-button v-hasPermi="['system:tenant:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
             </el-tooltip>
           </template>
@@ -165,17 +171,22 @@ import { TenantPkgVO } from '@/api/system/tenantPackage/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
+const DEFAULT_TENANT_ID = '000000';
+
 const userStore = useUserStore();
-const userId = ref(userStore.userId);
+const isSuperAdmin = computed(() => userStore.roles.includes('superadmin'));
 const tenantList = ref<TenantVO[]>([]);
 const packageList = ref<TenantPkgVO[]>([]);
 const buttonLoading = ref(false);
 const loading = ref(true);
 const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
+const selectedTenantIds = ref<string[]>([]);
 const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
+
+const isDefaultTenant = (tenantId?: string) => tenantId === DEFAULT_TENANT_ID;
 
 const queryFormRef = ref<ElFormInstance>();
 const tenantFormRef = ref<ElFormInstance>();
@@ -249,6 +260,11 @@ const getList = async () => {
 
 // 租户套餐状态修改
 const handleStatusChange = async (row: TenantVO) => {
+  if (isDefaultTenant(row.tenantId)) {
+    row.status = '0';
+    proxy?.$modal.msgWarning('不允许停用管理租户');
+    return;
+  }
   const text = row.status === '0' ? '启用' : '停用';
   try {
     await proxy?.$modal.confirm('确认要"' + text + '""' + row.companyName + '"租户吗？');
@@ -286,8 +302,10 @@ const resetQuery = () => {
 // 多选框选中数据
 const handleSelectionChange = (selection: TenantVO[]) => {
   ids.value = selection.map((item) => item.id);
+  selectedTenantIds.value = selection.map((item) => item.tenantId);
   single.value = selection.length != 1;
-  multiple.value = !selection.length;
+  // 含管理租户时禁止批量删除
+  multiple.value = !selection.length || selection.some((item) => isDefaultTenant(item.tenantId));
 };
 
 /** 新增按钮操作 */
@@ -328,6 +346,10 @@ const submitForm = () => {
 
 /** 删除按钮操作 */
 const handleDelete = async (row?: TenantVO) => {
+  if (row ? isDefaultTenant(row.tenantId) : selectedTenantIds.value.some(isDefaultTenant)) {
+    proxy?.$modal.msgWarning('不允许删除管理租户');
+    return;
+  }
   const _ids = row?.id || ids.value;
   await proxy?.$modal.confirm('是否确认删除租户编号为"' + _ids + '"的数据项？');
   loading.value = true;

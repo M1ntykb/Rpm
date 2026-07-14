@@ -119,6 +119,7 @@ export default {
     message: '消息',
     layoutSize: '布局大小',
     selectTenant: '选择租户',
+    clearDynamicTenant: '清除动态租户',
     layoutSetting: '布局设置',
     personalCenter: '个人中心',
     logout: '退出登录'

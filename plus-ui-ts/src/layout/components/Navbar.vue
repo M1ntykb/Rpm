@@ -11,13 +11,18 @@
           v-model="currentTenantId"
           class="min-w-244px"
           filterable
-          :disabled="tenantList.length <= 1"
+          :disabled="tenantList.length <= 1 && !dynamic"
           :placeholder="proxy.$t('navbar.selectTenant')"
           @change="dynamicTenantEvent"
         >
           <el-option v-for="item in tenantList" :key="item.tenantId" :label="item.companyName" :value="item.tenantId"> </el-option>
           <template #prefix><svg-icon icon-class="company" class="el-input__icon input-icon" /></template>
         </el-select>
+        <el-tooltip v-if="dynamic" :content="proxy.$t('navbar.clearDynamicTenant')" effect="dark" placement="bottom">
+          <div class="right-menu-item hover-effect" @click="dynamicClearEvent">
+            <svg-icon icon-class="exit-fullscreen" />
+          </div>
+        </el-tooltip>
 
         <search-menu ref="searchMenuRef" />
         <el-tooltip content="搜索" effect="dark" placement="bottom">
@@ -84,7 +89,7 @@ import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useNoticeStore } from '@/store/modules/notice';
 import { getTenantList } from '@/api/login';
-import { dynamicTenant } from '@/api/system/tenant';
+import { dynamicClear, dynamicTenant } from '@/api/system/tenant';
 import { TenantVO } from '@/api/types';
 import notice from './notice/index.vue';
 import router from '@/router';
@@ -135,6 +140,16 @@ const dynamicTenantEvent = async (tenantId: string) => {
     await proxy?.$tab.closeAllPage();
     await proxy?.$tab.refreshPage();
   }
+};
+
+/** 清除动态租户，回到登录租户上下文 */
+const dynamicClearEvent = async () => {
+  await dynamicClear();
+  dynamic.value = false;
+  currentTenantId.value = userStore.tenantId;
+  await proxy?.$router.push('/');
+  await proxy?.$tab.closeAllPage();
+  await proxy?.$tab.refreshPage();
 };
 
 /** 租户列表 */
