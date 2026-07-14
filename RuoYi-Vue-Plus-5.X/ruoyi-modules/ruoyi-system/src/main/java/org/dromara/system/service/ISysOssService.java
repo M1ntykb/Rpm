@@ -100,4 +100,13 @@ public interface ISysOssService {
      */
     Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
 
+    /**
+     * 迁移后更新对象键与 URL，不改 originalName。
+     *
+     * @param ossId     OSS 主键
+     * @param objectKey 新对象键（写入 file_name）
+     * @param url       新访问 URL
+     */
+    void updateObjectKey(Long ossId, String objectKey, String url);
+
 }

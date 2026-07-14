@@ -600,6 +600,17 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         return this.matchingUrl(sysOssVo);
     }
 
+    @Override
+    public void updateObjectKey(Long ossId, String objectKey, String url) {
+        SysOss oss = baseMapper.selectById(ossId);
+        if (ObjectUtil.isNull(oss)) {
+            throw new ServiceException("文件数据不存在!");
+        }
+        oss.setFileName(objectKey);
+        oss.setUrl(url);
+        baseMapper.updateById(oss);
+    }
+
     /**
      * 删除OSS对象存储
      *
