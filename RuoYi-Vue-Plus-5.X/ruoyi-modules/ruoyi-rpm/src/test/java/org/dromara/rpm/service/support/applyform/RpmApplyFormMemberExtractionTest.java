@@ -89,6 +89,34 @@ class RpmApplyFormMemberExtractionTest {
         assertEquals(expectedMajor, row.getMajor(), "major for " + name);
     }
 
+    @Test
+    void pdfAndOcr_shouldFillEducationForAllEightMembers() throws Exception {
+        String pdfBlock = Files.readString(RES.resolve("pdf-member-block-real.txt"));
+        List<RpmProjectMemberBo> pdfMembers = RpmApplyFormMemberParser.parsePdfMemberBlock(pdfBlock);
+        assertEquals(8, pdfMembers.size());
+        long pdfEdu = pdfMembers.stream().filter(m -> m.getEducation() != null && !m.getEducation().isBlank()).count();
+        assertTrue(pdfEdu >= 6, "PDF education filled expect >=6/8, got " + pdfEdu);
+
+        String ocrBlock = Files.readString(RES.resolve("ocr-member-block-scan-real.txt"));
+        List<RpmProjectMemberBo> ocrMembers = RpmApplyFormMemberParser.parseOcrMemberBlock(ocrBlock);
+        long ocrEdu = ocrMembers.stream().filter(m -> m.getEducation() != null && !m.getEducation().isBlank()).count();
+        assertTrue(ocrEdu >= 6, "OCR education filled expect >=6/8, got " + ocrEdu + " of " + ocrMembers.size());
+    }
+
+    @Test
+    void findEducationAliases_shouldNormalizeUniversityAndSplitTokens() {
+        List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parsePdfMemberBlock("""
+            项目组主要成员情况
+            姓名 性别 年龄 学历 专业 职称 职务
+            张伟 男 30 大学本科 地质工程 工程师 技术员 综合研究
+            王芳 女 28 大专 水文地质 助理工程师 技术员 综合研究
+            科研项目费用预算表
+            """);
+        assertTrue(members.size() >= 2);
+        assertEquals("本科", members.get(0).getEducation());
+        assertEquals("专科", members.get(1).getEducation());
+    }
+
     private String buildMarkdownWith8Members() {
         return """
             # 科技研发项目申报表

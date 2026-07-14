@@ -25,10 +25,10 @@ export interface ApplyFormParseTaskVO {
 /**
  * 前端灰度开关：是否走异步解析（A 方案）。
  * 与后端 rpm.apply-form.async-enabled 配置保持一致；切换时两端需同步。
- * - false（默认）：走同步 parseApplyFormFromAttachment（受后端 Semaphore(2) 限流）
- * - true：走 submitParseTask + 进度对话框 + 2s 轮询
+ * - false：走同步 parseApplyFormFromAttachment（受后端 Semaphore(2) 限流）
+ * - true（dev 默认）：走 submitParseTask + 进度对话框 + 2s 轮询
  */
-export const APPLY_FORM_ASYNC_ENABLED = false;
+export const APPLY_FORM_ASYNC_ENABLED = true;
 
 /** 轮询间隔（ms），与后端总超时 15min 配套 */
 export const APPLY_FORM_PARSE_POLL_INTERVAL_MS = 2000;

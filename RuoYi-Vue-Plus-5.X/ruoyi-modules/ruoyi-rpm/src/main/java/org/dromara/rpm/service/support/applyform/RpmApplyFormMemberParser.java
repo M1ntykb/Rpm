@@ -1403,7 +1403,11 @@ final class RpmApplyFormMemberParser {
         if (StringUtils.isBlank(text)) {
             return null;
         }
-        String compact = text.replace(" ", "");
+        String compact = text.replace(" ", "").replace("\u00A0", "");
+        // 常见 OCR/PDF 别名先归一，再匹配词表
+        compact = compact.replace("大学本科", "本科").replace("大专", "专科");
+        compact = compact.replaceAll("本\\s*科", "本科");
+        compact = compact.replaceAll("专\\s*科", "专科");
         for (String edu : voc().educations()) {
             if (compact.contains(edu.replace(" ", ""))) {
                 return edu;
@@ -1413,6 +1417,13 @@ final class RpmApplyFormMemberParser {
             return "硕士研究生";
         }
         if (compact.contains("博士研") && compact.contains("究生")) {
+            return "博士研究生";
+        }
+        // OCR 常把「硕士研究生」拆成「硕士」+「研究生」两段
+        if (compact.contains("硕士") && compact.contains("研究生") && !compact.contains("博士")) {
+            return "硕士研究生";
+        }
+        if (compact.contains("博士") && compact.contains("研究生")) {
             return "博士研究生";
         }
         return null;

@@ -321,7 +321,8 @@ rpm:
     ocr-enabled: true
     # 申报表解析异步化灰度开关（A 方案）：false=走同步 parseFromOss（受 Semaphore(2) 限流）；
     # true=前端走 /parseTask 提交+轮询。上线后建议先按租户/角色灰度再全量。
-    async-enabled: false
+    # 2026-07-14：dev 默认开启异步，与前端 APPLY_FORM_ASYNC_ENABLED 同步；同步接口仍保留作 fallback。
+    async-enabled: true
     # OCR 异步线程池：核心 2 / 最大 4 / 队列 10；拒绝策略 AbortPolicy（队列满抛 503 引导重试）
     ocr-async:
       pool:
