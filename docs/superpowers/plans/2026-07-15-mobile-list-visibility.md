@@ -360,7 +360,7 @@ git commit -m "feat(ui): 项目申报移动端列表卡片化"
 **Files:**
 - Modify: `plus-ui-ts/src/views/rpm/project/manage/index.vue`
 
-- [ ] **Step 1: 引入 useMobileListView，窄屏强制 card**
+- [x] **Step 1: 引入 useMobileListView，窄屏强制 card**
 
 ```ts
 import { useMobileListView } from '@/composables/useMobileListView';
@@ -385,7 +385,7 @@ const effectiveViewMode = computed(() => (isMobile.value ? 'card' : viewMode.val
 
 将模板中所有 `viewMode === 'table'/'card'` 改为 `effectiveViewMode`；桌面 radio 仍绑 `viewMode`，窄屏可 `v-if="!isMobile"` 隐藏切换。
 
-- [ ] **Step 2: 筛选区折叠**
+- [x] **Step 2: 筛选区折叠**
 
 在 `filter-panel` 的 `el-form` 外包：
 
@@ -400,11 +400,11 @@ const effectiveViewMode = computed(() => (isMobile.value ? 'card' : viewMode.val
 </div>
 ```
 
-- [ ] **Step 3: 确认卡片列表已渲染**
+- [x] **Step 3: 确认卡片列表已渲染**
 
 确保 `effectiveViewMode === 'card'` 时使用现有 `ProjectPortfolioCard` 列表（若当前仅 table 分支有数据，把 card 分支补全为与 table 同源 `inProgressList` / `archivedList`）。卡片 footer 操作过多时，将「变动申请/过程记录」等收进 `el-dropdown`「更多」（可直接改 `ProjectPortfolioCard.vue` 的 `card-actions`：前两个 link 外露，其余进 dropdown）。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add plus-ui-ts/src/views/rpm/project/manage/index.vue plus-ui-ts/src/views/rpm/project/components/ProjectPortfolioCard.vue

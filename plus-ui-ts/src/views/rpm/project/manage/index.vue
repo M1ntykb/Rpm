@@ -56,93 +56,98 @@
       <template #header>
         <div class="flex items-center justify-between">
           <span>{{ t('projectManage.tableHeader') }}</span>
-          <el-radio-group v-model="viewMode" size="small">
+          <el-radio-group v-if="!isMobile" v-model="viewMode" size="small">
             <el-radio-button label="table">{{ t('projectManage.viewMode.table') }}</el-radio-button>
             <el-radio-button label="card">{{ t('projectManage.viewMode.card') }}</el-radio-button>
           </el-radio-group>
         </div>
       </template>
 
-      <el-form :inline="true" :model="filters" class="mb-3 filter-panel">
-        <el-form-item :label="t('projectManage.filters.projectNo.label')">
-          <el-input v-model="filters.projectNo" :placeholder="t('projectManage.filters.projectNo.placeholder')" clearable />
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.projectName.label')">
-          <el-input v-model="filters.projectName" :placeholder="t('projectManage.filters.projectName.placeholder')" clearable />
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.projectCategory.label')">
-          <el-select
-            v-model="filters.projectCategory"
-            :placeholder="t('projectManage.filters.projectCategory.placeholder')"
-            clearable
-            style="width: 120px"
-          >
-            <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.subjectAttribute.label')">
-          <el-select
-            v-model="filters.subjectAttribute"
-            :placeholder="t('projectManage.filters.subjectAttribute.placeholder')"
-            clearable
-            style="width: 140px"
-          >
-            <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.undertakingDept.label')">
-          <el-tree-select
-            v-model="filters.undertakingDeptId"
-            :data="deptOptions"
-            :props="{ value: 'id', label: 'label', children: 'children' } as any"
-            value-key="id"
-            :placeholder="t('projectManage.filters.undertakingDept.placeholder')"
-            check-strictly
-            clearable
-            style="width: 180px"
-            @change="onFilterDeptChange"
-          />
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.leader.label')">
-          <el-select
-            v-model="filters.leaderUserId"
-            :placeholder="t('projectManage.filters.leader.placeholder')"
-            filterable
-            clearable
-            style="width: 160px"
-          >
-            <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('projectManage.filters.projectStatus.label')">
-          <el-select
-            v-model="filters.projectStatusEq"
-            :placeholder="t('projectManage.filters.projectStatus.placeholder')"
-            clearable
-            style="width: 140px"
-          >
-            <el-option v-for="d in rpm_project_status" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="activeTab === 'archived'" :label="t('projectManage.filters.approvePassTime.label')">
-          <el-date-picker
-            v-model="filters.approvePassRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            :range-separator="t('projectManage.filters.approvePassTime.rangeSeparator')"
-            :start-placeholder="t('projectManage.filters.approvePassTime.startPlaceholder')"
-            :end-placeholder="t('projectManage.filters.approvePassTime.endPlaceholder')"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="loadAll">{{ t('projectManage.actions.search') }}</el-button>
-          <el-button icon="Refresh" @click="resetFilters">{{ t('projectManage.actions.reset') }}</el-button>
-        </el-form-item>
-      </el-form>
+      <div class="mb-3">
+        <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
+          {{ filterCollapsed ? '展开筛选' : '收起筛选' }}
+        </el-button>
+        <el-form v-show="!isMobile || !filterCollapsed" :inline="true" :model="filters" class="filter-panel">
+          <el-form-item :label="t('projectManage.filters.projectNo.label')">
+            <el-input v-model="filters.projectNo" :placeholder="t('projectManage.filters.projectNo.placeholder')" clearable />
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.projectName.label')">
+            <el-input v-model="filters.projectName" :placeholder="t('projectManage.filters.projectName.placeholder')" clearable />
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.projectCategory.label')">
+            <el-select
+              v-model="filters.projectCategory"
+              :placeholder="t('projectManage.filters.projectCategory.placeholder')"
+              clearable
+              style="width: 120px"
+            >
+              <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.subjectAttribute.label')">
+            <el-select
+              v-model="filters.subjectAttribute"
+              :placeholder="t('projectManage.filters.subjectAttribute.placeholder')"
+              clearable
+              style="width: 140px"
+            >
+              <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.undertakingDept.label')">
+            <el-tree-select
+              v-model="filters.undertakingDeptId"
+              :data="deptOptions"
+              :props="{ value: 'id', label: 'label', children: 'children' } as any"
+              value-key="id"
+              :placeholder="t('projectManage.filters.undertakingDept.placeholder')"
+              check-strictly
+              clearable
+              style="width: 180px"
+              @change="onFilterDeptChange"
+            />
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.leader.label')">
+            <el-select
+              v-model="filters.leaderUserId"
+              :placeholder="t('projectManage.filters.leader.placeholder')"
+              filterable
+              clearable
+              style="width: 160px"
+            >
+              <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="t('projectManage.filters.projectStatus.label')">
+            <el-select
+              v-model="filters.projectStatusEq"
+              :placeholder="t('projectManage.filters.projectStatus.placeholder')"
+              clearable
+              style="width: 140px"
+            >
+              <el-option v-for="d in rpm_project_status" :key="d.value" :label="d.label" :value="d.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="activeTab === 'archived'" :label="t('projectManage.filters.approvePassTime.label')">
+            <el-date-picker
+              v-model="filters.approvePassRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              :range-separator="t('projectManage.filters.approvePassTime.rangeSeparator')"
+              :start-placeholder="t('projectManage.filters.approvePassTime.startPlaceholder')"
+              :end-placeholder="t('projectManage.filters.approvePassTime.endPlaceholder')"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" icon="Search" @click="loadAll">{{ t('projectManage.actions.search') }}</el-button>
+            <el-button icon="Refresh" @click="resetFilters">{{ t('projectManage.actions.reset') }}</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
 
       <el-tabs v-model="activeTab">
         <el-tab-pane :label="t('projectManage.tabs.inProgress')" name="inProgress">
-          <el-table v-if="viewMode === 'table'" v-loading="loadingInProgress" :data="inProgressList" border stripe>
+          <el-table v-if="effectiveViewMode === 'table'" v-loading="loadingInProgress" :data="inProgressList" border stripe>
             <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="150" show-overflow-tooltip />
             <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="180" show-overflow-tooltip />
             <el-table-column :label="t('projectManage.tableColumns.category')" prop="projectCategory" width="90">
@@ -203,7 +208,7 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('projectManage.tabs.archived')" name="archived">
-          <el-table v-if="viewMode === 'table'" v-loading="loadingArchived" :data="archivedList" border stripe>
+          <el-table v-if="effectiveViewMode === 'table'" v-loading="loadingArchived" :data="archivedList" border stripe>
             <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="150" show-overflow-tooltip />
             <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="180" show-overflow-tooltip />
             <el-table-column :label="t('projectManage.tableColumns.category')" prop="projectCategory" width="90">
@@ -556,6 +561,7 @@ import { useDictStore } from '@/store/modules/dict';
 import ProjectStatusTag from '../components/ProjectStatusTag.vue';
 import ProjectPortfolioCard from '../components/ProjectPortfolioCard.vue';
 import ProjectChangeQuickMenu from '../components/ProjectChangeQuickMenu.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { useI18n } from 'vue-i18n';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { restoreFromTerminate } from '@/api/rpm/project/terminate';
@@ -573,8 +579,23 @@ const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_pro
 );
 const router = useRouter();
 
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 const activeTab = ref('inProgress');
 const viewMode = ref<'table' | 'card'>('card');
+const filterCollapsed = ref(true);
+
+watch(
+  isMobile,
+  (mobile) => {
+    if (mobile) {
+      viewMode.value = 'card';
+      filterCollapsed.value = true;
+    }
+  },
+  { immediate: true }
+);
+
+const effectiveViewMode = computed(() => (isMobile.value ? 'card' : viewMode.value));
 const loadingInProgress = ref(false);
 const loadingArchived = ref(false);
 const inProgressList = ref<ProjectVO[]>([]);
