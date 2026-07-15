@@ -1,11 +1,17 @@
 @use './variables.module.scss' as *;
 
+// ============================================================
+//  侧边栏 — 对齐 vue-pure-admin light
+//  白底侧栏 + 主色圆角激活块 + 与主界面亮色一致
+// ============================================================
+
 #app {
   .main-container {
     height: 100%;
-    transition: margin-left 0.28s;
+    transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     margin-left: $base-sidebar-width;
     position: relative;
+    background: var(--bg-page, #f0f2f5);
   }
 
   .sidebarHide {
@@ -13,8 +19,7 @@
   }
 
   .sidebar-container {
-    -webkit-transition: width 0.28s;
-    transition: width 0.28s;
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     width: $base-sidebar-width !important;
     background-color: $base-menu-background;
     height: 100%;
@@ -25,10 +30,15 @@
     left: 0;
     z-index: 1001;
     overflow: hidden;
-    -webkit-box-shadow: 2px 0 6px rgba(0, 21, 41, 0.35);
-    box-shadow: 0 0 8px 0 rgba(0, 0, 0, 0.1);
+    box-shadow: 2px 0 12px rgba(15, 23, 42, 0.12);
 
-    // reset element-ui css
+    // Pure Admin light：白底 + 细边框，去掉厚重暗色阴影
+    &:has(.theme-light) {
+      background-color: var(--menuLightBg, #ffffff) !important;
+      box-shadow: none;
+      border-right: 1px solid var(--menuLightBorder, rgba(5, 5, 5, 0.06));
+    }
+
     .horizontal-collapse-transition {
       transition:
         0s width ease-in-out,
@@ -38,10 +48,17 @@
 
     .scrollbar-wrapper {
       overflow-x: hidden !important;
+      padding: 8px 0 16px;
     }
 
     .el-scrollbar__bar.is-vertical {
-      right: 0;
+      right: 2px;
+      width: 4px;
+    }
+
+    .el-scrollbar__thumb {
+      background-color: rgba(148, 163, 184, 0.35);
+      border-radius: 4px;
     }
 
     .el-scrollbar {
@@ -50,7 +67,7 @@
 
     &.has-logo {
       .el-scrollbar {
-        height: calc(100% - 50px);
+        height: calc(100% - var(--navbar-height, 56px));
       }
     }
 
@@ -64,17 +81,26 @@
       overflow: hidden;
     }
 
+    .menu-icon,
     .svg-icon {
-      margin-right: 10px;
+      width: var(--menuIconSize, 18px) !important;
+      height: var(--menuIconSize, 18px) !important;
+      margin-right: 5px;
+      flex-shrink: 0;
+      font-size: var(--menuIconSize, 18px);
+      transition: color 0.3s ease;
     }
 
     .el-menu {
       border: none;
       height: 100%;
       width: 100% !important;
+      background: transparent !important;
+      padding: 0 var(--menuPaddingX, 10px);
     }
 
     .el-menu-item,
+    .el-sub-menu__title,
     .menu-title {
       overflow: hidden !important;
       text-overflow: ellipsis !important;
@@ -82,156 +108,227 @@
     }
 
     .el-menu-item .el-menu-tooltip__trigger {
-      display: inline-block !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
     }
 
-    // menu hover
-    .theme-dark .sub-menu-title-noDropdown,
-    .theme-dark .el-sub-menu__title {
-      border-radius: 8px;
-      margin: 1px 5px 1px 5px;
-      &:hover {
-        background-color: $base-sub-menu-title-hover !important;
-      }
+    .menu-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: 0;
     }
-    .sub-menu-title-noDropdown,
+
+    // ---------- 通用菜单项 ----------
+    .el-menu-item,
     .el-sub-menu__title {
-      border-radius: 8px;
-      margin: 1px 5px 1px 5px;
-      &:hover {
-        background-color: rgba(0, 0, 0, 0.05) !important;
+      display: flex !important;
+      align-items: center !important;
+      position: relative;
+      height: var(--menuItemHeight, 50px) !important;
+      line-height: var(--menuItemHeight, 50px) !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      padding: 0 16px !important;
+      transition: color 0.3s ease !important;
+    }
+
+    // 一级/二级子菜单叶子项统一缩进
+    .el-sub-menu .el-menu-item,
+    .el-sub-menu .el-sub-menu .el-menu-item {
+      min-width: auto !important;
+      padding-left: 38px !important;
+      height: var(--menuItemHeight, 50px) !important;
+      line-height: var(--menuItemHeight, 50px) !important;
+      font-size: 14px;
+    }
+
+    .el-sub-menu .el-sub-menu > .el-sub-menu__title {
+      padding-left: 26px !important;
+    }
+
+    .el-sub-menu__icon-arrow {
+      right: 16px;
+      margin-top: -6px;
+      font-size: 12px;
+      transition: transform 0.25s ease;
+    }
+
+    // ---------- 深色主题（仅深色模式 / 用户主动选择时） ----------
+    .theme-dark {
+      .el-menu-item,
+      .el-sub-menu__title {
+        color: var(--menuColor) !important;
+        background: transparent !important;
+
+        &:hover {
+          background-color: var(--menuHover) !important;
+          color: #e2e8f0 !important;
+        }
+      }
+
+      .el-menu-item.is-active {
+        background: transparent !important;
+        color: #fff !important;
+
+        &::before {
+          content: '';
+          position: absolute;
+          inset: 0 8px;
+          margin: 4px 0;
+          border-radius: var(--menuItemRadius, 3px);
+          background: var(--el-color-primary) !important;
+          z-index: 0;
+        }
+
+        .menu-icon,
+        .svg-icon,
+        .menu-title {
+          position: relative;
+          z-index: 1;
+          color: #fff;
+          fill: #fff;
+        }
+      }
+
+      .el-sub-menu.is-active > .el-sub-menu__title {
+        color: #e2e8f0 !important;
       }
     }
 
-    & .theme-dark .is-active > .el-sub-menu__title {
-      color: $base-menu-color-active !important;
-    }
+    // ---------- 浅色主题（默认，对齐 Pure Admin light） ----------
+    .theme-light {
+      .el-menu-item,
+      .el-sub-menu__title {
+        color: var(--menuLightColor, rgba(0, 0, 0, 0.6)) !important;
+        background: transparent !important;
 
-    & .nest-menu .el-sub-menu > .el-sub-menu__title,
-    & .el-sub-menu .el-menu-item {
-      min-width: calc($base-sidebar-width - 20px) !important;
-      border-radius: 8px;
-      height: 45px;
-      margin: 1px 5px 1px 5px;
-      &:not(.is-active):hover {
-        background-color: rgba(0, 0, 0, 0.1) !important;
+        &:hover {
+          background-color: transparent !important;
+          color: var(--menuLightTitleHover, #000) !important;
+        }
       }
-    }
 
-    & .theme-dark .nest-menu .el-sub-menu > .el-sub-menu__title,
-    & .theme-dark .el-sub-menu .el-menu-item {
-      background-color: $base-sub-menu-background !important;
-      border-radius: 8px;
-      height: 45px;
-      margin: 1px 5px 1px 5px;
+      // 激活项：主色圆角底块 + 白字（Pure Admin nest-menu / outer-most 模式）
+      .el-menu-item.is-active {
+        background: transparent !important;
+        color: #fff !important;
+        transition: color 0.3s;
 
-      &.is-active {
-        background-color: var(--el-menu-active-color) !important;
-        color: #fff;
+        &::before {
+          content: '';
+          position: absolute;
+          inset: 0 8px;
+          margin: 4px 0;
+          clear: both;
+          border-radius: var(--menuItemRadius, 3px);
+          background: var(--el-color-primary) !important;
+          z-index: 0;
+        }
+
+        .menu-icon,
+        .svg-icon,
+        .menu-title {
+          position: relative;
+          z-index: 1;
+          color: #fff !important;
+          fill: #fff;
+        }
       }
-      &:not(.is-active):hover {
-        // you can use $sub-menuHover
-        background-color: $base-sub-menu-hover !important;
-      }
-    }
 
-    & .theme-dark .nest-menu .el-sub-menu > .el-sub-menu__title,
-    & .theme-dark .el-menu-item {
-      border-radius: 8px;
-      height: 45px;
-      margin: 1px 5px 1px 5px;
-
-      &.is-active {
-        background-color: var(--el-menu-active-color) !important;
-        color: #fff;
+      // 父级目录激活时加深文字，不铺底色
+      .el-sub-menu.is-active > .el-sub-menu__title {
+        color: var(--menuLightActiveText, rgba(0, 0, 0, 0.85)) !important;
       }
-      &:not(.is-active):hover {
-        // you can use $sub-menuHover
-        background-color: $base-menu-hover !important;
-      }
-    }
 
-    & .nest-menu .el-sub-menu > .el-sub-menu__title,
-    & .el-menu-item {
-      border-radius: 8px;
-      height: 45px;
-      margin: 1px 5px 1px 5px;
-
-      &.is-active {
-        background-color: var(--el-menu-active-color) !important;
-        color: #fff;
-      }
-      &:not(.is-active):hover {
-        // you can use $sub-menuHover
-        background-color: rgba(0, 0, 0, 0.04) !important;
+      .el-sub-menu .el-menu-item,
+      .el-sub-menu .el-sub-menu__title {
+        background-color: var(--menuLightBg, #fff) !important;
       }
     }
   }
 
-  // 收起菜单后的样式
+  // ---------- 收起状态 ----------
   .hideSidebar {
     .sidebar-container {
-      width: 54px !important;
+      width: var(--sidebar-collapsed, 54px) !important;
     }
 
     .main-container {
-      margin-left: 54px;
+      margin-left: var(--sidebar-collapsed, 54px);
     }
 
-    .sub-menu-title-noDropdown {
-      padding: 0 !important;
-      position: relative;
-      height: 45px;
-      // 选中状态的菜单
-      &.is-active {
-        background-color: var(--el-menu-active-color) !important;
-        color: #fff !important;
+    .sidebar-container {
+      .el-menu {
+        padding: 0 6px;
       }
 
-      .el-tooltip {
+      .el-menu-item,
+      .el-sub-menu__title {
         padding: 0 !important;
-      }
-    }
-
-
-    & .el-sub-menu {
-      overflow: hidden;
-      border-radius: 8px;
-      .el-sub-menu__title.el-tooltip__trigger {
-        border-radius: 8px;
-        height: 45px;
+        justify-content: center;
       }
 
-      // 选中状态的菜单
-      &.is-active .el-sub-menu__title.el-tooltip__trigger {
-        background-color: var(--el-menu-active-color) !important;
+      .menu-icon,
+      .svg-icon {
+        margin-right: 0 !important;
       }
 
-
-      & > .el-sub-menu__title {
+      .sub-menu-title-noDropdown {
         padding: 0 !important;
+        position: relative;
+        height: var(--menuItemHeight, 50px);
+
+        &.is-active {
+          color: #fff !important;
+        }
+
+        .el-tooltip {
+          padding: 0 !important;
+        }
+      }
+
+      .el-sub-menu {
+        overflow: hidden;
+
+        .el-sub-menu__title.el-tooltip__trigger {
+          height: var(--menuItemHeight, 50px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        &.is-active .el-sub-menu__title.el-tooltip__trigger {
+          color: var(--el-color-primary) !important;
+        }
+
+        & > .el-sub-menu__title {
+          padding: 0 !important;
+        }
       }
     }
 
     .el-menu--collapse {
-      .is-active .svg-icon {
+      .is-active .svg-icon,
+      .is-active .menu-icon {
         fill: #fff;
+        color: #fff;
       }
-      .svg-icon {
+
+      .svg-icon,
+      .menu-icon {
         display: flex;
         margin: auto;
         height: 100%;
-        // 这里设置width会跟随sidebar-container的transition 不符合预期
       }
+
       .el-sub-menu {
         & > .el-sub-menu__title {
-          & > span {
-            height: 0;
-            width: 0;
-            overflow: hidden;
-            visibility: hidden;
-            display: inline-block;
-          }
+          & > span,
           & > i {
             height: 0;
             width: 0;
@@ -248,15 +345,17 @@
     min-width: $base-sidebar-width !important;
   }
 
-  // mobile responsive
+  // ---------- 移动端 ----------
   .mobile {
     .main-container {
-      margin-left: 0px;
+      margin-left: 0;
     }
 
     .sidebar-container {
-      transition: transform 0.28s;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
       width: $base-sidebar-width !important;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.18);
+      border-right: 1px solid var(--menuLightBorder, rgba(5, 5, 5, 0.06));
     }
 
     &.hideSidebar {
@@ -276,21 +375,92 @@
   }
 }
 
-// when menu collapsed
+// 垂直菜单图标间距
 .el-menu--vertical {
   & > .el-menu {
-    .svg-icon {
-      margin-right: 16px;
+    .svg-icon,
+    .menu-icon {
+      margin-right: 5px;
     }
   }
 }
-// 收起菜单后悬浮的菜单样式
-.el-popper.is-pure{
-  border-radius: 8px;
-  .el-menu--popup{
-    border-radius: 8px;
+
+// 收起后弹出浮层（Pure Admin light）
+.el-popper.is-pure,
+.el-menu--popup {
+  border-radius: 4px !important;
+  border: 1px solid var(--menuLightBorder, rgba(5, 5, 5, 0.06)) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08) !important;
+  padding: 4px !important;
+  overflow: hidden;
+  background: var(--menuLightBg, #fff) !important;
+
+  .el-menu--popup {
+    border: none !important;
+    box-shadow: none !important;
+    min-width: 160px;
+    background: var(--menuLightBg, #fff) !important;
   }
-  .el-menu-item{
-    border-radius: 4px;
+
+  .el-menu-item {
+    position: relative;
+    border-radius: 0 !important;
+    height: 50px !important;
+    line-height: 50px !important;
+    margin: 0 !important;
+    color: var(--menuLightColor, rgba(0, 0, 0, 0.6)) !important;
+    background: transparent !important;
+
+    &:hover {
+      background: transparent !important;
+      color: var(--menuLightTitleHover, #000) !important;
+    }
+
+    &.is-active {
+      background: transparent !important;
+      color: #fff !important;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0 5px;
+        margin: 4px 0;
+        border-radius: 3px;
+        background: var(--el-color-primary) !important;
+        z-index: 0;
+      }
+
+      > * {
+        position: relative;
+        z-index: 1;
+        color: #fff !important;
+      }
+    }
+  }
+}
+
+html.dark {
+  .el-popper.is-pure,
+  .el-menu--popup {
+    border-color: var(--border-light, #334155) !important;
+    background: var(--bg-card, #1e293b) !important;
+
+    .el-menu--popup {
+      background: var(--bg-card, #1e293b) !important;
+    }
+
+    .el-menu-item {
+      color: var(--menuColor, #94a3b8) !important;
+
+      &:hover {
+        background: var(--menuHover) !important;
+        color: #e2e8f0 !important;
+      }
+
+      &.is-active {
+        background: var(--el-color-primary) !important;
+        color: #fff !important;
+      }
+    }
   }
 }
