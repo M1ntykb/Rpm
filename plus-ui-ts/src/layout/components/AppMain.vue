@@ -54,25 +54,26 @@ function addIframe() {
 
 <style lang="scss" scoped>
 .app-main {
-  /* 50= navbar  50  */
-  min-height: calc(100vh - 50px);
+  /* navbar 56px */
+  min-height: calc(100vh - var(--navbar-height, 56px));
   width: 100%;
   position: relative;
   overflow: hidden;
+  background: var(--bg-page, #f0f2f5);
 }
 
 .fixed-header + .app-main {
-  padding-top: 50px;
+  padding-top: var(--navbar-height, 56px);
 }
 
 .hasTagsView {
   .app-main {
-    /* 84 = navbar + tags-view = 50 + 34 */
-    min-height: calc(100vh - 84px);
+    /* navbar + tags-view = 56 + 34 */
+    min-height: calc(100vh - var(--navbar-height, 56px) - var(--tags-view-height, 34px));
   }
 
   .fixed-header + .app-main {
-    padding-top: 84px;
+    padding-top: calc(var(--navbar-height, 56px) + var(--tags-view-height, 34px));
   }
 }
 </style>

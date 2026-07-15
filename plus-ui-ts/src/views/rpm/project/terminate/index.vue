@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2" />
+  <div class="page-container" />
 </template>
 
 <script setup name="RpmProjectTerminate" lang="ts">

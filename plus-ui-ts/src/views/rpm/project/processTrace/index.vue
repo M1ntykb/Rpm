@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">

@@ -13,17 +13,18 @@
           <flowChart :ins-id="insId" v-if="insId" />
         </el-tab-pane>
         <el-tab-pane v-loading="loading" :label="t('workflowProcessComponents.tabApprovalInfo')" name="info">
-          <div>
-            <el-table :data="historyList" style="width: 100%" border fit>
+          <div class="approval-record-body">
+            <approval-flow-timeline class="mb-4" :nodes="timelineNodes" />
+            <el-table :data="historyList" style="width: 100%" border stripe fit>
               <el-table-column type="index" :label="t('workflowTaskWait.index')" align="center" width="60"></el-table-column>
               <el-table-column prop="nodeName" :label="t('workflowTaskWait.taskName')" sortable align="center"></el-table-column>
               <el-table-column prop="approveName" :show-overflow-tooltip="true" :label="t('workflowTaskWait.assignee')" sortable align="center">
                 <template #default="scope">
                   <template v-if="scope.row.approveName">
-                    <el-tag v-for="(item, index) in scope.row.approveName.split(',')" :key="index" type="success">{{ item }}</el-tag>
+                    <el-tag v-for="(item, index) in scope.row.approveName.split(',')" :key="index" type="success" round>{{ item }}</el-tag>
                   </template>
                   <template v-else>
-                    <el-tag type="success">{{ t('workflowTaskWait.assigneeNone') }}</el-tag></template
+                    <el-tag type="success" round>{{ t('workflowTaskWait.assigneeNone') }}</el-tag></template
                   >
                 </template>
               </el-table-column>
@@ -104,6 +105,7 @@ import { flowHisTaskList } from '@/api/workflow/instance';
 import { propTypes } from '@/utils/propTypes';
 import { listByIds } from '@/api/system/oss';
 import FlowChart from '@/components/Process/flowChart.vue';
+import ApprovalFlowTimeline, { type ApprovalFlowNode } from '@/components/Process/ApprovalFlowTimeline.vue';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
 import { Monitor } from '@element-plus/icons-vue';
 
@@ -119,6 +121,24 @@ const visible = ref(false);
 const historyList = ref<Array<any>>([]);
 const tabActiveName = ref('image');
 const insId = ref<string | null>(null);
+
+const timelineNodes = computed<ApprovalFlowNode[]>(() => {
+  const list = historyList.value || [];
+  return list.map((item, idx) => {
+    const status = String(item.flowStatus ?? '');
+    const done = ['pass', 'finish', 'completed', '2', '1'].includes(status) || !!item.updateTime;
+    const reject = ['back', 'reject', 'termination', 'cancel', '9', '4'].includes(status);
+    return {
+      name: item.nodeName || '-',
+      assignee: item.approveName || t('workflowTaskWait.assigneeNone'),
+      time: item.updateTime || item.createTime,
+      message: item.message,
+      done: done && !reject,
+      reject,
+      active: !done && !reject && idx === list.length - 1
+    };
+  });
+});
 
 //初始化查询审批记录
 const init = async (businessId: string | number) => {
@@ -189,5 +209,13 @@ defineExpose({
     max-height: calc(100vh - 170px) !important;
     min-height: calc(100vh - 170px) !important;
   }
+}
+
+.approval-record-body {
+  padding: 4px 0;
+}
+
+.mb-4 {
+  margin-bottom: 16px;
 }
 </style>

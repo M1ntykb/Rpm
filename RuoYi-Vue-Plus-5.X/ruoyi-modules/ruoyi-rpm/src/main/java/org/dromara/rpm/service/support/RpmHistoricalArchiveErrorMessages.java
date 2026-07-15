@@ -3,18 +3,19 @@ package org.dromara.rpm.service.support;
 import org.dromara.common.core.exception.ServiceException;
 
 /**
- * 历史项目归档业务异常（5208xx）
+ * 历史项目归档业务异常（5209xx）。
+ * <p>勿与 {@link RpmProjectLifecycleErrorMessages} 的 5208xx 混用，避免前端误映射。</p>
  */
 public final class RpmHistoricalArchiveErrorMessages {
 
     private RpmHistoricalArchiveErrorMessages() {
     }
 
-    public static final int CODE_NOT_HISTORICAL_DRAFT = 520801;
-    public static final int CODE_CONFIRM_VALIDATION = 520802;
-    public static final int CODE_SUPPLEMENT_FORBIDDEN = 520803;
-    public static final int CODE_SUPPLEMENT_NOT_OPEN = 520804;
-    public static final int CODE_DELETE_FORBIDDEN = 520805;
+    public static final int CODE_NOT_HISTORICAL_DRAFT = 520901;
+    public static final int CODE_CONFIRM_VALIDATION = 520902;
+    public static final int CODE_SUPPLEMENT_FORBIDDEN = 520903;
+    public static final int CODE_SUPPLEMENT_NOT_OPEN = 520904;
+    public static final int CODE_DELETE_FORBIDDEN = 520905;
 
     public static ServiceException notHistoricalDraft() {
         return new ServiceException("仅历史补录草稿可执行该操作", CODE_NOT_HISTORICAL_DRAFT);

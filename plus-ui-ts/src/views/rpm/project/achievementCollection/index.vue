@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4 rpm-achievement-collection">
+  <div class="page-container rpm-achievement-collection">
     <div class="hero mb-4">
       <div>
         <div class="hero-title">{{ t('rpmAchievementCollection.heroTitle') }}</div>
@@ -252,52 +252,53 @@ onMounted(async () => {
 
 <style scoped>
 .rpm-achievement-collection {
-  background: #f8f9fa;
+  background: transparent;
 }
 
 .hero {
   padding: 20px 24px;
-  border-radius: 14px;
-  background: linear-gradient(120deg, #000666 0%, #1a237e 100%);
+  border-radius: var(--card-radius, 12px);
+  background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
   color: #fff;
 }
 
 .hero-title {
-  font-size: 22px;
+  font-size: var(--font-size-xl, 20px);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .hero-subtitle {
   margin-top: 8px;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--font-size-sm, 13px);
 }
 
 .manage-card {
-  border-radius: 12px;
+  border-radius: var(--card-radius, 12px);
 }
 
 .metric-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: var(--card-radius, 12px);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--transition-base, 0.25s ease),
+    box-shadow var(--transition-base, 0.25s ease);
 }
 
 .metric-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(26, 35, 126, 0.08);
+  box-shadow: 0 10px 24px rgba(67, 97, 238, 0.12);
 }
 
 .metric-title {
-  color: #606266;
+  color: var(--text-secondary, #64748b);
   font-size: 13px;
 }
 
 .metric-value {
   margin-top: 4px;
-  color: #1a237e;
+  color: var(--brand-primary, #4361ee);
   font-size: 26px;
   font-weight: 700;
 }
@@ -307,21 +308,21 @@ onMounted(async () => {
 }
 
 .metric-desc {
-  color: #909399;
+  color: var(--text-muted, #94a3b8);
   font-size: 12px;
 }
 
 .action-panel {
   padding: 10px 6px;
-  border-radius: 10px;
-  background: #f3f4f5;
+  border-radius: var(--card-radius, 12px);
+  background: var(--bg-elevated, #f8fafc);
   margin-bottom: 12px;
 }
 
 :deep(.action-panel .el-button.is-plain) {
-  border-color: rgba(26, 35, 126, 0.28);
-  color: #1a237e;
-  transition: all 0.2s ease;
+  border-color: rgba(67, 97, 238, 0.28);
+  color: var(--brand-primary, #4361ee);
+  transition: all var(--transition-fast, 0.2s ease);
 }
 
 :deep(.action-panel .el-button.is-plain:hover) {
@@ -329,12 +330,12 @@ onMounted(async () => {
 }
 
 :deep(.el-table th.el-table__cell) {
-  background: #f3f4f5;
-  color: #303133;
+  background: var(--bg-elevated, #f8fafc);
+  color: var(--text-primary, #1e293b);
   font-weight: 600;
 }
 
 :deep(.el-table__body tr:hover > td.el-table__cell) {
-  background: #eef1ff !important;
+  background: var(--bg-elevated, #f8fafc) !important;
 }
 </style>

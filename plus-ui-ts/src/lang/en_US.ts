@@ -1763,6 +1763,13 @@ export default {
     applyBudgetWriteFormal: 'Apply budget cannot be edited after formal application',
     projectFileWriteForbidden: 'Closed or archived projects cannot upload or modify project files'
   },
+  rpmHistoricalArchiveError: {
+    notHistoricalDraft: 'Only historical archive drafts can perform this action',
+    confirmValidation: 'Archive confirmation validation failed; please complete required fields',
+    supplementForbidden: 'Only closed or archived projects can be supplemented',
+    supplementNotOpen: 'Open supplement editing mode first',
+    deleteForbidden: 'Only historical archive drafts can be deleted'
+  },
   rpmProjectLifecycleError: {
     closureSubmitterForbidden:
       'Only project leader, creator, department manager, or RPM admin can submit closure requests',

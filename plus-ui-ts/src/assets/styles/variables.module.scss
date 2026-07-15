@@ -1,48 +1,184 @@
-// 全局SCSS变量
+// ============================================================
+//  三阶色彩体系：品牌色 + 语义色 + 中性色
+//  保留原菜单 / 表格 / :export 变量，避免样式断裂
+// ============================================================
+
+// 品牌色
+$brand-primary: #4361ee;
+$brand-secondary: #3f8cff;
+$brand-gradient: linear-gradient(135deg, #4361ee 0%, #3f8cff 100%);
+$brand-accent: #7c3aed;
+
+// 语义色
+$semantic-success: #10b981;
+$semantic-warning: #f59e0b;
+$semantic-danger: #ef4444;
+$semantic-info: #6366f1;
+
+// 中性色
+$text-primary: #1e293b;
+$text-secondary: #64748b;
+$text-muted: #94a3b8;
+$text-placeholder: #cbd5e1;
+
+$bg-page: #f0f2f5;
+$bg-card: #ffffff;
+$bg-elevated: #f8fafc;
+$bg-tooltip: #1e293b;
+
+$border-light: #e2e8f0;
+$border-medium: #cbd5e1;
+
+// 尺寸与间距
+$sidebar-width: 200px;
+$sidebar-collapsed: 54px;
+$navbar-height: 56px;
+$tags-view-height: 34px;
+$card-radius: 12px;
+$btn-radius: 8px;
+$input-radius: 6px;
+$page-padding: 20px;
+$table-row-height: 48px;
+
+// 字体
+$font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+$font-size-xs: 12px;
+$font-size-sm: 13px;
+$font-size-base: 14px;
+$font-size-lg: 16px;
+$font-size-xl: 20px;
+$font-size-2xl: 24px;
+
+// 动画
+$transition-fast: 0.2s ease;
+$transition-base: 0.25s ease;
+$transition-slow: 0.35s ease;
+
+// 全局 CSS Variable
 :root {
-  --menuBg: #1f2d3d;
-  --menuColor: #bfcbd9;
-  --menuActiveText: #f4f4f5;
-  --menuHover: #263445;
+  --brand-primary: #{$brand-primary};
+  --brand-secondary: #{$brand-secondary};
+  --brand-gradient: #{$brand-gradient};
+  --brand-accent: #{$brand-accent};
 
-  --subMenuBg: #1f2d3d;
-  --subMenuActiveText: #f4f4f5;
-  --subMenuHover: #001528;
-  --subMenuTitleHover: #293444;
+  --semantic-success: #{$semantic-success};
+  --semantic-warning: #{$semantic-warning};
+  --semantic-danger: #{$semantic-danger};
+  --semantic-info: #{$semantic-info};
 
-  // 菜单栏缩进
-  --el-menu-base-level-padding: 12px;
-  --el-menu-level-padding: 8px;
-  --el-menu-item-height: 50px;
+  --text-primary: #{$text-primary};
+  --text-secondary: #{$text-secondary};
+  --text-muted: #{$text-muted};
+  --text-placeholder: #{$text-placeholder};
+
+  --bg-page: #{$bg-page};
+  --bg-card: #{$bg-card};
+  --bg-elevated: #{$bg-elevated};
+  --bg-tooltip: #{$bg-tooltip};
+
+  --border-light: #{$border-light};
+  --border-medium: #{$border-medium};
+
+  --card-radius: #{$card-radius};
+  --btn-radius: #{$btn-radius};
+  --input-radius: #{$input-radius};
+  --page-padding: #{$page-padding};
+  --table-row-height: #{$table-row-height};
+  --navbar-height: #{$navbar-height};
+  --tags-view-height: #{$tags-view-height};
+  --sidebar-width: #{$sidebar-width};
+  --sidebar-collapsed: #{$sidebar-collapsed};
+
+  --font-family: #{$font-family};
+  --font-size-xs: #{$font-size-xs};
+  --font-size-sm: #{$font-size-sm};
+  --font-size-base: #{$font-size-base};
+  --font-size-lg: #{$font-size-lg};
+  --font-size-xl: #{$font-size-xl};
+  --font-size-2xl: #{$font-size-2xl};
+
+  --transition-fast: #{$transition-fast};
+  --transition-base: #{$transition-base};
+  --transition-slow: #{$transition-slow};
+
+  // Dashboard 统计卡渐变
+  --card-gradient-total: linear-gradient(135deg, #4361ee, #7c3aed);
+  --card-gradient-pending: linear-gradient(135deg, #f59e0b, #f97316);
+  --card-gradient-in-progress: linear-gradient(135deg, #10b981, #06b6d4);
+  --card-gradient-achieved: linear-gradient(135deg, #ec4899, #f43f5e);
+  --card-gradient-budget: linear-gradient(135deg, #0ea5e9, #6366f1);
+  --card-gradient-milestone: linear-gradient(135deg, #8b5cf6, #d946ef);
+  --card-gradient-new: linear-gradient(135deg, #3f8cff, #4361ee);
+  --card-gradient-overdue: linear-gradient(135deg, #ef4444, #f97316);
+
+  // 菜单（对齐 vue-pure-admin light：白底侧栏 + 主色圆角激活块）
+  --menuBg: #0f172a;
+  --menuColor: #94a3b8;
+  --menuActiveText: #ffffff;
+  --menuHover: rgba(67, 97, 238, 0.12);
+  --menuActiveBg: var(--el-color-primary);
+  --menuItemRadius: 3px;
+  --menuItemHeight: 50px;
+  --menuIconSize: 18px;
+  --menuPaddingX: 8px;
+
+  --subMenuBg: #0f172a;
+  --subMenuActiveText: #ffffff;
+  --subMenuHover: rgba(67, 97, 238, 0.18);
+  --subMenuTitleHover: rgba(148, 163, 184, 0.12);
+
+  // Pure Admin html[data-theme="light"] 变量映射
+  --menuLightBg: #ffffff;
+  --menuLightColor: rgba(0, 0, 0, 0.6);
+  --menuLightHover: #f6f6f6;
+  --menuLightActiveBg: var(--el-color-primary);
+  --menuLightActiveText: rgba(0, 0, 0, 0.85);
+  --menuLightTitleHover: #000000;
+  --menuLightBorder: rgba(5, 5, 5, 0.06);
+  --menuLightLogoBg: #ffffff;
+
+  --el-menu-base-level-padding: 14px;
+  --el-menu-level-padding: 10px;
+  --el-menu-item-height: 44px;
 
   --fixedHeaderBg: #ffffff;
   --tableHeaderBg: #f8f8f9;
   --tableHeaderTextColor: #515a6e;
 
-  // ele
   --brder-color: #e8e8e8;
 
-  // 添加 tag 相关变量
   --tags-view-active-bg: var(--el-color-primary);
   --tags-view-active-border-color: var(--el-color-primary);
 }
 
 html.dark {
-  --menuBg: #1d1e1f;
-  --menuColor: #bfcbd9;
-  --menuActiveText: #f4f4f5;
-  --menuHover: #171819;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-placeholder: #475569;
 
-  --subMenuBg: #1d1e1f;
-  --subMenuActiveText: #1d1e1f;
-  --subMenuHover: #171819;
-  --subMenuTitleHover: #171819;
+  --bg-page: #0f172a;
+  --bg-card: #1e293b;
+  --bg-elevated: #334155;
+  --bg-tooltip: #0f172a;
+
+  --border-light: #334155;
+  --border-medium: #475569;
+
+  --menuBg: #0b1220;
+  --menuColor: #94a3b8;
+  --menuActiveText: #ffffff;
+  --menuHover: rgba(67, 97, 238, 0.16);
+
+  --subMenuBg: #0b1220;
+  --subMenuActiveText: #ffffff;
+  --subMenuHover: rgba(67, 97, 238, 0.22);
+  --subMenuTitleHover: rgba(148, 163, 184, 0.14);
 
   --fixedHeaderBg: #171819;
   --tableHeaderBg: var(--el-bg-color);
   --tableHeaderTextColor: var(--el-text-color);
 
-  // 覆盖ele 高亮当前行的标准暗色
   .el-tree-node__content {
     --el-color-primary-light-9: #262727;
   }
@@ -62,10 +198,9 @@ html.dark {
     --el-tag-border-color: var(--el-color-primary-light-2);
   }
 
-  // 在深色模式下使用更深的颜色
   --tags-view-active-bg: var(--el-color-primary-dark-6);
   --tags-view-active-border-color: var(--el-color-primary-light-2);
-  // vxe-table 主题
+
   --vxe-font-color: #98989e;
   --vxe-primary-color: #2c7ecf;
   --vxe-icon-background-color: #98989e;
@@ -78,11 +213,10 @@ html.dark {
   --vxe-table-border-color: #37373a;
   --vxe-toolbar-background-color: #37373a;
 
-  // ele
   --brder-color: #37373a;
 }
 
-// base color
+// base color（兼容旧引用）
 $blue: #324157;
 $light-blue: #3a71a8;
 $red: #c03639;
@@ -99,28 +233,26 @@ $base-menu-color-active: var(--menuActiveText);
 $base-menu-background: var(--menuBg);
 $base-logo-title-color: #ffffff;
 
-$base-menu-light-color: rgba(0, 0, 0, 0.7);
-$base-menu-light-background: #ffffff;
-$base-logo-light-title-color: #001529;
+$base-menu-light-color: var(--menuLightColor, rgba(0, 0, 0, 0.6));
+$base-menu-light-background: var(--menuLightBg, #ffffff);
+$base-logo-light-title-color: var(--menuLightActiveText, rgba(0, 0, 0, 0.85));
 
 $base-sub-menu-background: var(--subMenuBg);
 $base-sub-menu-hover: var(--subMenuHover);
 $base-sub-menu-title-hover: var(--subMenuTitleHover);
-// 表单头背景色和标题颜色
+
 $fixed-header-bg: var(--fixedHeaderBg);
 $table-header-bg: var(--tableHeaderBg);
 $table-header-text-color: var(--tableHeaderTextColor);
 
-$--color-primary: #409eff;
-$--color-success: #67c23a;
-$--color-warning: #e6a23c;
-$--color-danger: #f56c6c;
-$--color-info: #909399;
+$--color-primary: $brand-primary;
+$--color-success: $semantic-success;
+$--color-warning: $semantic-warning;
+$--color-danger: $semantic-danger;
+$--color-info: $semantic-info;
 
-$base-sidebar-width: 200px;
+$base-sidebar-width: $sidebar-width;
 
-// the :export directive is the magic sauce for webpack
-// https://www.bluematador.com/blog/how-to-share-variables-between-js-and-sass
 :export {
   menuColor: $base-menu-color;
   menuLightColor: $base-menu-light-color;
@@ -137,4 +269,6 @@ $base-sidebar-width: 200px;
   dangerColor: $--color-danger;
   infoColor: $--color-info;
   warningColor: $--color-warning;
+  brandPrimary: $brand-primary;
+  navbarHeight: $navbar-height;
 }

@@ -1,6 +1,7 @@
 .idea/
 .cursor/
 .qwen/
+.superpowers/
 **/.cursor/
 **/.qwen/
 logs/

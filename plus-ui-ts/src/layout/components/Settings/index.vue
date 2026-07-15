@@ -120,14 +120,19 @@ const isDark = useDark({
   valueDark: 'dark',
   valueLight: 'light'
 });
-// 匹配菜单颜色
-watch(isDark, () => {
-  if (isDark.value) {
-    settingsStore.sideTheme = SideThemeEnum.DARK;
-  } else {
-    settingsStore.sideTheme = sideTheme.value;
-  }
-});
+// 深色模式开启时强制暗侧栏；关闭时恢复亮侧栏，与主界面风格一致
+watch(
+  isDark,
+  () => {
+    if (isDark.value) {
+      settingsStore.sideTheme = SideThemeEnum.DARK;
+    } else {
+      sideTheme.value = SideThemeEnum.LIGHT;
+      settingsStore.sideTheme = SideThemeEnum.LIGHT;
+    }
+  },
+  { immediate: true }
+);
 const toggleDark = () => useToggle(isDark);
 
 const topNavChange = (val: any) => {

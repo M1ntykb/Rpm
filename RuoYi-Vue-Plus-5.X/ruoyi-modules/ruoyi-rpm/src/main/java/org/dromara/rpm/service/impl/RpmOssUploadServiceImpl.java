@@ -2,6 +2,7 @@ package org.dromara.rpm.service.impl;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.oss.core.OssClient;
 import org.dromara.common.oss.factory.OssFactory;
@@ -21,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * RPM 业务附件 OSS 上传实现。
+ * <p>类默认 {@code slave}（项目表）；{@code sys_oss} 必须写主库，见 {@link #uploadOssOnMaster}。</p>
  */
 @RequiredArgsConstructor
 @Service
@@ -94,6 +96,15 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
         OssClient storage = OssFactory.instance();
         String key = RpmOssPathBuilder.buildObjectKey(
             storage.getPrefix(), ym, dir, cat, file.getOriginalFilename(), storage::exists, storageZone);
-        return ossService.upload(file, key);
+        // sys_oss 在 master；本类默认 @DS("slave")，必须切主库写入
+        return SpringUtils.getAopProxy(this).uploadOssOnMaster(file, key);
+    }
+
+    /**
+     * 写入 MinIO 元数据表 {@code sys_oss}（主库）。
+     */
+    @DS("master")
+    protected SysOssVo uploadOssOnMaster(MultipartFile file, String objectKey) {
+        return ossService.upload(file, objectKey);
     }
 }

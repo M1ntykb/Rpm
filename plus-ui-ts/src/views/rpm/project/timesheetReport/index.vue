@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2 rpm-timesheet-report">
+  <div class="page-container rpm-timesheet-report">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">

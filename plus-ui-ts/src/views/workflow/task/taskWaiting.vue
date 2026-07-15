@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <transition
       :enter-active-class="proxy?.animate?.searchAnimate?.enter"
       :leave-active-class="proxy?.animate?.searchAnimate?.leave"
@@ -37,9 +37,15 @@
     </transition>
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-radio-group v-model="viewMode" size="small">
+            <el-radio-button label="table">表格</el-radio-button>
+            <el-radio-button label="card">卡片</el-radio-button>
+          </el-radio-group>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
       <el-alert
         v-if="isRpmApprovalFlow"
@@ -63,7 +69,18 @@
         :title="canViewAllTasks ? t('workflowTaskWait.scopeHintWithMonitor') : t('workflowTaskWait.scopeHintMineOnly')"
       />
 
-      <el-table v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
+      <task-card-list
+        v-if="viewMode === 'card'"
+        v-loading="loading"
+        :items="taskCardItems"
+        @handle="(item) => handleOpen(item.raw)"
+        @select="(item) => handleOpen(item.raw)"
+      />
+
+      <el-table v-else v-loading="loading" border stripe :data="taskList" @selection-change="handleSelectionChange">
+        <template #empty>
+          <empty-state :description="t('workflowTaskWait.assigneeNone')" />
+        </template>
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
         <el-table-column :show-overflow-tooltip="true" prop="businessCode" align="center" :label="t('workflowTaskWait.businessCode')"></el-table-column>
@@ -93,7 +110,7 @@
         <el-table-column align="center" prop="createTime" :label="t('workflowTaskWait.createTime')" width="160"></el-table-column>
         <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="200">
           <template #default="scope">
-            <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row)">{{ t('workflowTaskWait.handle') }}</el-button>
+            <el-button type="primary" size="small" icon="Edit" v-ripple @click="handleOpen(scope.row)">{{ t('workflowTaskWait.handle') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -120,6 +137,7 @@ import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
 import UserSelect from '@/components/UserSelect';
 import { UserVO } from '@/api/system/user/types';
 import { useUserStore } from '@/store/modules/user';
+import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -136,10 +154,23 @@ const single = ref(true);
 const multiple = ref(true);
 const showSearch = ref(true);
 const total = ref(0);
-const taskList = ref([]);
+const taskList = ref<FlowTaskVO[]>([]);
 const selectUserIds = ref<Array<number | string>>([]);
 const userSelectCount = ref(0);
 const taskScope = ref<'mine' | 'all'>('mine');
+const viewMode = ref<'table' | 'card'>('card');
+const taskCardItems = computed<TaskCardItem[]>(() =>
+  (taskList.value || []).map((row: any) => ({
+    key: row.id,
+    title: row.businessTitle || row.flowName || row.nodeName || '-',
+    applicant: row.createByName,
+    time: row.createTime,
+    flowName: row.flowName,
+    nodeName: row.nodeName,
+    urgent: false,
+    raw: row
+  }))
+);
 const canViewAllTasks = computed(() => {
   return (useUserStore().permissions || []).includes('workflow:task:monitor');
 });

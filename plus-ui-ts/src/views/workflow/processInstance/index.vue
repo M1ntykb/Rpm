@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-row :gutter="20">
       <!-- 流程分类树 -->
       <el-col :lg="4" :xs="24" style="">

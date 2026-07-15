@@ -1593,6 +1593,13 @@ export default {
     applyBudgetWriteFormal: '已进入正式申报阶段，申报经费预算不可修改',
     projectFileWriteForbidden: '已结题或归档项目不可上传、修改或删除项目材料'
   },
+  rpmHistoricalArchiveError: {
+    notHistoricalDraft: '仅历史补录草稿可执行该操作',
+    confirmValidation: '确认归档校验未通过，请完善必填信息后重试',
+    supplementForbidden: '仅已结题或已归档项目可补全资料',
+    supplementNotOpen: '请先打开资料补全编辑态',
+    deleteForbidden: '仅历史补录草稿可删除'
+  },
   rpmProjectLifecycleError: {
     closureSubmitterForbidden: '仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请',
     closureDocTypeMissing: '结题申请前请先配置必传材料类型（或执行材料类型补数脚本后重试）',

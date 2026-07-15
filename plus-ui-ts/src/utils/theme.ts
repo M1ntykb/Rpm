@@ -1,6 +1,7 @@
-// 处理主题样式
+// 处理主题样式：同步 Element Plus 主色与品牌 Token
 export const handleThemeStyle = (theme: string) => {
   document.documentElement.style.setProperty('--el-color-primary', theme);
+  document.documentElement.style.setProperty('--brand-primary', theme);
   for (let i = 1; i <= 9; i++) {
     document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, `${getLightColor(theme, i / 10)}`);
   }

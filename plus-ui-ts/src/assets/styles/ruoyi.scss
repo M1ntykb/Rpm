@@ -275,7 +275,7 @@ h6 {
 .sortable-ghost {
   opacity: 0.8;
   color: #fff !important;
-  background: #42b983 !important;
+  background: var(--el-color-primary) !important;
 }
 
 /* 表格右侧工具栏样式 */
