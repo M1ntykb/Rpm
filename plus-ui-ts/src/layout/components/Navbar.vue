@@ -235,10 +235,10 @@ watch(
 }
 
 .navbar {
-  height: 50px;
+  height: var(--navbar-height, 56px);
   overflow: hidden;
   position: relative;
-  //background: #fff;
+  background: var(--fixedHeaderBg, #ffffff);
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
 
   .hamburger-container {
@@ -271,7 +271,7 @@ watch(
   .right-menu {
     float: right;
     height: 100%;
-    line-height: 50px;
+    line-height: var(--navbar-height, 56px);
     display: flex;
 
     &:focus {
@@ -279,7 +279,10 @@ watch(
     }
 
     .right-menu-item {
-      display: inline-block;
+      min-width: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
@@ -319,6 +322,20 @@ watch(
           font-size: 12px;
         }
       }
+    }
+  }
+}
+
+@media (max-width: 991px) {
+  .navbar {
+    .right-menu {
+      .avatar-container {
+        margin-right: 12px;
+      }
+    }
+
+    .breadcrumb-container {
+      display: none;
     }
   }
 }
