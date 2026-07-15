@@ -90,7 +90,8 @@ defineExpose({
 .scroll-container {
   white-space: nowrap;
   position: relative;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   width: 100%;
   :deep(.el-scrollbar__bar) {
     bottom: 0px;
