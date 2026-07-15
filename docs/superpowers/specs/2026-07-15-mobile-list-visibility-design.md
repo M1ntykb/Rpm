@@ -1,7 +1,7 @@
 # 移动端列表可读性 · 设计规格
 
 - 日期：2026-07-15
-- 状态：待实现
+- 状态：已实现
 - 依赖：移动端 P1–P4 壳层与全局样式（断点 `device === 'mobile'` / CSS `max-width: 991px`）
 - 背景：窄屏下 `el-table` 右侧 `fixed` 操作列过宽，遮挡项目名称等主信息；筛选区默认展开占半屏
 
@@ -96,3 +96,7 @@
 
 - 现有：`ProjectPortfolioCard.vue`、`SearchPanel.vue`、`mobile.scss`
 - 前置：`docs/superpowers/specs/2026-07-15-mobile-web-p1-shell-design.md` 等 P1–P4
+
+---
+
+**实现说明（2026-07-15）：** T1–T3 已完成——全站表格取消 fixed 列遮挡（`mobile.scss`）、新增 `MobileDataCard` 与 `useMobileListView`、RPM 主列表页均已接入移动卡片与筛选默认折叠。

@@ -463,9 +463,9 @@ git commit -m "feat(ui): 项目管理移动端强制卡片并折叠筛选"
 **Files:**
 - Modify: `docs/superpowers/specs/2026-07-15-mobile-list-visibility-design.md`
 
-- [ ] **Step 1: 将状态改为「已实现」**，并在文末加一句实现日期与 T1–T3 完成说明。
+- [x] **Step 1: 将状态改为「已实现」**，并在文末加一句实现日期与 T1–T3 完成说明。
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add docs/superpowers/specs/2026-07-15-mobile-list-visibility-design.md
