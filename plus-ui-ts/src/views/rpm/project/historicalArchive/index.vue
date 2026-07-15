@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-alert type="info" :closable="false" show-icon class="mb-3">
       <template #title>{{ t('historicalArchive.guide.title') }}</template>
       <div class="text-sm">{{ t('historicalArchive.guide.body') }}</div>
@@ -76,41 +76,48 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-drawer v-model="editor.visible" :title="editor.title" size="85%" destroy-on-close append-to-body @closed="onEditorClosed">
+    <el-drawer
+      v-model="editor.visible"
+      :title="editor.title"
+      :size="editorDrawerSize"
+      destroy-on-close
+      append-to-body
+      @closed="onEditorClosed"
+    >
       <el-tabs v-model="editor.activeTab">
         <el-tab-pane :label="t('historicalArchive.editor.tabs.basic')" name="basic">
-          <el-form ref="formRef" :model="form" :rules="rules" label-width="120px" :disabled="editor.readonly">
+          <el-form ref="formRef" :model="form" :rules="rules" :label-width="formLabelWidth" :disabled="editor.readonly">
             <el-row :gutter="16">
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
                   <el-input v-model="form.projectName" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.labels.projectNo')">
                   <el-input v-model="form.projectNo" :placeholder="t('historicalArchive.form.projectNoHint')" />
                 </el-form-item>
               </el-col>
-              <el-col :span="8">
+              <el-col :xs="24" :span="8">
                 <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
                   <el-select v-model="form.projectCategory" class="w-full">
                     <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
                   </el-select>
                 </el-form-item>
               </el-col>
-              <el-col :span="8">
+              <el-col :xs="24" :span="8">
                 <el-form-item :label="t('projectApply.form.subjectAttribute.label')">
                   <el-select v-model="form.subjectAttribute" clearable class="w-full">
                     <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
                   </el-select>
                 </el-form-item>
               </el-col>
-              <el-col :span="8">
+              <el-col :xs="24" :span="8">
                 <el-form-item :label="t('projectApply.form.reportingUnit.label')">
                   <el-input v-model="form.reportingUnit" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
                   <el-tree-select
                     v-model="form.undertakingDeptId"
@@ -123,19 +130,19 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.leaderUserId.label')" prop="leaderUserId">
                   <el-select v-model="form.leaderUserId" filterable class="w-full">
                     <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
                   </el-select>
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.planStartDate.label')">
                   <el-date-picker v-model="form.planStartDate" type="date" value-format="YYYY-MM-DD" class="w-full" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.planEndDate.label')">
                   <el-date-picker v-model="form.planEndDate" type="date" value-format="YYYY-MM-DD" class="w-full" />
                 </el-form-item>
@@ -149,7 +156,7 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.body')" name="body">
-          <el-form :model="form" label-width="140px" :disabled="editor.readonly">
+          <el-form :model="form" :label-width="formLabelWidthWide" :disabled="editor.readonly">
             <el-form-item v-for="field in bodyFields" :key="field.key" :label="field.label">
               <el-input v-model="(form as any)[field.key]" type="textarea" :rows="4" />
             </el-form-item>
@@ -169,7 +176,7 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.closure')" name="closure">
-          <el-form :model="form" label-width="120px" :disabled="editor.readonly">
+          <el-form :model="form" :label-width="formLabelWidth" :disabled="editor.readonly">
             <el-form-item :label="t('historicalArchive.form.closureSummary')">
               <el-input v-model="form.closureSummary" type="textarea" :rows="4" />
             </el-form-item>
@@ -189,7 +196,7 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.attachment')" name="attachment">
-          <el-form label-width="120px">
+          <el-form :label-width="formLabelWidth">
             <el-form-item :label="t('projectApply.form.applyAttachment.label')">
               <file-upload
                 v-if="!editor.readonly"
@@ -288,10 +295,16 @@ import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
+import { useAppStore } from '@/store/modules/app';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+const appStore = useAppStore();
+const isMobile = computed(() => appStore.device === 'mobile');
+const editorDrawerSize = computed(() => (isMobile.value ? '100%' : '85%'));
+const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
+const formLabelWidthWide = computed(() => (isMobile.value ? '96px' : '140px'));
 
 const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
   proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')

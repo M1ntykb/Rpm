@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4 rpm-project-manage">
+  <div class="page-container rpm-project-manage">
     <div class="hero mb-4">
       <div>
         <div class="hero-title">{{ t('projectManage.hero.title') }}</div>
@@ -874,29 +874,55 @@ onMounted(() => {
 
 <style scoped>
 .rpm-project-manage {
-  background: #f8f9fa;
+  background: transparent;
 }
 
 .hero {
   padding: 20px 24px;
-  border-radius: 14px;
-  background: linear-gradient(120deg, #000666 0%, #1a237e 100%);
+  border-radius: var(--card-radius, 12px);
+  background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 991px) {
+  .hero {
+    padding: 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+
+  .hero-actions :deep(.el-button) {
+    width: 100%;
+  }
+
+  .filter-panel {
+    padding: 12px 12px 0;
+  }
+
+  .metric-value {
+    font-size: 24px;
+  }
 }
 
 .hero-title {
-  font-size: 22px;
+  font-size: var(--font-size-xl, 20px);
   font-weight: 700;
   line-height: 1.2;
 }
 
 .hero-subtitle {
   margin-top: 8px;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--font-size-sm, 13px);
 }
 
 .hero-actions :deep(.el-button) {
@@ -906,36 +932,37 @@ onMounted(() => {
 }
 
 .metric-card {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: var(--card-radius, 12px);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--transition-base, 0.25s ease),
+    box-shadow var(--transition-base, 0.25s ease);
 }
 
 .metric-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(26, 35, 126, 0.08);
+  box-shadow: 0 10px 24px rgba(67, 97, 238, 0.12);
 }
 
 .metric-title {
-  color: #606266;
+  color: var(--text-secondary, #64748b);
   font-size: 13px;
 }
 
 .metric-value {
   margin-top: 4px;
-  color: #1a237e;
+  color: var(--brand-primary, #4361ee);
   font-size: 28px;
   font-weight: 700;
 }
 
 .metric-desc {
-  color: #909399;
+  color: var(--text-muted, #94a3b8);
   font-size: 12px;
 }
 
 .manage-card {
-  border-radius: 12px;
+  border-radius: var(--card-radius, 12px);
 }
 
 .portfolio-grid {
@@ -944,25 +971,25 @@ onMounted(() => {
 
 .filter-panel {
   padding: 14px 14px 0;
-  border-radius: 10px;
-  background: #f3f4f5;
+  border-radius: var(--card-radius, 12px);
+  background: var(--bg-elevated, #f8fafc);
 }
 
 :deep(.el-radio-button__inner) {
-  transition: all 0.2s ease;
+  transition: all var(--transition-fast, 0.2s ease);
 }
 
 :deep(.el-tabs__item.is-active) {
-  color: #1a237e;
+  color: var(--brand-primary, #4361ee);
   font-weight: 600;
 }
 
 :deep(.el-tabs__active-bar) {
-  background: #1a237e;
+  background: var(--brand-primary, #4361ee);
 }
 
 :deep(.project-detail-drawer .el-drawer__body) {
-  background: #f8f9fa;
+  background: var(--bg-page, #f0f2f5);
 }
 
 .drawer-metric-card {
@@ -984,7 +1011,7 @@ onMounted(() => {
 
 .drawer-metric-value {
   margin-top: 4px;
-  color: #1a237e;
+  color: var(--brand-primary, #4361ee);
   font-size: 20px;
   font-weight: 700;
 }
@@ -992,26 +1019,26 @@ onMounted(() => {
 .drawer-section {
   margin-bottom: 14px;
   padding: 12px;
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--card-radius, 12px);
+  background: var(--bg-card, #fff);
 }
 
 .drawer-section-title {
   margin-bottom: 10px;
-  color: #303133;
+  color: var(--text-primary, #1e293b);
   font-size: 14px;
   font-weight: 600;
 }
 
 :deep(.el-table th.el-table__cell) {
-  background: #f3f4f5;
-  color: #303133;
+  background: var(--bg-elevated, #f8fafc);
+  color: var(--text-primary, #1e293b);
   font-weight: 600;
 }
 
 :deep(.el-button.is-plain) {
-  border-color: rgba(26, 35, 126, 0.28);
-  transition: all 0.2s ease;
+  border-color: rgba(67, 97, 238, 0.28);
+  transition: all var(--transition-fast, 0.2s ease);
 }
 
 :deep(.el-button.is-plain:hover) {
@@ -1019,6 +1046,6 @@ onMounted(() => {
 }
 
 :deep(.el-table__body tr:hover > td.el-table__cell) {
-  background: #eef1ff !important;
+  background: var(--bg-elevated, #f8fafc) !important;
 }
 </style>
