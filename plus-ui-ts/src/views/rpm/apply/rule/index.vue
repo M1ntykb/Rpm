@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
@@ -72,7 +72,7 @@
         </el-row>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column :label="t('rpmApplyRule.table.ruleCode')" align="center" prop="ruleCode" width="140" show-overflow-tooltip />
         <el-table-column :label="t('rpmApplyRule.table.ruleName')" align="center" prop="ruleName" min-width="140" show-overflow-tooltip />
@@ -106,6 +106,34 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.ruleId"
+          :title="row.ruleName"
+          :subtitle="row.ruleCode"
+          :fields="[
+            { label: t('rpmApplyRule.table.category'), value: formatCategoryLabels(row.projectCategories) },
+            { label: t('rpmApplyRule.table.stage'), value: formatStageLabels(row.applyStages) },
+            { label: t('rpmApplyRule.table.fieldCode'), value: row.fieldCode },
+            { label: t('rpmApplyRule.table.checkType'), value: row.checkType }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="rpm_rule_status" :value="row.status" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:rule:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('rpmApplyRule.actions.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:rule:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('rpmApplyRule.actions.delete') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -178,6 +206,8 @@ import { useRouter } from 'vue-router';
 import { listApplyRule, getApplyRule, delApplyRule, addApplyRule, updateApplyRule } from '@/api/rpm/apply/rule';
 import { ApplyRuleForm, ApplyRuleQuery, ApplyRuleVO } from '@/api/rpm/apply/rule/types';
 import type { FormRules } from 'element-plus';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -185,11 +215,11 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { rpm_project_category, rpm_rule_apply_stage, rpm_rule_check_type, rpm_rule_status } = toRefs<any>(
   proxy?.useDict('rpm_project_category', 'rpm_rule_apply_stage', 'rpm_rule_check_type', 'rpm_rule_status')
 );
+const { isMobile, showSearch } = useMobileListView();
 
 const dataList = ref<ApplyRuleVO[]>([]);
 const buttonLoading = ref(false);
 const loading = ref(true);
-const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);

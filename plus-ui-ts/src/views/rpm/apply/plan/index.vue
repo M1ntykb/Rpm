@@ -67,7 +67,7 @@
         </el-row>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column :label="t('rpmApplyPlan.table.planName')" align="center" prop="planName" min-width="160" show-overflow-tooltip />
         <el-table-column :label="t('rpmApplyPlan.table.planYear')" align="center" prop="planYear" width="80" />
@@ -110,6 +110,57 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.planId"
+          :title="row.planName"
+          :subtitle="row.planCode"
+          :more-visible="row.planStatus === '0' || row.planStatus === '1' || row.planStatus === '3'"
+          :fields="[
+            { label: t('rpmApplyPlan.table.planYear'), value: row.planYear },
+            { label: t('rpmApplyPlan.table.category'), value: row.projectCategory },
+            { label: t('rpmApplyPlan.table.applyWindow'), value: `${row.applyStartTime || ''} ~ ${row.applyEndTime || ''}` },
+            { label: t('rpmApplyPlan.table.canPreApply'), value: row.canPreApply }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="rpm_plan_status" :value="row.planStatus" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:plan:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('rpmApplyPlan.actions.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:plan:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('rpmApplyPlan.actions.delete') }}
+            </el-button>
+          </template>
+          <template #more>
+            <el-dropdown-item
+              v-if="row.planStatus === '0' || row.planStatus === '3'"
+              v-hasPermi="['rpm:plan:edit']"
+              @click="handlePublish(row)"
+            >
+              {{ t('rpmApplyPlan.table.btnPublish') }}
+            </el-dropdown-item>
+            <el-dropdown-item v-if="row.planStatus === '1'" v-hasPermi="['rpm:plan:edit']" @click="handleClose(row)">
+              {{ t('rpmApplyPlan.table.btnClose') }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="row.planStatus === '0' || row.planStatus === '1'"
+              v-hasPermi="['rpm:plan:edit']"
+              @click="handleDisable(row)"
+            >
+              {{ t('rpmApplyPlan.table.btnDisable') }}
+            </el-dropdown-item>
+            <el-dropdown-item v-if="row.planStatus === '3'" v-hasPermi="['rpm:plan:edit']" @click="handleReopenDraft(row)">
+              {{ t('rpmApplyPlan.table.btnReopenDraft') }}
+            </el-dropdown-item>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -256,21 +307,20 @@ import { DeptTreeVO } from '@/api/system/dept/types';
 import { deptTreeSelect } from '@/api/system/user';
 import type { FormRules } from 'element-plus';
 import FileUpload from '@/components/FileUpload/index.vue';
-import { useAppStore } from '@/store/modules/app';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { t } = useI18n();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { rpm_plan_status, rpm_project_category } = toRefs<any>(proxy?.useDict('rpm_plan_status', 'rpm_project_category'));
-const appStore = useAppStore();
-const isMobile = computed(() => appStore.device === 'mobile');
+const { isMobile, showSearch } = useMobileListView();
 const dialogWidth = computed(() => (isMobile.value ? '92%' : '920px'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
 
 const dataList = ref<ApplyPlanVO[]>([]);
 const buttonLoading = ref(false);
 const loading = ref(true);
-const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);

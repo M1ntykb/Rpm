@@ -38,7 +38,7 @@
       </el-col>
     </el-row>
 
-    <el-table v-loading="loading" border :data="dataList">
+    <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
       <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
       <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
       <el-table-column :label="t('rpmTerminate.applyReason')" prop="applyReason" min-width="200" show-overflow-tooltip />
@@ -63,6 +63,39 @@
         </template>
       </el-table-column>
     </el-table>
+
+    <div v-else v-loading="loading" class="mobile-card-list">
+      <MobileDataCard
+        v-for="row in dataList"
+        :key="row.terminateId"
+        :title="row.projectName"
+        :subtitle="row.projectNo"
+        :fields="[
+          { label: t('rpmTerminate.applyReason'), value: row.applyReason },
+          { label: t('rpmTerminate.submitTime'), value: row.submitTime }
+        ]"
+      >
+        <template #status>
+          <el-tag v-if="row.terminateStatus === 'SUBMITTED'" type="warning" size="small">{{ t('rpmTerminate.statusSubmitted') }}</el-tag>
+          <el-tag v-else-if="row.terminateStatus === 'APPROVED'" type="success" size="small">{{ t('rpmTerminate.statusApproved') }}</el-tag>
+          <el-tag v-else-if="row.terminateStatus === 'REJECTED'" type="danger" size="small">{{ t('rpmTerminate.statusRejected') }}</el-tag>
+        </template>
+        <template #actions>
+          <el-button
+            v-if="row.terminateStatus === 'SUBMITTED'"
+            v-hasPermi="['rpm:terminate:approve']"
+            link
+            type="primary"
+            size="small"
+            @click="openApprove(row)"
+          >
+            {{ t('workflowTaskWait.approve') }}
+          </el-button>
+        </template>
+      </MobileDataCard>
+      <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+    </div>
+
     <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmTerminate.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
@@ -133,6 +166,8 @@ import {
   TerminateForm,
   TerminateVO
 } from '@/api/rpm/project/terminate';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const props = defineProps<{
   projectId?: string | number;
@@ -140,6 +175,7 @@ const props = defineProps<{
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dataList = ref<TerminateVO[]>([]);

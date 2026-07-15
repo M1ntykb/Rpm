@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
@@ -48,7 +48,7 @@
         </el-row>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
         <el-table-column :label="t('rpmApproval.table.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip />
         <el-table-column :label="t('rpmApproval.table.projectName')" align="center" prop="projectName" min-width="180" show-overflow-tooltip />
         <el-table-column :label="t('rpmApproval.table.applyStatus')" align="center" prop="applyStatus" width="100">
@@ -114,6 +114,45 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.projectId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :more-visible="isFormalFlowCenter(row) || canApprove(row)"
+          :fields="[
+            { label: t('rpmApproval.table.leader'), value: row.leaderNickName },
+            { label: t('rpmApproval.table.undertakingDept'), value: row.undertakingDeptName },
+            { label: t('rpmApproval.table.submitTime'), value: row.formalApplyTime },
+            { label: t('rpmApproval.table.approvalChannel'), value: formatFormalApprovalChannel(row) }
+          ]"
+        >
+          <template #status>
+            <el-tag :type="getApproveStatusTagType(row.approveStatus)" effect="light" size="small">
+              {{ getApproveStatusLabel(row.approveStatus) }}
+            </el-tag>
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:approval:query']" link type="primary" size="small" @click="handleOpenDetail(row)">
+              {{ t('rpmApproval.table.detail') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:approval:query']" link type="info" size="small" @click="handleOpenHistory(row)">
+              {{ t('rpmApproval.table.history') }}
+            </el-button>
+          </template>
+          <template #more>
+            <el-dropdown-item v-if="isFormalFlowCenter(row)" @click="handleGoTodo(row)">
+              {{ t('rpmApproval.table.gotoTodo') }}
+            </el-dropdown-item>
+            <el-dropdown-item v-if="canApprove(row)" v-hasPermi="['rpm:approval:approve']" @click="handleOpenApprove(row)">
+              {{ t('rpmApproval.table.approve') }}
+            </el-dropdown-item>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -229,6 +268,8 @@ import { useI18n } from 'vue-i18n';
 import { getApprovalManageDetail, listApprovalHistory, listApprovalManage, submitApproval } from '@/api/rpm/approval/manage';
 import type { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
 import { useUserStore } from '@/store/modules/user';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 /** 与后端立项工作流编码一致（审批管理列表 VO 未单独下发 flowCode） */
 const FORMAL_PROJECT_APPROVAL_FLOW_CODE = 'rpm_project_approval';
@@ -237,12 +278,12 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
 const { rpm_apply_status } = toRefs<any>(proxy?.useDict('rpm_apply_status') ?? { rpm_apply_status: [] });
 const router = useRouter();
+const { isMobile, showSearch } = useMobileListView();
 
 const dash = computed(() => t('rpmApproval.dash'));
 
 const loading = ref(false);
 const buttonLoading = ref(false);
-const showSearch = ref(true);
 const total = ref(0);
 const dataList = ref<ApprovalManageVO[]>([]);
 const detailVisible = ref(false);
