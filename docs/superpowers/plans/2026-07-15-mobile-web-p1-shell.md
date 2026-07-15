@@ -1,6 +1,6 @@
 # 移动端网页适配 P1 壳层 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 在宽度 &lt; 992px 时，让 plus-ui-ts 布局壳层（抽屉侧栏、顶栏、Tags 横滑）与全局表格/弹层/表单达到可用级移动端体验。
 
@@ -33,7 +33,7 @@
 - Create: `plus-ui-ts/src/assets/styles/mobile.scss`
 - Modify: `plus-ui-ts/src/assets/styles/index.scss`
 
-- [ ] **Step 1: 创建 mobile.scss**
+- [x] **Step 1: 创建 mobile.scss**
 
 写入完整内容：
 
@@ -115,7 +115,7 @@ $mobile-max: 991px;
 }
 ```
 
-- [ ] **Step 2: 在 index.scss 引入**
+- [x] **Step 2: 在 index.scss 引入**
 
 在 `@use './page.scss';` 之后增加：
 
@@ -123,7 +123,7 @@ $mobile-max: 991px;
 @use './mobile.scss';
 ```
 
-- [ ] **Step 3: 确认无语法错误**
+- [x] **Step 3: 确认无语法错误**
 
 Run（在 `plus-ui-ts` 目录）:
 
@@ -133,7 +133,7 @@ npm run build:dev
 
 Expected: 构建成功（或至少不因 `mobile.scss` 报 SCSS 错）。若全量构建过慢，至少保证 Vite 能编译该文件。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add plus-ui-ts/src/assets/styles/mobile.scss plus-ui-ts/src/assets/styles/index.scss
@@ -147,7 +147,7 @@ git commit -m "feat(ui): 增加移动端全局样式基线 mobile.scss"
 **Files:**
 - Modify: `plus-ui-ts/src/assets/styles/page.scss`
 
-- [ ] **Step 1: 将 768 改为 991**
+- [x] **Step 1: 将 768 改为 991**
 
 把：
 
@@ -165,7 +165,7 @@ git commit -m "feat(ui): 增加移动端全局样式基线 mobile.scss"
   }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add plus-ui-ts/src/assets/styles/page.scss
@@ -179,7 +179,7 @@ git commit -m "fix(ui): page-container 移动端断点对齐 991px"
 **Files:**
 - Modify: `plus-ui-ts/src/layout/index.vue`
 
-- [ ] **Step 1: 打开侧栏时给 body 加 class**
+- [x] **Step 1: 打开侧栏时给 body 加 class**
 
 在 `<script setup>` 中增加（在已有 `sidebar` / `device` computed 附近）：
 
@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
 
 若文件尚未 import `onBeforeUnmount`，使用项目已有的 auto-import（一般已全局）；否则从 `vue` 显式导入。
 
-- [ ] **Step 2: 强化 drawer-bg 与 mobile 侧栏样式（scoped 内）**
+- [x] **Step 2: 强化 drawer-bg 与 mobile 侧栏样式（scoped 内）**
 
 在 `layout/index.vue` 的 `<style>` 中更新/补充：
 
@@ -233,11 +233,11 @@ onBeforeUnmount(() => {
 
 确认已有 `.mobile .fixed-header { width: 100%; }` 则合并，避免重复。
 
-- [ ] **Step 3: 手测**
+- [x] **Step 3: 手测**
 
 Chrome DevTools → iPhone 宽度 → 汉堡打开 → `body` 应有 `mobile-sidebar-open` → 点遮罩关闭 → class 移除。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add plus-ui-ts/src/layout/index.vue
@@ -251,7 +251,7 @@ git commit -m "feat(ui): 移动端侧栏抽屉滚动锁与遮罩层级"
 **Files:**
 - Modify: `plus-ui-ts/src/assets/styles/sidebar.scss`（搜索已有 `.mobile` 块）
 
-- [ ] **Step 1: 确认/更新 `.mobile .sidebar-container`**
+- [x] **Step 1: 确认/更新 `.mobile .sidebar-container`**
 
 在现有：
 
@@ -274,7 +274,7 @@ git commit -m "feat(ui): 移动端侧栏抽屉滚动锁与遮罩层级"
     }
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 git add plus-ui-ts/src/assets/styles/sidebar.scss
@@ -289,7 +289,7 @@ git commit -m "style(ui): 移动端侧栏抽屉阴影与边框"
 - Modify: `plus-ui-ts/src/components/Hamburger/index.vue`
 - Modify: `plus-ui-ts/src/layout/components/Navbar.vue`
 
-- [ ] **Step 1: Hamburger 热区**
+- [x] **Step 1: Hamburger 热区**
 
 `.hamburger-wrap` 改为：
 
@@ -306,7 +306,7 @@ git commit -m "style(ui): 移动端侧栏抽屉阴影与边框"
 }
 ```
 
-- [ ] **Step 2: Navbar 右侧项**
+- [x] **Step 2: Navbar 右侧项**
 
 在 `.navbar .right-menu .right-menu-item` 增加：
 
@@ -337,7 +337,7 @@ git commit -m "style(ui): 移动端侧栏抽屉阴影与边框"
 
 （窄屏隐藏面包屑，给右侧操作留空间；若产品坚持保留面包屑可改为 `max-width` + 省略。）
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add plus-ui-ts/src/components/Hamburger/index.vue plus-ui-ts/src/layout/components/Navbar.vue
@@ -352,7 +352,7 @@ git commit -m "feat(ui): 移动端顶栏与汉堡触控热区"
 - Modify: `plus-ui-ts/src/layout/components/TagsView/index.vue`
 - Modify: `plus-ui-ts/src/layout/components/TagsView/ScrollPane.vue`（仅当横滑仍失败时检查 `overflow-x`）
 
-- [ ] **Step 1: 容器样式**
+- [x] **Step 1: 容器样式**
 
 在 `.tags-view-container` 增加：
 
@@ -388,15 +388,15 @@ git commit -m "feat(ui): 移动端顶栏与汉堡触控热区"
 }
 ```
 
-- [ ] **Step 2: 检查 ScrollPane**
+- [x] **Step 2: 检查 ScrollPane**
 
 打开 `ScrollPane.vue`，确认滚动容器有 `overflow-x: auto`（或 `scroll`）。若为 `hidden`，改为 `auto`。
 
-- [ ] **Step 3: 手测**
+- [x] **Step 3: 手测**
 
 窄屏下打开 ≥4 个页签，单行显示且可左右滑。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add plus-ui-ts/src/layout/components/TagsView/
@@ -410,7 +410,7 @@ git commit -m "feat(ui): 移动端 TagsView 横滑与高度压缩"
 **Files:**
 - Modify: `docs/superpowers/specs/2026-07-15-mobile-web-p1-shell-design.md`（状态改为「已实现」）
 
-- [ ] **Step 1: 按规格 §5 验收清单自测**
+- [x] **Step 1: 按规格 §5 验收清单自测**
 
 | # | 检查项 | 结果 |
 |---|--------|------|
@@ -420,11 +420,11 @@ git commit -m "feat(ui): 移动端 TagsView 横滑与高度压缩"
 | 4 | Dialog ~92% 宽 | |
 | 5 | 亮色侧栏保持 | |
 
-- [ ] **Step 2: 更新规格状态**
+- [x] **Step 2: 更新规格状态**
 
 将文首 `状态：待实现` 改为 `状态：已实现（P1）`。
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add docs/superpowers/specs/2026-07-15-mobile-web-p1-shell-design.md
