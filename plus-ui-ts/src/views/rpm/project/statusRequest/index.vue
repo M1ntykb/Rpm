@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -46,7 +46,7 @@
           </el-col>
         </el-row>
 
-        <el-table v-loading="loading" border :data="dataList">
+        <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmStatusRequest.targetStatus')" prop="toProjectStatus" width="120">
@@ -82,6 +82,42 @@
             </template>
           </el-table-column>
         </el-table>
+
+        <div v-else v-loading="loading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in dataList"
+            :key="row.requestId"
+            :title="row.projectName"
+            :subtitle="row.projectNo"
+            :fields="[
+              { label: t('rpmStatusRequest.targetStatus'), value: dictLabel(rpm_project_status, row.toProjectStatus) },
+              { label: t('rpmStatusRequest.fromStatus'), value: dictLabel(rpm_project_status, row.fromProjectStatus) },
+              { label: t('rpmStatusRequest.applyReason'), value: row.applyReason },
+              { label: t('rpmStatusRequest.submitTime'), value: row.submitTime }
+            ]"
+          >
+            <template #status>
+              <el-tag v-if="row.requestStatus === 'SUBMITTED'" type="warning" size="small">{{ t('rpmStatusRequest.statusSubmitted') }}</el-tag>
+              <el-tag v-else-if="row.requestStatus === 'APPROVED'" type="success" size="small">{{ t('rpmStatusRequest.statusApproved') }}</el-tag>
+              <el-tag v-else-if="row.requestStatus === 'REJECTED'" type="danger" size="small">{{ t('rpmStatusRequest.statusRejected') }}</el-tag>
+              <span v-else>{{ row.requestStatus }}</span>
+            </template>
+            <template #actions>
+              <el-button
+                v-if="row.requestStatus === 'SUBMITTED'"
+                v-hasPermi="['rpm:statusReq:approve']"
+                link
+                type="primary"
+                size="small"
+                @click="openApprove(row)"
+              >
+                {{ t('workflowTaskWait.approve') }}
+              </el-button>
+            </template>
+          </MobileDataCard>
+          <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        </div>
+
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </template>
 
@@ -146,12 +182,22 @@ import {
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusRequestVO, submitStatusRequest } from '@/api/rpm/project/statusRequest';
 import ProjectTerminatePanel from '@/views/rpm/project/components/ProjectTerminatePanel.vue';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status') ?? { rpm_project_status: [] });
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value?: string | number | null) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const activeTab = ref('status');
 

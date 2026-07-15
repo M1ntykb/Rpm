@@ -447,8 +447,8 @@ git commit -m "feat(ui): 项目管理移动端强制卡片并折叠筛选"
 
 - [x] **Step 1: 批次 A** — historicalArchive、budget、budget/item、budgetExecution  
 - [x] **Step 2: Commit A** — `feat(ui): RPM 经费/归档列表移动卡片化`  
-- [ ] **Step 3: 批次 B** — milestone、milestone/detail、changeRequest、statusRequest  
-- [ ] **Step 4: Commit B** — `feat(ui): RPM 里程碑/申请列表移动卡片化`  
+- [x] **Step 3: 批次 B** — milestone、milestone/detail、changeRequest、statusRequest  
+- [x] **Step 4: Commit B** — `feat(ui): RPM 里程碑/申请列表移动卡片化`  
 - [ ] **Step 5: 批次 C** — periodRecord、projectFile、achievement、acceptance、collectionSubmit  
 - [ ] **Step 6: Commit C** — `feat(ui): RPM 过程/成果列表移动卡片化`  
 - [ ] **Step 7: 批次 D** — apply/plan、apply/rule、approval/manage、ProjectTerminatePanel（若适用）  

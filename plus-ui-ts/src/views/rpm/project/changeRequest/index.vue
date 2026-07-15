@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -40,42 +40,81 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="displayList">
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="220" show-overflow-tooltip />
-          <el-table-column :label="t('rpmChangeRequest.changedFields')" min-width="180" show-overflow-tooltip>
-            <template #default="scope">
-              {{ changedFieldSummary(scope.row) }}
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmChangeRequest.applyReason')" prop="changeContent" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('rpmChangeRequest.requestStatus')" prop="changeStatus" width="110">
-            <template #default="scope">
-              <el-tag v-if="scope.row.changeStatus === 'APPROVING'" type="warning">{{ t('rpmChangeRequest.statusApproving') }}</el-tag>
-              <el-tag v-else-if="scope.row.changeStatus === 'APPROVED'" type="success">{{ t('rpmChangeRequest.statusApproved') }}</el-tag>
-              <el-tag v-else-if="scope.row.changeStatus === 'REJECTED'" type="danger">{{ t('rpmChangeRequest.statusRejected') }}</el-tag>
-              <span v-else>{{ scope.row.changeStatus }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmChangeRequest.submitTime')" prop="applyTime" width="170" />
-          <el-table-column :label="t('workflowTaskWait.actions')" width="200" fixed="right">
-            <template #default="scope">
-              <el-button v-hasPermi="['rpm:changeReq:query']" link type="primary" @click="openDetail(scope.row)">{{
-                t('rpmApproval.table.detail')
-              }}</el-button>
-              <el-button
-                v-if="scope.row.changeStatus === 'APPROVING'"
-                v-hasPermi="['rpm:changeReq:approve']"
-                link
-                type="primary"
-                @click="openApprove(scope.row)"
-                >{{ t('workflowTaskWait.approve') }}</el-button
-              >
-            </template>
-          </el-table-column>
-        </el-table>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      <el-table v-if="!isMobile" v-loading="loading" border :data="displayList">
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="220" show-overflow-tooltip />
+        <el-table-column :label="t('rpmChangeRequest.changedFields')" min-width="180" show-overflow-tooltip>
+          <template #default="scope">
+            {{ changedFieldSummary(scope.row) }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmChangeRequest.applyReason')" prop="changeContent" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="t('rpmChangeRequest.requestStatus')" prop="changeStatus" width="110">
+          <template #default="scope">
+            <el-tag v-if="scope.row.changeStatus === 'APPROVING'" type="warning">{{ t('rpmChangeRequest.statusApproving') }}</el-tag>
+            <el-tag v-else-if="scope.row.changeStatus === 'APPROVED'" type="success">{{ t('rpmChangeRequest.statusApproved') }}</el-tag>
+            <el-tag v-else-if="scope.row.changeStatus === 'REJECTED'" type="danger">{{ t('rpmChangeRequest.statusRejected') }}</el-tag>
+            <span v-else>{{ scope.row.changeStatus }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmChangeRequest.submitTime')" prop="applyTime" width="170" />
+        <el-table-column :label="t('workflowTaskWait.actions')" width="200" fixed="right">
+          <template #default="scope">
+            <el-button v-hasPermi="['rpm:changeReq:query']" link type="primary" @click="openDetail(scope.row)">{{
+              t('rpmApproval.table.detail')
+            }}</el-button>
+            <el-button
+              v-if="scope.row.changeStatus === 'APPROVING'"
+              v-hasPermi="['rpm:changeReq:approve']"
+              link
+              type="primary"
+              @click="openApprove(scope.row)"
+              >{{ t('workflowTaskWait.approve') }}</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in displayList"
+          :key="row.changeId"
+          :title="row.changeTitle || row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('projectManage.tableColumns.projectName'), value: row.projectName },
+            { label: t('rpmChangeRequest.changedFields'), value: changedFieldSummary(row) },
+            { label: t('rpmChangeRequest.applyReason'), value: row.changeContent },
+            { label: t('rpmChangeRequest.submitTime'), value: row.applyTime }
+          ]"
+        >
+          <template #status>
+            <el-tag v-if="row.changeStatus === 'APPROVING'" type="warning" size="small">{{ t('rpmChangeRequest.statusApproving') }}</el-tag>
+            <el-tag v-else-if="row.changeStatus === 'APPROVED'" type="success" size="small">{{ t('rpmChangeRequest.statusApproved') }}</el-tag>
+            <el-tag v-else-if="row.changeStatus === 'REJECTED'" type="danger" size="small">{{ t('rpmChangeRequest.statusRejected') }}</el-tag>
+            <span v-else>{{ row.changeStatus }}</span>
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:changeReq:query']" link type="primary" size="small" @click="openDetail(row)">
+              {{ t('rpmApproval.table.detail') }}
+            </el-button>
+            <el-button
+              v-if="row.changeStatus === 'APPROVING'"
+              v-hasPermi="['rpm:changeReq:approve']"
+              link
+              type="primary"
+              size="small"
+              @click="openApprove(row)"
+            >
+              {{ t('workflowTaskWait.approve') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !displayList.length" description="暂无数据" />
+      </div>
+
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmChangeRequest.submitDialogTitle')" width="680px" append-to-body destroy-on-close>
@@ -229,6 +268,8 @@ import {
 } from '@/api/rpm/project/changeRequest';
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
 import { getProject } from '@/api/rpm/project';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const props = withDefaults(
   defineProps<{
@@ -241,6 +282,8 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const memberFocus = computed(
   () => props.memberFocus || route.path.includes('memberChange') || route.query.memberFocus === '1'

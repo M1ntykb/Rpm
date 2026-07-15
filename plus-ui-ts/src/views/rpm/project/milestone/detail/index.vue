@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card v-if="!projectId" shadow="never">
       <el-alert type="info" show-icon :closable="false" class="mb-4" :title="t('rpmMilestoneDetail.missingProjectIdHint')" />
       <el-empty :description="t('rpmMilestoneDetail.missingProjectId')">
@@ -57,7 +57,7 @@
           </div>
         </template>
 
-        <el-table v-loading="loadingList" border :data="dataList">
+        <el-table v-if="!isMobile" v-loading="loadingList" border :data="dataList">
           <el-table-column :label="t('rpmMilestone.nodeType')" width="130">
             <template #default="scope">
               <dict-tag v-if="scope.row.milestoneType" :options="rpm_milestone_type" :value="scope.row.milestoneType" />
@@ -87,6 +87,35 @@
             </template>
           </el-table-column>
         </el-table>
+
+        <div v-else v-loading="loadingList" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in dataList"
+            :key="row.milestoneId"
+            :title="row.milestoneName"
+            :subtitle="row.reportPeriod"
+            :fields="[
+              { label: t('rpmMilestone.nodeType'), value: dictLabel(rpm_milestone_type, row.milestoneType) },
+              { label: t('rpmMilestone.planDate'), value: row.planDate },
+              { label: t('rpmMilestone.actualDate'), value: row.actualDate },
+              {
+                label: t('rpmMilestone.material'),
+                value: row.documentUrl || row.attachmentOssIds ? t('rpmMilestoneDetail.has') : t('rpmWorkflowHandle.empty')
+              }
+            ]"
+          >
+            <template #status>
+              <dict-tag :options="rpm_milestone_status" :value="row.milestoneStatus" />
+            </template>
+            <template #actions>
+              <el-button link type="primary" size="small" @click="openRecordDetail(row)">
+                {{ t('rpmApproval.table.detail') }}
+              </el-button>
+            </template>
+          </MobileDataCard>
+          <el-empty v-if="!loadingList && !dataList.length" description="暂无数据" />
+        </div>
+
         <pagination
           v-show="total > 0"
           v-model:page="queryParams.pageNum"
@@ -179,12 +208,22 @@ import { getProject, submitProjectComplete, submitProjectTerminate } from '@/api
 import { ProjectVO } from '@/api/rpm/project/types';
 import { getProjectMilestone, listProjectMilestone, ProjectMilestoneVO } from '@/api/rpm/project/milestone';
 import { listProjectDocTypes, listProjectFile, ProjectDocTypeVO, ProjectFileVO } from '@/api/rpm/project/projectFile';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { rpm_milestone_status, rpm_milestone_type, rpm_project_status } = toRefs<any>(
   proxy?.useDict('rpm_milestone_status', 'rpm_milestone_type', 'rpm_project_status')
 );
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value?: string | number | null) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const route = useRoute();
 const router = useRouter();
