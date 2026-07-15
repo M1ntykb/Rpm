@@ -22,6 +22,16 @@ import java.util.List;
 @DS("slave")
 public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectVo> {
 
+    /**
+     * 详情/概览等按主键读取必须带数据权限，避免仅凭 projectId 越权查看。
+     */
+    @Override
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
+        @DataColumn(key = "userName", value = "leader_user_id")
+    })
+    RpmProject selectById(Serializable id);
+
     @Override
     @DataPermission({
         @DataColumn(key = "deptName", value = "undertaking_dept_id"),

@@ -12,6 +12,7 @@ import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectTerminate;
@@ -126,7 +127,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectTerminateApproveBo bo) {
-        RpmApprovalRoleSupport.assertRpmAdminForTerminateApprove();
+        RpmApprovalRoleSupport.assertManagerOrAdminForTerminateApprove();
         RpmProjectTerminate req = mustGetForUpdate(bo.getTerminateId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {
@@ -138,21 +139,24 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long terminateId, Boolean approved, String message, Long operatorId) {
-        RpmProjectTerminate req = mustGetForUpdate(terminateId);
-        if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {
-            return true;
-        }
-        Date now = new Date();
-        if (Boolean.TRUE.equals(approved)) {
-            projectService.applyTerminateFromWorkflow(req.getProjectId(), req.getApplyReason(), operatorId);
-            req.setTerminateStatus(RpmProjectTerminateStatus.APPROVED);
-        } else {
-            req.setTerminateStatus(RpmProjectTerminateStatus.REJECTED);
-        }
-        req.setApproveRemark(RpmApprovalCommonSupport.clipRemark(message));
-        req.setApproveUserId(operatorId);
-        req.setFinishTime(now);
-        return terminateMapper.updateById(req) > 0;
+        // 流程办结忽略 DP：审批人数据范围未必覆盖目标项目/申请行
+        return DataPermissionHelper.ignore(() -> {
+            RpmProjectTerminate req = mustGetForUpdate(terminateId);
+            if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {
+                return true;
+            }
+            Date now = new Date();
+            if (Boolean.TRUE.equals(approved)) {
+                projectService.applyTerminateFromWorkflow(req.getProjectId(), req.getApplyReason(), operatorId);
+                req.setTerminateStatus(RpmProjectTerminateStatus.APPROVED);
+            } else {
+                req.setTerminateStatus(RpmProjectTerminateStatus.REJECTED);
+            }
+            req.setApproveRemark(RpmApprovalCommonSupport.clipRemark(message));
+            req.setApproveUserId(operatorId);
+            req.setFinishTime(now);
+            return terminateMapper.updateById(req) > 0;
+        });
     }
 
     private void fillProjectInfo(List<RpmProjectTerminateVo> rows) {
@@ -191,11 +195,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
         RpmProjectTerminate row = new RpmProjectTerminate();
         row.setProjectId(bo.getProjectId());
         row.setApplyReason(bo.getApplyReason());
-        row.setCreateDept(bo.getCreateDept());
-        row.setCreateBy(bo.getCreateBy());
-        row.setCreateTime(bo.getCreateTime());
-        row.setUpdateBy(bo.getUpdateBy());
-        row.setUpdateTime(bo.getUpdateTime());
+        // 禁止客户端伪造审计字段；交由 MetaObjectHandler 注入当前登录人
         return row;
     }
 

@@ -15,12 +15,9 @@ import org.dromara.rpm.domain.RpmProjectPeriodRecord;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
-import org.dromara.rpm.domain.bo.RpmProjectTimesheetQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodEquipmentVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodPersonnelVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
-import org.dromara.rpm.domain.vo.RpmProjectTimesheetReportVo;
-import org.dromara.rpm.domain.vo.RpmProjectTimesheetRowVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
@@ -40,11 +37,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -57,7 +51,6 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
 
     private static final String MODE_MONTHLY = "MONTHLY";
     private static final String MODE_PHASE = "PHASE";
-    private static final int TIMESHEET_EXPORT_MAX_ROWS = 5000;
 
     private final RpmProjectPeriodRecordMapper recordMapper;
     private final RpmProjectPeriodPersonnelMapper personnelMapper;
@@ -236,19 +229,6 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     }
 
     @Override
-    public RpmProjectTimesheetReportVo queryTimesheetReport(RpmProjectTimesheetQueryBo bo, PageQuery pageQuery) {
-        List<RpmProjectTimesheetRowVo> allRows = buildTimesheetRows(bo);
-        RpmProjectTimesheetReportVo report = summarizeTimesheetRows(allRows);
-        long pageNum = pageQuery.getPageNum() == null || pageQuery.getPageNum() < 1 ? 1 : pageQuery.getPageNum();
-        long pageSize = pageQuery.getPageSize() == null || pageQuery.getPageSize() < 1 ? 10 : pageQuery.getPageSize();
-        int from = (int) Math.min((pageNum - 1) * pageSize, allRows.size());
-        int to = (int) Math.min(from + pageSize, allRows.size());
-        report.setRows(allRows.subList(from, to));
-        report.setTotal(allRows.size());
-        return report;
-    }
-
-    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long generateStageReport(Long projectId, String phaseName, String bizYearMonth) {
         projectService.ensureInProgressOrCompleted(projectId);
@@ -360,121 +340,6 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
             }
         }
         return phaseRecordId;
-    }
-
-    @Override
-    public List<RpmProjectTimesheetRowVo> listTimesheetExportRows(RpmProjectTimesheetQueryBo bo) {
-        List<RpmProjectTimesheetRowVo> rows = buildTimesheetRows(bo);
-        if (rows.size() > TIMESHEET_EXPORT_MAX_ROWS) {
-            return rows.subList(0, TIMESHEET_EXPORT_MAX_ROWS);
-        }
-        return rows;
-    }
-
-    private List<RpmProjectTimesheetRowVo> buildTimesheetRows(RpmProjectTimesheetQueryBo bo) {
-        RpmProjectTimesheetQueryBo query = bo == null ? new RpmProjectTimesheetQueryBo() : bo;
-        List<Long> scopeIds = resolveTimesheetScopeProjectIds(query.getProjectId());
-        if (scopeIds != null && scopeIds.isEmpty()) {
-            return List.of();
-        }
-        LambdaQueryWrapper<RpmProjectPeriodRecord> recordQuery = Wrappers.<RpmProjectPeriodRecord>lambdaQuery();
-        if (query.getProjectId() != null) {
-            recordQuery.eq(RpmProjectPeriodRecord::getProjectId, query.getProjectId());
-        } else if (scopeIds != null) {
-            recordQuery.in(RpmProjectPeriodRecord::getProjectId, scopeIds);
-        }
-        if (StringUtils.isNotBlank(query.getBizYearMonthBegin())) {
-            recordQuery.ge(RpmProjectPeriodRecord::getBizYearMonth, query.getBizYearMonthBegin().trim());
-        }
-        if (StringUtils.isNotBlank(query.getBizYearMonthEnd())) {
-            recordQuery.le(RpmProjectPeriodRecord::getBizYearMonth, query.getBizYearMonthEnd().trim());
-        }
-        List<RpmProjectPeriodRecord> records = recordMapper.selectList(recordQuery);
-        if (records.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, RpmProjectPeriodRecord> recordMap = records.stream()
-            .collect(Collectors.toMap(RpmProjectPeriodRecord::getRecordId, r -> r, (a, b) -> a));
-        List<Long> recordIds = records.stream().map(RpmProjectPeriodRecord::getRecordId).toList();
-        LambdaQueryWrapper<RpmProjectPeriodPersonnel> personnelQuery = Wrappers.<RpmProjectPeriodPersonnel>lambdaQuery()
-            .in(RpmProjectPeriodPersonnel::getRecordId, recordIds)
-            .orderByAsc(RpmProjectPeriodPersonnel::getSortOrder)
-            .orderByAsc(RpmProjectPeriodPersonnel::getLineId);
-        if (StringUtils.isNotBlank(query.getPersonName())) {
-            personnelQuery.like(RpmProjectPeriodPersonnel::getPersonName, query.getPersonName().trim());
-        }
-        List<RpmProjectPeriodPersonnel> personnelRows = personnelMapper.selectList(personnelQuery);
-        if (personnelRows.isEmpty()) {
-            return List.of();
-        }
-        List<Long> projectIds = personnelRows.stream().map(RpmProjectPeriodPersonnel::getProjectId).distinct().toList();
-        Map<Long, RpmProjectVo> projectMap = projectMapper.selectVoByIds(projectIds).stream()
-            .collect(Collectors.toMap(RpmProjectVo::getProjectId, p -> p, (a, b) -> a));
-        List<RpmProjectTimesheetRowVo> rows = new ArrayList<>();
-        for (RpmProjectPeriodPersonnel line : personnelRows) {
-            RpmProjectPeriodRecord record = recordMap.get(line.getRecordId());
-            if (record == null) {
-                continue;
-            }
-            RpmProjectTimesheetRowVo row = new RpmProjectTimesheetRowVo();
-            row.setLineId(line.getLineId());
-            row.setRecordId(line.getRecordId());
-            row.setProjectId(line.getProjectId());
-            RpmProjectVo project = projectMap.get(line.getProjectId());
-            if (project != null) {
-                row.setProjectNo(project.getProjectNo());
-                row.setProjectName(project.getProjectName());
-            }
-            row.setRecordModeLabel(recordModeLabel(record.getRecordMode()));
-            row.setBizYearMonth(record.getBizYearMonth());
-            row.setPhaseName(record.getPhaseName());
-            row.setPersonName(line.getPersonName());
-            row.setRoleTitle(line.getRoleTitle());
-            row.setWorkHours(line.getWorkHours());
-            row.setWorkContent(line.getWorkContent());
-            rows.add(row);
-        }
-        rows.sort(Comparator
-            .comparing(RpmProjectTimesheetRowVo::getBizYearMonth, Comparator.nullsLast(Comparator.reverseOrder()))
-            .thenComparing(RpmProjectTimesheetRowVo::getProjectNo, Comparator.nullsLast(String::compareTo))
-            .thenComparing(RpmProjectTimesheetRowVo::getPersonName, Comparator.nullsLast(String::compareTo)));
-        return rows;
-    }
-
-    private RpmProjectTimesheetReportVo summarizeTimesheetRows(List<RpmProjectTimesheetRowVo> rows) {
-        RpmProjectTimesheetReportVo report = new RpmProjectTimesheetReportVo();
-        BigDecimal totalHours = BigDecimal.ZERO;
-        Set<String> persons = new HashSet<>();
-        for (RpmProjectTimesheetRowVo row : rows) {
-            if (row.getWorkHours() != null) {
-                totalHours = totalHours.add(row.getWorkHours());
-            }
-            if (StringUtils.isNotBlank(row.getPersonName())) {
-                persons.add(row.getPersonName().trim());
-            }
-        }
-        report.setTotalWorkHours(totalHours);
-        report.setDistinctPersonCount(persons.size());
-        report.setTotal(rows.size());
-        return report;
-    }
-
-    private List<Long> resolveTimesheetScopeProjectIds(Long projectId) {
-        if (projectId != null) {
-            projectService.ensureNotCompleted(projectId);
-            return null;
-        }
-        return projectService.listProjectIdsForOngoingBusinessRead();
-    }
-
-    private static String recordModeLabel(String recordMode) {
-        if (MODE_MONTHLY.equals(recordMode)) {
-            return "月度填报";
-        }
-        if (MODE_PHASE.equals(recordMode)) {
-            return "阶段填报";
-        }
-        return recordMode;
     }
 
     private RpmProjectPeriodRecord mustGetWritable(Long recordId) {

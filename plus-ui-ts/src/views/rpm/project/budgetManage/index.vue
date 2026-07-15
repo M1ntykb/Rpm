@@ -124,7 +124,7 @@
         </div>
 
         <div class="text-sm text-gray-600 mb-2 mt-4">{{ t('rpmBudgetManage.recentBudgetVersions') }}</div>
-        <el-table v-loading="dashboardLoading" border stripe :data="dashboard.recentBudgets || []" size="small">
+        <el-table v-if="!isMobile" v-loading="dashboardLoading" border stripe :data="dashboard.recentBudgets || []" size="small">
           <el-table-column
             v-if="!projectId"
             :label="t('projectManage.tableColumns.projectNo')"
@@ -152,6 +152,24 @@
             </template>
           </el-table-column>
         </el-table>
+
+        <div v-else v-loading="dashboardLoading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in dashboard.recentBudgets || []"
+            :key="row.budgetId"
+            :title="row.budgetName || `${t('rpmBudget.versionPrefix')}${row.versionNo ?? ''}`"
+            :subtitle="projectId ? undefined : row.projectNo"
+            :fields="[
+              ...(projectId
+                ? []
+                : [{ label: t('projectManage.tableColumns.projectName'), value: row.projectName }]),
+              { label: t('rpmBudget.versionNo'), value: row.versionNo != null ? String(row.versionNo) : undefined },
+              { label: t('rpmBudget.totalAmountYuanShort'), value: formatAmount(row.totalAmount) },
+              { label: t('rpmMilestone.status'), value: dictLabel(rpm_budget_status, row.budgetStatus) }
+            ]"
+          />
+          <el-empty v-if="!dashboardLoading && !(dashboard.recentBudgets || []).length" description="暂无数据" />
+        </div>
       </template>
       <div v-else-if="dashboardLoading" class="min-h-[200px]" v-loading="true" />
       <el-empty v-else :description="t('rpmCommon.filterProjectOptional')" />
@@ -167,11 +185,21 @@ import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { BudgetManageDashboardVO, getBudgetManageDashboard, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
+const route = useRoute();
 const router = useRouter();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value?: string | number | null) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>();
@@ -330,6 +358,12 @@ watch(
 
 onMounted(async () => {
   await loadProjectOptions();
+  const q = route.query.projectId;
+  const id = Array.isArray(q) ? q[0] : q;
+  if (id != null && String(id) !== '') {
+    const matched = projectOptions.value.find((opt) => String(opt.value) === String(id));
+    projectId.value = matched ? matched.value : id;
+  }
   await loadDashboard();
   window.addEventListener('resize', onWindowResize);
 });

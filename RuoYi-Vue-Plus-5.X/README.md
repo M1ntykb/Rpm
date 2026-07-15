@@ -255,7 +255,14 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 
 ### RPM 演示账号（与库一致方可登录）
 
-以 `docs/rpm_session_handoff.md`「演示账号」为准；常见为 `rpm_specialist` / `rpm_manager` / `rpm_admin`，密码以你环境 `sys_user` 为准（交接文档示例曾为 `123456`）。若文档与库口令不一致，请在角色管理或用户管理中统一后再做 HTTP 冒烟。
+以 `docs/rpm_role_permission_matrix.md`「本地演示 / 验收账号」为准。本机主库核验结果：
+
+| 账号 | 密码 |
+|------|------|
+| `admin` | `123456`（非 `admin123`） |
+| `rpm_specialist` / `rpm_manager` / `rpm_admin` | `123456` |
+
+冒烟专用账号已清理；HTTP 冒烟前需重跑 `script/sql/rpm_phase1_smoke_test_users_seed.sql`。若文档与库口令不一致，请在用户管理中统一后再做联调。
 
 ## RPM 科研项目管理定制模块（RuoYi-Vue-Plus 外扩）
 本框架基础上扩展的**全生命周期科研项目管理系统（RPM）**，已完成核心申报-审批-在研执行-结题归档 + 5 个外扩 Epic + MinIO 附件 + DOCX 智能解析 MVP。

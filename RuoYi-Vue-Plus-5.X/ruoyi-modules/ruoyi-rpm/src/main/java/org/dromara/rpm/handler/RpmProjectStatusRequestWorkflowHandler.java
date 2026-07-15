@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
 import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
@@ -41,6 +42,11 @@ public class RpmProjectStatusRequestWorkflowHandler {
     }
 
     private void handleProcessEvent(ProcessEvent processEvent) {
+        // 办结回写忽略数据权限，避免审批人范围外导致申请/项目行读不到、业务表未更新
+        DataPermissionHelper.ignore(() -> doHandleProcessEvent(processEvent));
+    }
+
+    private void doHandleProcessEvent(ProcessEvent processEvent) {
         if (Boolean.TRUE.equals(processEvent.getSubmit())) {
             return;
         }

@@ -18,7 +18,7 @@
               </el-select>
             </el-form-item>
             <el-form-item>
-              <el-button v-hasPermi="['rpm:approval:query']" type="primary" icon="Search" @click="handleQuery">{{
+              <el-button v-hasPermi="['rpm:approval:list']" type="primary" icon="Search" @click="handleQuery">{{
                 t('rpmApproval.search.search')
               }}</el-button>
               <el-button icon="Refresh" @click="resetQuery">{{ t('rpmApproval.search.reset') }}</el-button>
@@ -215,7 +215,7 @@
     </el-drawer>
 
     <el-dialog v-model="approveDialog.visible" :title="approveDialogTitle" width="760px" append-to-body destroy-on-close>
-      <el-form ref="approveFormRef" :model="approveForm" :rules="approveRules" label-width="220px">
+      <el-form ref="approveFormRef" :model="approveForm" :rules="approveRules" :label-width="approveFormLabelWidth">
         <el-form-item :label="t('rpmApproval.form.approveResult')" prop="approveResult">
           <el-radio-group v-model="approveForm.approveResult">
             <el-radio label="PASS">{{ t('rpmApproval.form.pass') }}</el-radio>
@@ -279,6 +279,8 @@ const { t, locale } = useI18n();
 const { rpm_apply_status } = toRefs<any>(proxy?.useDict('rpm_apply_status') ?? { rpm_apply_status: [] });
 const router = useRouter();
 const { isMobile, showSearch } = useMobileListView();
+
+const approveFormLabelWidth = computed(() => (isMobile.value ? '100px' : '220px'));
 
 const dash = computed(() => t('rpmApproval.dash'));
 

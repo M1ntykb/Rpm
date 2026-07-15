@@ -1462,10 +1462,13 @@ const onCategoryChange = () => {
 
 const getList = async () => {
   loading.value = true;
-  const res = await listProject(queryParams.value);
-  dataList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listProject(queryParams.value);
+    dataList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 const cancel = () => {

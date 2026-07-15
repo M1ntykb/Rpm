@@ -99,13 +99,13 @@
     <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
 
     <el-dialog v-model="submitDialog.visible" :title="t('rpmTerminate.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
-      <el-form ref="submitRef" :model="submitForm" label-width="110px">
+      <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
         <el-form-item v-if="!projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
           <el-select v-model="submitForm.projectId" filterable clearable style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('rpmTerminate.applyReason')">
+        <el-form-item :label="t('rpmTerminate.applyReason')" prop="applyReason">
           <el-input v-model="submitForm.applyReason" type="textarea" :rows="4" maxlength="2000" show-word-limit />
         </el-form-item>
       </el-form>
@@ -194,11 +194,28 @@ const queryParams = reactive({
 const submitDialog = reactive({ visible: false });
 const approveDialog = reactive({ visible: false });
 const restoreDialog = reactive({ visible: false });
+const submitRef = ref<ElFormInstance>();
 
 const submitForm = reactive<TerminateForm>({
   projectId: undefined,
   applyReason: undefined
 });
+
+const submitRules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!props.projectId && (submitForm.projectId === undefined || submitForm.projectId === null || submitForm.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
+  applyReason: [{ required: true, message: t('rpmTerminate.validationApplyReason'), trigger: 'blur' }]
+}));
 
 const approveForm = reactive({
   terminateId: undefined as string | number | undefined,
@@ -253,20 +270,24 @@ const openSubmit = () => {
   submitForm.projectId = props.projectId ?? undefined;
   submitForm.applyReason = undefined;
   submitDialog.visible = true;
+  nextTick(() => submitRef.value?.clearValidate());
 };
 
-const doSubmit = async () => {
-  const pid = props.projectId ?? submitForm.projectId;
-  if (pid === undefined || pid === null || pid === '') return;
-  submitLoading.value = true;
-  try {
-    await submitTerminateRequest({ projectId: pid, applyReason: submitForm.applyReason });
-    proxy?.$modal.msgSuccess(t('rpmTerminate.submitSuccess'));
-    submitDialog.visible = false;
-    await getList();
-  } finally {
-    submitLoading.value = false;
-  }
+const doSubmit = () => {
+  submitRef.value?.validate(async (valid: boolean) => {
+    if (!valid) return;
+    const pid = props.projectId ?? submitForm.projectId;
+    if (pid === undefined || pid === null || pid === '') return;
+    submitLoading.value = true;
+    try {
+      await submitTerminateRequest({ projectId: pid, applyReason: submitForm.applyReason });
+      proxy?.$modal.msgSuccess(t('rpmTerminate.submitSuccess'));
+      submitDialog.visible = false;
+      await getList();
+    } finally {
+      submitLoading.value = false;
+    }
+  });
 };
 
 const openApprove = (row: TerminateVO) => {

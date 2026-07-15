@@ -13,22 +13,17 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
-import org.dromara.common.excel.utils.ExcelUtil;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodGenerateStageBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
-import org.dromara.rpm.domain.bo.RpmProjectTimesheetQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodEquipmentVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodPersonnelVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
-import org.dromara.rpm.domain.vo.RpmProjectTimesheetReportVo;
-import org.dromara.rpm.domain.vo.RpmProjectTimesheetRowVo;
 import org.dromara.rpm.service.IRpmProjectPeriodRecordService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -48,20 +43,6 @@ public class RpmProjectPeriodRecordController extends BaseController {
     @GetMapping("/list")
     public TableDataInfo<RpmProjectPeriodRecordVo> list(@Validated(QueryGroup.class) RpmProjectPeriodRecordBo bo, PageQuery pageQuery) {
         return periodRecordService.queryPageList(bo, pageQuery);
-    }
-
-    @SaCheckPermission("rpm:periodRecord:query")
-    @GetMapping("/timesheet/report")
-    public R<RpmProjectTimesheetReportVo> timesheetReport(RpmProjectTimesheetQueryBo bo, PageQuery pageQuery) {
-        return R.ok(periodRecordService.queryTimesheetReport(bo, pageQuery));
-    }
-
-    @Log(title = "工时报表", businessType = BusinessType.EXPORT)
-    @SaCheckPermission("rpm:periodRecord:query")
-    @PostMapping("/timesheet/export")
-    public void exportTimesheet(RpmProjectTimesheetQueryBo bo, HttpServletResponse response) {
-        List<RpmProjectTimesheetRowVo> rows = periodRecordService.listTimesheetExportRows(bo);
-        ExcelUtil.exportExcel(rows, "工时报表", RpmProjectTimesheetRowVo.class, response);
     }
 
     @SaCheckPermission("rpm:periodRecord:query")

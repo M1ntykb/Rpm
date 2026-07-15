@@ -85,41 +85,6 @@ export const savePeriodRecordEquipment = (recordId: string | number, lines: Peri
   return request({ url: '/rpm/project/periodRecord/' + recordId + '/equipment', method: 'put', data: lines });
 };
 
-export interface TimesheetQuery {
-  projectId?: string | number;
-  bizYearMonthBegin?: string;
-  bizYearMonthEnd?: string;
-  personName?: string;
-  pageNum?: number;
-  pageSize?: number;
-}
-
-export interface TimesheetRow {
-  lineId?: string | number;
-  recordId?: string | number;
-  projectId?: string | number;
-  projectNo?: string;
-  projectName?: string;
-  recordModeLabel?: string;
-  bizYearMonth?: string;
-  phaseName?: string;
-  personName?: string;
-  roleTitle?: string;
-  workHours?: number;
-  workContent?: string;
-}
-
-export interface TimesheetReport {
-  rows?: TimesheetRow[];
-  total?: number;
-  totalWorkHours?: number;
-  distinctPersonCount?: number;
-}
-
-export const getTimesheetReport = (query: TimesheetQuery) => {
-  return request({ url: '/rpm/project/periodRecord/timesheet/report', method: 'get', params: query });
-};
-
 export interface GenerateStageForm {
   projectId: string | number;
   phaseName: string;

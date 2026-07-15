@@ -142,7 +142,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectStatusRequestApproveBo bo) {
-        RpmApprovalRoleSupport.assertRpmAdminForStatusChangeApprove();
+        RpmApprovalRoleSupport.assertManagerOrAdminForStatusChangeApprove();
         RpmProjectStatusRequest req = mustGetForUpdate(bo.getRequestId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {
@@ -241,11 +241,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         row.setToProjectStatus(bo.getToProjectStatus());
         row.setApplyReason(bo.getApplyReason());
         row.setAttachmentOssIds(bo.getAttachmentOssIds());
-        row.setCreateDept(bo.getCreateDept());
-        row.setCreateBy(bo.getCreateBy());
-        row.setCreateTime(bo.getCreateTime());
-        row.setUpdateBy(bo.getUpdateBy());
-        row.setUpdateTime(bo.getUpdateTime());
+        // 禁止客户端伪造审计字段；交由 MetaObjectHandler 注入当前登录人
         return row;
     }
 

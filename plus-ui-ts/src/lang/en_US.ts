@@ -401,6 +401,7 @@ export default {
         processRecord: 'Process Records',
         statusLog: 'Status Change Log',
         exportDetail: 'Export Details',
+        fundingMenu: 'Funding',
         budgetManage: 'Budget dashboard',
         achievementCollection: 'Achievement collection',
         changeRequest: 'Field change',
@@ -1358,7 +1359,8 @@ export default {
     reject: 'Reject',
     approveRemark: 'Remark',
     submitSuccess: 'Termination request submitted',
-    approveSuccess: 'Processed'
+    approveSuccess: 'Processed',
+    validationApplyReason: 'Please enter the termination reason'
   },
   /** RPM · project milestone page */
   rpmMilestone: {
@@ -1627,29 +1629,10 @@ export default {
     addPersonnelLine: 'Add personnel row',
     addEquipmentLine: 'Add equipment row',
     lineActions: 'Actions',
-    goTimesheetReport: 'Go to timesheet report',
     generateStage: 'Generate stage report',
     generateStageTitle: 'Auto-generate stage report',
     generateStageNeedProject: 'Select a project before generating a stage report',
     generateStageSuccess: 'Stage report generated'
-  },
-  /** RPM · timesheet report (RPM-EPIC-TIME) */
-  rpmTimesheetReport: {
-    title: 'Timesheet report',
-    portfolioHint:
-      'Without a selected project, hours aggregate across in-scope non-closed projects. Select a project to focus on one.',
-    monthBegin: 'Month from',
-    monthEnd: 'Month to',
-    monthBeginPlaceholder: 'Start YYYY-MM',
-    monthEndPlaceholder: 'End YYYY-MM',
-    personName: 'Person name',
-    personNamePlaceholder: 'Fuzzy match',
-    metricTotalHours: 'Total hours',
-    metricPersonCount: 'People involved',
-    metricLineCount: 'Detail rows',
-    export: 'Export Excel',
-    goPeriodRecord: 'Go to monthly/phase report',
-    goProjectManage: 'Go to project management'
   },
   /** RPM · budget execution */
   rpmBudgetExecution: {

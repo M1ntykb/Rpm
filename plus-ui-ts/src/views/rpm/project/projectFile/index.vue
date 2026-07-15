@@ -302,28 +302,28 @@ const docTypeGroups = computed(() => {
   return groups;
 });
 
-const normalizeOssId = (raw: string | number | object | Array<string | number | object> | undefined): number | undefined => {
+const pickOssIdString = (value: unknown): string | undefined => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value === 'object' && value && 'ossId' in value) {
+    const oid = (value as { ossId?: string | number }).ossId;
+    if (oid === undefined || oid === null || oid === '') return undefined;
+    return String(oid);
+  }
+  const s = String(value).trim();
+  if (!s) return undefined;
+  return s.split(',')[0]?.trim() || undefined;
+};
+
+/** 雪花 ossId 保持字符串，避免 Number() 精度丢失 */
+const normalizeOssId = (raw: string | number | object | Array<string | number | object> | undefined): string | undefined => {
   if (raw === undefined || raw === null || raw === '') {
     return undefined;
   }
   if (Array.isArray(raw)) {
     if (!raw.length) return undefined;
-    const first = raw[0];
-    const n = typeof first === 'object' && first && 'ossId' in first ? Number((first as { ossId?: string | number }).ossId) : Number(first);
-    return Number.isNaN(n) ? undefined : n;
+    return pickOssIdString(raw[0]);
   }
-  if (typeof raw === 'object') {
-    if ('ossId' in (raw as object)) {
-      const n = Number((raw as { ossId?: string | number }).ossId);
-      return Number.isNaN(n) ? undefined : n;
-    }
-    return undefined;
-  }
-  const s = String(raw).trim();
-  if (!s) return undefined;
-  const parts = s.split(',');
-  const n = Number(parts[0]);
-  return Number.isNaN(n) ? undefined : n;
+  return pickOssIdString(raw);
 };
 
 const loadDocTypes = async () => {

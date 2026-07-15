@@ -29,7 +29,6 @@
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:milestone:list']" type="primary" plain @click="goMilestone">{{ t('rpmPeriodRecord.goMilestone') }}</el-button>
-        <el-button v-hasPermi="['rpm:periodRecord:list']" type="primary" plain @click="goTimesheetReport">{{ t('rpmPeriodRecord.goTimesheetReport') }}</el-button>
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
           t('rpmPeriodRecord.goProjectManage')
         }}</el-button>
@@ -588,11 +587,6 @@ const goMilestone = () => {
 
 const goProjectManage = () => {
   router.push({ path: '/rpm/projectManage' });
-};
-
-const goTimesheetReport = () => {
-  const q = queryParams.projectId ? { projectId: String(queryParams.projectId) } : {};
-  router.push({ path: '/rpm/timesheetReport', query: q });
 };
 
 const applyRouteProjectFilter = async () => {

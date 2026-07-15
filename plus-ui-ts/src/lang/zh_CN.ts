@@ -142,7 +142,7 @@ export default {
       projectManage: { title: '项目管理', desc: '在研与归档项目总览、里程碑与材料' },
       budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出' },
       budgetExecution: { title: '预算执行', desc: '登记单笔执行流水，与预算科目对应' },
-      processTrace: { title: '过程流痕', desc: '查看项目操作时间线与审批留痕' },
+      processTrace: { title: '过程留痕', desc: '查看项目操作时间线与审批留痕' },
       achievementPublish: { title: '成果发布', desc: '浏览已发布至门户的成果' }
     },
     stats: {
@@ -405,6 +405,7 @@ export default {
         processTrace: '过程记录',
         statusLog: '变更履历',
         exportDetail: '导出详情',
+        fundingMenu: '经费相关',
         budgetManage: '经费看板',
         achievementCollection: '成果归集',
         changeRequest: '字段变更',
@@ -1087,7 +1088,7 @@ export default {
     validationModelValue: '设计器模式不能为空',
     validationFlowCode: '流程定义编码不能为空',
     deleteConfirm: '是否确认删除流程定义编码为【{codes}】的数据项？',
-    publishConfirm: '是否确认发布流程定义编码为【{code}】版本为【{version}】的数据项？，发布后会将已发布流程定义改为失效！',
+    publishConfirm: '是否确认发布流程定义编码为【{code}】版本为【{version}】的数据项？发布后会将已发布流程定义改为失效！',
     suspendConfirm: '暂停后，此流程下的所有任务都不允许往后流转，您确定挂起【{name}】吗？',
     activateConfirm: '启动后，此流程下的所有任务都允许往后流转，您确定激活【{name}】吗？',
     errRootCategory: '顶级节点不可作为分类！',
@@ -1344,7 +1345,8 @@ export default {
     reject: '驳回',
     approveRemark: '审批意见',
     submitSuccess: '终止申请已提交，请等待审批',
-    approveSuccess: '已处理'
+    approveSuccess: '已处理',
+    validationApplyReason: '请填写终止说明'
   },
   /** RPM · 项目进度与里程碑 */
   rpmMilestone: {
@@ -1782,28 +1784,10 @@ export default {
     addPersonnelLine: '添加工时行',
     addEquipmentLine: '添加设备行',
     lineActions: '操作',
-    goTimesheetReport: '去工时报表',
     generateStage: '生成阶段报告',
     generateStageTitle: '自动生成阶段报告',
     generateStageNeedProject: '请先筛选项目后再生成阶段报告',
     generateStageSuccess: '阶段报告已自动生成'
-  },
-  /** RPM · 工时报表（RPM-EPIC-TIME） */
-  rpmTimesheetReport: {
-    title: '工时报表',
-    portfolioHint: '未选项目时按权限内未结题项目聚合人员工时；筛选项目后可聚焦单项目。',
-    monthBegin: '归属月起',
-    monthEnd: '归属月止',
-    monthBeginPlaceholder: '起始 YYYY-MM',
-    monthEndPlaceholder: '截止 YYYY-MM',
-    personName: '人员姓名',
-    personNamePlaceholder: '模糊匹配',
-    metricTotalHours: '工时合计(小时)',
-    metricPersonCount: '涉及人数',
-    metricLineCount: '明细行数',
-    export: '导出 Excel',
-    goPeriodRecord: '去月度阶段填报',
-    goProjectManage: '去项目管理'
   },
   /** RPM · 预算执行 */
   rpmBudgetExecution: {

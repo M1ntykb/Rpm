@@ -555,13 +555,12 @@ const goProjectManage = () => {
 
 onMounted(async () => {
   await loadProjectOptions();
-  const qid = route.query.projectId as string | undefined;
-  if (qid) {
-    const n = Number(qid);
-    if (Number.isFinite(n) && n > 0) {
-      queryParams.projectId = n;
-      queryParams.pageNum = 1;
-    }
+  const q = route.query.projectId;
+  const qid = Array.isArray(q) ? q[0] : q;
+  if (qid != null && String(qid) !== '') {
+    const matched = projectOptions.value.find((opt) => String(opt.value) === String(qid));
+    queryParams.projectId = matched ? matched.value : qid;
+    queryParams.pageNum = 1;
   }
   await getList();
 });

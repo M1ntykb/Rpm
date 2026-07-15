@@ -278,58 +278,77 @@
     </el-card>
 
     <el-drawer v-model="detailVisible" :title="t('projectManage.drawer.title')" size="55%" destroy-on-close class="project-detail-drawer">
-      <template #header>
-        <div class="flex items-center justify-between w-full flex-wrap gap-2">
-          <span>{{ t('projectManage.drawer.title') }}</span>
-          <div>
-            <el-button v-if="detail?.projectId" type="primary" plain @click="openMilestoneDetail(detail!)">{{
-              t('projectManage.drawer.actions.milestoneDetail')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessRecord(detail!)">
-              {{ t('projectManage.drawer.actions.processRecord') }}
-            </el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goDrawerBudgetManage">{{
-              t('projectManage.drawer.actions.budgetManage')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goDrawerAchievementCollection">{{
-              t('projectManage.drawer.actions.achievementCollection')
-            }}</el-button>
-            <project-change-quick-menu
-              v-if="detail?.projectId && activeTab === 'inProgress'"
-              :project-id="detail.projectId"
-              :link-style="false"
-              plain
-              button-type="primary"
-              size="default"
-            />
-            <el-button
-              v-if="detail?.projectStatus === 'TERMINATED'"
-              v-hasPermi="['rpm:terminate:approve']"
-              type="warning"
-              plain
-              @click="handleRestoreFromTerminate"
-            >
-              {{ t('rpmTerminate.restoreInProgress') }}
-            </el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goDrawerBudget">{{
-              t('projectManage.drawer.actions.budget')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goDrawerBudgetItem">{{
-              t('projectManage.drawer.actions.budgetItem')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="goDrawerBudgetExecution">{{
-              t('projectManage.drawer.actions.budgetExecution')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile(detail!)">{{
-              t('projectManage.drawer.actions.projectMaterial')
-            }}</el-button>
-            <el-button v-if="detail?.projectId" type="primary" plain icon="Memo" @click="openStatusLog">{{
-              t('projectManage.drawer.actions.statusLog')
-            }}</el-button>
-            <el-button type="primary" plain icon="Download" @click="exportDetail">{{ t('projectManage.drawer.actions.exportDetail') }}</el-button>
-          </div>
-        </div>
-      </template>
+      <div v-if="detail?.projectId" class="drawer-action-bar">
+        <el-button type="primary" plain size="small" @click="openMilestoneDetail(detail!)">{{
+          t('projectManage.drawer.actions.milestoneDetail')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain size="small" @click="goProcessRecord(detail!)">
+          {{ t('projectManage.drawer.actions.processRecord') }}
+        </el-button>
+        <el-button v-hasPermi="['rpm:projectFile:list']" type="primary" plain size="small" @click="goProjectFile(detail!)">{{
+          t('projectManage.drawer.actions.projectMaterial')
+        }}</el-button>
+
+        <el-dropdown v-if="showDrawerFundingMenu" trigger="click" @command="onDrawerFundingCommand">
+          <el-button type="primary" plain size="small">
+            {{ t('projectManage.drawer.actions.fundingMenu') }}
+            <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:budgetManage:query')" command="budgetManage">{{
+                t('projectManage.drawer.actions.budgetManage')
+              }}</el-dropdown-item>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:budget:list')" command="budget">{{
+                t('projectManage.drawer.actions.budget')
+              }}</el-dropdown-item>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:budgetItem:list')" command="budgetItem">{{
+                t('projectManage.drawer.actions.budgetItem')
+              }}</el-dropdown-item>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:budgetExec:list')" command="budgetExecution">{{
+                t('projectManage.drawer.actions.budgetExecution')
+              }}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+
+        <el-button
+          v-hasPermi="['rpm:achievementCollection:query']"
+          type="primary"
+          plain
+          size="small"
+          @click="goDrawerAchievementCollection"
+        >
+          {{ t('projectManage.drawer.actions.achievementCollection') }}
+        </el-button>
+
+        <project-change-quick-menu
+          v-if="activeTab === 'inProgress'"
+          :project-id="detail.projectId"
+          :link-style="false"
+          plain
+          button-type="primary"
+          size="small"
+        />
+
+        <el-button type="primary" plain size="small" icon="Memo" @click="openStatusLog">{{
+          t('projectManage.drawer.actions.statusLog')
+        }}</el-button>
+        <el-button type="primary" plain size="small" icon="Download" @click="exportDetail">{{
+          t('projectManage.drawer.actions.exportDetail')
+        }}</el-button>
+        <el-button
+          v-if="detail.projectStatus === 'TERMINATED'"
+          v-hasPermi="['rpm:terminate:approve']"
+          type="warning"
+          plain
+          size="small"
+          @click="handleRestoreFromTerminate"
+        >
+          {{ t('rpmTerminate.restoreInProgress') }}
+        </el-button>
+      </div>
+
       <el-row :gutter="12" class="mb-3" v-if="overview">
         <el-col :span="8">
           <el-card shadow="never" class="drawer-metric-card">
@@ -565,10 +584,12 @@ import { useMobileListView } from '@/composables/useMobileListView';
 import { useI18n } from 'vue-i18n';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { restoreFromTerminate } from '@/api/rpm/project/terminate';
+import { ArrowDown } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
+import auth from '@/plugins/auth';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -578,6 +599,22 @@ const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_pro
   proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
 );
 const router = useRouter();
+
+const showDrawerFundingMenu = computed(
+  () =>
+    auth.hasPermi('rpm:budgetManage:query') ||
+    auth.hasPermi('rpm:budget:list') ||
+    auth.hasPermi('rpm:budgetItem:list') ||
+    auth.hasPermi('rpm:budgetExec:list')
+);
+
+type DrawerFundingCommand = 'budgetManage' | 'budget' | 'budgetItem' | 'budgetExecution';
+const onDrawerFundingCommand = (cmd: DrawerFundingCommand) => {
+  if (cmd === 'budgetManage') goDrawerBudgetManage();
+  else if (cmd === 'budget') goDrawerBudget();
+  else if (cmd === 'budgetItem') goDrawerBudgetItem();
+  else goDrawerBudgetExecution();
+};
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 const activeTab = ref('inProgress');
@@ -1035,6 +1072,27 @@ onMounted(() => {
   color: var(--brand-primary, #4361ee);
   font-size: 20px;
   font-weight: 700;
+}
+
+.drawer-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius, 12px);
+  background: var(--bg-elevated, #f8fafc);
+  border: 1px solid rgba(67, 97, 238, 0.12);
+}
+
+.drawer-action-bar :deep(.el-button) {
+  margin: 0 !important;
+}
+
+.drawer-action-bar :deep(.el-dropdown) {
+  margin: 0;
+  vertical-align: middle;
 }
 
 .drawer-section {

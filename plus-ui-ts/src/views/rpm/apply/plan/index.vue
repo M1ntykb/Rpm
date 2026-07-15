@@ -383,10 +383,13 @@ const loadDeptTree = async () => {
 
 const getList = async () => {
   loading.value = true;
-  const res = await listApplyPlan(queryParams.value);
-  dataList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listApplyPlan(queryParams.value);
+    dataList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 const cancel = () => {

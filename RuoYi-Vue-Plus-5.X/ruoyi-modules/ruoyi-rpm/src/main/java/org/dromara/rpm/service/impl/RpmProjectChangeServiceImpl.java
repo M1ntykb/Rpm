@@ -13,6 +13,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
@@ -215,7 +216,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectChangeApproveBo bo) {
-        RpmApprovalRoleSupport.assertRpmAdminForChangeApprove();
+        RpmApprovalRoleSupport.assertManagerOrAdminForChangeApprove();
         RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
@@ -226,11 +227,14 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
 
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long changeId, Boolean approved, String message, Long operatorId) {
-        RpmProjectChange req = mustGetForUpdate(changeId);
-        if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
-            return true;
-        }
-        return changeDecisionService.finishRequest(req, Boolean.TRUE.equals(approved), message, operatorId);
+        // 流程办结忽略 DP：审批人数据范围未必覆盖目标项目/申请行
+        return DataPermissionHelper.ignore(() -> {
+            RpmProjectChange req = mustGetForUpdate(changeId);
+            if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
+                return true;
+            }
+            return changeDecisionService.finishRequest(req, Boolean.TRUE.equals(approved), message, operatorId);
+        });
     }
 
     private void fillProjectInfo(List<RpmProjectChangeVo> rows) {
@@ -307,11 +311,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         RpmProjectChange row = new RpmProjectChange();
         row.setProjectId(bo.getProjectId());
         row.setChangeContent(bo.getChangeContent());
-        row.setCreateDept(bo.getCreateDept());
-        row.setCreateBy(bo.getCreateBy());
-        row.setCreateTime(bo.getCreateTime());
-        row.setUpdateBy(bo.getUpdateBy());
-        row.setUpdateTime(bo.getUpdateTime());
+        // 禁止客户端伪造审计字段；交由 MetaObjectHandler 注入当前登录人
         return row;
     }
 

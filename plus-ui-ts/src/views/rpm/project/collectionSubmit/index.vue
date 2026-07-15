@@ -149,6 +149,7 @@ import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const route = useRoute();
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
@@ -272,6 +273,12 @@ const doApprove = async () => {
 
 onMounted(async () => {
   await loadProjectOptions();
+  const q = route.query.projectId;
+  const id = Array.isArray(q) ? q[0] : q;
+  if (id != null && String(id) !== '') {
+    const matched = projectOptions.value.find((opt) => String(opt.value) === String(id));
+    queryParams.projectId = matched ? matched.value : id;
+  }
   await getList();
 });
 </script>

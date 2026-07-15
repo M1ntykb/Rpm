@@ -106,7 +106,7 @@
           </el-col>
         </el-row>
 
-        <el-table v-loading="loading" border stripe :data="dataList">
+        <el-table v-if="!isMobile" v-loading="loading" border stripe :data="dataList">
           <el-table-column
             v-if="!queryParams.projectId"
             :label="t('projectManage.tableColumns.projectNo')"
@@ -130,6 +130,27 @@
           <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
         </el-table>
+
+        <div v-else v-loading="loading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in dataList"
+            :key="row.achievementId"
+            :title="row.achvTitle"
+            :subtitle="row.achvNo || row.projectNo"
+            :fields="[
+              ...(queryParams.projectId
+                ? []
+                : [
+                    { label: t('projectManage.tableColumns.projectNo'), value: row.projectNo },
+                    { label: t('projectManage.tableColumns.projectName'), value: row.projectName }
+                  ]),
+              { label: t('rpmAchievement.achvType'), value: dictLabel(rpm_achv_type, row.achvType) },
+              { label: t('rpmAchievement.publishDate'), value: row.publishDate }
+            ]"
+          />
+          <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        </div>
+
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </template>
       <div v-else-if="summaryLoading" class="min-h-[160px]" v-loading="true" />
@@ -150,11 +171,21 @@ import {
   listAchievementCollection
 } from '@/api/rpm/project/achievementCollection';
 import type { AchievementVO } from '@/api/rpm/project/achievement';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
+const route = useRoute();
 const router = useRouter();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value?: string | number | null) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const collectionSummary = ref<AchievementCollectionSummaryVO | null>(null);
@@ -246,6 +277,12 @@ const goAchievementRegister = () => {
 
 onMounted(async () => {
   await loadProjectOptions();
+  const q = route.query.projectId;
+  const id = Array.isArray(q) ? q[0] : q;
+  if (id != null && String(id) !== '') {
+    const matched = projectOptions.value.find((opt) => String(opt.value) === String(id));
+    queryParams.projectId = matched ? matched.value : id;
+  }
   await getList();
 });
 </script>

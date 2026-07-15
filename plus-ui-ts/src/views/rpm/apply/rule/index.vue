@@ -284,10 +284,13 @@ const formatStageLabels = (values?: string[]) => formatByDict(values, rpm_rule_a
 
 const getList = async () => {
   loading.value = true;
-  const res = await listApplyRule(queryParams.value);
-  dataList.value = res.rows;
-  total.value = res.total;
-  loading.value = false;
+  try {
+    const res = await listApplyRule(queryParams.value);
+    dataList.value = res.rows;
+    total.value = res.total;
+  } finally {
+    loading.value = false;
+  }
 };
 
 const cancel = () => {

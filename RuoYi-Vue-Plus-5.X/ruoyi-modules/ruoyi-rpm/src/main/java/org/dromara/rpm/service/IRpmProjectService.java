@@ -195,6 +195,11 @@ public interface IRpmProjectService {
     void ensureApplyFormParseAllowed(Long projectId);
 
     /**
+     * 校验当前用户可访问该项目行（含个人申报草稿隔离）；不可见时与「项目不存在」同口径。
+     */
+    void ensureProjectAccessible(Long projectId);
+
+    /**
      * 生成租户内项目编号（立项/历史归档确认时复用）
      */
     String generateProjectNo(String projectCategory);

@@ -11,6 +11,7 @@ import org.dromara.rpm.enums.OssStorageZone;
 import org.dromara.rpm.enums.RpmOssCategory;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmOssUploadService;
+import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmOssUploadErrorMessages;
 import org.dromara.rpm.service.support.oss.RpmOssCategoryResolver;
 import org.dromara.rpm.service.support.oss.RpmOssPathBuilder;
@@ -30,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
 
     private final RpmProjectMapper projectMapper;
+    private final IRpmProjectService projectService;
     private final RpmOssCategoryResolver categoryResolver;
     private final ISysOssService ossService;
 
@@ -39,6 +41,7 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
         if (projectId == null) {
             throw RpmOssUploadErrorMessages.projectRequired();
         }
+        projectService.ensureProjectAccessible(projectId);
         RpmProject project = projectMapper.selectById(projectId);
         if (project == null) {
             throw RpmOssUploadErrorMessages.projectNotFound();

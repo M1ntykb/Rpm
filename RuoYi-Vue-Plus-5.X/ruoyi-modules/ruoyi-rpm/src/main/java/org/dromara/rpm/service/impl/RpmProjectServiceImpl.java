@@ -14,6 +14,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.excel.utils.ExcelUtil;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmApplyPlan;
@@ -222,14 +223,16 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     public RpmProjectVo queryById(Long projectId) {
         RpmProjectVo vo = baseMapper.selectVoById(projectId);
-        if (vo != null) {
-            RpmProjectApply pa = projectApplyMapper.selectOne(
-                Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, projectId));
-            if (pa != null) {
-                vo.setPlanId(pa.getPlanId());
-            }
-            vo.setMemberList(loadMemberVos(projectId));
+        if (vo == null) {
+            return null;
         }
+        assertPersonalDraftAccessible(toProjectStub(vo));
+        RpmProjectApply pa = projectApplyMapper.selectOne(
+            Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, projectId));
+        if (pa != null) {
+            vo.setPlanId(pa.getPlanId());
+        }
+        vo.setMemberList(loadMemberVos(projectId));
         return vo;
     }
 
@@ -239,6 +242,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (project == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        assertPersonalDraftAccessible(project);
         RpmProjectManageOverviewVo vo = new RpmProjectManageOverviewVo();
         vo.setProjectId(projectId);
 
@@ -277,7 +281,12 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (projects == null || projects.isEmpty()) {
             return Map.of();
         }
-        List<Long> validProjectIds = projects.stream().map(RpmProject::getProjectId).filter(Objects::nonNull).distinct().toList();
+        List<Long> validProjectIds = projects.stream()
+            .filter(this::isPersonalDraftAccessible)
+            .map(RpmProject::getProjectId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
         if (validProjectIds.isEmpty()) {
             return Map.of();
         }
@@ -1505,6 +1514,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (Boolean.TRUE.equals(bo.getExcludeHistoricalDraft())) {
             lqw.ne(RpmProject::getProjectStatus, RpmHistoricalArchiveConstants.STATUS_HISTORICAL_DRAFT);
         }
+        // 个人申报草稿仅本人（创建人或项目负责人）可见；科研管理员/超管不受限
+        appendPersonalDraftVisibilityFilter(lqw);
         lqw.ge(bo.getApprovePassTimeBegin() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeBegin());
         lqw.le(bo.getApprovePassTimeEnd() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeEnd());
         if (StringUtils.isNotBlank(bo.getProjectStatusIn())) {
@@ -1541,6 +1552,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (StringUtils.isBlank(add.getEntrySource())) {
             add.setEntrySource(RpmHistoricalArchiveConstants.ENTRY_SOURCE_SYSTEM);
         }
+        // 禁止客户端伪造 createBy；交由 MetaObjectHandler 注入当前登录人
+        add.setCreateBy(null);
+        add.setCreateTime(null);
+        add.setUpdateBy(null);
+        add.setUpdateTime(null);
         boolean flag = baseMapper.insert(add) > 0;
         if (flag) {
             bo.setProjectId(add.getProjectId());
@@ -1557,9 +1573,23 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (exist == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        assertPersonalDraftAccessible(exist);
         assertEditable(exist);
         RpmProject update = projectFromBo(bo);
         if (APPLY_DRAFT.equals(exist.getApplyStatus())) {
+            // 部分更新时前端可能不传负责人/部门；先回填再 normalize，避免被写成当前登录人
+            if (update.getLeaderUserId() == null) {
+                update.setLeaderUserId(exist.getLeaderUserId());
+            }
+            if (update.getUndertakingDeptId() == null) {
+                update.setUndertakingDeptId(exist.getUndertakingDeptId());
+            }
+            if (StringUtils.isBlank(update.getProjectName())) {
+                update.setProjectName(exist.getProjectName());
+            }
+            if (StringUtils.isBlank(update.getProjectCategory())) {
+                update.setProjectCategory(exist.getProjectCategory());
+            }
             normalizeDraftApplyFields(update);
         }
         validEntityBeforeSave(update, false);
@@ -1570,6 +1600,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         update.setApprovePassTime(exist.getApprovePassTime());
         update.setFlowInstanceId(exist.getFlowInstanceId());
         update.setProjectNo(exist.getProjectNo());
+        // 审计/归档字段不可由请求体回写（全局 updateStrategy=NOT_NULL 下非空即覆盖）
+        update.setCreateBy(exist.getCreateBy());
+        update.setCreateTime(exist.getCreateTime());
+        update.setCreateDept(exist.getCreateDept());
+        update.setEntrySource(exist.getEntrySource());
+        update.setArchiveConfirmTime(exist.getArchiveConfirmTime());
+        update.setArchiveConfirmBy(exist.getArchiveConfirmBy());
         boolean ok = baseMapper.updateById(update) > 0;
         if (ok) {
             if (bo.getPlanId() != null) {
@@ -1863,6 +1900,80 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
     }
 
+    /**
+     * 个人申报草稿仅创建人或项目负责人可看/改；部门负责人不可窥探他人草稿；科研管理员与超管例外。
+     */
+    private void assertPersonalDraftAccessible(RpmProject project) {
+        if (project == null || !APPLY_DRAFT.equals(project.getApplyStatus()) || isHistoricalDraft(project)) {
+            return;
+        }
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
+        }
+        if (!isPersonalDraftAccessible(project)) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+    }
+
+    /** 列表/批量场景：不可见草稿静默排除（不抛错）。 */
+    private boolean isPersonalDraftAccessible(RpmProject project) {
+        if (project == null || !APPLY_DRAFT.equals(project.getApplyStatus())) {
+            return true;
+        }
+        if (isHistoricalDraft(project)) {
+            return true;
+        }
+        if (LoginHelper.isSuperAdmin()) {
+            return true;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            return false;
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && roles.contains("rpm_admin")) {
+            return true;
+        }
+        Long uid = loginUser.getUserId();
+        return Objects.equals(uid, project.getCreateBy()) || Objects.equals(uid, project.getLeaderUserId());
+    }
+
+    private static RpmProject toProjectStub(RpmProjectVo vo) {
+        RpmProject stub = new RpmProject();
+        stub.setProjectId(vo.getProjectId());
+        stub.setApplyStatus(vo.getApplyStatus());
+        stub.setProjectStatus(vo.getProjectStatus());
+        stub.setLeaderUserId(vo.getLeaderUserId());
+        stub.setCreateBy(vo.getCreateBy());
+        stub.setEntrySource(vo.getEntrySource());
+        return stub;
+    }
+
+    private void appendPersonalDraftVisibilityFilter(LambdaQueryWrapper<RpmProject> lqw) {
+        if (!LoginHelper.isLogin() || LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            return;
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && roles.contains("rpm_admin")) {
+            return;
+        }
+        Long uid = loginUser.getUserId();
+        lqw.and(w -> w
+            .ne(RpmProject::getApplyStatus, APPLY_DRAFT)
+            .or(o -> o.eq(RpmProject::getApplyStatus, APPLY_DRAFT)
+                .and(a -> a.eq(RpmProject::getCreateBy, uid)
+                    .or()
+                    .eq(RpmProject::getLeaderUserId, uid))));
+    }
+
     private void validEntityBeforeSave(RpmProject entity, boolean isInsert) {
         if (StringUtils.isNotBlank(entity.getProjectCategory())) {
             String c = entity.getProjectCategory().toUpperCase();
@@ -1917,6 +2028,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
                     throw RpmProjectLifecycleErrorMessages.deleteDraftOnly(p.getProjectName());
                 }
+                assertPersonalDraftAccessible(p);
             }
         }
         boolean removed = baseMapper.deleteByIds(ids) > 0;
@@ -1936,6 +2048,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        assertPersonalDraftAccessible(p);
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw RpmProjectLifecycleErrorMessages.preApplyCompleted();
         }
@@ -2105,7 +2218,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean restoreFromTerminate(Long projectId, String restoreRemark, Long operatorId) {
-        RpmApprovalRoleSupport.assertRpmAdminForTerminateApprove();
+        RpmApprovalRoleSupport.assertManagerOrAdminForTerminateApprove();
         RpmProject p = baseMapper.selectByIdForUpdate(projectId);
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
@@ -2394,41 +2507,44 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private void handleProjectApprovalEventOnSlave(ProcessEvent processEvent) {
-        Long projectId = Long.valueOf(processEvent.getBusinessId());
-        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
-        if (p == null) {
-            return;
-        }
-        String status = processEvent.getStatus();
-        if ("finish".equals(status)) {
-            String before = p.getProjectStatus();
-            p.setProjectStatus("IN_PROGRESS");
-            p.setApprovePassTime(new Date());
-            if (StringUtils.isBlank(p.getProjectNo())) {
-                p.setProjectNo(generateProjectNo(p.getProjectCategory()));
+        // 流程办结由审批人触发，其数据范围未必覆盖目标项目；忽略 DP，避免流程已结束而业务表未回写
+        DataPermissionHelper.ignore(() -> {
+            Long projectId = Long.valueOf(processEvent.getBusinessId());
+            RpmProject p = baseMapper.selectByIdForUpdate(projectId);
+            if (p == null) {
+                return;
             }
-            baseMapper.updateById(p);
-            insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
-            projectStatusLogService.save(
-                p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
-                "立项审批通过", LoginHelper.getUserId(), new Date());
-            return;
-        }
-        if ("back".equals(status) || "cancel".equals(status) || "invalid".equals(status) || "termination".equals(status)) {
-            String beforeApply = p.getApplyStatus();
-            String beforeProject = p.getProjectStatus();
-            p.setApplyStatus(APPLY_PRE);
-            p.setProjectStatus("PREPARING");
-            p.setFlowInstanceId(null);
-            baseMapper.updateById(p);
-            projectStatusLogService.save(
-                p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_PRE,
-                "立项审批未通过，退回预申报", LoginHelper.getUserId(), new Date());
-            projectStatusLogService.save(
-                p, "PROJECT_STATUS", "project_status", beforeProject, "PREPARING",
-                "立项审批未通过，回到筹备状态", LoginHelper.getUserId(), new Date());
-            log.info("项目审批流程结束且未通过，projectId={}, processStatus={}", projectId, status);
-        }
+            String status = processEvent.getStatus();
+            if ("finish".equals(status)) {
+                String before = p.getProjectStatus();
+                p.setProjectStatus("IN_PROGRESS");
+                p.setApprovePassTime(new Date());
+                if (StringUtils.isBlank(p.getProjectNo())) {
+                    p.setProjectNo(generateProjectNo(p.getProjectCategory()));
+                }
+                baseMapper.updateById(p);
+                insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
+                projectStatusLogService.save(
+                    p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+                    "立项审批通过", LoginHelper.getUserId(), new Date());
+                return;
+            }
+            if ("back".equals(status) || "cancel".equals(status) || "invalid".equals(status) || "termination".equals(status)) {
+                String beforeApply = p.getApplyStatus();
+                String beforeProject = p.getProjectStatus();
+                p.setApplyStatus(APPLY_PRE);
+                p.setProjectStatus("PREPARING");
+                p.setFlowInstanceId(null);
+                baseMapper.updateById(p);
+                projectStatusLogService.save(
+                    p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_PRE,
+                    "立项审批未通过，退回预申报", LoginHelper.getUserId(), new Date());
+                projectStatusLogService.save(
+                    p, "PROJECT_STATUS", "project_status", beforeProject, "PREPARING",
+                    "立项审批未通过，回到筹备状态", LoginHelper.getUserId(), new Date());
+                log.info("项目审批流程结束且未通过，projectId={}, processStatus={}", projectId, status);
+            }
+        });
     }
 
     @Override
@@ -2512,6 +2628,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
+        assertPersonalDraftAccessible(p);
         if (APPLY_DRAFT.equals(p.getApplyStatus())) {
             return;
         }
@@ -2519,6 +2636,15 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return;
         }
         throw new ServiceException("仅草稿状态的项目支持从申报附件识别填充");
+    }
+
+    @Override
+    public void ensureProjectAccessible(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        assertPersonalDraftAccessible(p);
     }
 
     @Override

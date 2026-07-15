@@ -229,10 +229,10 @@ const route = useRoute();
 const router = useRouter();
 
 const projectId = computed(() => {
-  const raw = route.query.projectId as string | undefined;
-  if (!raw) return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  const q = route.query.projectId;
+  const raw = Array.isArray(q) ? q[0] : q;
+  if (raw == null || String(raw) === '') return undefined;
+  return String(raw);
 });
 
 const project = ref<ProjectVO>();
@@ -331,7 +331,7 @@ const refreshClosureRequiredMaterialsOk = async (): Promise<{ ok: boolean; hint:
     };
   }
 
-  const requiredDocTypeIds = requiredTypes.map((t) => Number(t!.docTypeId));
+  const requiredDocTypeIds = requiredTypes.map((t) => String(t!.docTypeId));
 
   // 2) 拉取该项目材料列表并按 docTypeId 计数（足够小范围取大 pageSize 避免误判）
   const filesRes = (await listProjectFile({
@@ -341,11 +341,10 @@ const refreshClosureRequiredMaterialsOk = async (): Promise<{ ok: boolean; hint:
   })) as { rows?: ProjectFileVO[] };
 
   const files = filesRes.rows || [];
-  const countByDocTypeId = new Map<number, number>();
+  const countByDocTypeId = new Map<string, number>();
   for (const f of files) {
-    if (f.docTypeId == null) continue;
-    const id = Number(f.docTypeId);
-    if (Number.isNaN(id)) continue;
+    if (f.docTypeId == null || f.docTypeId === '') continue;
+    const id = String(f.docTypeId);
     countByDocTypeId.set(id, (countByDocTypeId.get(id) || 0) + 1);
   }
 

@@ -78,9 +78,9 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_MANUAL_APPROVAL_FORBIDDEN_BY_FLOW = 520126;
     /** 变更快照 JSON 解析失败。 */
     public static final int CODE_CHANGE_SNAPSHOT_PARSE_FAILED = 520127;
-    /** 仅科研管理员可审批状态变更申请。 */
+    /** 状态变更：仅部门负责人/科研管理员可手工审批。 */
     public static final int CODE_STATUS_CHANGE_APPROVE_FORBIDDEN = 520128;
-    /** 仅科研管理员可审批字段变更申请。 */
+    /** 字段变更：仅部门负责人/科研管理员可手工审批。 */
     public static final int CODE_CHANGE_APPROVE_FORBIDDEN = 520129;
     /** 计划截止日已过期，延期须勾选超期申请。 */
     public static final int CODE_CHANGE_OVERDUE_EXTENSION_REQUIRED = 520130;
@@ -94,7 +94,7 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_ACCEPTANCE_SUBMITTER_FORBIDDEN = 520134;
     /** 验收评审流程定义缺失或起流失败。 */
     public static final int CODE_ACCEPTANCE_FLOW_START_FAILED = 520135;
-    /** 仅科研管理员可审批验收评审申请。 */
+    /** 仅部门负责人或科研管理员可审批验收评审申请。 */
     public static final int CODE_ACCEPTANCE_APPROVE_FORBIDDEN = 520136;
     /** 预算变更须走预算版本流，不可通过字段变更修改总额。 */
     public static final int CODE_CHANGE_BUDGET_USE_VERSION_FLOW = 520137;
@@ -106,7 +106,7 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_TERMINATE_SUBMITTER_FORBIDDEN = 520140;
     /** 项目终止流程定义缺失或起流失败。 */
     public static final int CODE_TERMINATE_FLOW_START_FAILED = 520141;
-    /** 仅科研管理员可审批项目终止申请。 */
+    /** 仅部门负责人或科研管理员可审批项目终止申请。 */
     public static final int CODE_TERMINATE_APPROVE_FORBIDDEN = 520142;
 
     public static final String ONLY_SUBMITTED_CAN_APPROVE = "仅待审批的申请可办理";
@@ -136,22 +136,22 @@ public final class RpmApprovalErrorMessages {
     public static final String CHANGE_FLOW_START_FAILED_PREFIX = "字段变更审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String MANUAL_APPROVAL_FORBIDDEN_BY_FLOW = "该申请已关联工作流，请在流程中心办理待办；超级管理员仍可在此强制审批";
     public static final String CHANGE_SNAPSHOT_PARSE_FAILED = "快照解析失败：{}";
-    public static final String STATUS_CHANGE_APPROVE_FORBIDDEN = "仅科研管理员可审批状态变更申请";
-    public static final String CHANGE_APPROVE_FORBIDDEN = "仅科研管理员可审批字段变更申请";
+    public static final String STATUS_CHANGE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批状态变更申请";
+    public static final String CHANGE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批字段变更申请";
     public static final String CHANGE_OVERDUE_EXTENSION_REQUIRED = "计划截止日期已过期，延期须勾选「超期延期申请」";
     public static final String CHANGE_OVERDUE_REASON_REQUIRED = "超期延期须填写延期原因";
     public static final String CHANGE_OVERDUE_TARGET_MUST_EXTEND = "超期延期的目标截止日期须晚于原截止日期";
     public static final String ACCEPTANCE_PENDING_EXISTS = "该项目已有待审批的验收评审申请";
     public static final String ACCEPTANCE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交验收评审申请";
     public static final String ACCEPTANCE_FLOW_START_FAILED_PREFIX = "验收评审审批流程发起失败，请在主库部署流程定义编码 ";
-    public static final String ACCEPTANCE_APPROVE_FORBIDDEN = "仅科研管理员可审批验收评审申请";
+    public static final String ACCEPTANCE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批验收评审申请";
     public static final String CHANGE_BUDGET_USE_VERSION_FLOW =
         "预算变更请使用「项目预算」页的「变更修订」流程，不可通过字段变更直接修改预算总额";
     public static final String COLLECTION_FLOW_START_FAILED_PREFIX = "归集报批审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String TERMINATE_PENDING_EXISTS = "该项目已有待审批的终止申请";
     public static final String TERMINATE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交项目终止申请";
     public static final String TERMINATE_FLOW_START_FAILED_PREFIX = "项目终止审批流程发起失败，请在主库部署流程定义编码 ";
-    public static final String TERMINATE_APPROVE_FORBIDDEN = "仅科研管理员可审批项目终止申请";
+    public static final String TERMINATE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批项目终止申请";
 
     public static ServiceException onlySubmittedCanApprove() {
         return new ServiceException(ONLY_SUBMITTED_CAN_APPROVE, CODE_ONLY_SUBMITTED_CAN_APPROVE);
