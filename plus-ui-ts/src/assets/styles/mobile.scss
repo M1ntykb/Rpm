@@ -1,0 +1,75 @@
+// 与 layout/index.vue WIDTH=992 对齐：CSS 使用 max-width: 991px
+$mobile-max: 991px;
+
+@media (max-width: $mobile-max) {
+  // 抽屉打开时锁住页面滚动（配合 layout 加在 body 上的 class）
+  body.mobile-sidebar-open {
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .app-main {
+    overflow-x: hidden;
+  }
+
+  // 表格可横滑
+  .el-table {
+    font-size: 12px;
+  }
+
+  .el-table__body-wrapper,
+  .el-table__header-wrapper {
+    overflow-x: auto !important;
+  }
+
+  .page-container .el-table {
+    width: 100%;
+  }
+
+  // Dialog 近全宽
+  .el-overlay-dialog .el-dialog,
+  .el-dialog {
+    --el-dialog-width: 92% !important;
+    width: 92% !important;
+    max-width: 92vw !important;
+    margin: 8vh auto !important;
+  }
+
+  .el-dialog__body {
+    max-height: 70vh;
+    overflow: auto;
+  }
+
+  // 大抽屉：窄屏近满宽
+  .el-drawer.rtl,
+  .el-drawer.ltr {
+    width: min(92vw, 360px) !important;
+  }
+
+  // 行内表单堆叠
+  .el-form--inline {
+    .el-form-item {
+      display: block;
+      margin-right: 0 !important;
+      width: 100%;
+    }
+
+    .el-form-item__content {
+      width: 100%;
+    }
+
+    .el-input,
+    .el-select,
+    .el-date-editor,
+    .el-cascader {
+      width: 100% !important;
+    }
+  }
+
+  // 查询区按钮换行
+  .page-container .el-form--inline .el-form-item:last-child {
+    .el-button {
+      margin-bottom: 8px;
+    }
+  }
+}

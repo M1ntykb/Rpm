@@ -6,6 +6,8 @@
 @use './btn.scss';
 @use './ruoyi.scss';
 @use './rpm-dict.scss';
+@use './page.scss';
+@use './mobile.scss';
 @use 'animate.css';
 @use 'element-plus/dist/index.css';
 
@@ -15,14 +17,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-family:
-    Helvetica Neue,
+  font-family: var(
+    --font-family,
+    'Inter',
+    'PingFang SC',
+    'Microsoft YaHei',
+    'Helvetica Neue',
     Helvetica,
-    PingFang SC,
-    Hiragino Sans GB,
-    Microsoft YaHei,
     Arial,
-    sans-serif;
+    sans-serif
+  );
+  font-size: var(--font-size-base, 14px);
+  color: var(--text-primary, #1e293b);
+  background-color: var(--bg-page, #f0f2f5);
 }
 
 label {
