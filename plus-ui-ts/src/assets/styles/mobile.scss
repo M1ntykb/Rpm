@@ -179,4 +179,44 @@ $mobile-max: 991px;
     flex-wrap: wrap;
     justify-content: center;
   }
+
+  // —— P4：系统管理 / 监控 / 安全区 ——
+  // 刘海屏安全区（内容区）
+  .main-container {
+    padding-left: env(safe-area-inset-left, 0);
+    padding-right: env(safe-area-inset-right, 0);
+  }
+
+  .fixed-header {
+    padding-top: env(safe-area-inset-top, 0);
+  }
+
+  // 系统页查询区写死 width 的 form-item（如用户管理创建时间）
+  .page-container .el-form--inline .el-form-item[style*='width'] {
+    width: 100% !important;
+  }
+
+  .page-container .el-form--inline .el-date-editor.el-input__wrapper,
+  .page-container .el-form--inline .el-date-editor--daterange {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  // 工具栏按钮区换行
+  .page-container .mb8 .el-row,
+  .page-container .mb-[10px] .el-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  // 监控图表双列改单列
+  .page-container .card-box.el-col-12 {
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+  }
+
+  // 树+表格左右分栏（用户/部门）：窄屏上下堆叠间距
+  .page-container > .el-row > .el-col {
+    margin-bottom: 12px;
+  }
 }

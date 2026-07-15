@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-row :gutter="10">
       <el-col :span="24" class="card-box">
         <el-card shadow="hover">
@@ -97,25 +97,25 @@
         </el-card>
       </el-col>
 
-      <el-col :span="12" class="card-box">
+      <el-col :xs="24" :span="12" class="card-box">
         <el-card shadow="hover">
           <template #header>
             <PieChart style="width: 1em; height: 1em; vertical-align: middle" />
             <span style="vertical-align: middle">命令统计</span>
           </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
-            <div ref="commandstats" style="height: 420px" />
+            <div ref="commandstats" class="monitor-chart" />
           </div>
         </el-card>
       </el-col>
 
-      <el-col :span="12" class="card-box">
+      <el-col :xs="24" :span="12" class="card-box">
         <el-card shadow="hover">
           <template #header>
             <Odometer style="width: 1em; height: 1em; vertical-align: middle" /> <span style="vertical-align: middle">内存信息</span>
           </template>
           <div class="el-table el-table--enable-row-hover el-table--medium">
-            <div ref="usedmemory" style="height: 420px" />
+            <div ref="usedmemory" class="monitor-chart" />
           </div>
         </el-card>
       </el-col>
@@ -190,3 +190,15 @@ onMounted(() => {
   getList();
 });
 </script>
+
+<style scoped>
+.monitor-chart {
+  height: 420px;
+}
+
+@media (max-width: 991px) {
+  .monitor-chart {
+    height: 280px;
+  }
+}
+</style>

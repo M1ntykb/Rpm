@@ -109,7 +109,7 @@
 
     <!--  底部  -->
     <div class="el-register-footer">
-      <span>Copyright © 2018-2026 疯狂的狮子Li All Rights Reserved.</span>
+      <span>Copyright © 2018-2026 All Rights Reserved.</span>
     </div>
   </div>
 </template>
@@ -425,7 +425,12 @@ watch(
   font-size: 12px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 991px) {
+  .register {
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+      env(safe-area-inset-left, 0);
+  }
+
   .register-layout {
     grid-template-columns: 1fr;
   }

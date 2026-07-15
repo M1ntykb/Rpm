@@ -77,7 +77,7 @@
     </div>
     <!--  底部  -->
     <div class="el-login-footer">
-      <span>Copyright © 2018-2026 疯狂的狮子Li All Rights Reserved.</span>
+      <span>Copyright © 2018-2026 All Rights Reserved.</span>
     </div>
 
     <el-dialog v-model="forgotDialog.visible" :title="proxy.$t('login.forgotPassword')" width="500px" append-to-body destroy-on-close>
@@ -544,7 +544,12 @@ watch(
   padding-left: 12px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 991px) {
+  .login {
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+      env(safe-area-inset-left, 0);
+  }
+
   .login-layout {
     grid-template-columns: 1fr;
   }
