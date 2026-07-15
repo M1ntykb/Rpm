@@ -202,9 +202,9 @@ $mobile-max: 991px;
     max-width: 100%;
   }
 
-  // 工具栏按钮区换行
+  // 工具栏按钮区换行（Uno/Tailwind 任意类名需转义方括号）
   .page-container .mb8 .el-row,
-  .page-container .mb-[10px] .el-row {
+  .page-container .mb-\[10px\] .el-row {
     flex-wrap: wrap;
     row-gap: 8px;
   }
