@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
@@ -220,15 +220,22 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="1180px" top="4vh" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="168px">
+    <el-dialog
+      v-model="dialog.visible"
+      :title="dialog.title"
+      :width="dialogWidth"
+      :top="dialogTop"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form ref="formRef" :model="form" :rules="formRules" :label-width="formLabelWidth">
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
               <el-input v-model="form.projectName" :placeholder="t('projectApply.form.projectName.placeholder')" maxlength="200" show-word-limit />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
               <el-select v-model="form.projectCategory" :placeholder="t('projectApply.form.projectCategory.placeholder')" @change="onCategoryChange">
                 <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
@@ -739,9 +746,16 @@ import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import { useAppStore } from '@/store/modules/app';
+
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
+const appStore = useAppStore();
+const isMobile = computed(() => appStore.device === 'mobile');
+const dialogWidth = computed(() => (isMobile.value ? '92%' : '1180px'));
+const dialogTop = computed(() => (isMobile.value ? '2vh' : '4vh'));
+const formLabelWidth = computed(() => (isMobile.value ? '96px' : '168px'));
 
 const goProjectPortfolio = () => router.push('/rpm/projectManage');
 const goFundingBudget = () => router.push({ path: '/rpm/funding/budget' });

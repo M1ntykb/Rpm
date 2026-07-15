@@ -38,6 +38,64 @@ $mobile-max: 991px;
   .el-dialog__body {
     max-height: 70vh;
     overflow: auto;
+    padding: 12px 12px 8px;
+
+    // Dialog 内双列表单改单列（项目申报 / 计划等）
+    .el-col-12,
+    .el-col-8,
+    .el-col-6 {
+      max-width: 100% !important;
+      flex: 0 0 100% !important;
+    }
+
+    .el-form-item__label {
+      font-size: 13px;
+    }
+  }
+
+  // 覆盖页内联 style="width: xxxpx" 的筛选控件
+  .page-container {
+    .el-select,
+    .el-input,
+    .el-cascader,
+    .el-date-editor,
+    .el-autocomplete {
+      max-width: 100%;
+    }
+
+    .el-form--inline .el-select[style],
+    .el-form--inline .el-input[style],
+    .el-card__header .el-select[style],
+    .el-card__header .el-input[style],
+    .trend-header-actions .el-select[style] {
+      width: 100% !important;
+    }
+  }
+
+  // 通用 hero 条（项目管理 / 经费看板等同结构）
+  .hero {
+    padding: 16px !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px;
+  }
+
+  .hero-actions {
+    width: 100%;
+
+    .el-button {
+      width: 100%;
+    }
+  }
+
+  // 描述列表在窄屏更易读
+  .el-descriptions {
+    --el-descriptions-table-border: var(--border-light, #e2e8f0);
+  }
+
+  .el-descriptions__label {
+    width: 36% !important;
+    min-width: 88px;
   }
 
   // 业务编辑抽屉近满屏（勿限制 360px，否则历史归档等大表单不可用）

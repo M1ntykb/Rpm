@@ -1,6 +1,6 @@
 <template>
-  <div class="p-2">
-    <el-card shadow="never">
+  <div class="page-container rpm-workflow-handle">
+    <el-card shadow="never" class="handle-action-card">
       <el-alert v-if="taskBanner" class="mb-3" type="info" show-icon :closable="false" :title="taskBanner.title">
         <template #default>
           <span class="task-banner-desc">{{ taskBanner.desc }}</span>
@@ -20,7 +20,7 @@
     <el-card shadow="never" class="mt-2 rpm-flow-card" v-loading="pageLoading">
       <el-empty v-if="loadError" :description="loadError" />
       <template v-else-if="projectDetail">
-        <el-descriptions :title="cardTitle" :column="2" border>
+        <el-descriptions :title="cardTitle" :column="descColumns" border>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.flowCode')">{{ resolvedFlowCode || dash }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.businessId')">{{ workflowBizId || dash }}</el-descriptions-item>
           <template v-if="statusRequestSummary">
@@ -147,6 +147,7 @@ import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
 import { Monitor } from '@element-plus/icons-vue';
+import { useAppStore } from '@/store/modules/app';
 
 const FLOW_PROJECT_APPROVAL = 'rpm_project_approval';
 const FLOW_STATUS_REQUEST = 'rpm_project_status_request';
@@ -156,6 +157,8 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 const { t, locale } = useI18n();
 const { rpm_apply_status, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_apply_status', 'rpm_project_status'));
+const appStore = useAppStore();
+const descColumns = computed(() => (appStore.device === 'mobile' ? 1 : 2));
 
 const dash = computed(() => t('rpmWorkflowHandle.empty'));
 
@@ -463,13 +466,23 @@ watch(locale, () => {
 </script>
 
 <style scoped>
+.rpm-workflow-handle {
+  background: transparent;
+}
+
+.handle-action-card,
+.rpm-flow-card {
+  border-radius: var(--card-radius, 12px);
+  border: 1px solid var(--border-light, #e2e8f0);
+}
+
 .rpm-flow-card {
   max-height: 78vh;
   overflow-y: auto;
 }
 .task-banner-desc {
   font-size: 13px;
-  color: var(--el-text-color-regular);
+  color: var(--text-secondary, #64748b);
 }
 .snapshot-pre {
   margin: 0;
@@ -478,8 +491,8 @@ watch(locale, () => {
   padding: 10px;
   font-size: 12px;
   line-height: 1.45;
-  background: var(--el-fill-color-light);
-  border-radius: 4px;
+  background: var(--bg-elevated, #f8fafc);
+  border-radius: var(--input-radius, 6px);
   white-space: pre-wrap;
   word-break: break-word;
 }

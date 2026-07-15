@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
@@ -114,32 +114,32 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="920px" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="planFormRules" label-width="120px">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" :width="dialogWidth" append-to-body destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="planFormRules" :label-width="formLabelWidth">
         <el-row :gutter="16">
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.planName')" prop="planName">
               <el-input v-model="form.planName" maxlength="200" show-word-limit />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.planYear')" prop="planYear">
               <el-input-number v-model="form.planYear" :min="2000" :max="2100" controls-position="right" style="width: 100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.planCode')" prop="planCode">
               <el-input v-model="form.planCode" :placeholder="t('rpmApplyPlan.form.planCodePh')" maxlength="64" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.projectCategory')" prop="projectCategory">
               <el-select v-model="form.projectCategory" :placeholder="t('rpmApplyPlan.form.selectPlaceholder')" style="width: 100%">
                 <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.undertakingDept')" prop="undertakingDeptId">
               <el-tree-select
                 v-model="form.undertakingDeptId"
@@ -153,14 +153,14 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.planStatus')" prop="planStatus">
               <el-select v-model="form.planStatus" style="width: 100%">
                 <el-option v-for="d in rpm_plan_status" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.canPreApply')" prop="canPreApply">
               <el-select v-model="form.canPreApply" style="width: 100%">
                 <el-option :label="t('rpmApplyPlan.form.yes')" value="Y" />
@@ -168,7 +168,7 @@
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.canFormalApply')" prop="canFormalApply">
               <el-select v-model="form.canFormalApply" style="width: 100%">
                 <el-option :label="t('rpmApplyPlan.form.yes')" value="Y" />
@@ -176,7 +176,7 @@
               </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.applyStart')" prop="applyStartTime">
               <el-date-picker
                 v-model="form.applyStartTime"
@@ -187,7 +187,7 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.applyEnd')" prop="applyEndTime">
               <el-date-picker
                 v-model="form.applyEndTime"
@@ -198,12 +198,12 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.annualBudgetLimit')" prop="annualBudgetLimit">
               <el-input-number v-model="form.annualBudgetLimit" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :xs="24" :span="12">
             <el-form-item :label="t('rpmApplyPlan.form.singleBudgetLimit')" prop="singleBudgetLimit">
               <el-input-number v-model="form.singleBudgetLimit" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
@@ -256,11 +256,16 @@ import { DeptTreeVO } from '@/api/system/dept/types';
 import { deptTreeSelect } from '@/api/system/user';
 import type { FormRules } from 'element-plus';
 import FileUpload from '@/components/FileUpload/index.vue';
+import { useAppStore } from '@/store/modules/app';
 
 const { t } = useI18n();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { rpm_plan_status, rpm_project_category } = toRefs<any>(proxy?.useDict('rpm_plan_status', 'rpm_project_category'));
+const appStore = useAppStore();
+const isMobile = computed(() => appStore.device === 'mobile');
+const dialogWidth = computed(() => (isMobile.value ? '92%' : '920px'));
+const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
 
 const dataList = ref<ApplyPlanVO[]>([]);
 const buttonLoading = ref(false);
