@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -30,21 +30,21 @@
         <el-col :xs="24" :sm="8">
           <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
             <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricBudgetVersions') }}</div>
-            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.budgetVersionCount ?? 0 }}</div>
+            <div class="mt-1 text-2xl font-bold text-[var(--brand-primary)]">{{ portfolioStrip.budgetVersionCount ?? 0 }}</div>
             <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricBudgetVersionsDesc') }}</div>
           </div>
         </el-col>
         <el-col :xs="24" :sm="8">
           <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
             <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricExecutionRecords') }}</div>
-            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.executionRecordCount ?? 0 }}</div>
+            <div class="mt-1 text-2xl font-bold text-[var(--brand-primary)]">{{ portfolioStrip.executionRecordCount ?? 0 }}</div>
             <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricExecutionRecordsDesc') }}</div>
           </div>
         </el-col>
         <el-col :xs="24" :sm="8">
           <div class="rounded border border-[var(--el-border-color-lighter)] bg-[var(--el-fill-color-light)] p-3">
             <div class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmBudgetManage.metricCurrentItemRows') }}</div>
-            <div class="mt-1 text-2xl font-bold text-[#1a237e]">{{ portfolioStrip.currentVersionItemCount ?? 0 }}</div>
+            <div class="mt-1 text-2xl font-bold text-[var(--brand-primary)]">{{ portfolioStrip.currentVersionItemCount ?? 0 }}</div>
             <div class="mt-1 text-xs text-[var(--el-text-color-placeholder)]">{{ t('rpmBudgetManage.metricCurrentItemRowsDesc') }}</div>
           </div>
         </el-col>
@@ -147,7 +147,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading || versionActionLoading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading || versionActionLoading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
@@ -204,6 +204,73 @@
             </template>
           </el-table-column>
         </el-table>
+
+      <div v-else v-loading="loading || versionActionLoading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.budgetId"
+          :title="row.projectName || row.budgetName"
+          :subtitle="row.projectNo"
+          :more-visible="row.budgetStatus === '0'"
+          :fields="[
+            { label: t('rpmBudget.budgetName'), value: row.budgetName },
+            { label: t('rpmBudget.versionNo'), value: row.versionNo != null ? `V${row.versionNo}` : '—' },
+            { label: t('rpmBudget.totalAmountYuanShort'), value: row.totalAmount }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="rpm_budget_status" :value="row.budgetStatus" />
+          </template>
+          <template #actions>
+            <el-button
+              v-if="row.budgetStatus === '0'"
+              v-hasPermi="['rpm:budget:edit']"
+              link
+              type="primary"
+              size="small"
+              @click="handleUpdate(row)"
+            >
+              {{ t('workflowProcessDefinition.edit') }}
+            </el-button>
+            <el-button
+              v-if="row.budgetStatus === '0'"
+              v-hasPermi="['rpm:budget:edit']"
+              link
+              type="primary"
+              size="small"
+              @click="handleSubmit(row)"
+            >
+              {{ t('rpmBudget.actionSubmit') }}
+            </el-button>
+            <el-button
+              v-if="row.budgetStatus === '1'"
+              v-hasPermi="['rpm:budget:edit']"
+              link
+              type="warning"
+              size="small"
+              @click="handleLock(row)"
+            >
+              {{ t('rpmBudget.actionLock') }}
+            </el-button>
+            <el-button
+              v-if="row.budgetStatus === '2'"
+              v-hasPermi="['rpm:budget:edit']"
+              link
+              type="info"
+              size="small"
+              @click="handleRevise(row)"
+            >
+              {{ t('rpmBudget.actionRevise') }}
+            </el-button>
+          </template>
+          <template #more>
+            <el-dropdown-item v-hasPermi="['rpm:budget:remove']" @click="handleDelete(row)">
+              {{ t('workflowProcessDefinition.delete') }}
+            </el-dropdown-item>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
@@ -263,12 +330,15 @@ import {
   updateProjectBudget
 } from '@/api/rpm/project/budget';
 import { BudgetManageDashboardVO, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const router = useRouter();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
 const route = useRoute();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const budgetOverview = ref<BudgetOverviewVO | null>(null);

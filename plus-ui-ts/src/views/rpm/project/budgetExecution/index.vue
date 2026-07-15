@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -49,7 +49,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
@@ -78,6 +78,34 @@
             </template>
           </el-table-column>
         </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.executionId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('rpmBudgetExecution.occurDate'), value: row.occurDate },
+            { label: t('rpmBudgetExecution.amountYuan'), value: row.amount },
+            {
+              label: t('rpmBudgetExecution.executionType'),
+              value: dictLabel(rpm_budget_execution_type, row.executionType || 'DAILY')
+            },
+            { label: t('rpmBudgetExecution.budgetItem'), value: resolveBudgetItemLabel(row) }
+          ]"
+        >
+          <template #actions>
+            <el-button v-hasPermi="['rpm:budgetExec:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('workflowProcessDefinition.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:budgetExec:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('workflowProcessDefinition.delete') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
@@ -168,12 +196,21 @@ import {
 import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
 import { getProjectBudgetItem, listProjectBudgetItem, ProjectBudgetItemVO } from '@/api/rpm/project/budgetItem';
 import { isExecutableBudgetItemSubjectCode } from '@/api/rpm/project/applyBudget/types';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { rpm_budget_execution_type } = toRefs<any>(proxy?.useDict('rpm_budget_execution_type'));
 const route = useRoute();
 const router = useRouter();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value: string | number | undefined) => {
+  if (value === undefined || value === null || value === '') return '—';
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dialogBudgetOptions = ref<ProjectBudgetVO[]>([]);

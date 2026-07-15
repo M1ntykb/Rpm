@@ -445,8 +445,8 @@ git commit -m "feat(ui): 项目管理移动端强制卡片并折叠筛选"
 | `views/rpm/approval/manage/index.vue` | 主名称列 |
 | `views/rpm/project/components/ProjectTerminatePanel.vue` | 若含独立列表则同构 |
 
-- [ ] **Step 1: 批次 A** — historicalArchive、budget、budget/item、budgetExecution  
-- [ ] **Step 2: Commit A** — `feat(ui): RPM 经费/归档列表移动卡片化`  
+- [x] **Step 1: 批次 A** — historicalArchive、budget、budget/item、budgetExecution  
+- [x] **Step 2: Commit A** — `feat(ui): RPM 经费/归档列表移动卡片化`  
 - [ ] **Step 3: 批次 B** — milestone、milestone/detail、changeRequest、statusRequest  
 - [ ] **Step 4: Commit B** — `feat(ui): RPM 里程碑/申请列表移动卡片化`  
 - [ ] **Step 5: 批次 C** — periodRecord、projectFile、achievement、acceptance、collectionSubmit  

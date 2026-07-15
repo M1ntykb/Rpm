@@ -23,20 +23,25 @@
         </div>
       </template>
 
-      <el-form :inline="true" :model="queryParams" class="mb-3">
-        <el-form-item :label="t('projectApply.labels.projectName')">
-          <el-input v-model="queryParams.projectName" clearable @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item :label="t('projectApply.labels.projectNo')">
-          <el-input v-model="queryParams.projectNo" clearable @keyup.enter="handleQuery" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" icon="Search" @click="handleQuery">{{ t('projectApply.actions.search') }}</el-button>
-          <el-button icon="Refresh" @click="resetQuery">{{ t('projectApply.actions.reset') }}</el-button>
-        </el-form-item>
-      </el-form>
+      <div class="mb-3">
+        <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
+          {{ filterCollapsed ? '展开筛选' : '收起筛选' }}
+        </el-button>
+        <el-form v-show="!isMobile || !filterCollapsed" :inline="true" :model="queryParams" class="mb-0">
+          <el-form-item :label="t('projectApply.labels.projectName')">
+            <el-input v-model="queryParams.projectName" clearable @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item :label="t('projectApply.labels.projectNo')">
+            <el-input v-model="queryParams.projectNo" clearable @keyup.enter="handleQuery" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" icon="Search" @click="handleQuery">{{ t('projectApply.actions.search') }}</el-button>
+            <el-button icon="Refresh" @click="resetQuery">{{ t('projectApply.actions.reset') }}</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column v-if="archiveTab === 'draft'" type="selection" width="55" align="center" />
         <el-table-column :label="t('projectApply.tableColumns.projectNo')" prop="projectNo" min-width="130" show-overflow-tooltip />
         <el-table-column :label="t('projectApply.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
@@ -73,6 +78,36 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.projectId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :more-visible="archiveTab === 'draft'"
+          :fields="[
+            { label: t('projectApply.tableColumns.category'), value: dictLabel(rpm_project_category, row.projectCategory) },
+            { label: t('historicalArchive.columns.entrySource'), value: dictLabel(rpm_project_entry_source, row.entrySource || 'HISTORICAL') },
+            { label: t('projectApply.tableColumns.createTime'), value: row.updateTime }
+          ]"
+        >
+          <template #status>
+            <project-status-tag :options="rpm_project_status" :value="row.projectStatus" />
+          </template>
+          <template #actions>
+            <el-button link type="primary" size="small" @click="openEditor(row, archiveTab === 'archived' ? 'readonly' : 'draft')">
+              {{ t('historicalArchive.actions.edit') }}
+            </el-button>
+          </template>
+          <template #more>
+            <el-dropdown-item v-hasPermi="['rpm:projectArchive:confirm']" @click="handleConfirm(row)">
+              {{ t('historicalArchive.actions.confirm') }}
+            </el-dropdown-item>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
@@ -295,13 +330,21 @@ import { DeptTreeVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
-import { useAppStore } from '@/store/modules/app';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
-const appStore = useAppStore();
-const isMobile = computed(() => appStore.device === 'mobile');
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+const filterCollapsed = ref(true);
+watch(
+  isMobile,
+  (mobile) => {
+    if (mobile) filterCollapsed.value = true;
+  },
+  { immediate: true }
+);
 const editorDrawerSize = computed(() => (isMobile.value ? '100%' : '85%'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
 const formLabelWidthWide = computed(() => (isMobile.value ? '96px' : '140px'));
@@ -309,6 +352,12 @@ const formLabelWidthWide = computed(() => (isMobile.value ? '96px' : '140px'));
 const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
   proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
 );
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value: string | number | undefined) => {
+  if (value === undefined || value === null || value === '') return '—';
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const archiveTab = ref<'draft' | 'archived'>('draft');
 const loading = ref(false);

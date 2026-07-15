@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -53,7 +53,7 @@
 
       <div v-if="!projectId" class="mb-4">
         <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetItem.portfolioBrowseTitle') }}</div>
-        <el-table v-loading="portfolioLoading" border stripe size="small" :data="portfolioRecentBudgets">
+        <el-table v-if="!isMobile" v-loading="portfolioLoading" border stripe size="small" :data="portfolioRecentBudgets">
           <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="140" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
@@ -81,7 +81,42 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-empty v-if="!portfolioLoading && (!portfolioRecentBudgets || portfolioRecentBudgets.length === 0)" class="mt-2" :description="t('rpmBudgetItem.portfolioBrowseEmpty')" />
+        <div v-else v-loading="portfolioLoading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in portfolioRecentBudgets"
+            :key="row.budgetId"
+            :title="row.projectName || row.budgetName"
+            :subtitle="row.projectNo"
+            :fields="[
+              { label: t('rpmBudget.budgetName'), value: row.budgetName },
+              { label: t('rpmBudget.versionNo'), value: row.versionNo != null ? `V${row.versionNo}` : '—' },
+              { label: t('rpmBudget.totalAmountYuanShort'), value: formatAmountYuan(Number(row.totalAmount ?? 0)) },
+              {
+                label: t('rpmMilestone.status'),
+                value: row.budgetStatus != null ? dictLabel(rpm_budget_status, row.budgetStatus) : t('rpmWorkflowHandle.empty')
+              }
+            ]"
+          >
+            <template #status>
+              <dict-tag v-if="row.budgetStatus != null" :options="rpm_budget_status" :value="row.budgetStatus" />
+            </template>
+            <template #actions>
+              <el-button v-hasPermi="['rpm:budgetItem:list']" link type="primary" size="small" @click="goMaintainBudgetItems(row)">
+                {{ t('rpmBudgetItem.openItemEditor') }}
+              </el-button>
+            </template>
+          </MobileDataCard>
+          <el-empty
+            v-if="!portfolioLoading && (!portfolioRecentBudgets || portfolioRecentBudgets.length === 0)"
+            class="mt-2"
+            :description="t('rpmBudgetItem.portfolioBrowseEmpty')"
+          />
+        </div>
+        <el-empty
+          v-if="!isMobile && !portfolioLoading && (!portfolioRecentBudgets || portfolioRecentBudgets.length === 0)"
+          class="mt-2"
+          :description="t('rpmBudgetItem.portfolioBrowseEmpty')"
+        />
       </div>
 
       <el-empty v-else-if="!queryParams.budgetId" :description="t('rpmBudgetItem.emptySelectProjectAndBudget')" />
@@ -182,12 +217,21 @@ import {
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { rpm_budget_status } = toRefs<any>(proxy?.useDict('rpm_budget_status'));
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value: string | number | undefined) => {
+  if (value === undefined || value === null || value === '') return '—';
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const budgetOptions = ref<ProjectBudgetVO[]>([]);
