@@ -114,7 +114,8 @@
         </el-row>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <!-- 桌面表格 -->
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column :label="t('projectApply.tableColumns.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip>
           <template #default="scope">
@@ -216,6 +217,60 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 移动卡片 -->
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.projectId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('projectApply.tableColumns.leader'), value: row.leaderNickName },
+            { label: t('projectApply.tableColumns.undertakingDept'), value: row.undertakingDeptName },
+            { label: t('projectApply.tableColumns.totalBudget'), value: formatAmount(row.totalBudgetAmount) },
+            { label: t('projectApply.tableColumns.createTime'), value: row.createTime }
+          ]"
+        >
+          <template #status>
+            <el-tag :type="getProjectStatusTagType(row.projectStatus)" effect="light" size="small">
+              <dict-tag :options="rpm_project_status" :value="row.projectStatus" />
+            </el-tag>
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:project:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('projectApply.actions.edit') }}
+            </el-button>
+            <el-button
+              v-if="row.applyStatus === '0'"
+              v-hasPermi="['rpm:project:remove']"
+              link
+              type="danger"
+              size="small"
+              @click="handleDelete(row)"
+            >
+              {{ t('projectApply.actions.delete') }}
+            </el-button>
+          </template>
+          <template #more>
+            <el-dropdown-item
+              v-if="row.applyStatus === '0'"
+              v-hasPermi="['rpm:project:submitPre']"
+              @click="handleSubmitPre(row)"
+            >
+              {{ t('projectApply.actions.submitPre') }}
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="row.applyStatus === '1'"
+              v-hasPermi="['rpm:project:submitFormal']"
+              @click="handleSubmitFormal(row)"
+            >
+              {{ t('projectApply.actions.submitFormal') }}
+            </el-dropdown-item>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -745,14 +800,13 @@ import { UserVO } from '@/api/system/user/types';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-
-import { useAppStore } from '@/store/modules/app';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
-const appStore = useAppStore();
-const isMobile = computed(() => appStore.device === 'mobile');
+const { isMobile, showSearch } = useMobileListView();
 const dialogWidth = computed(() => (isMobile.value ? '92%' : '1180px'));
 const dialogTop = computed(() => (isMobile.value ? '2vh' : '4vh'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '168px'));
@@ -791,7 +845,6 @@ const projectCategorySelectOptions = computed(() => {
 const dataList = ref<ProjectVO[]>([]);
 const buttonLoading = ref(false);
 const loading = ref(true);
-const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);

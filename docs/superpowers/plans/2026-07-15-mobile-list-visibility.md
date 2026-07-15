@@ -31,7 +31,7 @@
 **Files:**
 - Modify: `plus-ui-ts/src/assets/styles/mobile.scss`
 
-- [ ] **Step 1: 在 `@media (max-width: $mobile-max)` 内追加固定列规则**
+- [x] **Step 1: 在 `@media (max-width: $mobile-max)` 内追加固定列规则**
 
 在现有「表格可横滑」规则之后插入：
 
@@ -62,7 +62,7 @@
   }
 ```
 
-- [ ] **Step 2: 验证样式可编译**
+- [x] **Step 2: 验证样式可编译**
 
 Run（PowerShell，前端 dev 已在 80 端口时）:
 
@@ -72,7 +72,7 @@ curl.exe -sS -o NUL -w "%{http_code}" "http://127.0.0.1:80/src/assets/styles/mob
 
 Expected: `200`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add plus-ui-ts/src/assets/styles/mobile.scss
@@ -87,7 +87,7 @@ git commit -m "fix(ui): 移动端取消表格固定列遮挡主信息"
 - Create: `plus-ui-ts/src/components/Page/MobileDataCard.vue`
 - Create: `plus-ui-ts/src/composables/useMobileListView.ts`
 
-- [ ] **Step 1: 创建 composable**
+- [x] **Step 1: 创建 composable**
 
 ```ts
 import { computed, ref, watch } from 'vue';
@@ -118,7 +118,7 @@ export function useMobileListView(options?: { collapseSearchOnMobile?: boolean }
 }
 ```
 
-- [ ] **Step 2: 创建 MobileDataCard.vue**
+- [x] **Step 2: 创建 MobileDataCard.vue**
 
 ```vue
 <template>
@@ -248,7 +248,7 @@ withDefaults(
 
 说明：`more` 插槽内放 `el-dropdown-item`（各页自行包一层并绑 `@click`）。若某页操作 ≤2 个，可不传 `more`。
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add plus-ui-ts/src/components/Page/MobileDataCard.vue plus-ui-ts/src/composables/useMobileListView.ts
@@ -262,7 +262,7 @@ git commit -m "feat(ui): 新增移动列表卡片与 useMobileListView"
 **Files:**
 - Modify: `plus-ui-ts/src/views/rpm/project/index.vue`
 
-- [ ] **Step 1: 引入 composable 与卡片，替换 showSearch 初始化**
+- [x] **Step 1: 引入 composable 与卡片，替换 showSearch 初始化**
 
 在 `<script setup>` 中（约 `showSearch = ref(true)` 处）改为：
 
@@ -275,7 +275,7 @@ const { isMobile, showSearch } = useMobileListView();
 
 删除原 `const showSearch = ref(true);`。
 
-- [ ] **Step 2: 模板中表格外包一层条件渲染**
+- [x] **Step 2: 模板中表格外包一层条件渲染**
 
 在主列表 `el-table`（约第 120–218 行，非 dialog 内成员表）外包：
 
@@ -342,11 +342,11 @@ const { isMobile, showSearch } = useMobileListView();
 
 注意：`el-empty` 的 i18n key 若不存在则用字面量 `'暂无数据'`。成员表 dialog 内 `fixed="right"` 不必改（T1 CSS 已兜底）。
 
-- [ ] **Step 3: 手工验收清单**
+- [x] **Step 3: 手工验收清单**
 
 DevTools 宽度 390：进入 `/rpm/...` 项目申报路由 → 筛选区默认隐藏 → 卡片可见名称/编号 → 编辑/删除可用。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add plus-ui-ts/src/views/rpm/project/index.vue
