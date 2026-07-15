@@ -26,6 +26,31 @@ $mobile-max: 991px;
     width: 100%;
   }
 
+  // 取消左右固定列：避免操作列盖住主信息（仍可横滑看全表）
+  .el-table {
+    .el-table__fixed,
+    .el-table__fixed-right,
+    .el-table__fixed-left {
+      display: none !important;
+    }
+
+    .el-table__fixed-right-patch,
+    .el-table__fixed-left-patch {
+      display: none !important;
+    }
+
+    // 固定列隐藏后，表体占满，操作列回到文档流随横滑
+    .el-table__body-wrapper,
+    .el-table__header-wrapper {
+      width: 100% !important;
+    }
+  }
+
+  .el-table .el-button.is-link {
+    padding: 4px 6px;
+    margin: 0;
+  }
+
   // Dialog 近全宽
   .el-overlay-dialog .el-dialog,
   .el-dialog {
