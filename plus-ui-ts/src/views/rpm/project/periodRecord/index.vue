@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -64,32 +64,61 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmPeriodRecord.type')" prop="recordMode" width="100">
-            <template #default="scope">
-              <dict-tag :options="rpm_period_record_mode" :value="scope.row.recordMode" />
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
-          <el-table-column :label="t('rpmPeriodRecord.phaseName')" prop="phaseName" min-width="140" show-overflow-tooltip />
-          <el-table-column :label="t('rpmPeriodRecord.reportDate')" prop="reportDate" width="120" />
-          <el-table-column :label="t('rpmPeriodRecord.progressSummary')" prop="progressSummary" min-width="200" show-overflow-tooltip />
-          <el-table-column :label="t('rpmPeriodRecord.createTime')" prop="createTime" width="165" />
-          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
-            <template #default="scope">
-              <el-button v-hasPermi="['rpm:periodRecord:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-                t('workflowProcessDefinition.edit')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:periodRecord:remove']" link type="danger" @click="handleDelete(scope.row)">{{
-                t('workflowProcessDefinition.delete')
-              }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmPeriodRecord.type')" prop="recordMode" width="100">
+          <template #default="scope">
+            <dict-tag :options="rpm_period_record_mode" :value="scope.row.recordMode" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
+        <el-table-column :label="t('rpmPeriodRecord.phaseName')" prop="phaseName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('rpmPeriodRecord.reportDate')" prop="reportDate" width="120" />
+        <el-table-column :label="t('rpmPeriodRecord.progressSummary')" prop="progressSummary" min-width="200" show-overflow-tooltip />
+        <el-table-column :label="t('rpmPeriodRecord.createTime')" prop="createTime" width="165" />
+        <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
+          <template #default="scope">
+            <el-button v-hasPermi="['rpm:periodRecord:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+              t('workflowProcessDefinition.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:periodRecord:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+              t('workflowProcessDefinition.delete')
+            }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.recordId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('rpmPeriodRecord.bizYearMonth'), value: row.bizYearMonth },
+            { label: t('rpmPeriodRecord.phaseName'), value: row.phaseName },
+            { label: t('rpmPeriodRecord.reportDate'), value: row.reportDate },
+            { label: t('rpmPeriodRecord.progressSummary'), value: row.progressSummary }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="rpm_period_record_mode" :value="row.recordMode" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['rpm:periodRecord:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('workflowProcessDefinition.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:periodRecord:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('workflowProcessDefinition.delete') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
+
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="860px" append-to-body destroy-on-close>
@@ -259,12 +288,16 @@ import {
   savePeriodRecordPersonnel,
   updatePeriodRecord
 } from '@/api/rpm/project/periodRecord';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { rpm_period_record_mode } = toRefs<any>(proxy?.useDict('rpm_period_record_mode'));
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dataList = ref<PeriodRecordVO[]>([]);

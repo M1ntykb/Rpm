@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -27,7 +27,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
         <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
         <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
         <el-table-column :label="t('rpmChangeRequest.changeTitle')" prop="changeTitle" min-width="200" show-overflow-tooltip />
@@ -53,6 +53,40 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.changeId"
+          :title="row.changeTitle || row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('projectManage.tableColumns.projectName'), value: row.projectName },
+            { label: t('rpmCollectionSubmit.summary'), value: row.changeContent },
+            { label: t('rpmChangeRequest.submitTime'), value: row.applyTime }
+          ]"
+        >
+          <template #status>
+            <el-tag v-if="row.changeStatus === 'APPROVING'" type="warning" size="small">{{ t('rpmChangeRequest.statusApproving') }}</el-tag>
+            <el-tag v-else-if="row.changeStatus === 'APPROVED'" type="success" size="small">{{ t('rpmChangeRequest.statusApproved') }}</el-tag>
+            <el-tag v-else-if="row.changeStatus === 'REJECTED'" type="danger" size="small">{{ t('rpmChangeRequest.statusRejected') }}</el-tag>
+          </template>
+          <template #actions>
+            <el-button
+              v-if="row.changeStatus === 'APPROVING'"
+              v-hasPermi="['rpm:changeReq:approve']"
+              link
+              type="primary"
+              size="small"
+              @click="openApprove(row)"
+            >
+              {{ t('workflowTaskWait.approve') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
+
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
@@ -110,9 +144,13 @@ import {
   ProjectChangeRequestVO
 } from '@/api/rpm/project/changeRequest';
 import { CollectionSubmitForm, submitCollectionSubmit } from '@/api/rpm/project/collectionSubmit';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dataList = ref<ProjectChangeRequestVO[]>([]);

@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -78,44 +78,84 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmAchievement.achvTitle')" prop="achvTitle" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('rpmAchievement.achvType')" prop="achvType" width="120">
-            <template #default="scope">
-              <dict-tag :options="rpm_achv_type" :value="scope.row.achvType" />
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
-          <el-table-column :label="t('rpmAchievement.portalStatus')" width="100">
-            <template #default="scope">
-              <el-tag v-if="scope.row.isPublished === '1'" type="success" size="small">{{ t('rpmAchievement.published') }}</el-tag>
-              <el-tag v-else type="info" size="small">{{ t('rpmAchievement.unpublished') }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('workflowTaskWait.actions')" width="200" fixed="right">
-            <template #default="scope">
-              <el-button
-                v-if="scope.row.isPublished !== '1'"
-                v-hasPermi="['rpm:achievement:publish']"
-                link
-                type="warning"
-                @click="handlePublish(scope.row)"
-                >{{ t('rpmAchievement.publish') }}</el-button
-              >
-              <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-                t('workflowProcessDefinition.edit')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:achievement:remove']" link type="danger" @click="handleDelete(scope.row)">{{
-                t('workflowProcessDefinition.delete')
-              }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmAchievement.achvTitle')" prop="achvTitle" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="t('rpmAchievement.achvType')" prop="achvType" width="120">
+          <template #default="scope">
+            <dict-tag :options="rpm_achv_type" :value="scope.row.achvType" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
+        <el-table-column :label="t('rpmAchievement.portalStatus')" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.isPublished === '1'" type="success" size="small">{{ t('rpmAchievement.published') }}</el-tag>
+            <el-tag v-else type="info" size="small">{{ t('rpmAchievement.unpublished') }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('workflowTaskWait.actions')" width="200" fixed="right">
+          <template #default="scope">
+            <el-button
+              v-if="scope.row.isPublished !== '1'"
+              v-hasPermi="['rpm:achievement:publish']"
+              link
+              type="warning"
+              @click="handlePublish(scope.row)"
+              >{{ t('rpmAchievement.publish') }}</el-button
+            >
+            <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+              t('workflowProcessDefinition.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:achievement:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+              t('workflowProcessDefinition.delete')
+            }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.achievementId"
+          :title="row.achvTitle"
+          :subtitle="row.achvNo || row.projectNo"
+          :fields="[
+            { label: t('projectManage.tableColumns.projectName'), value: row.projectName },
+            { label: t('rpmAchievement.achvType'), value: dictLabel(rpm_achv_type, row.achvType) },
+            { label: t('rpmAchievement.publishDate'), value: row.publishDate },
+            { label: t('projectManage.tableColumns.projectNo'), value: row.projectNo }
+          ]"
+        >
+          <template #status>
+            <el-tag v-if="row.isPublished === '1'" type="success" size="small">{{ t('rpmAchievement.published') }}</el-tag>
+            <el-tag v-else type="info" size="small">{{ t('rpmAchievement.unpublished') }}</el-tag>
+          </template>
+          <template #actions>
+            <el-button
+              v-if="row.isPublished !== '1'"
+              v-hasPermi="['rpm:achievement:publish']"
+              link
+              type="warning"
+              size="small"
+              @click="handlePublish(row)"
+            >
+              {{ t('rpmAchievement.publish') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:achievement:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('workflowProcessDefinition.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:achievement:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('workflowProcessDefinition.delete') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
+
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="640px" append-to-body destroy-on-close>
@@ -184,12 +224,22 @@ import {
   updateAchievement
 } from '@/api/rpm/project/achievement';
 import { AchievementCollectionSummaryVO, getAchievementCollectionPortfolioSummary } from '@/api/rpm/project/achievementCollection';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
 const route = useRoute();
 const router = useRouter();
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+
+const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value?: string | number | null) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const hit = (options || []).find((d) => String(d.value) === String(value));
+  return hit?.label ?? String(value);
+};
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const achievementStats = ref<AchievementStatsVO | null>(null);

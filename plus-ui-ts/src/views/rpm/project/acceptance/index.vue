@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -35,7 +35,7 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
         <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
         <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
         <el-table-column :label="t('rpmAcceptance.applyReason')" prop="applyReason" min-width="200" show-overflow-tooltip />
@@ -61,6 +61,40 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.acceptanceId"
+          :title="row.projectName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('rpmAcceptance.applyReason'), value: row.applyReason },
+            { label: t('rpmAcceptance.submitTime'), value: row.submitTime }
+          ]"
+        >
+          <template #status>
+            <el-tag v-if="row.acceptanceStatus === 'SUBMITTED'" type="warning" size="small">{{ t('rpmAcceptance.statusSubmitted') }}</el-tag>
+            <el-tag v-else-if="row.acceptanceStatus === 'APPROVED'" type="success" size="small">{{ t('rpmAcceptance.statusApproved') }}</el-tag>
+            <el-tag v-else-if="row.acceptanceStatus === 'REJECTED'" type="danger" size="small">{{ t('rpmAcceptance.statusRejected') }}</el-tag>
+            <span v-else>{{ row.acceptanceStatus }}</span>
+          </template>
+          <template #actions>
+            <el-button
+              v-if="row.acceptanceStatus === 'SUBMITTED'"
+              v-hasPermi="['rpm:acceptance:approve']"
+              link
+              type="primary"
+              size="small"
+              @click="openApprove(row)"
+            >
+              {{ t('workflowTaskWait.approve') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
+
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
@@ -118,10 +152,14 @@ import {
   listAcceptance,
   submitAcceptance
 } from '@/api/rpm/project/acceptance';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const dataList = ref<AcceptanceVO[]>([]);

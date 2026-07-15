@@ -449,10 +449,10 @@ git commit -m "feat(ui): 项目管理移动端强制卡片并折叠筛选"
 - [x] **Step 2: Commit A** — `feat(ui): RPM 经费/归档列表移动卡片化`  
 - [x] **Step 3: 批次 B** — milestone、milestone/detail、changeRequest、statusRequest  
 - [x] **Step 4: Commit B** — `feat(ui): RPM 里程碑/申请列表移动卡片化`  
-- [ ] **Step 5: 批次 C** — periodRecord、projectFile、achievement、acceptance、collectionSubmit  
-- [ ] **Step 6: Commit C** — `feat(ui): RPM 过程/成果列表移动卡片化`  
-- [ ] **Step 7: 批次 D** — apply/plan、apply/rule、approval/manage、ProjectTerminatePanel（若适用）  
-- [ ] **Step 8: Commit D** — `feat(ui): RPM 申报规则与审批列表移动卡片化`  
+- [x] **Step 5: 批次 C** — periodRecord、projectFile、achievement、acceptance、collectionSubmit  
+- [x] **Step 6: Commit C** — `feat(ui): RPM 过程/成果列表移动卡片化`  
+- [x] **Step 7: 批次 D** — apply/plan、apply/rule、approval/manage、ProjectTerminatePanel（若适用）  
+- [x] **Step 8: Commit D** — `feat(ui): RPM 申报规则与审批列表移动卡片化`  
 
 每批验收：390 宽下该页可见 title，筛选默认折叠（有 showSearch 的页）。
 

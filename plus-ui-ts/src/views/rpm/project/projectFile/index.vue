@@ -1,5 +1,5 @@
 <template>
-  <div class="p-2">
+  <div class="page-container">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
@@ -48,42 +48,80 @@
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmProjectFile.docType')" prop="docTypeName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmProjectFile.fileName')" prop="fileName" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('rpmProjectFile.file')" min-width="200">
-            <template #default="scope">
-              <template v-if="scope.row.ossId">
-                <el-button
-                  v-if="canPreviewRow(scope.row)"
-                  link
-                  type="primary"
-                  @click="handlePreview(scope.row)"
-                >{{ t('upload.preview') }}</el-button>
-                <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank" class="ml-2">{{
-                  t('rpmProjectFile.downloadOpen')
-                }}</el-link>
-              </template>
-              <span v-else class="text-gray-400">{{ t('rpmWorkflowHandle.empty') }}</span>
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmProjectFile.docType')" prop="docTypeName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmProjectFile.fileName')" prop="fileName" min-width="180" show-overflow-tooltip />
+        <el-table-column :label="t('rpmProjectFile.file')" min-width="200">
+          <template #default="scope">
+            <template v-if="scope.row.ossId">
+              <el-button
+                v-if="canPreviewRow(scope.row)"
+                link
+                type="primary"
+                @click="handlePreview(scope.row)"
+              >{{ t('upload.preview') }}</el-button>
+              <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank" class="ml-2">{{
+                t('rpmProjectFile.downloadOpen')
+              }}</el-link>
             </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmProjectFile.uploadTime')" prop="createTime" width="165" />
-          <el-table-column :label="t('workflowSpel.remark')" prop="remark" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
-            <template #default="scope">
-              <el-button v-hasPermi="['rpm:projectFile:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-                t('workflowProcessDefinition.edit')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:projectFile:remove']" link type="danger" @click="handleDelete(scope.row)">{{
-                t('workflowProcessDefinition.delete')
-              }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+            <span v-else class="text-gray-400">{{ t('rpmWorkflowHandle.empty') }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmProjectFile.uploadTime')" prop="createTime" width="165" />
+        <el-table-column :label="t('workflowSpel.remark')" prop="remark" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
+          <template #default="scope">
+            <el-button v-hasPermi="['rpm:projectFile:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+              t('workflowProcessDefinition.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:projectFile:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+              t('workflowProcessDefinition.delete')
+            }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.fileId"
+          :title="row.fileName"
+          :subtitle="row.projectNo"
+          :fields="[
+            { label: t('projectManage.tableColumns.projectName'), value: row.projectName },
+            { label: t('rpmProjectFile.docType'), value: row.docTypeName },
+            { label: t('rpmProjectFile.uploadTime'), value: row.createTime },
+            { label: t('workflowSpel.remark'), value: row.remark }
+          ]"
+        >
+          <template #actions>
+            <el-button
+              v-if="row.ossId && canPreviewRow(row)"
+              link
+              type="primary"
+              size="small"
+              @click="handlePreview(row)"
+            >
+              {{ t('upload.preview') }}
+            </el-button>
+            <el-link v-if="row.ossId && row.ossUrl" type="primary" :href="row.ossUrl" target="_blank" class="text-sm">
+              {{ t('rpmProjectFile.downloadOpen') }}
+            </el-link>
+            <el-button v-hasPermi="['rpm:projectFile:edit']" link type="primary" size="small" @click="handleUpdate(row)">
+              {{ t('workflowProcessDefinition.edit') }}
+            </el-button>
+            <el-button v-hasPermi="['rpm:projectFile:remove']" link type="danger" size="small" @click="handleDelete(row)">
+              {{ t('workflowProcessDefinition.delete') }}
+            </el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      </div>
+
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="560px" append-to-body destroy-on-close>
@@ -147,11 +185,15 @@ import {
   updateProjectFile
 } from '@/api/rpm/project/projectFile';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const docTypeOptions = ref<ProjectDocTypeVO[]>([]);
