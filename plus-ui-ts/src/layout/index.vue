@@ -33,6 +33,24 @@ const settingsStore = useSettingsStore();
 const theme = computed(() => settingsStore.theme);
 const sidebar = computed(() => useAppStore().sidebar);
 const device = computed(() => useAppStore().device);
+
+watch(
+  () => ({ mobile: device.value === 'mobile', opened: sidebar.value.opened }),
+  ({ mobile, opened }) => {
+    const cls = 'mobile-sidebar-open';
+    if (mobile && opened) {
+      document.body.classList.add(cls);
+    } else {
+      document.body.classList.remove(cls);
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  document.body.classList.remove('mobile-sidebar-open');
+});
+
 const needTagsView = computed(() => settingsStore.tagsView);
 const fixedHeader = computed(() => settingsStore.fixedHeader);
 
@@ -103,12 +121,12 @@ const setLayout = () => {
 
 .drawer-bg {
   background: #000;
-  opacity: 0.3;
+  opacity: 0.35;
   width: 100%;
   top: 0;
   height: 100%;
-  position: absolute;
-  z-index: 999;
+  position: fixed;
+  z-index: 1000;
 }
 
 .fixed-header {
@@ -129,7 +147,14 @@ const setLayout = () => {
   width: 100%;
 }
 
-.mobile .fixed-header {
-  width: 100%;
+.mobile {
+  .sidebar-container {
+    z-index: 1001;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .fixed-header {
+    width: 100%;
+  }
 }
 </style>
