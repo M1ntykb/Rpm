@@ -225,6 +225,7 @@
           :key="row.projectId"
           :title="row.projectName"
           :subtitle="row.projectNo"
+          :more-visible="row.applyStatus === '0' || row.applyStatus === '1'"
           :fields="[
             { label: t('projectApply.tableColumns.leader'), value: row.leaderNickName },
             { label: t('projectApply.tableColumns.undertakingDept'), value: row.undertakingDeptName },

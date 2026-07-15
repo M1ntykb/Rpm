@@ -19,9 +19,9 @@
       </slot>
     </div>
 
-    <div v-if="$slots.actions || $slots.more" class="mobile-data-card__actions" @click.stop>
+    <div v-if="$slots.actions || ($slots.more && moreVisible)" class="mobile-data-card__actions" @click.stop>
       <slot name="actions" />
-      <el-dropdown v-if="$slots.more" trigger="click">
+      <el-dropdown v-if="$slots.more && moreVisible" trigger="click">
         <el-button link type="primary" size="small">
           更多
           <el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -49,11 +49,14 @@ withDefaults(
     title?: string;
     subtitle?: string;
     fields?: MobileDataCardField[];
+    /** 为 false 时隐藏「更多」下拉（避免空菜单） */
+    moreVisible?: boolean;
   }>(),
   {
     title: '',
     subtitle: '',
-    fields: () => []
+    fields: () => [],
+    moreVisible: true
   }
 );
 </script>
