@@ -95,6 +95,11 @@ declare global {
     topNav: boolean;
 
     /**
+     * 门户混合导航（图标轨 + 分类网格 + 域内侧栏）
+     */
+    portalNav: boolean;
+
+    /**
      * 是否显示多标签导航
      */
     tagsView: boolean;

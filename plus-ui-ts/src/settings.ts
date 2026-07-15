@@ -24,6 +24,11 @@ const setting: DefaultSettings = {
   topNav: false,
 
   /**
+   * 门户混合导航（图标轨 + 分类网格 + 域内侧栏）
+   */
+  portalNav: true,
+
+  /**
    * 是否显示 tagsView
    */
   tagsView: true,

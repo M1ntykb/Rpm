@@ -22,7 +22,7 @@
         :key="child.path + index"
         :is-nest="true"
         :item="child"
-        :base-path="resolvePath(child.path)"
+        :base-path="resolvePath(item.path)"
         class="nest-menu"
       />
     </el-sub-menu>
@@ -74,11 +74,40 @@ const hasOneShowingChild = (parent: RouteRecordRaw, children?: RouteRecordRaw[])
   }
 
   if (showingChildren.length === 0) {
-    onlyOneChild.value = { ...parent, path: '', noShowingChildren: true };
+    // 叶子：用自身 path 与父级 base 拼接（勿置空，否则三级菜单会丢中间段）
+    onlyOneChild.value = { ...parent, path: parent.path, noShowingChildren: true };
     return true;
   }
 
   return false;
+};
+
+const joinMenuPath = (base: string, routePath: string): string => {
+  if (routePath == null || routePath === '') {
+    return ensureAbs(base);
+  }
+  if (isExternal(routePath)) {
+    return routePath;
+  }
+  // 已是绝对路径则不再拼接 base，避免 /rpm + /rpm/x 重复
+  if (routePath.startsWith('/')) {
+    return getNormalPath(routePath);
+  }
+  if (!base) {
+    return ensureAbs(routePath);
+  }
+  if (isExternal(base)) {
+    return base;
+  }
+  return ensureAbs(getNormalPath(`${base}/${routePath}`));
+};
+
+const ensureAbs = (p: string): string => {
+  const n = getNormalPath(p || '');
+  if (!n || isExternal(n) || n.startsWith('/')) {
+    return n;
+  }
+  return `/${n}`;
 };
 
 const resolvePath = (routePath: string, routeQuery?: string): any => {
@@ -88,11 +117,13 @@ const resolvePath = (routePath: string, routeQuery?: string): any => {
   if (isExternal(props.basePath as string)) {
     return props.basePath;
   }
+  // noShowingChildren 且 path 已是完整绝对路径时直接用
+  const full = joinMenuPath(props.basePath as string, routePath ?? '');
   if (routeQuery) {
     const query = JSON.parse(routeQuery);
-    return { path: getNormalPath(props.basePath + '/' + routePath), query: query };
+    return { path: full, query: query };
   }
-  return getNormalPath(props.basePath + '/' + routePath);
+  return full;
 };
 
 const hasTitle = (title: string | undefined): string => {

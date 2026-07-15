@@ -1,8 +1,8 @@
 <template>
   <div class="navbar">
-    <hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggle-click="toggleSideBar" />
-    <breadcrumb v-if="!settingsStore.topNav" id="breadcrumb-container" class="breadcrumb-container" />
-    <top-nav v-if="settingsStore.topNav" id="topmenu-container" class="topmenu-container" />
+    <hamburger id="hamburger-container" :is-active="sidebarActive" class="hamburger-container" @toggle-click="toggleSideBar" />
+    <breadcrumb v-if="!settingsStore.topNav || settingsStore.portalNav" id="breadcrumb-container" class="breadcrumb-container" />
+    <top-nav v-if="settingsStore.topNav && !settingsStore.portalNav" id="topmenu-container" class="topmenu-container" />
 
     <div class="right-menu flex align-center">
       <template v-if="appStore.device !== 'mobile'">
@@ -28,6 +28,11 @@
         <el-tooltip content="搜索" effect="dark" placement="bottom">
           <div class="right-menu-item hover-effect" @click="openSearchMenu">
             <svg-icon class-name="search-icon" icon-class="search" />
+          </div>
+        </el-tooltip>
+        <el-tooltip v-if="settingsStore.portalNav" content="应用中心" effect="dark" placement="bottom">
+          <div class="right-menu-item hover-effect" @click="openAppCenter">
+            <svg-icon icon-class="component" />
           </div>
         </el-tooltip>
         <!-- 消息 -->
@@ -57,6 +62,11 @@
           <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
+      <el-tooltip v-if="settingsStore.portalNav && appStore.device === 'mobile'" content="应用中心" effect="dark" placement="bottom">
+        <div class="right-menu-item hover-effect" @click="openAppCenter">
+          <svg-icon icon-class="component" />
+        </div>
+      </el-tooltip>
       <div class="avatar-container">
         <el-dropdown class="right-menu-item hover-effect" trigger="click" @command="handleCommand">
           <div class="avatar-wrapper">
@@ -87,6 +97,7 @@ import SearchMenu from './TopBar/search.vue';
 import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
+import { usePortalStore } from '@/store/modules/portal';
 import { useNoticeStore } from '@/store/modules/notice';
 import { getTenantList } from '@/api/login';
 import { dynamicClear, dynamicTenant } from '@/api/system/tenant';
@@ -98,8 +109,10 @@ import { ElMessageBoxOptions } from 'element-plus/es/components/message-box/src/
 const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
+const portalStore = usePortalStore();
 const noticeStore = storeToRefs(useNoticeStore());
 const newNotice = ref(<number>0);
+const sidebarActive = computed(() => (settingsStore.portalNav ? portalStore.secondaryOpen : appStore.sidebar.opened));
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -172,6 +185,10 @@ defineExpose({
 });
 
 const toggleSideBar = () => {
+  if (settingsStore.portalNav) {
+    portalStore.toggleSecondary();
+    return;
+  }
   appStore.toggleSideBar(false);
 };
 
@@ -192,9 +209,12 @@ const logout = async () => {
   });
 };
 
-const emits = defineEmits(['setLayout']);
+const emits = defineEmits(['setLayout', 'openAppCenter']);
 const setLayout = () => {
   emits('setLayout');
+};
+const openAppCenter = () => {
+  emits('openAppCenter');
 };
 // 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {

@@ -15,7 +15,12 @@
           mode="vertical"
           class="sidebar-menu"
         >
-          <sidebar-item v-for="(r, index) in sidebarRouters" :key="r.path + index" :item="r" :base-path="r.path" />
+          <sidebar-item
+            v-for="(r, index) in sidebarRouters"
+            :key="r.path + index"
+            :item="r"
+            :base-path="menuBasePath(r)"
+          />
         </el-menu>
       </transition>
     </el-scrollbar>
@@ -29,6 +34,7 @@ import variables from '@/assets/styles/variables.module.scss';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
+import { usePortalStore } from '@/store/modules/portal';
 import { RouteRecordRaw } from 'vue-router';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -37,11 +43,23 @@ const route = useRoute();
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();
+const portalStore = usePortalStore();
 const sidebarRouters = computed<RouteRecordRaw[]>(() => permissionStore.getSidebarRoutes());
-const showLogo = computed(() => settingsStore.sidebarLogo);
+// 门户模式下 Logo 在图标轨顶部，侧栏不再重复
+const showLogo = computed(() => settingsStore.sidebarLogo && !settingsStore.portalNav);
+
+/** 门户域内侧栏：子路由为相对 path，base 取当前一级根（保证 leading /） */
+const menuBasePath = (r: RouteRecordRaw) => {
+  const raw =
+    settingsStore.portalNav && portalStore.activeRootPath ? portalStore.activeRootPath : r.path;
+  const p = String(raw || '');
+  if (!p || p.startsWith('http') || p.startsWith('/')) return p;
+  return `/${p}`;
+};
 const sideTheme = computed(() => settingsStore.sideTheme);
 const theme = computed(() => settingsStore.theme);
-const isCollapse = computed(() => !appStore.sidebar.opened);
+// 门户二级侧栏始终展开文字菜单，避免被 classic collapse 挤成图标轨
+const isCollapse = computed(() => (settingsStore.portalNav ? false : !appStore.sidebar.opened));
 
 const activeMenu = computed(() => {
   const { meta, path } = route;

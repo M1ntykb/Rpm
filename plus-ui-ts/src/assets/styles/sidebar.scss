@@ -137,18 +137,22 @@
       transition: color 0.3s ease !important;
     }
 
-    // 一级/二级子菜单叶子项统一缩进
-    .el-sub-menu .el-menu-item,
-    .el-sub-menu .el-sub-menu .el-menu-item {
+    // 层级缩进：一级 16px → 二级 40px → 三级 56px
+    // （二级目录标题须与二级叶子对齐，避免「科研经费」等看起来像一级）
+    .el-sub-menu .el-menu-item {
       min-width: auto !important;
-      padding-left: 38px !important;
+      padding-left: 40px !important;
       height: var(--menuItemHeight, 50px) !important;
       line-height: var(--menuItemHeight, 50px) !important;
       font-size: 14px;
     }
 
     .el-sub-menu .el-sub-menu > .el-sub-menu__title {
-      padding-left: 26px !important;
+      padding-left: 40px !important;
+    }
+
+    .el-sub-menu .el-sub-menu .el-menu-item {
+      padding-left: 56px !important;
     }
 
     .el-sub-menu__icon-arrow {

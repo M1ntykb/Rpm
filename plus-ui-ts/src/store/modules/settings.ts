@@ -11,6 +11,7 @@ const SIDE_THEME_LIGHT_MIGRATION = 'layout-side-theme-pure-light-v1';
 export const useSettingsStore = defineStore('setting', () => {
   const storageSetting = useStorage<LayoutSetting>('layout-setting', {
     topNav: defaultSettings.topNav,
+    portalNav: defaultSettings.portalNav,
     tagsView: defaultSettings.tagsView,
     tagsIcon: defaultSettings.tagsIcon,
     fixedHeader: defaultSettings.fixedHeader,
@@ -19,6 +20,11 @@ export const useSettingsStore = defineStore('setting', () => {
     sideTheme: defaultSettings.sideTheme,
     theme: defaultSettings.theme
   });
+
+  // 存量 layout-setting 无 portalNav 时默认开启
+  if (storageSetting.value.portalNav === undefined || storageSetting.value.portalNav === null) {
+    storageSetting.value.portalNav = defaultSettings.portalNav;
+  }
 
   // 与 Pure Admin light 对齐：默认/存量用户侧栏改为浅色（深色模式仍由 Settings 联动覆盖）
   if (typeof localStorage !== 'undefined' && !localStorage.getItem(SIDE_THEME_LIGHT_MIGRATION)) {
@@ -31,6 +37,7 @@ export const useSettingsStore = defineStore('setting', () => {
   const sideTheme = ref<string>(storageSetting.value.sideTheme);
   const showSettings = ref<boolean>(defaultSettings.showSettings);
   const topNav = ref<boolean>(storageSetting.value.topNav);
+  const portalNav = ref<boolean>(!!storageSetting.value.portalNav);
   const tagsView = ref<boolean>(storageSetting.value.tagsView);
   const tagsIcon = ref<boolean>(storageSetting.value.tagsIcon);
   const fixedHeader = ref<boolean>(storageSetting.value.fixedHeader);
@@ -49,6 +56,7 @@ export const useSettingsStore = defineStore('setting', () => {
     sideTheme,
     showSettings,
     topNav,
+    portalNav,
     tagsView,
     tagsIcon,
     fixedHeader,

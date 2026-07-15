@@ -269,9 +269,9 @@ justauth:
       client-secret: 1f7d08**********5b7**********29e
       redirect-uri: ${justauth.address}/social-callback?source=gitea
 
---- # 开发调试：关闭接口加解密，便于脚本化回归（重启 dev 后生效）
+--- # 接口加解密须与前端 VITE_APP_ENCRYPT 一致；关闭会导致登录/注册报「请求参数格式错误」
 api-decrypt:
-  enabled: false
+  enabled: true
 
 --- # 开发调试：关闭验证码，便于脚本化登录回归（重启 dev 后生效）
 captcha:

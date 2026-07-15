@@ -48,7 +48,19 @@
     <div class="drawer-item">
       <span>开启 TopNav</span>
       <span class="comp-style">
-        <el-switch v-model="settingsStore.topNav" class="drawer-switch" @change="topNavChange" />
+        <el-switch
+          v-model="settingsStore.topNav"
+          class="drawer-switch"
+          :disabled="settingsStore.portalNav"
+          @change="topNavChange"
+        />
+      </span>
+    </div>
+
+    <div class="drawer-item">
+      <span>门户混合导航</span>
+      <span class="comp-style">
+        <el-switch v-model="settingsStore.portalNav" class="drawer-switch" @change="portalNavChange" />
       </span>
     </div>
 
@@ -99,9 +111,11 @@ import { useDynamicTitle } from '@/utils/dynamicTitle';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
+import { usePortalStore } from '@/store/modules/portal';
 import { handleThemeStyle } from '@/utils/theme';
 import { SideThemeEnum } from '@/enums/SideThemeEnum';
 import defaultSettings from '@/settings';
+import { constantRoutes } from '@/router';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const appStore = useAppStore();
@@ -135,10 +149,23 @@ watch(
 );
 const toggleDark = () => useToggle(isDark);
 
+const portalStore = usePortalStore();
+const route = useRoute();
+
 const topNavChange = (val: any) => {
-  if (!val) {
+  if (!val && !settingsStore.portalNav) {
     appStore.toggleSideBarHide(false);
-    permissionStore.setSidebarRouters(permissionStore.defaultRoutes as any);
+    permissionStore.setSidebarRouters(constantRoutes.concat(permissionStore.defaultRoutes as any));
+  }
+};
+
+const portalNavChange = (val: any) => {
+  if (val) {
+    settingsStore.topNav = false;
+  }
+  portalStore.onPortalNavChange(!!val);
+  if (val) {
+    portalStore.syncFromRoute(route.path);
   }
 };
 
@@ -164,6 +191,7 @@ const saveSetting = () => {
   proxy?.$modal.loading('正在保存到本地，请稍候...');
   const settings = useStorage<LayoutSetting>('layout-setting', defaultSettings);
   settings.value.topNav = storeSettings.value.topNav;
+  settings.value.portalNav = storeSettings.value.portalNav;
   settings.value.tagsView = storeSettings.value.tagsView;
   settings.value.tagsIcon = storeSettings.value.tagsIcon;
   settings.value.fixedHeader = storeSettings.value.fixedHeader;

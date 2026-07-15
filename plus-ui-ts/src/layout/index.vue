@@ -1,44 +1,61 @@
 <template>
   <div :class="classObj" class="app-wrapper" :style="{ '--current-color': theme }">
-    <div v-if="device === 'mobile' && sidebar.opened" class="drawer-bg" @click="handleClickOutside" />
-    <side-bar v-if="!sidebar.hide" class="sidebar-container" />
-    <div :class="{ hasTagsView: needTagsView, sidebarHide: sidebar.hide }" class="main-container">
-      <!-- <el-scrollbar>
-        <div :class="{ 'fixed-header': fixedHeader }">
-          <navbar ref="navbarRef" @setLayout="setLayout" />
-          <tags-view v-if="needTagsView" />
-        </div>
-        <app-main />
-        <settings ref="settingRef" />
-      </el-scrollbar> -->
+    <div v-if="showDrawerBg" class="drawer-bg" @click="handleClickOutside" />
+    <portal-rail v-if="portalNav && device !== 'mobile'" />
+    <side-bar
+      v-if="showSidebar"
+      class="sidebar-container"
+      :class="{ 'portal-secondary': portalNav, 'is-open': portalNav && secondaryOpen }"
+    />
+    <div :class="{ hasTagsView: needTagsView, sidebarHide: classicSidebarHide }" class="main-container">
       <div :class="{ 'fixed-header': fixedHeader }">
-        <navbar ref="navbarRef" @set-layout="setLayout" />
+        <navbar ref="navbarRef" @set-layout="setLayout" @open-app-center="openAppCenter" />
         <tags-view v-if="needTagsView" />
       </div>
       <app-main />
       <settings ref="settingRef" />
     </div>
+    <mega-menu v-if="portalNav" />
   </div>
 </template>
 
 <script setup lang="ts">
 import SideBar from './components/Sidebar/index.vue';
+import PortalRail from './components/PortalRail/index.vue';
+import MegaMenu from './components/MegaMenu/index.vue';
 import { AppMain, Navbar, Settings, TagsView } from './components';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
+import { usePortalStore } from '@/store/modules/portal';
 import { initWebSocket } from '@/utils/websocket';
 import { initSSE } from '@/utils/sse';
 
+const route = useRoute();
+const appStore = useAppStore();
 const settingsStore = useSettingsStore();
+const portalStore = usePortalStore();
 const theme = computed(() => settingsStore.theme);
-const sidebar = computed(() => useAppStore().sidebar);
-const device = computed(() => useAppStore().device);
+const sidebar = computed(() => appStore.sidebar);
+const device = computed(() => appStore.device);
+const portalNav = computed(() => settingsStore.portalNav);
+const secondaryOpen = computed(() => portalStore.secondaryOpen);
+
+/** 门户模式侧栏始终挂载以便宽度动画；经典模式仍按 hide */
+const showSidebar = computed(() => (portalNav.value ? true : !sidebar.value.hide));
+const classicSidebarHide = computed(() => (!portalNav.value && sidebar.value.hide) || (portalNav.value && !secondaryOpen.value));
+
+const showDrawerBg = computed(() => {
+  if (device.value !== 'mobile') return false;
+  if (portalNav.value) return secondaryOpen.value;
+  return sidebar.value.opened;
+});
 
 watch(
-  () => ({ mobile: device.value === 'mobile', opened: sidebar.value.opened }),
-  ({ mobile, opened }) => {
+  () => ({ mobile: device.value === 'mobile', opened: sidebar.value.opened, secondary: secondaryOpen.value, portal: portalNav.value }),
+  ({ mobile, opened, secondary, portal }) => {
     const cls = 'mobile-sidebar-open';
-    if (mobile && opened) {
+    const open = portal ? secondary : opened;
+    if (mobile && open) {
       document.body.classList.add(cls);
     } else {
       document.body.classList.remove(cls);
@@ -54,27 +71,71 @@ onBeforeUnmount(() => {
 const needTagsView = computed(() => settingsStore.tagsView);
 const fixedHeader = computed(() => settingsStore.fixedHeader);
 
-const classObj = computed(() => ({
-  hideSidebar: !sidebar.value.opened,
-  openSidebar: sidebar.value.opened,
-  withoutAnimation: sidebar.value.withoutAnimation,
-  mobile: device.value === 'mobile'
-}));
+const classObj = computed(() => {
+  // 门户模式不用 hideSidebar（会触发经典 54px 收起样式，与二级推挤动画冲突）
+  if (portalNav.value) {
+    return {
+      hideSidebar: false,
+      openSidebar: secondaryOpen.value,
+      withoutAnimation: sidebar.value.withoutAnimation,
+      mobile: device.value === 'mobile',
+      'portal-nav': true,
+      'portal-secondary-open': secondaryOpen.value
+    };
+  }
+  return {
+    hideSidebar: !sidebar.value.opened,
+    openSidebar: sidebar.value.opened,
+    withoutAnimation: sidebar.value.withoutAnimation,
+    mobile: device.value === 'mobile',
+    'portal-nav': false,
+    'portal-secondary-open': false
+  };
+});
 
 const { width } = useWindowSize();
-const WIDTH = 992; // refer to Bootstrap's responsive design
+const WIDTH = 992;
 
 watchEffect(() => {
   if (device.value === 'mobile') {
-    useAppStore().closeSideBar({ withoutAnimation: false });
+    appStore.closeSideBar({ withoutAnimation: false });
   }
   if (width.value - 1 < WIDTH) {
-    useAppStore().toggleDevice('mobile');
-    useAppStore().closeSideBar({ withoutAnimation: true });
+    appStore.toggleDevice('mobile');
+    appStore.closeSideBar({ withoutAnimation: true });
+    if (portalNav.value) {
+      portalStore.closeSecondary();
+    }
   } else {
-    useAppStore().toggleDevice('desktop');
+    appStore.toggleDevice('desktop');
   }
 });
+
+watch(
+  () => route.path,
+  (path) => {
+    if (portalNav.value) {
+      portalStore.syncFromRoute(path);
+    }
+  },
+  { immediate: true }
+);
+
+watch(portalNav, (enabled) => {
+  portalStore.onPortalNavChange(!!enabled);
+  if (enabled) {
+    portalStore.syncFromRoute(route.path);
+  }
+});
+
+watch(
+  () => portalStore.roots.length,
+  (len) => {
+    if (portalNav.value && len > 0) {
+      portalStore.syncFromRoute(route.path);
+    }
+  }
+);
 
 const navbarRef = ref<InstanceType<typeof Navbar>>();
 const settingRef = ref<InstanceType<typeof Settings>>();
@@ -82,6 +143,10 @@ const settingRef = ref<InstanceType<typeof Settings>>();
 onMounted(() => {
   nextTick(() => {
     navbarRef.value?.initTenantList();
+    if (portalNav.value) {
+      portalStore.syncFromRoute(route.path);
+      portalStore.closeSecondary();
+    }
   });
 });
 
@@ -95,11 +160,20 @@ onMounted(() => {
 });
 
 const handleClickOutside = () => {
-  useAppStore().closeSideBar({ withoutAnimation: false });
+  if (portalNav.value) {
+    portalStore.closeSecondary();
+    return;
+  }
+  appStore.closeSideBar({ withoutAnimation: false });
 };
 
 const setLayout = () => {
   settingRef.value?.openSetting();
+};
+
+const openAppCenter = () => {
+  // 应用中心：打开当前域二级（推挤），需要网格时再用 Alt+A / 后续扩展
+  portalStore.openSecondary();
 };
 </script>
 
