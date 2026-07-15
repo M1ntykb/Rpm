@@ -1,0 +1,97 @@
+// 页面容器与表格全局增强
+@use './variables.module.scss' as *;
+
+.page-container {
+  padding: var(--page-padding, 20px);
+  background: transparent;
+  min-height: 100%;
+
+  @media (max-width: 991px) {
+    padding: 12px;
+  }
+}
+
+.page-container--flush {
+  padding: 0;
+}
+
+// el-table 行高与 hover
+.el-table {
+  --el-table-row-hover-bg-color: var(--bg-elevated, #f8fafc);
+
+  .el-table__header th {
+    background-color: var(--tableHeaderBg, #f8f8f9) !important;
+    color: var(--tableHeaderTextColor, #515a6e);
+    font-weight: 600;
+  }
+
+  .el-table__row {
+    height: var(--table-row-height, 48px);
+  }
+
+  .el-table__empty-block {
+    min-height: 160px;
+  }
+}
+
+// 卡片统一圆角
+.el-card {
+  border-radius: var(--card-radius, 12px);
+}
+
+.el-button {
+  border-radius: var(--btn-radius, 8px);
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+  border-radius: var(--input-radius, 6px);
+}
+
+// 卡片 hover 上浮
+.card-hover {
+  transition:
+    transform var(--transition-base, 0.25s ease),
+    box-shadow var(--transition-base, 0.25s ease);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+  }
+}
+
+// 行操作按钮渐显（页面可为操作列加 .table-row-actions）
+.table-row-actions {
+  opacity: 0.85;
+  transition: opacity var(--transition-fast, 0.2s ease);
+}
+
+.el-table__body tr:hover .table-row-actions {
+  opacity: 1;
+}
+
+@keyframes ripple-anim {
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+// 暗黑模式页面背景与卡片
+html.dark {
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+  }
+
+  .search-panel {
+    background: var(--bg-card);
+    border-color: var(--border-light);
+  }
+
+  .quick-item {
+    background: var(--bg-card);
+  }
+}
+
+// 移动端压缩页面内边距已在 .page-container 中处理
