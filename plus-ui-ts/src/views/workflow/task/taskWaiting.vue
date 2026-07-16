@@ -39,8 +39,8 @@
       <template #header>
         <action-bar>
           <el-radio-group v-model="viewMode" size="small">
-            <el-radio-button label="table">表格</el-radio-button>
-            <el-radio-button label="card">卡片</el-radio-button>
+            <el-radio-button label="table">{{ t('common.table') }}</el-radio-button>
+            <el-radio-button label="card">{{ t('common.card') }}</el-radio-button>
           </el-radio-group>
           <template #right>
             <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -269,7 +269,7 @@
             </el-dropdown-item>
           </template>
         </MobileDataCard>
-        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>

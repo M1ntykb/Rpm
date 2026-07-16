@@ -5,7 +5,7 @@
         <el-menu-item :index="resolvePath(onlyOneChild.path)" :class="{ 'submenu-title-noDropdown': !isNest }">
           <svg-icon class="menu-icon" :icon-class="childIcon(onlyOneChild)" />
           <template #title>
-            <span class="menu-title" :title="hasTitle(onlyOneChild.meta.title)">{{ onlyOneChild.meta.title }}</span>
+            <span class="menu-title" :title="hasTitle(menuTitle(onlyOneChild.meta.title))">{{ menuTitle(onlyOneChild.meta.title) }}</span>
           </template>
         </el-menu-item>
       </app-link>
@@ -14,7 +14,7 @@
     <el-sub-menu v-else ref="subMenu" :index="resolvePath(item.path)" teleported class="sidebar-sub-menu">
       <template v-if="item.meta" #title>
         <svg-icon class="menu-icon" :icon-class="resolveMenuIcon(item.meta?.icon)" />
-        <span class="menu-title" :title="hasTitle(item.meta?.title)">{{ item.meta?.title }}</span>
+        <span class="menu-title" :title="hasTitle(menuTitle(item.meta?.title))">{{ menuTitle(item.meta?.title) }}</span>
       </template>
 
       <sidebar-item
@@ -34,6 +34,8 @@ import { isExternal } from '@/utils/validate';
 import AppLink from './Link.vue';
 import { getNormalPath } from '@/utils/ruoyi';
 import { resolveMenuIcon } from '@/utils/menuIcon';
+import { translateRouteTitle } from '@/utils/i18n';
+import { useI18n } from 'vue-i18n';
 import { RouteRecordRaw } from 'vue-router';
 
 const props = defineProps({
@@ -50,6 +52,12 @@ const props = defineProps({
     default: ''
   }
 });
+
+const { locale } = useI18n();
+const menuTitle = (title: unknown): string => {
+  void locale.value;
+  return translateRouteTitle(title == null ? '' : String(title));
+};
 
 const childIcon = (child: RouteRecordRaw) => {
   return resolveMenuIcon(child.meta?.icon || props.item.meta?.icon);

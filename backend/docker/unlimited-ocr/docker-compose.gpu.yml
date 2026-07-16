@@ -1,0 +1,54 @@
+# Unlimited-OCR GPU 侧车（vLLM OpenAI API）
+# 用法：在仓库根目录执行
+#   docker compose -f docker/unlimited-ocr/docker-compose.gpu.yml up -d
+# 健康检查：curl http://127.0.0.1:10000/health
+# Java 启动：--spring.profiles.active=dev,gpu
+
+services:
+  unlimited-ocr:
+    image: vllm/vllm-openai:unlimited-ocr
+    container_name: rpm-unlimited-ocr
+    ports:
+      - "10000:8000"
+    ipc: host
+    environment:
+      # 国内 HuggingFace 镜像，避免 vLLM 拉模型权重超时
+      HF_ENDPOINT: https://hf-mirror.com
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+    volumes:
+      # 持久化 HuggingFace 缓存到宿主机，避免重启重新下载 ~7GB 权重
+      - ../_volumes/huggingface:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command:
+      - baidu/Unlimited-OCR
+      - --trust-remote-code
+      - --logits_processors
+      - vllm.model_executor.models.unlimited_ocr:NGramPerReqLogitsProcessor
+      - --no-enable-prefix-caching
+      - --mm-processor-cache-gb
+      - "0"
+      # 6GB 显存保守参数：降低利用率、上下文长度、并发；禁用 CUDA graph 省显存
+      - --gpu-memory-utilization
+      - "0.80"
+      - --max-model-len
+      - "4096"
+      - --max-num-seqs
+      - "1"
+      - --enforce-eager
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 600s
+    restart: unless-stopped

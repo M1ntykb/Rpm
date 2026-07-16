@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
@@ -151,7 +151,7 @@
             </el-dropdown-item>
           </template>
         </MobileDataCard>
-        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />

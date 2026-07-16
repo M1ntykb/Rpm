@@ -12,7 +12,7 @@
             v-model="keyword"
             clearable
             class="portal-mega__search"
-            placeholder="筛选功能…"
+            :placeholder="t('portal.filterPlaceholder')"
             :prefix-icon="Search"
           />
           <el-button text class="portal-mega__close" @click="close">
@@ -24,7 +24,7 @@
             <section v-for="(section, idx) in filteredSections" :key="section.title + idx" class="portal-mega__section">
               <h4 class="portal-mega__section-title">
                 <svg-icon :icon-class="section.icon || 'menu'" />
-                <span>{{ section.title }}</span>
+                <span>{{ menuTitle(section.title) }}</span>
               </h4>
               <div class="portal-mega__items">
                 <button
@@ -35,12 +35,12 @@
                   @click="goItem(item)"
                 >
                   <svg-icon :icon-class="item.icon || 'menu'" />
-                  <span>{{ item.title }}</span>
+                  <span>{{ menuTitle(item.title) }}</span>
                 </button>
               </div>
             </section>
           </div>
-          <el-empty v-else description="无匹配功能" :image-size="72" />
+          <el-empty v-else :description="t('portal.noMatch')" :image-size="72" />
         </el-scrollbar>
       </div>
     </div>
@@ -49,19 +49,26 @@
 
 <script setup lang="ts">
 import { Close, Search } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/store/modules/app';
 import { usePortalStore } from '@/store/modules/portal';
 import { PortalMegaItem } from '@/utils/portalNav';
+import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
 
+const { t, locale } = useI18n();
 const router = useRouter();
 const portalStore = usePortalStore();
 const appStore = useAppStore();
+const menuTitle = (title: unknown): string => {
+  void locale.value;
+  return translateRouteTitle(title == null ? '' : String(title));
+};
 
 const keyword = ref('');
 const visible = computed(() => portalStore.megaMenuVisible);
 const isMobile = computed(() => appStore.device === 'mobile');
-const panelTitle = computed(() => String(portalStore.activeRoot?.meta?.title ?? '应用中心'));
+const panelTitle = computed(() => menuTitle(portalStore.activeRoot?.meta?.title) || t('portal.appCenter'));
 const rootIcon = computed(() => {
   const icon = String(portalStore.activeRoot?.meta?.icon ?? '');
   return icon && icon !== '#' ? icon : '';
@@ -74,9 +81,10 @@ const filteredSections = computed(() => {
   return sections
     .map((section) => ({
       ...section,
-      items: section.items.filter(
-        (item) => item.title.toLowerCase().includes(q) || item.path.toLowerCase().includes(q)
-      )
+      items: section.items.filter((item) => {
+        const tr = menuTitle(item.title).toLowerCase();
+        return tr.includes(q) || item.title.toLowerCase().includes(q) || item.path.toLowerCase().includes(q);
+      })
     }))
     .filter((section) => section.items.length > 0);
 });

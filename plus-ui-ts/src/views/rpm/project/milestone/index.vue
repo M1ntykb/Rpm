@@ -59,7 +59,7 @@
 
       <div class="mb-2">
         <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
-          {{ filterCollapsed ? '展开筛选' : '收起筛选' }}
+          {{ filterCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
         </el-button>
         <el-form v-show="!isMobile || !filterCollapsed" :inline="true" class="mb-2">
           <el-form-item :label="t('rpmMilestone.name')">
@@ -186,7 +186,7 @@
             </el-button>
           </template>
         </MobileDataCard>
-        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />

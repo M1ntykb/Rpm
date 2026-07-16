@@ -8,7 +8,7 @@
       @click="emit('select', item)"
     >
       <div class="task-card__badge" :class="item.urgent ? 'is-urgent' : 'is-normal'">
-        {{ item.urgent ? '紧急' : '普通' }}
+        {{ item.urgent ? t('common.urgent') : t('common.normal') }}
       </div>
       <div class="task-card__body">
         <div class="task-card__title">{{ item.title }}</div>
@@ -19,13 +19,15 @@
         </div>
         <div v-if="item.flowName" class="task-card__flow">{{ item.flowName }} · {{ item.nodeName }}</div>
       </div>
-      <el-button type="primary" size="small" @click.stop="emit('handle', item)">办理</el-button>
+      <el-button type="primary" size="small" @click.stop="emit('handle', item)">{{ t('common.handle') }}</el-button>
     </div>
-    <empty-state v-if="!items.length" description="暂无待办任务" />
+    <empty-state v-if="!items.length" :description="t('profile.noTodo')" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+
 export interface TaskCardItem {
   key: string | number;
   title: string;
@@ -37,6 +39,8 @@ export interface TaskCardItem {
   urgent?: boolean;
   raw?: any;
 }
+
+const { t } = useI18n();
 
 defineProps<{
   items: TaskCardItem[];

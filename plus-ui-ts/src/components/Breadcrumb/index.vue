@@ -2,8 +2,8 @@
   <el-breadcrumb class="app-breadcrumb" separator="/">
     <transition-group name="breadcrumb">
       <el-breadcrumb-item v-for="(item, index) in levelList" :key="item.path">
-        <span v-if="item.redirect === 'noRedirect' || index == levelList.length - 1" class="no-redirect">{{ item.meta?.title }}</span>
-        <a v-else @click.prevent="handleLink(item)">{{ item.meta?.title }}</a>
+        <span v-if="item.redirect === 'noRedirect' || index == levelList.length - 1" class="no-redirect">{{ menuTitle(item.meta?.title) }}</span>
+        <a v-else @click.prevent="handleLink(item)">{{ menuTitle(item.meta?.title) }}</a>
       </el-breadcrumb-item>
     </transition-group>
   </el-breadcrumb>
@@ -13,12 +13,14 @@
 import { RouteLocationMatched } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { usePermissionStore } from '@/store/modules/permission';
+import { translateRouteTitle } from '@/utils/i18n';
 
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const permissionStore = usePermissionStore();
 const levelList = ref<RouteLocationMatched[]>([]);
+const menuTitle = (title: unknown): string => translateRouteTitle(title == null ? '' : String(title));
 
 const getBreadcrumb = () => {
   // only show routes with meta.title

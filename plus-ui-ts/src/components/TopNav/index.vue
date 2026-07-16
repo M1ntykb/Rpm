@@ -3,7 +3,7 @@
     <template v-for="(item, index) in topMenus">
       <el-menu-item v-if="index < visibleNumber" :key="index" :style="{ '--theme': theme }" :index="item.path"
         ><svg-icon v-if="item.meta && item.meta.icon && item.meta.icon !== '#'" :icon-class="item.meta ? item.meta.icon : ''" />
-        {{ item.meta?.title }}</el-menu-item
+        {{ menuTitle(item.meta?.title) }}</el-menu-item
       >
     </template>
 
@@ -12,7 +12,7 @@
       <template #title>{{ t('layout.moreMenus') }}</template>
       <template v-for="(item, index) in topMenus">
         <el-menu-item v-if="index >= visibleNumber" :key="index" :index="item.path"
-          ><svg-icon :icon-class="item.meta ? item.meta.icon : ''" /> {{ item.meta?.title }}</el-menu-item
+          ><svg-icon :icon-class="item.meta ? item.meta.icon : ''" /> {{ menuTitle(item.meta?.title) }}</el-menu-item
         >
       </template>
     </el-sub-menu>
@@ -26,6 +26,7 @@ import { isHttp } from '@/utils/validate';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
+import { translateRouteTitle } from '@/utils/i18n';
 import { RouteRecordRaw } from 'vue-router';
 
 // 顶部栏初始数
@@ -35,7 +36,11 @@ const currentIndex = ref<string>();
 // 隐藏侧边栏路由
 const hideList = ['/index', '/user/profile'];
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const menuTitle = (title: unknown): string => {
+  void locale.value;
+  return translateRouteTitle(title == null ? '' : String(title));
+};
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();

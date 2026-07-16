@@ -27,7 +27,28 @@ export default defineConfig(({ mode, command }) => {
           target: 'http://localhost:8080',
           changeOrigin: true,
           ws: true,
-          rewrite: (path) => path.replace(new RegExp('^' + env.VITE_APP_BASE_API), '')
+          rewrite: (path) => path.replace(new RegExp('^' + env.VITE_APP_BASE_API), ''),
+          // 保留浏览器真实 Host，供后端拼头像/附件同源代理 URL（手机局域网访问）
+          // 透传真实客户端 IP：后端 ServletUtils.getClientIP 优先读 X-Forwarded-For / X-Real-IP，
+          // 否则回退到 request.getRemoteAddr() 会拿到 Vite 代理回环地址 127.0.0.1，无法区分真实客户端
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              const host = req.headers.host;
+              if (host) {
+                proxyReq.setHeader('X-Forwarded-Host', host);
+              }
+              proxyReq.setHeader('X-Forwarded-Proto', 'http');
+              const rawIp =
+                (req.headers['x-forwarded-for'] as string | undefined) ||
+                (req.socket && (req.socket.remoteAddress as string | undefined)) ||
+                '';
+              const clientIp = rawIp.split(',')[0]?.trim() || '';
+              if (clientIp) {
+                proxyReq.setHeader('X-Forwarded-For', clientIp);
+                proxyReq.setHeader('X-Real-IP', clientIp);
+              }
+            });
+          }
         }
       }
     },

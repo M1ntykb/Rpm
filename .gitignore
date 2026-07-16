@@ -32,3 +32,12 @@ dist/
 RuoYi-Vue-Plus-5.X/docs/
 RuoYi-Vue-Plus-5.X/script/
 
+
+# Local junk / secrets / caches
+.tmp-docker-jar/
+IDEA.md
+org/
+plus-ui-ts/NUL
+docs/superpowers/tmp-migrate-*.json
+backend/docker/_volumes/
+**/__pycache__/

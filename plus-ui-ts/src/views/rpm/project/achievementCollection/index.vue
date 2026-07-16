@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container rpm-achievement-collection">
     <div class="hero mb-4">
       <div>
@@ -148,7 +148,7 @@
               { label: t('rpmAchievement.publishDate'), value: row.publishDate }
             ]"
           />
-          <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+          <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
         </div>
 
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />

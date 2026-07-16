@@ -1,10 +1,8 @@
 import { getToken } from '@/utils/auth';
 import { ElNotification } from 'element-plus';
 import { useNoticeStore } from '@/store/modules/notice';
-
-const normalizeNoticeMessage = (message: string): string => {
-  return message.replaceAll('欢迎登录Ruoyi-Vue-Plus后台管理系统', '欢迎登录科研项目管理系统');
-};
+import i18n from '@/lang/index';
+import { formatNoticeTime, localizeNoticeMessage } from '@/utils/runtimeMessageI18n';
 
 // 初始化
 export const initSSE = (url: any) => {
@@ -30,14 +28,15 @@ export const initSSE = (url: any) => {
 
   watch(data, () => {
     if (!data.value) return;
-    const message = normalizeNoticeMessage(data.value);
+    const rawMessage = String(data.value ?? '');
+    const message = localizeNoticeMessage(rawMessage);
     useNoticeStore().addNotice({
-      message,
+      message: rawMessage,
       read: false,
-      time: new Date().toLocaleString()
+      time: formatNoticeTime()
     });
     ElNotification({
-      title: '消息',
+      title: String(i18n.global.t('notice.messageTitle')),
       message,
       type: 'success',
       duration: 3000

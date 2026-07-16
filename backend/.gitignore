@@ -1,0 +1,75 @@
+######################################################################
+# Build Tools
+
+.gradle
+/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+######################################################################
+# IDE
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### JRebel ###
+rebel.xml
+
+### NetBeans ###
+nbproject/private/
+build/*
+nbbuild/
+nbdist/
+.nb-gradle/
+
+######################################################################
+# Others
+*.log
+*.log.gz
+*.xml.versionsBackup
+*.swp
+
+!*/build/*.java
+!*/build/*.html
+!*/build/*.xml
+
+.flattened-pom.xml
+# /docs  # 2026-07-16: 允许提交 handoff/运维脚本（目录已迁至 backend/）
+# /script  # 2026-07-16: 允许提交 handoff/运维脚本（目录已迁至 backend/）
+
+# Local docker volumes / model caches (never commit)
+docker/_volumes/
+**/huggingface/
+
+# Local runtime logs
+*.log
+ruoyi-admin-start*.log
+
+# Local verification artifacts / office drafts under docs (handoff md still committed via force/path)
+/docs/_ui_verify/
+/docs/screenshots/
+/docs/*.pptx
+/docs/*.docx
+/docs/_*.txt
+/docs/_*.md
+
+# Script local caches
+/script/tools/**/node_modules/
+/script/shell/*.log
+/script/sql/*_dump.sql
+/script/sql/*_local_dump.sql
+/script/sql/*_remote_dump.sql
+

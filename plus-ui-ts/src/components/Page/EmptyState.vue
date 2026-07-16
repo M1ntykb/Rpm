@@ -1,6 +1,6 @@
 <template>
   <div class="empty-state">
-    <el-empty :description="description" :image-size="imageSize">
+    <el-empty :description="resolvedDescription" :image-size="imageSize">
       <template v-if="$slots.default" #default>
         <slot />
       </template>
@@ -9,16 +9,20 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
+import { useI18n } from 'vue-i18n';
+
+const props = withDefaults(
   defineProps<{
     description?: string;
     imageSize?: number;
   }>(),
   {
-    description: '暂无数据',
     imageSize: 120
   }
 );
+
+const { t } = useI18n();
+const resolvedDescription = computed(() => props.description || t('common.empty'));
 </script>
 
 <style lang="scss" scoped>

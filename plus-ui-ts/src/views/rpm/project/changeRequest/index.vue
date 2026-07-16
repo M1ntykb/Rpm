@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -111,7 +111,7 @@
             </el-button>
           </template>
         </MobileDataCard>
-        <el-empty v-if="!loading && !displayList.length" description="暂无数据" />
+        <el-empty v-if="!loading && !displayList.length" :description="$t('common.empty')" />
       </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
@@ -153,17 +153,21 @@
         </el-form-item>
         <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetUndertakingDeptId')">
           <div class="w-full">
-            <el-tree-select
+            <el-select
               v-model="submitForm.targetUndertakingDeptId"
-              :data="deptOptions"
-              :props="{ value: 'id', label: 'label', children: 'children' } as any"
-              value-key="id"
               clearable
               filterable
-              check-strictly
               :placeholder="t('projectApply.form.undertakingDept.placeholder')"
+              style="width: 100%"
               @change="handleTargetDeptChange"
-            />
+            >
+              <el-option
+                v-for="d in membershipDeptOptions"
+                :key="d.deptId"
+                :label="d.deptName"
+                :value="d.deptId"
+              />
+            </el-select>
             <div v-if="recentDeptItems.length" class="mt-1 flex flex-wrap items-center gap-2">
               <span class="text-xs text-gray-500">{{ t('rpmChangeRequest.recentDepts') }}</span>
               <el-button v-for="dept in recentDeptItems" :key="String(dept.id)" link type="primary" @click="pickRecentDept(dept)">
@@ -253,8 +257,10 @@ import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
-import type { DeptTreeVO } from '@/api/system/dept/types';
+import { optionSelect as deptOptionSelect } from '@/api/system/dept';
+import type { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import type { UserVO } from '@/api/system/user/types';
+import { useUserStore } from '@/store/modules/user';
 import UserSelect from '@/components/UserSelect/index.vue';
 import {
   approveProjectChangeRequest,
@@ -313,6 +319,8 @@ const RECENT_DEPT_KEY = 'rpm_change_recent_depts';
 const RECENT_DEPT_LIMIT = 5;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const deptOptions = ref<DeptTreeVO[]>([]);
+const membershipDeptOptions = ref<DeptVO[]>([]);
+const userStore = useUserStore();
 const leaderOptions = ref<UserVO[]>([]);
 const recentDeptItems = ref<Array<{ id: string; label: string }>>([]);
 const dataList = ref<ProjectChangeRequestVO[]>([]);
@@ -422,6 +430,25 @@ const loadDeptTree = async () => {
   const res = await deptTreeSelect();
   deptOptions.value = res.data || [];
   syncRecentDeptItems();
+};
+
+const loadMembershipDepts = async () => {
+  try {
+    await userStore.getInfo();
+  } catch {
+    /* ignore */
+  }
+  const ids = userStore.deptIds?.length
+    ? userStore.deptIds
+    : userStore.deptId != null && userStore.deptId !== ''
+      ? [userStore.deptId]
+      : [];
+  if (!ids.length) {
+    membershipDeptOptions.value = [];
+    return;
+  }
+  const res = await deptOptionSelect(ids);
+  membershipDeptOptions.value = res.data || [];
 };
 
 const loadLeaders = async (deptId?: string | number) => {
@@ -660,7 +687,7 @@ function flattenForDiff(input: unknown, prefix: string): Record<string, string> 
 }
 
 onMounted(async () => {
-  await Promise.all([loadProjectOptions(), loadDeptTree()]);
+  await Promise.all([loadProjectOptions(), loadDeptTree(), loadMembershipDepts()]);
   const q = route.query.projectId;
   if (q) {
     const id = Array.isArray(q) ? q[0] : q;

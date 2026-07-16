@@ -19,7 +19,10 @@ export interface DeptVO extends BaseEntity {
   deptName: string;
   deptCategory: string;
   orderNum: number;
-  leader: string;
+  leader: string | number;
+  /** 组织负责人用户 ID 列表 */
+  leaderIds?: Array<string | number>;
+  leaderName?: string;
   phone: string;
   email: string;
   status: string;
@@ -51,7 +54,9 @@ export interface DeptForm {
   deptName?: string;
   deptCategory?: string;
   orderNum?: number;
-  leader?: string;
+  leader?: string | number;
+  /** 组织负责人用户 ID 列表（多人） */
+  leaderIds?: Array<string | number>;
   phone?: string;
   email?: string;
   status?: string;

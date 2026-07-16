@@ -1,25 +1,27 @@
 <template>
-  <el-form ref="pwdRef" :model="user" :rules="rules" label-width="80px">
-    <el-form-item label="旧密码" prop="oldPassword">
-      <el-input v-model="user.oldPassword" placeholder="请输入旧密码" type="password" show-password />
+  <el-form ref="pwdRef" :model="user" :rules="rules" label-width="120px">
+    <el-form-item :label="t('profile.oldPassword')" prop="oldPassword">
+      <el-input v-model="user.oldPassword" :placeholder="t('profile.oldPasswordPh')" type="password" show-password />
     </el-form-item>
-    <el-form-item label="新密码" prop="newPassword">
-      <el-input v-model="user.newPassword" placeholder="请输入新密码" type="password" show-password />
+    <el-form-item :label="t('profile.newPassword')" prop="newPassword">
+      <el-input v-model="user.newPassword" :placeholder="t('profile.newPasswordPh')" type="password" show-password />
     </el-form-item>
-    <el-form-item label="确认密码" prop="confirmPassword">
-      <el-input v-model="user.confirmPassword" placeholder="请确认新密码" type="password" show-password />
+    <el-form-item :label="t('profile.confirmPassword')" prop="confirmPassword">
+      <el-input v-model="user.confirmPassword" :placeholder="t('profile.confirmPasswordPh')" type="password" show-password />
     </el-form-item>
     <el-form-item>
-      <el-button type="primary" @click="submit">保存</el-button>
-      <el-button type="danger" @click="close">关闭</el-button>
+      <el-button type="primary" @click="submit">{{ t('common.save') }}</el-button>
+      <el-button type="danger" @click="close">{{ t('common.close') }}</el-button>
     </el-form-item>
   </el-form>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { updateUserPwd } from '@/api/system/user';
 import type { ResetPwdForm } from '@/api/system/user/types';
 
+const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const pwdRef = ref<ElFormInstance>();
 const user = ref<ResetPwdForm>({
@@ -30,39 +32,39 @@ const user = ref<ResetPwdForm>({
 
 const equalToPassword = (rule: any, value: string, callback: any) => {
   if (user.value.newPassword !== value) {
-    callback(new Error('两次输入的密码不一致'));
+    callback(new Error(t('profile.passwordNotMatch')));
   } else {
     callback();
   }
 };
-const rules = ref({
-  oldPassword: [{ required: true, message: '旧密码不能为空', trigger: 'blur' }],
+const rules = computed(() => ({
+  oldPassword: [{ required: true, message: t('profile.oldPasswordRequired'), trigger: 'blur' }],
   newPassword: [
-    { required: true, message: '新密码不能为空', trigger: 'blur' },
+    { required: true, message: t('profile.newPasswordRequired'), trigger: 'blur' },
     {
       min: 6,
       max: 20,
-      message: '长度在 6 到 20 个字符',
+      message: t('profile.passwordLength'),
       trigger: 'blur'
     },
-    { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |', trigger: 'blur' }
+    { pattern: /^[^<>"'|\\]+$/, message: t('profile.passwordPattern'), trigger: 'blur' }
   ],
   confirmPassword: [
-    { required: true, message: '确认密码不能为空', trigger: 'blur' },
+    { required: true, message: t('profile.confirmPasswordRequired'), trigger: 'blur' },
     {
       required: true,
       validator: equalToPassword,
       trigger: 'blur'
     }
   ]
-});
+}));
 
 /** 提交按钮 */
 const submit = () => {
   pwdRef.value?.validate(async (valid: boolean) => {
     if (valid) {
       await updateUserPwd(user.value.oldPassword, user.value.newPassword);
-      proxy?.$modal.msgSuccess('修改成功');
+      proxy?.$modal.msgSuccess(t('common.success'));
     }
   });
 };

@@ -1,58 +1,57 @@
 <template>
   <div v-loading="state.loading" class="layout-navbars-breadcrumb-user-news">
     <div class="head-box">
-      <div class="head-box-title">通知公告</div>
-      <div class="head-box-btn" @click="readAll">全部已读</div>
+      <div class="head-box-title">{{ t('notice.title') }}</div>
+      <div class="head-box-btn" @click="readAll">{{ t('notice.readAll') }}</div>
     </div>
     <div v-loading="state.loading" class="content-box">
       <template v-if="newsList.length > 0">
         <div v-for="(v, k) in newsList" :key="k" class="content-box-item" @click="onNewsClick(k)">
           <div class="item-conten">
-            <div>{{ v.message }}</div>
+            <div>{{ displayMessage(v.message) }}</div>
             <div class="content-box-msg"></div>
             <div class="content-box-time">{{ v.time }}</div>
           </div>
-          <!-- 已读/未读 -->
-          <span v-if="v.read" class="el-tag el-tag--success el-tag--mini read">已读</span>
-          <span v-else class="el-tag el-tag--danger el-tag--mini read">未读</span>
+          <span v-if="v.read" class="el-tag el-tag--success el-tag--mini read">{{ t('notice.read') }}</span>
+          <span v-else class="el-tag el-tag--danger el-tag--mini read">{{ t('notice.unread') }}</span>
         </div>
       </template>
-      <el-empty v-else :description="'消息为空'"></el-empty>
+      <el-empty v-else :description="t('notice.empty')"></el-empty>
     </div>
-    <div v-if="newsList.length > 0" class="foot-box" @click="onGoToWorkbenchClick">前往项目工作台</div>
+    <div v-if="newsList.length > 0" class="foot-box" @click="onGoToWorkbenchClick">{{ t('notice.goWorkbench') }}</div>
   </div>
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbUserNews">
+import { useI18n } from 'vue-i18n';
 import { useNoticeStore } from '@/store/modules/notice';
+import { localizeNoticeMessage } from '@/utils/runtimeMessageI18n';
 
+const { t, locale } = useI18n();
 const noticeStore = useNoticeStore();
 const { readAll } = useNoticeStore();
 
-// 定义变量内容
 const state = reactive({
   loading: false
 });
 const newsList = ref([]) as any;
 
-/**
- * 初始化数据
- * @returns
- */
+const displayMessage = (message: string) => {
+  void locale.value;
+  return localizeNoticeMessage(String(message ?? ''));
+};
+
 const getTableData = async () => {
   state.loading = true;
   newsList.value = noticeStore.state.notices;
   state.loading = false;
 };
 
-//点击消息，写入已读
 const onNewsClick = (item: any) => {
   newsList.value[item].read = true;
-  //并且写入pinia
   noticeStore.state.notices = newsList.value;
 };
 
-// 前往工作台
 const onGoToWorkbenchClick = () => {
   window.open('/rpm/project', '_self');
 };

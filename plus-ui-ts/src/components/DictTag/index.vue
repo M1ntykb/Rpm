@@ -10,7 +10,7 @@
           class="dict-tag__plain"
         >
           <span v-if="showDot" class="dict-tag__dot is-default"></span>
-          {{ item.label + ' ' }}
+          {{ displayLabel(item) + ' ' }}
         </span>
         <el-tag
           v-else
@@ -31,7 +31,7 @@
           round
         >
           <span v-if="showDot" class="dict-tag__dot" :class="`is-${item.elTagType || 'primary'}`"></span>
-          {{ item.label + ' ' }}
+          {{ displayLabel(item) + ' ' }}
         </el-tag>
       </template>
     </template>
@@ -42,6 +42,8 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+
 interface Props {
   options: Array<DictDataOption>;
   value: number | string | Array<number | string>;
@@ -54,6 +56,20 @@ const props = withDefaults(defineProps<Props>(), {
   separator: ',',
   showDot: true
 });
+
+const { t, te, locale } = useI18n();
+
+/** Translate dict_label via dictLabel.<中文标签> when English locale has a mapping */
+const displayLabel = (item: DictDataOption): string => {
+  void locale.value;
+  const label = item?.label ?? '';
+  if (!label) return '';
+  const key = `dictLabel.${label}`;
+  if (te(key)) {
+    return String(t(key));
+  }
+  return label;
+};
 
 const values = computed(() => {
   if (props.value === '' || props.value === null || typeof props.value === 'undefined') return [];

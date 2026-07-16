@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <el-alert type="warning" :closable="false" show-icon class="mb-3" :title="t('rpmTerminate.alert')" />
 
@@ -93,7 +93,7 @@
           </el-button>
         </template>
       </MobileDataCard>
-      <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+      <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
     </div>
 
     <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container">
     <el-card v-if="!projectId" shadow="never">
       <el-alert type="info" show-icon :closable="false" class="mb-4" :title="t('rpmMilestoneDetail.missingProjectIdHint')" />
@@ -113,7 +113,7 @@
               </el-button>
             </template>
           </MobileDataCard>
-          <el-empty v-if="!loadingList && !dataList.length" description="暂无数据" />
+          <el-empty v-if="!loadingList && !dataList.length" :description="$t('common.empty')" />
         </div>
 
         <pagination

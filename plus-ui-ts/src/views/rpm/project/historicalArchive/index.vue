@@ -25,7 +25,7 @@
 
       <div class="mb-3">
         <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
-          {{ filterCollapsed ? '展开筛选' : '收起筛选' }}
+          {{ filterCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
         </el-button>
         <el-form v-show="!isMobile || !filterCollapsed" :inline="true" :model="queryParams" class="mb-0">
           <el-form-item :label="t('projectApply.labels.projectName')">
@@ -106,7 +106,7 @@
             </el-dropdown-item>
           </template>
         </MobileDataCard>
-        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -154,15 +154,21 @@
               </el-col>
               <el-col :xs="24" :span="12">
                 <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
-                  <el-tree-select
+                  <el-select
                     v-model="form.undertakingDeptId"
-                    :data="deptOptions"
-                    :props="{ value: 'id', label: 'label', children: 'children' } as any"
-                    value-key="id"
-                    check-strictly
+                    filterable
+                    clearable
                     class="w-full"
+                    :placeholder="t('projectApply.form.undertakingDept.placeholder')"
                     @change="loadLeaders"
-                  />
+                  >
+                    <el-option
+                      v-for="d in membershipDeptOptions"
+                      :key="d.deptId"
+                      :label="d.deptName"
+                      :value="d.deptId"
+                    />
+                  </el-select>
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :span="12">
@@ -326,8 +332,10 @@ import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
 import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
 import { listAvailableParseFields, shouldAutoApplyParseResult } from '@/utils/rpm/rpmApplyFormParse';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
-import { DeptTreeVO } from '@/api/system/dept/types';
+import { optionSelect as deptOptionSelect } from '@/api/system/dept';
+import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
+import { useUserStore } from '@/store/modules/user';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
@@ -367,6 +375,8 @@ const total = ref(0);
 const ids = ref<Array<string | number>>([]);
 const multiple = ref(true);
 const deptOptions = ref<DeptTreeVO[]>([]);
+const membershipDeptOptions = ref<DeptVO[]>([]);
+const userStore = useUserStore();
 const leaderOptions = ref<UserVO[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
 const budgetSectionRef = ref<InstanceType<typeof ApplyFormBudgetSection>>();
@@ -817,9 +827,29 @@ const onEditorClosed = () => {
   budgetSectionRef.value = undefined;
 };
 
+const loadMembershipDepts = async () => {
+  try {
+    await userStore.getInfo();
+  } catch {
+    /* ignore */
+  }
+  const ids = userStore.deptIds?.length
+    ? userStore.deptIds
+    : userStore.deptId != null && userStore.deptId !== ''
+      ? [userStore.deptId]
+      : [];
+  if (!ids.length) {
+    membershipDeptOptions.value = [];
+    return;
+  }
+  const res = await deptOptionSelect(ids);
+  membershipDeptOptions.value = res.data || [];
+};
+
 onMounted(async () => {
   const tree = await deptTreeSelect();
   deptOptions.value = tree.data || [];
+  await loadMembershipDepts();
   await getList();
   const qProjectId = route.query.projectId as string | undefined;
   const qMode = route.query.mode as HistoricalArchiveMode | undefined;

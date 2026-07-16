@@ -65,7 +65,7 @@
 
       <div class="mb-3">
         <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
-          {{ filterCollapsed ? '展开筛选' : '收起筛选' }}
+          {{ filterCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
         </el-button>
         <el-form v-show="!isMobile || !filterCollapsed" :inline="true" :model="filters" class="filter-panel">
           <el-form-item :label="t('projectManage.filters.projectNo.label')">

@@ -4,12 +4,17 @@
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item label="套餐名称" prop="packageName">
-              <el-input v-model="queryParams.packageName" placeholder="请输入套餐名称" clearable @keyup.enter="handleQuery" />
+            <el-form-item :label="t('sysTenantPackage.packageName')" prop="packageName">
+              <el-input
+                v-model="queryParams.packageName"
+                :placeholder="t('sysTenantPackage.packageNamePlaceholder')"
+                clearable
+                @keyup.enter="handleQuery"
+              />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-              <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
+              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
             </el-form-item>
           </el-form>
         </el-card>
@@ -20,20 +25,24 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['system:tenantPackage:add']" type="primary" plain icon="Plus" @click="handleAdd"> 新增 </el-button>
+            <el-button v-hasPermi="['system:tenantPackage:add']" type="primary" plain icon="Plus" @click="handleAdd">
+              {{ t('common.add') }}
+            </el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button v-hasPermi="['system:tenantPackage:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">
-              修改
+              {{ t('common.edit') }}
             </el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button v-hasPermi="['system:tenantPackage:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              删除
+              {{ t('common.delete') }}
             </el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['system:tenantPackage:export']" type="warning" plain icon="Download" @click="handleExport">导出 </el-button>
+            <el-button v-hasPermi="['system:tenantPackage:export']" type="warning" plain icon="Download" @click="handleExport">{{
+              t('common.export')
+            }}</el-button>
           </el-col>
           <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
         </el-row>
@@ -41,20 +50,20 @@
 
       <el-table v-loading="loading" border :data="tenantPackageList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="false" label="租户套餐id" align="center" prop="packageId" />
-        <el-table-column label="套餐名称" align="center" prop="packageName" />
-        <el-table-column label="备注" align="center" prop="remark" />
-        <el-table-column label="状态" align="center" prop="status">
+        <el-table-column v-if="false" :label="t('sysTenantPackage.packageId')" align="center" prop="packageId" />
+        <el-table-column :label="t('sysTenantPackage.packageName')" align="center" prop="packageName" />
+        <el-table-column :label="t('common.remark')" align="center" prop="remark" />
+        <el-table-column :label="t('common.status')" align="center" prop="status">
           <template #default="scope">
             <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @click="handleStatusChange(scope.row)"></el-switch>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="center" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
+            <el-tooltip :content="t('common.edit')" placement="top">
               <el-button v-hasPermi="['system:tenantPackage:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip content="删除" placement="top">
+            <el-tooltip :content="t('common.delete')" placement="top">
               <el-button v-hasPermi="['system:tenantPackage:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
             </el-tooltip>
           </template>
@@ -67,13 +76,19 @@
     <!-- 添加或修改租户套餐对话框 -->
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="tenantPackageFormRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="套餐名称" prop="packageName">
-          <el-input v-model="form.packageName" placeholder="请输入套餐名称" />
+        <el-form-item :label="t('sysTenantPackage.packageName')" prop="packageName">
+          <el-input v-model="form.packageName" :placeholder="t('sysTenantPackage.packageNamePlaceholder')" />
         </el-form-item>
-        <el-form-item label="关联菜单">
-          <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">展开/折叠</el-checkbox>
-          <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">全选/全不选 </el-checkbox>
-          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">父子联动 </el-checkbox>
+        <el-form-item :label="t('sysTenantPackage.relatedMenu')">
+          <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">{{
+            t('sysTenantPackage.expandCollapse')
+          }}</el-checkbox>
+          <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">{{
+            t('sysTenantPackage.selectAllNone')
+          }}</el-checkbox>
+          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">{{
+            t('sysTenantPackage.parentChildLink')
+          }}</el-checkbox>
           <el-tree
             ref="menuTreeRef"
             class="tree-border"
@@ -81,18 +96,18 @@
             show-checkbox
             node-key="id"
             :check-strictly="!form.menuCheckStrictly"
-            empty-text="加载中，请稍候"
+            :empty-text="t('sysTenantPackage.loadingText')"
             :props="{ label: 'label', children: 'children' } as any"
           ></el-tree>
         </el-form-item>
-        <el-form-item label="备注" prop="remark">
-          <el-input v-model="form.remark" placeholder="请输入备注" />
+        <el-form-item :label="t('common.remark')" prop="remark">
+          <el-input v-model="form.remark" :placeholder="t('sysTenantPackage.remarkPlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('common.confirm') }}</el-button>
+          <el-button @click="cancel">{{ t('common.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -100,6 +115,7 @@
 </template>
 
 <script setup name="TenantPackage" lang="ts">
+import { useI18n } from 'vue-i18n';
 import {
   listTenantPackage,
   getTenantPackage,
@@ -113,6 +129,7 @@ import { TenantPkgForm, TenantPkgQuery, TenantPkgVO } from '@/api/system/tenantP
 import { MenuTreeOption } from '@/api/system/menu/types';
 import to from 'await-to-js';
 
+const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 const tenantPackageList = ref<TenantPkgVO[]>([]);
@@ -151,8 +168,8 @@ const data = reactive<PageData<TenantPkgForm, TenantPkgQuery>>({
     packageName: ''
   },
   rules: {
-    packageId: [{ required: true, message: '租户套餐id不能为空', trigger: 'blur' }],
-    packageName: [{ required: true, message: '套餐名称不能为空', trigger: 'blur' }]
+    packageId: [{ required: true, message: t('sysTenantPackage.packageIdRequired'), trigger: 'blur' }],
+    packageName: [{ required: true, message: t('sysTenantPackage.packageNameRequired'), trigger: 'blur' }]
   }
 });
 
@@ -188,13 +205,15 @@ const getList = async () => {
 
 // 租户套餐状态修改
 const handleStatusChange = async (row: TenantPkgVO) => {
-  const text = row.status === '0' ? '启用' : '停用';
-  const [err] = await to(proxy?.$modal.confirm('确认要"' + text + '""' + row.packageName + '"套餐吗？') as Promise<any>);
+  const text = row.status === '0' ? t('common.enable') : t('common.disable');
+  const [err] = await to(
+    proxy?.$modal.confirm(t('sysTenantPackage.statusConfirm', { text, packageName: row.packageName })) as Promise<any>
+  );
   if (err) {
     row.status = row.status === '0' ? '1' : '0';
   } else {
     await changePackageStatus(row.packageId, row.status);
-    proxy?.$modal.msgSuccess(text + '成功');
+    proxy?.$modal.msgSuccess(t('sysTenantPackage.statusSuccess', { text }));
   }
 };
 
@@ -263,7 +282,7 @@ const handleAdd = async () => {
   reset();
   await getPackageMenuTreeselect(0);
   dialog.visible = true;
-  dialog.title = '添加租户套餐';
+  dialog.title = t('sysTenantPackage.addPackage');
 };
 
 /** 修改按钮操作 */
@@ -274,7 +293,7 @@ const handleUpdate = async (row?: TenantPkgVO) => {
   form.value = response.data;
   const res = await getPackageMenuTreeselect(_packageId);
   dialog.visible = true;
-  dialog.title = '修改租户套餐';
+  dialog.title = t('sysTenantPackage.editPackage');
   res.data.checkedKeys.forEach((v) => {
     nextTick(() => {
       menuTreeRef.value?.setChecked(v, true, false);
@@ -293,7 +312,7 @@ const submitForm = () => {
       } else {
         await addTenantPackage(form.value).finally(() => (buttonLoading.value = false));
       }
-      proxy?.$modal.msgSuccess('操作成功');
+      proxy?.$modal.msgSuccess(t('common.operationSuccess'));
       dialog.visible = false;
       await getList();
     }
@@ -303,13 +322,13 @@ const submitForm = () => {
 /** 删除按钮操作 */
 const handleDelete = async (row?: TenantPkgVO) => {
   const _packageIds = row?.packageId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除租户套餐编号为"' + _packageIds + '"的数据项？').finally(() => {
+  await proxy?.$modal.confirm(t('sysTenantPackage.deleteConfirm', { packageIds: _packageIds })).finally(() => {
     loading.value = false;
   });
   await delTenantPackage(_packageIds);
   loading.value = true;
   await getList();
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('common.deleteSuccess'));
 };
 
 /** 导出按钮操作 */

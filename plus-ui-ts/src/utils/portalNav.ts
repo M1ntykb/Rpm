@@ -22,12 +22,14 @@ const routeIcon = (route: RouteRecordRaw): string => {
   return icon && icon !== '#' ? icon : 'menu';
 };
 
-/** 轨上简要名：单行最多 4 字（去掉「模块」后缀） */
-export const shortPortalTitle = (title: string, max = 4): string => {
-  const t = (title || '').trim();
-  if (!t) return '菜单';
-  const compact = t.replace(/模块$/, '');
-  return compact.length > max ? compact.slice(0, max) : compact;
+/** 轨上简要名：中文默认最多 4 字；英文按更长截断 */
+export const shortPortalTitle = (title: string, emptyFallback = '菜单', max = 4): string => {
+  const text = (title || '').trim();
+  if (!text) return emptyFallback;
+  const compact = text.replace(/模块$/, '').replace(/\s+Module$/i, '');
+  const isAscii = /^[\x00-\x7F]+$/.test(compact);
+  const limit = isAscii ? Math.max(max * 3, 12) : max;
+  return compact.length > limit ? compact.slice(0, limit) : compact;
 };
 
 const ensureAbsPath = (p: string): string => {

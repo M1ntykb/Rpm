@@ -10,26 +10,26 @@
         @search="handleQuery"
         @reset="resetQuery"
       >
-        <el-form-item label="角色名称" prop="roleName">
-          <el-input v-model="queryParams.roleName" placeholder="请输入角色名称" clearable @keyup.enter="handleQuery" />
+        <el-form-item :label="t('sysRole.roleName')" prop="roleName">
+          <el-input v-model="queryParams.roleName" :placeholder="t('sysRole.roleNamePlaceholder')" clearable @keyup.enter="handleQuery" />
         </el-form-item>
-        <el-form-item label="权限字符" prop="roleKey">
-          <el-input v-model="queryParams.roleKey" placeholder="请输入权限字符" clearable @keyup.enter="handleQuery" />
+        <el-form-item :label="t('sysRole.roleKey')" prop="roleKey">
+          <el-input v-model="queryParams.roleKey" :placeholder="t('sysRole.roleKeyPlaceholder')" clearable @keyup.enter="handleQuery" />
         </el-form-item>
-        <el-form-item label="状态" prop="status">
-          <el-select v-model="queryParams.status" placeholder="角色状态" clearable>
+        <el-form-item :label="t('common.status')" prop="status">
+          <el-select v-model="queryParams.status" :placeholder="t('sysRole.roleStatus')" clearable>
             <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
           </el-select>
         </el-form-item>
         <template #more>
-          <el-form-item label="创建时间" style="width: 308px">
+          <el-form-item :label="t('sysRole.createTime')" style="width: 308px">
             <el-date-picker
               v-model="dateRange"
               value-format="YYYY-MM-DD HH:mm:ss"
               type="daterange"
               range-separator="-"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
+              :start-placeholder="t('common.startDate')"
+              :end-placeholder="t('common.endDate')"
               :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
             ></el-date-picker>
           </el-form-item>
@@ -40,10 +40,10 @@
     <el-card shadow="hover">
       <template #header>
         <action-bar>
-          <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" v-ripple @click="handleAdd()">新增</el-button>
-          <el-button v-hasPermi="['system:role:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">修改</el-button>
-          <el-button v-hasPermi="['system:role:delete']" type="danger" plain :disabled="ids.length === 0" @click="handleDelete()">删除</el-button>
-          <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">导出</el-button>
+          <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" v-ripple @click="handleAdd()">{{ t('common.add') }}</el-button>
+          <el-button v-hasPermi="['system:role:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">{{ t('common.edit') }}</el-button>
+          <el-button v-hasPermi="['system:role:delete']" type="danger" plain :disabled="ids.length === 0" @click="handleDelete()">{{ t('common.delete') }}</el-button>
+          <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">{{ t('common.export') }}</el-button>
           <template #right>
             <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
           </template>
@@ -52,36 +52,36 @@
 
       <el-table ref="roleTableRef" border stripe v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
         <template #empty>
-          <empty-state description="暂无角色数据" />
+          <empty-state :description="t('sysRole.emptyData')" />
         </template>
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column v-if="false" label="角色编号" prop="roleId" width="120" />
-        <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150" />
-        <el-table-column label="权限字符" prop="roleKey" :show-overflow-tooltip="true" width="200" />
-        <el-table-column label="显示顺序" prop="roleSort" width="100" />
-        <el-table-column label="状态" align="center" width="100">
+        <el-table-column v-if="false" :label="t('sysRole.roleId')" prop="roleId" width="120" />
+        <el-table-column :label="t('sysRole.roleName')" prop="roleName" :show-overflow-tooltip="true" width="150" />
+        <el-table-column :label="t('sysRole.roleKey')" prop="roleKey" :show-overflow-tooltip="true" width="200" />
+        <el-table-column :label="t('sysRole.displayOrder')" prop="roleSort" width="100" />
+        <el-table-column :label="t('common.status')" align="center" width="100">
           <template #default="scope">
             <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
           </template>
         </el-table-column>
-        <el-table-column label="创建时间" align="center" prop="createTime">
+        <el-table-column :label="t('sysRole.createTime')" align="center" prop="createTime">
           <template #default="scope">
             <span>{{ proxy.parseTime(scope.row.createTime) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column fixed="right" label="操作" width="180">
+        <el-table-column fixed="right" :label="t('sysRole.operation')" width="180">
           <template #default="scope">
-            <el-tooltip v-if="scope.row.roleId !== 1" content="修改" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1" :content="t('common.edit')" placement="top">
               <el-button v-hasPermi="['system:role:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1" content="删除" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1" :content="t('common.delete')" placement="top">
               <el-button v-hasPermi="['system:role:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1" content="数据权限" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1" :content="t('sysRole.dataScope')" placement="top">
               <el-button v-hasPermi="['system:role:edit']" link type="primary" icon="CircleCheck" @click="handleDataScope(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1" content="分配用户" placement="top">
+            <el-tooltip v-if="scope.row.roleId !== 1" :content="t('sysRole.authUser')" placement="top">
               <el-button v-hasPermi="['system:role:edit']" link type="primary" icon="User" @click="handleAuthUser(scope.row)"></el-button>
             </el-tooltip>
           </template>
@@ -99,32 +99,32 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="roleFormRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="角色名称" prop="roleName">
-          <el-input v-model="form.roleName" placeholder="请输入角色名称" />
+        <el-form-item :label="t('sysRole.roleName')" prop="roleName">
+          <el-input v-model="form.roleName" :placeholder="t('sysRole.roleNamePlaceholder')" />
         </el-form-item>
         <el-form-item prop="roleKey">
           <template #label>
             <span>
-              <el-tooltip content="控制器中定义的权限字符，如：@SaCheckRole('admin')" placement="top">
+              <el-tooltip :content="t('sysRole.roleKeyTip')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
-              权限字符
+              {{ t('sysRole.roleKey') }}
             </span>
           </template>
-          <el-input v-model="form.roleKey" placeholder="请输入权限字符" />
+          <el-input v-model="form.roleKey" :placeholder="t('sysRole.roleKeyPlaceholder')" />
         </el-form-item>
-        <el-form-item label="角色顺序" prop="roleSort">
+        <el-form-item :label="t('sysRole.roleSort')" prop="roleSort">
           <el-input-number v-model="form.roleSort" controls-position="right" :min="0" />
         </el-form-item>
-        <el-form-item label="状态">
+        <el-form-item :label="t('common.status')">
           <el-radio-group v-model="form.status">
             <el-radio v-for="dict in sys_normal_disable" :key="dict.value" :value="dict.value">{{ dict.label }}</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="菜单权限">
-          <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">展开/折叠</el-checkbox>
-          <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">全选/全不选</el-checkbox>
-          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">父子联动</el-checkbox>
+        <el-form-item :label="t('sysRole.menuPermission')">
+          <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">{{ t('sysRole.expandCollapse') }}</el-checkbox>
+          <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">{{ t('sysRole.selectAllNone') }}</el-checkbox>
+          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">{{ t('sysRole.parentChildLink') }}</el-checkbox>
           <el-tree
             ref="menuRef"
             class="tree-border"
@@ -132,18 +132,18 @@
             show-checkbox
             node-key="id"
             :check-strictly="!form.menuCheckStrictly"
-            empty-text="加载中，请稍候"
+            :empty-text="t('sysRole.loadingText')"
             :props="{ label: 'label', children: 'children' } as any"
           ></el-tree>
         </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" placeholder="请输入内容"></el-input>
+        <el-form-item :label="t('sysRole.remark')">
+          <el-input v-model="form.remark" type="textarea" :placeholder="t('sysRole.contentPlaceholder')"></el-input>
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button type="primary" @click="submitForm">{{ t('common.confirm') }}</el-button>
+          <el-button @click="cancel">{{ t('common.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -151,21 +151,21 @@
     <!-- 分配角色数据权限对话框 -->
     <el-dialog v-model="openDataScope" :title="dialog.title" width="500px" append-to-body>
       <el-form ref="dataScopeRef" :model="form" label-width="80px">
-        <el-form-item label="角色名称">
+        <el-form-item :label="t('sysRole.roleName')">
           <el-input v-model="form.roleName" :disabled="true" />
         </el-form-item>
-        <el-form-item label="权限字符">
+        <el-form-item :label="t('sysRole.roleKey')">
           <el-input v-model="form.roleKey" :disabled="true" />
         </el-form-item>
-        <el-form-item label="权限范围">
+        <el-form-item :label="t('sysRole.dataScopeRange')">
           <el-select v-model="form.dataScope" @change="dataScopeSelectChange">
             <el-option v-for="item in dataScopeOptions" :key="item.value" :label="item.label" :value="item.value"></el-option>
           </el-select>
         </el-form-item>
-        <el-form-item v-show="form.dataScope === '2'" label="数据权限">
-          <el-checkbox v-model="deptExpand" @change="handleCheckedTreeExpand($event, 'dept')">展开/折叠</el-checkbox>
-          <el-checkbox v-model="deptNodeAll" @change="handleCheckedTreeNodeAll($event, 'dept')">全选/全不选</el-checkbox>
-          <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">父子联动</el-checkbox>
+        <el-form-item v-show="form.dataScope === '2'" :label="t('sysRole.dataScope')">
+          <el-checkbox v-model="deptExpand" @change="handleCheckedTreeExpand($event, 'dept')">{{ t('sysRole.expandCollapse') }}</el-checkbox>
+          <el-checkbox v-model="deptNodeAll" @change="handleCheckedTreeNodeAll($event, 'dept')">{{ t('sysRole.selectAllNone') }}</el-checkbox>
+          <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">{{ t('sysRole.parentChildLink') }}</el-checkbox>
           <el-tree
             ref="deptRef"
             class="tree-border"
@@ -174,15 +174,15 @@
             default-expand-all
             node-key="id"
             :check-strictly="!form.deptCheckStrictly"
-            empty-text="加载中，请稍候"
+            :empty-text="t('sysRole.loadingText')"
             :props="{ label: 'label', children: 'children' } as any"
           ></el-tree>
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitDataScope">确 定</el-button>
-          <el-button @click="cancelDataScope">取 消</el-button>
+          <el-button type="primary" @click="submitDataScope">{{ t('common.confirm') }}</el-button>
+          <el-button @click="cancelDataScope">{{ t('common.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -190,11 +190,13 @@
 </template>
 
 <script setup name="Role" lang="ts">
+import { useI18n } from 'vue-i18n';
 import { addRole, changeRoleStatus, dataScope, delRole, getRole, listRole, updateRole, deptTreeSelect } from '@/api/system/role';
 import { roleMenuTreeselect, treeselect as menuTreeselect } from '@/api/system/menu/index';
 import { RoleVO, RoleForm, RoleQuery, DeptTreeOption } from '@/api/system/role/types';
 import { MenuTreeOption, RoleMenuTree } from '@/api/system/menu/types';
 
+const { t } = useI18n();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
@@ -216,13 +218,13 @@ const deptOptions = ref<DeptTreeOption[]>([]);
 const openDataScope = ref(false);
 
 /** 数据范围选项*/
-const dataScopeOptions = ref([
-  { value: '1', label: '全部数据权限' },
-  { value: '2', label: '自定数据权限' },
-  { value: '3', label: '本部门数据权限' },
-  { value: '4', label: '本部门及以下数据权限' },
-  { value: '5', label: '仅本人数据权限' },
-  { value: '6', label: '部门及以下或本人数据权限' }
+const dataScopeOptions = computed(() => [
+  { value: '1', label: t('sysRole.allDataScope') },
+  { value: '2', label: t('sysRole.customDataScope') },
+  { value: '3', label: t('sysRole.deptDataScope') },
+  { value: '4', label: t('sysRole.deptAndBelowDataScope') },
+  { value: '5', label: t('sysRole.selfDataScope') },
+  { value: '6', label: t('sysRole.deptBelowOrSelfDataScope') }
 ]);
 
 const queryFormRef = ref<{ resetFields: () => void }>();
@@ -254,13 +256,15 @@ const data = reactive<PageData<RoleForm, RoleQuery>>({
     roleKey: '',
     status: ''
   },
-  rules: {
-    roleName: [{ required: true, message: '角色名称不能为空', trigger: 'blur' }],
-    roleKey: [{ required: true, message: '权限字符不能为空', trigger: 'blur' }],
-    roleSort: [{ required: true, message: '角色顺序不能为空', trigger: 'blur' }]
-  }
+  rules: {}
 });
-const { form, queryParams, rules } = toRefs(data);
+const { form, queryParams } = toRefs(data);
+
+const rules = computed(() => ({
+  roleName: [{ required: true, message: t('sysRole.roleNameRequired'), trigger: 'blur' }],
+  roleKey: [{ required: true, message: t('sysRole.roleKeyRequired'), trigger: 'blur' }],
+  roleSort: [{ required: true, message: t('sysRole.roleSortRequired'), trigger: 'blur' }]
+}));
 
 const dialog = reactive<DialogOption>({
   visible: false,
@@ -296,10 +300,10 @@ const resetQuery = () => {
 /**删除按钮操作 */
 const handleDelete = async (row?: RoleVO) => {
   const roleids = row?.roleId || ids.value;
-  await proxy?.$modal.confirm('是否确认删除角色编号为' + roleids + '数据项目');
+  await proxy?.$modal.confirm(t('sysRole.deleteConfirm', { roleIds: roleids }));
   await delRole(roleids);
   getList();
-  proxy?.$modal.msgSuccess('删除成功');
+  proxy?.$modal.msgSuccess(t('common.deleteSuccess'));
 };
 
 /** 导出按钮操作 */
@@ -321,11 +325,11 @@ const handleSelectionChange = (selection: RoleVO[]) => {
 
 /** 角色状态修改 */
 const handleStatusChange = async (row: RoleVO) => {
-  const text = row.status === '0' ? '启用' : '停用';
+  const text = row.status === '0' ? t('common.enable') : t('common.disable');
   try {
-    await proxy?.$modal.confirm('确认要"' + text + '""' + row.roleName + '"角色吗?');
+    await proxy?.$modal.confirm(t('sysRole.statusConfirm', { text, roleName: row.roleName }));
     await changeRoleStatus(row.roleId, row.status);
-    proxy?.$modal.msgSuccess(text + '成功');
+    proxy?.$modal.msgSuccess(t('sysRole.statusSuccess', { text }));
   } catch {
     row.status = row.status === '0' ? '1' : '0';
   }
@@ -368,7 +372,7 @@ const handleAdd = () => {
   reset();
   getMenuTreeselect();
   dialog.visible = true;
-  dialog.title = '添加角色';
+  dialog.title = t('sysRole.addRole');
 };
 /** 修改角色 */
 const handleUpdate = async (row?: RoleVO) => {
@@ -378,7 +382,7 @@ const handleUpdate = async (row?: RoleVO) => {
   Object.assign(form.value, data);
   form.value.roleSort = Number(form.value.roleSort);
   const res = await getRoleMenuTreeselect(roleId);
-  dialog.title = '修改角色';
+  dialog.title = t('sysRole.editRole');
   dialog.visible = true;
   res.checkedKeys.forEach((v) => {
     nextTick(() => {
@@ -450,7 +454,7 @@ const submitForm = () => {
     if (valid) {
       form.value.menuIds = getMenuAllCheckedKeys();
       form.value.roleId ? await updateRole(form.value) : await addRole(form.value);
-      proxy?.$modal.msgSuccess('操作成功');
+      proxy?.$modal.msgSuccess(t('common.operationSuccess'));
       dialog.visible = false;
       getList();
     }
@@ -473,7 +477,7 @@ const handleDataScope = async (row: RoleVO) => {
   Object.assign(form.value, response.data);
   const res = await getRoleDeptTreeSelect(row.roleId);
   openDataScope.value = true;
-  dialog.title = '分配数据权限';
+  dialog.title = t('sysRole.assignDataScope');
   await nextTick(() => {
     deptRef.value?.setCheckedKeys(res.checkedKeys);
   });
@@ -483,7 +487,7 @@ const submitDataScope = async () => {
   if (form.value.roleId) {
     form.value.deptIds = getDeptAllCheckedKeys();
     await dataScope(form.value);
-    proxy?.$modal.msgSuccess('修改成功');
+    proxy?.$modal.msgSuccess(t('sysRole.editSuccess'));
     openDataScope.value = false;
     getList();
   }

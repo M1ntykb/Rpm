@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="page-container rpm-budget-manage">
     <div class="hero mb-4">
       <div>
@@ -168,7 +168,7 @@
               { label: t('rpmMilestone.status'), value: dictLabel(rpm_budget_status, row.budgetStatus) }
             ]"
           />
-          <el-empty v-if="!dashboardLoading && !(dashboard.recentBudgets || []).length" description="暂无数据" />
+          <el-empty v-if="!dashboardLoading && !(dashboard.recentBudgets || []).length" :description="$t('common.empty')" />
         </div>
       </template>
       <div v-else-if="dashboardLoading" class="min-h-[200px]" v-loading="true" />

@@ -8,10 +8,10 @@
         </div>
       </el-collapse-transition>
       <el-form-item class="search-panel__actions">
-        <el-button type="primary" icon="Search" @click="emit('search')">{{ searchText }}</el-button>
-        <el-button icon="Refresh" @click="emit('reset')">{{ resetText }}</el-button>
+        <el-button type="primary" icon="Search" @click="emit('search')">{{ resolvedSearchText }}</el-button>
+        <el-button icon="Refresh" @click="emit('reset')">{{ resolvedResetText }}</el-button>
         <el-button v-if="collapsible && $slots.more" text type="primary" @click="toggle">
-          {{ collapsed ? expandText : collapseText }}
+          {{ collapsed ? resolvedExpandText : resolvedCollapseText }}
           <el-icon class="ml-1">
             <ArrowDown v-if="collapsed" />
             <ArrowUp v-else />
@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import { ArrowDown, ArrowUp } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -38,13 +39,15 @@ const props = withDefaults(
   {
     model: () => ({}),
     collapsible: true,
-    defaultCollapsed: true,
-    searchText: '搜索',
-    resetText: '重置',
-    expandText: '展开',
-    collapseText: '收起'
+    defaultCollapsed: true
   }
 );
+
+const { t } = useI18n();
+const resolvedSearchText = computed(() => props.searchText || t('common.search'));
+const resolvedResetText = computed(() => props.resetText || t('common.reset'));
+const resolvedExpandText = computed(() => props.expandText || t('common.expand'));
+const resolvedCollapseText = computed(() => props.collapseText || t('common.collapse'));
 
 const emit = defineEmits<{
   search: [];

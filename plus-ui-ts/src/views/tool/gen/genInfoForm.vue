@@ -3,10 +3,10 @@
     <el-row>
       <el-col :span="12">
         <el-form-item prop="tplCategory">
-          <template #label>生成模板</template>
+          <template #label>{{ t('toolGen.tplCategory') }}</template>
           <el-select v-model="infoForm.tplCategory" @change="tplSelectChange">
-            <el-option label="单表（增删改查）" value="crud" />
-            <el-option label="树表（增删改查）" value="tree" />
+            <el-option :label="t('toolGen.tplCrud')" value="crud" />
+            <el-option :label="t('toolGen.tplTree')" value="tree" />
           </el-select>
         </el-form-item>
       </el-col>
@@ -14,8 +14,8 @@
       <el-col :span="12">
         <el-form-item prop="packageName">
           <template #label>
-            生成包路径
-            <el-tooltip content="生成在哪个java包下，例如 com.ruoyi.system" placement="top">
+            {{ t('toolGen.packageName') }}
+            <el-tooltip :content="t('toolGen.tips.packageName')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -26,8 +26,8 @@
       <el-col :span="12">
         <el-form-item prop="moduleName">
           <template #label>
-            生成模块名
-            <el-tooltip content="可理解为子系统名，例如 system" placement="top">
+            {{ t('toolGen.moduleName') }}
+            <el-tooltip :content="t('toolGen.tips.moduleName')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -38,8 +38,8 @@
       <el-col :span="12">
         <el-form-item prop="businessName">
           <template #label>
-            生成业务名
-            <el-tooltip content="可理解为功能英文名，例如 user" placement="top">
+            {{ t('toolGen.businessName') }}
+            <el-tooltip :content="t('toolGen.tips.businessName')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -50,8 +50,8 @@
       <el-col :span="12">
         <el-form-item prop="functionName">
           <template #label>
-            生成功能名
-            <el-tooltip content="用作类描述，例如 用户" placement="top">
+            {{ t('toolGen.functionName') }}
+            <el-tooltip :content="t('toolGen.tips.functionName')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -62,8 +62,8 @@
       <el-col :span="12">
         <el-form-item>
           <template #label>
-            上级菜单
-            <el-tooltip content="分配到指定菜单下，例如 系统管理" placement="top">
+            {{ t('toolGen.parentMenu') }}
+            <el-tooltip :content="t('toolGen.tips.parentMenu')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -73,7 +73,7 @@
             :props="{ value: 'menuId', label: 'menuName', children: 'children' } as any"
             value-key="menuId"
             node-key="menuId"
-            placeholder="选择上级菜单"
+            :placeholder="t('toolGen.parentMenuPlaceholder')"
             check-strictly
             filterable
             clearable
@@ -85,21 +85,21 @@
       <el-col :span="12">
         <el-form-item prop="genType">
           <template #label>
-            生成代码方式
-            <el-tooltip content="默认为zip压缩包下载，也可以自定义生成路径" placement="top">
+            {{ t('toolGen.genType') }}
+            <el-tooltip :content="t('toolGen.tips.genType')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
-          <el-radio v-model="infoForm.genType" value="0">zip压缩包</el-radio>
-          <el-radio v-model="infoForm.genType" value="1">自定义路径</el-radio>
+          <el-radio v-model="infoForm.genType" value="0">{{ t('toolGen.genTypeZip') }}</el-radio>
+          <el-radio v-model="infoForm.genType" value="1">{{ t('toolGen.genTypeCustom') }}</el-radio>
         </el-form-item>
       </el-col>
 
       <el-col v-if="infoForm.genType == '1'" :span="24">
         <el-form-item prop="genPath">
           <template #label>
-            自定义路径
-            <el-tooltip content="填写磁盘绝对路径，若不填写，则生成到当前Web项目下" placement="top">
+            {{ t('toolGen.genPath') }}
+            <el-tooltip :content="t('toolGen.tips.genPath')" placement="top">
               <el-icon><question-filled /></el-icon>
             </el-tooltip>
           </template>
@@ -107,12 +107,12 @@
             <template #append>
               <el-dropdown>
                 <el-button type="primary">
-                  最近路径快速选择
+                  {{ t('toolGen.recentPathQuickSelect') }}
                   <i class="el-icon-arrow-down el-icon--right"></i>
                 </el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="infoForm.genPath = '/'">恢复默认的生成基础路径</el-dropdown-item>
+                    <el-dropdown-item @click="infoForm.genPath = '/'">{{ t('toolGen.restoreDefaultPath') }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -123,17 +123,17 @@
     </el-row>
 
     <template v-if="info.tplCategory == 'tree'">
-      <h4 class="form-header">其他信息</h4>
+      <h4 class="form-header">{{ t('toolGen.otherInfo') }}</h4>
       <el-row v-show="info.tplCategory == 'tree'">
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树编码字段
-              <el-tooltip content="树显示的编码字段名， 如：dept_id" placement="top">
+              {{ t('toolGen.treeCode') }}
+              <el-tooltip :content="t('toolGen.tips.treeCode')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeCode" placeholder="请选择">
+            <el-select v-model="infoForm.treeCode" :placeholder="t('common.pleaseSelect')">
               <el-option
                 v-for="(column, index) in info.columns"
                 :key="index"
@@ -146,12 +146,12 @@
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树父编码字段
-              <el-tooltip content="树显示的父编码字段名， 如：parent_Id" placement="top">
+              {{ t('toolGen.treeParentCode') }}
+              <el-tooltip :content="t('toolGen.tips.treeParentCode')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeParentCode" placeholder="请选择">
+            <el-select v-model="infoForm.treeParentCode" :placeholder="t('common.pleaseSelect')">
               <el-option
                 v-for="(column, index) in infoForm.columns"
                 :key="index"
@@ -164,12 +164,12 @@
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              树名称字段
-              <el-tooltip content="树节点的显示名称字段名， 如：dept_name" placement="top">
+              {{ t('toolGen.treeName') }}
+              <el-tooltip :content="t('toolGen.tips.treeName')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.treeName" placeholder="请选择">
+            <el-select v-model="infoForm.treeName" :placeholder="t('common.pleaseSelect')">
               <el-option
                 v-for="(column, index) in info.columns"
                 :key="index"
@@ -183,30 +183,35 @@
     </template>
 
     <template v-if="info.tplCategory == 'sub'">
-      <h4 class="form-header">关联信息</h4>
+      <h4 class="form-header">{{ t('toolGen.relationInfo') }}</h4>
       <el-row>
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              关联子表的表名
-              <el-tooltip content="关联子表的表名， 如：sys_user" placement="top">
+              {{ t('toolGen.subTableName') }}
+              <el-tooltip :content="t('toolGen.tips.subTableName')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.subTableName" placeholder="请选择" @change="subSelectChange">
-              <el-option v-for="(t, index) in table" :key="index" :label="t.tableName + '：' + t.tableComment" :value="t.tableName"></el-option>
+            <el-select v-model="infoForm.subTableName" :placeholder="t('common.pleaseSelect')" @change="subSelectChange">
+              <el-option
+                v-for="(tbl, index) in table"
+                :key="index"
+                :label="tbl.tableName + '：' + tbl.tableComment"
+                :value="tbl.tableName"
+              ></el-option>
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="12">
           <el-form-item>
             <template #label>
-              子表关联的外键名
-              <el-tooltip content="子表关联的外键名， 如：user_id" placement="top">
+              {{ t('toolGen.subTableFkName') }}
+              <el-tooltip :content="t('toolGen.tips.subTableFkName')" placement="top">
                 <el-icon><question-filled /></el-icon>
               </el-tooltip>
             </template>
-            <el-select v-model="infoForm.subTableFkName" placeholder="请选择">
+            <el-select v-model="infoForm.subTableFkName" :placeholder="t('common.pleaseSelect')">
               <el-option
                 v-for="(column, index) in subColumns"
                 :key="index"
@@ -222,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { listMenu } from '@/api/system/menu';
 import { propTypes } from '@/utils/propTypes';
 
@@ -230,6 +236,7 @@ interface MenuOptionsType {
   menuName: string;
   children?: MenuOptionsType[];
 }
+const { t } = useI18n();
 const { proxy } = getCurrentInstance();
 
 const subColumns = ref<any>([]);
@@ -245,13 +252,13 @@ const infoForm = computed(() => props.info);
 const table = computed(() => props.tables);
 
 // 表单校验
-const rules = ref({
-  tplCategory: [{ required: true, message: '请选择生成模板', trigger: 'blur' }],
-  packageName: [{ required: true, message: '请输入生成包路径', trigger: 'blur' }],
-  moduleName: [{ required: true, message: '请输入生成模块名', trigger: 'blur' }],
-  businessName: [{ required: true, message: '请输入生成业务名', trigger: 'blur' }],
-  functionName: [{ required: true, message: '请输入生成功能名', trigger: 'blur' }]
-});
+const rules = computed(() => ({
+  tplCategory: [{ required: true, message: t('toolGen.tplCategoryRequired'), trigger: 'blur' }],
+  packageName: [{ required: true, message: t('toolGen.packageNameRequired'), trigger: 'blur' }],
+  moduleName: [{ required: true, message: t('toolGen.moduleNameRequired'), trigger: 'blur' }],
+  businessName: [{ required: true, message: t('toolGen.businessNameRequired'), trigger: 'blur' }],
+  functionName: [{ required: true, message: t('toolGen.functionNameRequired'), trigger: 'blur' }]
+}));
 const subSelectChange = () => {
   infoForm.value.subTableFkName = '';
 };

@@ -1,0 +1,9 @@
+-- 若曾用 1708 作为结题按钮会与现网「申报计划」等菜单冲突，统一改用 1795
+-- 执行库：ry_vue_5.x
+
+INSERT IGNORE INTO sys_menu VALUES
+(1795, '结题申请', 1701, 7, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:project:submitClosure', '#', 103, 1, sysdate(), NULL, NULL, '在研项目完结（结题），科研专员/负责人/管理员');
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT 2001, 1795 FROM DUAL;
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT 2002, 1795 FROM DUAL;
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT 2003, 1795 FROM DUAL;

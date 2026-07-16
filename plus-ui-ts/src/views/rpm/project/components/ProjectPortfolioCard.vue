@@ -40,7 +40,7 @@
         <el-button link type="primary" size="small" @click="emit('milestone', project)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
         <el-dropdown v-if="hasMoreActions" trigger="click">
           <el-button link type="primary" size="small">
-            更多
+            {{ $t('common.more') }}
             <el-icon class="el-icon--right"><ArrowDown /></el-icon>
           </el-button>
           <template #dropdown>

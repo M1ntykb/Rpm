@@ -1,5 +1,5 @@
 <template>
-  <aside class="portal-rail" aria-label="一级模块">
+  <aside class="portal-rail" :aria-label="t('portal.primaryModules')">
     <div v-if="showLogo" class="portal-rail__logo" @click="goHome">
       <img :src="logo" alt="logo" />
     </div>
@@ -27,21 +27,27 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import logo from '@/assets/logo/logo.png';
 import { usePortalStore } from '@/store/modules/portal';
 import { useSettingsStore } from '@/store/modules/settings';
 import { shortPortalTitle } from '@/utils/portalNav';
+import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
 import { RouteRecordRaw } from 'vue-router';
 
+const { t, locale } = useI18n();
 const router = useRouter();
 const portalStore = usePortalStore();
 const settingsStore = useSettingsStore();
 const showLogo = computed(() => settingsStore.sidebarLogo);
 const roots = computed(() => portalStore.roots);
 
-const fullTitle = (item: RouteRecordRaw) => String(item.meta?.title ?? '');
-const shortTitle = (item: RouteRecordRaw) => shortPortalTitle(fullTitle(item));
+const fullTitle = (item: RouteRecordRaw) => {
+  void locale.value;
+  return translateRouteTitle(String(item.meta?.title ?? ''));
+};
+const shortTitle = (item: RouteRecordRaw) => shortPortalTitle(fullTitle(item), t('common.menu'));
 const iconOf = (item: RouteRecordRaw) => {
   const icon = String(item.meta?.icon ?? '');
   return icon && icon !== '#' ? icon : 'menu';

@@ -4,6 +4,10 @@
     <breadcrumb v-if="!settingsStore.topNav || settingsStore.portalNav" id="breadcrumb-container" class="breadcrumb-container" />
     <top-nav v-if="settingsStore.topNav && !settingsStore.portalNav" id="topmenu-container" class="topmenu-container" />
 
+    <div class="navbar-search">
+      <search-menu ref="searchMenuRef" />
+    </div>
+
     <div class="right-menu flex align-center">
       <template v-if="appStore.device !== 'mobile'">
         <el-select
@@ -24,13 +28,7 @@
           </div>
         </el-tooltip>
 
-        <search-menu ref="searchMenuRef" />
-        <el-tooltip content="搜索" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openSearchMenu">
-            <svg-icon class-name="search-icon" icon-class="search" />
-          </div>
-        </el-tooltip>
-        <el-tooltip v-if="settingsStore.portalNav" content="应用中心" effect="dark" placement="bottom">
+        <el-tooltip v-if="settingsStore.portalNav" :content="proxy.$t('navbar.appCenter')" effect="dark" placement="bottom">
           <div class="right-menu-item hover-effect" @click="openAppCenter">
             <svg-icon icon-class="component" />
           </div>
@@ -62,7 +60,17 @@
           <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
-      <el-tooltip v-if="settingsStore.portalNav && appStore.device === 'mobile'" content="应用中心" effect="dark" placement="bottom">
+      <template v-else>
+        <el-tooltip :content="proxy.$t('navbar.search')" effect="dark" placement="bottom">
+          <div class="right-menu-item hover-effect" @click="openSearchMenu">
+            <svg-icon class-name="search-icon" icon-class="search" />
+          </div>
+        </el-tooltip>
+        <el-tooltip :content="proxy.$t('navbar.language')" effect="dark" placement="bottom">
+          <lang-select id="lang-select-mobile" class="right-menu-item hover-effect" />
+        </el-tooltip>
+      </template>
+      <el-tooltip v-if="settingsStore.portalNav && appStore.device === 'mobile'" :content="proxy.$t('navbar.appCenter')" effect="dark" placement="bottom">
         <div class="right-menu-item hover-effect" @click="openAppCenter">
           <svg-icon icon-class="component" />
         </div>
@@ -126,16 +134,17 @@ const tenantEnabled = ref(true);
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
 const avatarUrlRetried = ref(false);
 
-/** 头像预签名过期时重新 getInfo 刷新 URL */
+/** 头像预签名过期时重新 getInfo；仍失败则回退默认图（常见于手机访问本机 MinIO） */
 const handleAvatarLoadError = async () => {
   if (avatarUrlRetried.value) {
+    userStore.useDefaultAvatar();
     return;
   }
   avatarUrlRetried.value = true;
   try {
     await userStore.refreshAvatar();
   } catch {
-    // ignore
+    userStore.useDefaultAvatar();
   }
 };
 
@@ -193,9 +202,9 @@ const toggleSideBar = () => {
 };
 
 const logout = async () => {
-  await ElMessageBox.confirm('确定注销并退出系统吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
+  await ElMessageBox.confirm(proxy?.$t('navbar.logoutConfirm') as string, proxy?.$t('common.tip') as string, {
+    confirmButtonText: proxy?.$t('common.confirm') as string,
+    cancelButtonText: proxy?.$t('common.cancel') as string,
     type: 'warning'
   } as ElMessageBoxOptions);
   userStore.logout().then(() => {
@@ -256,18 +265,21 @@ watch(
 
 .navbar {
   height: var(--navbar-height, 56px);
-  overflow: hidden;
+  overflow: visible;
   position: relative;
   background: var(--fixedHeaderBg, #ffffff);
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  display: flex;
+  align-items: center;
 
   .hamburger-container {
     line-height: 46px;
     height: 100%;
-    float: left;
+    float: none;
     cursor: pointer;
     transition: background 0.3s;
     -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
 
     &:hover {
       background: rgba(0, 0, 0, 0.025);
@@ -275,12 +287,26 @@ watch(
   }
 
   .breadcrumb-container {
-    float: left;
+    float: none;
+    flex-shrink: 0;
+    max-width: 28%;
+    overflow: hidden;
   }
 
   .topmenu-container {
-    position: absolute;
-    left: 50px;
+    position: static;
+    left: auto;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .navbar-search {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 0;
+    padding: 0 16px;
   }
 
   .errLog-container {
@@ -289,10 +315,12 @@ watch(
   }
 
   .right-menu {
-    float: right;
+    float: none;
     height: 100%;
     line-height: var(--navbar-height, 56px);
     display: flex;
+    margin-left: auto;
+    flex-shrink: 0;
 
     &:focus {
       outline: none;
@@ -348,6 +376,15 @@ watch(
 
 @media (max-width: 991px) {
   .navbar {
+    .navbar-search {
+      position: static;
+      flex: 0;
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      overflow: visible;
+    }
+
     .right-menu {
       .avatar-container {
         margin-right: 12px;

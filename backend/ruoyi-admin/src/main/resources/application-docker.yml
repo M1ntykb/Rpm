@@ -1,0 +1,154 @@
+# Docker 实装 profile：前后端容器连内网 MySQL/Redis/MinIO/kkFileView
+# 主从库（2026-07-14 对比结论）：
+#   master = base_hk_project_v2
+#   slave  = rpm_research_project
+# 敏感项用环境变量覆盖，见 docker/rpm-stack/.env.example
+
+spring.servlet.multipart.location: /ruoyi/server/temp
+
+--- # 关闭无关依赖，缩小实装失败面
+spring.boot.admin.client:
+  enabled: false
+
+--- # SnailJob：实装默认关闭，但需保留 port 等占位，避免 demo Job 注入失败
+snail-job:
+  enabled: false
+  group: "ruoyi_group"
+  token: ${SNAIL_JOB_TOKEN:SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT}
+  server:
+    host: 127.0.0.1
+    port: 17888
+  namespace: docker
+  port: 28080
+  host:
+--- # 数据源：内网 172.16.17.102
+spring:
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    dynamic:
+      p6spy: false
+      primary: master
+      strict: true
+      datasource:
+        master:
+          type: ${spring.datasource.type}
+          driverClassName: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://${RPM_MYSQL_HOST:172.16.17.102}:${RPM_MYSQL_PORT:3306}/${RPM_MYSQL_MASTER_DB:base_hk_project_v2}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+          username: ${RPM_MYSQL_USER:root}
+          password: ${RPM_MYSQL_PASSWORD:}
+        slave:
+          lazy: true
+          type: ${spring.datasource.type}
+          driverClassName: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://${RPM_MYSQL_HOST:172.16.17.102}:${RPM_MYSQL_PORT:3306}/${RPM_MYSQL_SLAVE_DB:rpm_research_project}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+          username: ${RPM_MYSQL_USER:root}
+          password: ${RPM_MYSQL_PASSWORD:}
+      hikari:
+        maxPoolSize: 20
+        minIdle: 5
+        connectionTimeout: 30000
+        validationTimeout: 5000
+        idleTimeout: 600000
+        maxLifetime: 1800000
+        keepaliveTime: 30000
+
+--- # Redis：内网
+spring.data:
+  redis:
+    host: ${RPM_REDIS_HOST:172.16.17.102}
+    port: ${RPM_REDIS_PORT:6379}
+    database: ${RPM_REDIS_DB:11}
+    password: ${RPM_REDIS_PASSWORD:}
+    timeout: 10s
+    ssl.enabled: false
+
+redisson:
+  keyPrefix:
+  threads: 4
+  nettyThreads: 8
+  singleServerConfig:
+    clientName: RuoYi-Docker
+    connectionMinimumIdleSize: 4
+    connectionPoolSize: 16
+    idleConnectionTimeout: 10000
+    timeout: 3000
+    subscriptionConnectionPoolSize: 20
+
+--- # OSS 超时（实际 endpoint 读库 sys_oss_config）
+oss:
+  upload-subscribe-timeout-seconds: 20
+  presign-duration-seconds: 86400
+  browser-proxy-enabled: true
+  gateway-prefix: /prod-api
+  # 公网入口示例：http://server.nceii.cn/prod-api
+  browser-base-url: ${OSS_BROWSER_BASE_URL:}
+
+--- # kkFileView：现网服务；stream-base-url 指向宿主机可被 kkFileView 访问的后端
+kkfileview:
+  enabled: true
+  base-url: ${KKFILEVIEW_BASE_URL:http://server.nceii.cn:9997}
+  watermark-txt: ''
+  stream-base-url: ${KKFILEVIEW_STREAM_BASE_URL:}
+  kkagent: false
+  office-preview-type: pdf
+  force-updated-cache: true
+  token-ttl-seconds: 600
+
+--- # RPM OCR（镜像内 Tesseract + tessdata）
+rpm:
+  # 保留默认月度 cron，避免非法 cron 导致启动失败
+  message:
+    period-remind:
+      channels: LOG
+    webhook:
+      enabled: false
+      url: ''
+      timeout-ms: 5000
+  apply-form:
+    max-members-hint: 10
+    ocr-engine: tesseract
+    ocr-enabled: true
+    async-enabled: true
+    ocr-async:
+      pool:
+        core: 2
+        max: 4
+        queue: 10
+    ocr-cache:
+      enabled: true
+      engine-version: v1
+      ttl-days: 7
+    ocr-unlimited:
+      enabled: false
+      base-url: http://127.0.0.1:10000
+      model: Unlimited-OCR
+      prompt: "Multi page parsing."
+      pdf-dpi: 300
+      image-mode: base
+      request-timeout-ms: 1200000
+      health-path: /health
+    ocr-tesseract:
+      enabled: true
+      datapath: ${TESSDATA_PREFIX:/usr/share/tesseract/tessdata}
+      language: chi_sim+eng
+      dpi: 300
+      max-pages: 10
+      page-seg-mode: 3
+      member-region-enabled: true
+      member-region-fallback-only: true
+      member-region-fallback-min-members: 4
+      member-region-dpi: 500
+      member-region-page: 3
+      member-region-top-ratio: 0.38
+      member-region-bottom-ratio: 0.96
+      member-region-page-seg-mode: 4
+
+mail:
+  enabled: false
+
+sms:
+  config-type: yaml
+  restricted: true
+  minute-max: 1
+  account-max: 30
+  blends: {}

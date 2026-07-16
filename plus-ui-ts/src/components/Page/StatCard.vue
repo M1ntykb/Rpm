@@ -19,7 +19,7 @@
             <CaretBottom v-else />
           </el-icon>
           <span>{{ Math.abs(trend) }}%</span>
-          <span class="stat-card__period">较上月</span>
+          <span class="stat-card__period">{{ t('common.vsLastMonth') }}</span>
         </div>
       </div>
     </div>
@@ -28,9 +28,11 @@
 
 <script setup lang="ts">
 import { CaretBottom, CaretTop } from '@element-plus/icons-vue';
+import { useI18n } from 'vue-i18n';
 import CountTo from '@/components/CountTo/index.vue';
 import type { Component } from 'vue';
 
+const { t } = useI18n();
 const props = withDefaults(
   defineProps<{
     label: string;

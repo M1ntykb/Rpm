@@ -1,10 +1,8 @@
 import { getToken } from '@/utils/auth';
 import { ElNotification } from 'element-plus';
 import { useNoticeStore } from '@/store/modules/notice';
-
-const normalizeNoticeMessage = (message: string): string => {
-  return message.replaceAll('欢迎登录Ruoyi-Vue-Plus后台管理系统', '欢迎登录科研项目管理系统');
-};
+import i18n from '@/lang/index';
+import { formatNoticeTime, localizeNoticeMessage } from '@/utils/runtimeMessageI18n';
 
 // 初始化socket
 export const initWebSocket = (url: any) => {
@@ -39,14 +37,15 @@ export const initWebSocket = (url: any) => {
       if (e.data.indexOf('ping') > 0) {
         return;
       }
-      const message = normalizeNoticeMessage(e.data);
+      const rawMessage = String(e.data ?? '');
+      const message = localizeNoticeMessage(rawMessage);
       useNoticeStore().addNotice({
-        message,
+        message: rawMessage,
         read: false,
-        time: new Date().toLocaleString()
+        time: formatNoticeTime()
       });
       ElNotification({
-        title: '消息',
+        title: String(i18n.global.t('notice.messageTitle')),
         message,
         type: 'success',
         duration: 3000

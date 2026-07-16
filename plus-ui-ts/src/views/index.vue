@@ -85,6 +85,7 @@
 import { getDashboardSummary, getDashboardTodos, getDashboardTrends, type DashboardTodoVO } from '@/api/rpm/project';
 import { useUserStore } from '@/store/modules/user';
 import StatCard from '@/components/Page/StatCard.vue';
+import { localizeDashboardTodo } from '@/utils/runtimeMessageI18n';
 import {
   Collection,
   Coin,
@@ -306,11 +307,7 @@ const loadDashboardSummary = async () => {
 const loadDashboardTodos = async () => {
   try {
     const res = await getDashboardTodos();
-    recentTodos.value = (res.data || []).map((item) => ({
-      title: item.title,
-      time: item.time,
-      type: item.type || 'info'
-    }));
+    recentTodos.value = (res.data || []).map((item) => localizeDashboardTodo(item));
   } catch {
     recentTodos.value = [{ title: t('dashboard.recentLoadFailed'), time: t('dashboard.current'), type: 'warning' }];
   }

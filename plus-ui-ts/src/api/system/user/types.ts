@@ -30,6 +30,12 @@ export interface UserVO extends BaseEntity {
   userId: string | number;
   tenantId: string;
   deptId: number;
+  /** 主 + 兼职组织 ID */
+  deptIds?: Array<string | number>;
+  /** 兼职组织 ID（不含主组织） */
+  secondaryDeptIds?: Array<string | number>;
+  /** 担任组织负责人的组织 ID */
+  leaderDeptIds?: Array<string | number>;
   userName: string;
   nickName: string;
   userType: string;
@@ -57,6 +63,8 @@ export interface UserForm {
   id?: string;
   userId?: string;
   deptId?: number;
+  /** 兼职组织 ID（不含主组织）；提交时显式传数组（可空） */
+  secondaryDeptIds?: Array<string | number>;
   userName: string;
   nickName?: string;
   password: string;

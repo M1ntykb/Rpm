@@ -23,7 +23,7 @@
       <slot name="actions" />
       <el-dropdown v-if="$slots.more && moreVisible" trigger="click">
         <el-button link type="primary" size="small">
-          更多
+          {{ $t('common.more') }}
           <el-icon class="el-icon--right"><ArrowDown /></el-icon>
         </el-button>
         <template #dropdown>

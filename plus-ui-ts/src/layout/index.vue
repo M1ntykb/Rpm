@@ -172,7 +172,7 @@ const setLayout = () => {
 };
 
 const openAppCenter = () => {
-  // 应用中心：打开当前域二级（推挤），需要网格时再用 Alt+A / 后续扩展
+  // 打开二级侧栏；移动端侧栏顶部含一级业务域列表（桌面一级轨在手机上被隐藏）
   portalStore.openSecondary();
 };
 </script>

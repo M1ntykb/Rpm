@@ -182,11 +182,16 @@
         >
           <template #default="scope">
             <el-space :size="8" wrap>
-              <el-button v-hasPermi="['rpm:project:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)">{{
-                t('projectApply.actions.edit')
-              }}</el-button>
               <el-button
-                v-if="scope.row.applyStatus === '0'"
+                v-if="scope.row.editable"
+                v-hasPermi="['rpm:project:edit']"
+                link
+                type="primary"
+                icon="Edit"
+                @click="handleUpdate(scope.row)"
+              >{{ t('projectApply.actions.edit') }}</el-button>
+              <el-button
+                v-if="scope.row.editable && scope.row.applyStatus === '0'"
                 v-hasPermi="['rpm:project:remove']"
                 link
                 type="danger"
@@ -196,7 +201,7 @@
                 {{ t('projectApply.actions.delete') }}
               </el-button>
               <el-button
-                v-if="scope.row.applyStatus === '0'"
+                v-if="scope.row.editable && scope.row.applyStatus === '0'"
                 v-hasPermi="['rpm:project:submitPre']"
                 link
                 type="warning"
@@ -205,7 +210,7 @@
                 {{ t('projectApply.actions.submitPre') }}
               </el-button>
               <el-button
-                v-if="scope.row.applyStatus === '1'"
+                v-if="scope.row.editable && scope.row.applyStatus === '1'"
                 v-hasPermi="['rpm:project:submitFormal']"
                 link
                 type="danger"
@@ -220,57 +225,90 @@
 
       <!-- 移动卡片 -->
       <div v-else v-loading="loading" class="mobile-card-list">
-        <MobileDataCard
-          v-for="row in dataList"
-          :key="row.projectId"
-          :title="row.projectName"
-          :subtitle="row.projectNo"
-          :more-visible="row.applyStatus === '0' || row.applyStatus === '1'"
-          :fields="[
-            { label: t('projectApply.tableColumns.leader'), value: row.leaderNickName },
-            { label: t('projectApply.tableColumns.undertakingDept'), value: row.undertakingDeptName },
-            { label: t('projectApply.tableColumns.totalBudget'), value: formatAmount(row.totalBudgetAmount) },
-            { label: t('projectApply.tableColumns.createTime'), value: row.createTime }
-          ]"
-        >
-          <template #status>
-            <el-tag :type="getProjectStatusTagType(row.projectStatus)" effect="light" size="small">
-              <dict-tag :options="rpm_project_status" :value="row.projectStatus" />
-            </el-tag>
-          </template>
-          <template #actions>
-            <el-button v-hasPermi="['rpm:project:edit']" link type="primary" size="small" @click="handleUpdate(row)">
-              {{ t('projectApply.actions.edit') }}
-            </el-button>
-            <el-button
-              v-if="row.applyStatus === '0'"
-              v-hasPermi="['rpm:project:remove']"
-              link
-              type="danger"
-              size="small"
-              @click="handleDelete(row)"
-            >
-              {{ t('projectApply.actions.delete') }}
-            </el-button>
-          </template>
-          <template #more>
-            <el-dropdown-item
-              v-if="row.applyStatus === '0'"
-              v-hasPermi="['rpm:project:submitPre']"
-              @click="handleSubmitPre(row)"
-            >
-              {{ t('projectApply.actions.submitPre') }}
-            </el-dropdown-item>
-            <el-dropdown-item
-              v-if="row.applyStatus === '1'"
-              v-hasPermi="['rpm:project:submitFormal']"
-              @click="handleSubmitFormal(row)"
-            >
-              {{ t('projectApply.actions.submitFormal') }}
-            </el-dropdown-item>
-          </template>
-        </MobileDataCard>
-        <el-empty v-if="!loading && !dataList.length" description="暂无数据" />
+        <div v-for="row in dataList" :key="row.projectId" class="mobile-card-clickable" @click="openDetailDrawer(row)">
+          <MobileDataCard
+            :title="row.projectName"
+            :subtitle="row.projectNo"
+            :more-visible="(row.applyStatus === '0' || row.applyStatus === '1') && !!row.editable"
+          >
+            <template #status>
+              <el-tag :type="getProjectStatusTagType(row.projectStatus)" effect="light" size="small">
+                <dict-tag :options="rpm_project_status" :value="row.projectStatus" />
+              </el-tag>
+            </template>
+            <template #fields>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.applyStatus') }}</span>
+                <span class="value">
+                  <dict-tag :options="rpm_apply_status" :value="row.applyStatus" />
+                </span>
+              </div>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.category') }}</span>
+                <span class="value">
+                  <dict-tag :options="rpm_project_category" :value="row.projectCategory" />
+                </span>
+              </div>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.subjectAttribute') }}</span>
+                <span class="value">
+                  <dict-tag :options="rpm_subject_attribute" :value="row.subjectAttribute" />
+                </span>
+              </div>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.leader') }}</span>
+                <span class="value">{{ row.leaderNickName || '—' }}</span>
+              </div>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.undertakingDept') }}</span>
+                <span class="value">{{ row.undertakingDeptName || '—' }}</span>
+              </div>
+              <div class="mobile-data-card__field">
+                <span class="label">{{ t('projectApply.tableColumns.createTime') }}</span>
+                <span class="value">{{ row.createTime || '—' }}</span>
+              </div>
+            </template>
+            <template #actions>
+              <el-button
+                v-if="row.editable"
+                v-hasPermi="['rpm:project:edit']"
+                link
+                type="primary"
+                size="small"
+                @click="handleUpdate(row)"
+              >
+                {{ t('projectApply.actions.edit') }}
+              </el-button>
+              <el-button
+                v-if="row.editable && row.applyStatus === '0'"
+                v-hasPermi="['rpm:project:remove']"
+                link
+                type="danger"
+                size="small"
+                @click="handleDelete(row)"
+              >
+                {{ t('projectApply.actions.delete') }}
+              </el-button>
+            </template>
+            <template #more>
+              <el-dropdown-item
+                v-if="row.editable && row.applyStatus === '0'"
+                v-hasPermi="['rpm:project:submitPre']"
+                @click="handleSubmitPre(row)"
+              >
+                {{ t('projectApply.actions.submitPre') }}
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-if="row.editable && row.applyStatus === '1'"
+                v-hasPermi="['rpm:project:submitFormal']"
+                @click="handleSubmitFormal(row)"
+              >
+                {{ t('projectApply.actions.submitFormal') }}
+              </el-dropdown-item>
+            </template>
+          </MobileDataCard>
+        </div>
+        <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
@@ -393,15 +431,21 @@
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
-              <el-tree-select
+              <el-select
                 v-model="form.undertakingDeptId"
-                :data="deptOptions"
-                :props="{ value: 'id', label: 'label', children: 'children' } as any"
-                value-key="id"
+                filterable
+                clearable
                 :placeholder="t('projectApply.form.undertakingDept.placeholder')"
-                check-strictly
+                style="width: 100%"
                 @change="onDeptChange"
-              />
+              >
+                <el-option
+                  v-for="d in membershipDeptOptions"
+                  :key="d.deptId"
+                  :label="d.deptName"
+                  :value="d.deptId"
+                />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -753,6 +797,85 @@
       </template>
     </el-dialog>
 
+    <!-- 只读项目详情抽屉（移动端卡片点击进入） -->
+    <el-drawer
+      v-model="detailDrawer.visible"
+      :title="t('projectApply.detailDrawer.title')"
+      :size="isMobile ? '92%' : '50%'"
+      destroy-on-close
+      class="project-readonly-detail-drawer"
+    >
+      <div v-loading="detailDrawer.loading" class="readonly-detail-body">
+        <el-descriptions v-if="detailDrawer.data" :column="isMobile ? 1 : 2" border>
+          <el-descriptions-item :label="t('projectApply.tableColumns.projectNo')">{{
+            detailDrawer.data.projectNo || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.projectName')">{{
+            detailDrawer.data.projectName || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.category')">
+            <dict-tag :options="rpm_project_category" :value="detailDrawer.data.projectCategory" />
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.subjectAttribute')">
+            <dict-tag :options="rpm_subject_attribute" :value="detailDrawer.data.subjectAttribute" />
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.applyStatus')">
+            <dict-tag :options="rpm_apply_status" :value="detailDrawer.data.applyStatus" />
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.projectStatus')">
+            <el-tag :type="getProjectStatusTagType(detailDrawer.data.projectStatus)" effect="light" size="small">
+              <dict-tag :options="rpm_project_status" :value="detailDrawer.data.projectStatus" />
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.leader')">{{
+            detailDrawer.data.leaderNickName || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.applicantName')">{{
+            detailDrawer.data.applicantName || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.undertakingDept')">{{
+            detailDrawer.data.undertakingDeptName || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.reportingUnit.label')">{{
+            detailDrawer.data.reportingUnit || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.planStartDate.label')">{{
+            detailDrawer.data.planStartDate || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.planEndDate.label')">{{
+            detailDrawer.data.planEndDate || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.createTime')">{{
+            detailDrawer.data.createTime || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.applyFillDate.label')">{{
+            detailDrawer.data.applyFillDate || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :span="isMobile ? 1 : 2" :label="t('projectApply.form.researchSummary.label')">{{
+            detailDrawer.data.researchSummary || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :span="isMobile ? 1 : 2" :label="t('projectApply.form.backgroundNecessity.label')">{{
+            detailDrawer.data.backgroundNecessity || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :span="isMobile ? 1 : 2" :label="t('projectApply.form.remark.label')">{{
+            detailDrawer.data.remark || '-'
+          }}</el-descriptions-item>
+        </el-descriptions>
+        <div v-if="detailDrawer.data?.editable" class="readonly-detail-actions">
+          <el-button
+            v-hasPermi="['rpm:project:edit']"
+            type="primary"
+            plain
+            size="small"
+            icon="Edit"
+            @click="handleUpdate(detailDrawer.data!)"
+          >
+            {{ t('projectApply.actions.edit') }}
+          </el-button>
+        </div>
+      </div>
+    </el-drawer>
+
     <ApplyFormParsePreviewDialog
       v-model="parseDialog.visible"
       :result="parseDialog.result"
@@ -796,9 +919,10 @@ import { listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
 import { ProjectForm, ProjectMemberRow, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import { DeptTreeVO } from '@/api/system/dept/types';
+import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
+import { optionSelect as deptOptionSelect } from '@/api/system/dept';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
@@ -851,6 +975,8 @@ const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 const deptOptions = ref<DeptTreeVO[]>([]);
+/** 当前登录用户主+兼职组织（申报承担组织可选范围） */
+const membershipDeptOptions = ref<DeptVO[]>([]);
 const leaderOptions = ref<UserVO[]>([]);
 const planOptions = ref<ApplyPlanOption[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
@@ -1187,7 +1313,7 @@ const onParsePreviewApply = async (payload: { selectedFields: string[]; overwrit
     if (hit && (overwrite || !form.value.leaderUserId)) {
       form.value.leaderUserId = hit.userId;
     } else if (!hit) {
-      parsed.parseNotes = [...(parsed.parseNotes ?? []), `未在承担部门用户列表中匹配负责人「${parsed.leaderName}」，请手工选择`];
+      parsed.parseNotes = [...(parsed.parseNotes ?? []), t('project.parse.leaderNotMatched', { name: parsed.leaderName })];
     }
   }
   if (selected.has('memberList') && parsed.memberList?.length && (overwrite || !form.value.memberList?.length)) {
@@ -1229,6 +1355,30 @@ const dialog = reactive<DialogOption>({
   visible: false,
   title: ''
 });
+
+/** 只读项目详情抽屉（移动端卡片点击进入；桌面端亦可复用） */
+const detailDrawer = reactive<{
+  visible: boolean;
+  loading: boolean;
+  data: ProjectVO | null;
+}>({
+  visible: false,
+  loading: false,
+  data: null
+});
+
+const openDetailDrawer = async (row: ProjectVO) => {
+  if (!row?.projectId) return;
+  detailDrawer.visible = true;
+  detailDrawer.loading = true;
+  detailDrawer.data = null;
+  try {
+    const res = await getProject(row.projectId);
+    detailDrawer.data = res.data;
+  } finally {
+    detailDrawer.loading = false;
+  }
+};
 
 const initFormData: ProjectForm = {
   planId: undefined,
@@ -1420,6 +1570,26 @@ const loadDeptTree = async () => {
   deptOptions.value = res.data || [];
 };
 
+/** 加载登录用户隶属组织（主+兼职）供申报承担组织下拉 */
+const loadMembershipDepts = async () => {
+  try {
+    await userStore.getInfo();
+  } catch {
+    /* ignore */
+  }
+  const ids = userStore.deptIds?.length
+    ? userStore.deptIds
+    : userStore.deptId != null && userStore.deptId !== ''
+      ? [userStore.deptId]
+      : [];
+  if (!ids.length) {
+    membershipDeptOptions.value = [];
+    return;
+  }
+  const res = await deptOptionSelect(ids);
+  membershipDeptOptions.value = res.data || [];
+};
+
 const loadPlanOptions = async () => {
   const res = await listPublishedApplyPlans();
   planOptions.value = res.data || [];
@@ -1448,7 +1618,8 @@ const onDeptChange = () => {
   form.value.leaderUserId = undefined;
   loadLeaders(form.value.undertakingDeptId);
   if (!form.value.reportingUnit && form.value.undertakingDeptId != null) {
-    const lab = findDeptLabel(deptOptions.value, form.value.undertakingDeptId);
+    const membership = membershipDeptOptions.value.find((d) => String(d.deptId) === String(form.value.undertakingDeptId));
+    const lab = membership?.deptName || findDeptLabel(deptOptions.value, form.value.undertakingDeptId);
     if (lab) form.value.reportingUnit = lab;
   }
 };
@@ -1651,7 +1822,51 @@ const handleSubmitFormal = async (row: ProjectVO) => {
 
 onMounted(() => {
   loadDeptTree();
+  loadMembershipDepts();
   loadPlanOptions();
   getList();
 });
 </script>
+
+<style scoped>
+.mobile-card-clickable {
+  cursor: pointer;
+  border-radius: 12px;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.mobile-card-clickable:active {
+  transform: scale(0.99);
+}
+
+.mobile-card-clickable :deep(.mobile-data-card) {
+  margin-bottom: 10px;
+}
+
+/* MobileDataCard #fields 插槽内字段样式（插槽内容位于父作用域，由父级 scoped 样式接管） */
+.mobile-card-clickable .mobile-data-card__field {
+  font-size: 12px;
+  min-width: 0;
+}
+
+.mobile-card-clickable .mobile-data-card__field .label {
+  display: block;
+  color: var(--text-secondary, #64748b);
+  margin-bottom: 2px;
+}
+
+.mobile-card-clickable .mobile-data-card__field .value {
+  color: var(--text-primary, #1e293b);
+  word-break: break-word;
+}
+
+.readonly-detail-body {
+  padding: 0 4px;
+}
+
+.readonly-detail-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

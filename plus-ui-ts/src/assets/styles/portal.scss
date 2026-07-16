@@ -313,9 +313,15 @@ $portal-ease: cubic-bezier(0.4, 0, 0.2, 1);
       }
 
       &.is-open {
-        width: min(80vw, #{$portal-secondary-width}) !important;
+        /* 比桌面二级更宽，便于展示一级模块列表 + 子菜单 */
+        width: min(86vw, 300px) !important;
         z-index: 1001;
         pointer-events: auto;
+      }
+
+      .sidebar-inner {
+        width: 100% !important;
+        max-width: 300px;
       }
     }
 
