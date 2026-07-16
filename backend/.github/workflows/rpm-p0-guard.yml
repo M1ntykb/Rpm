@@ -3,20 +3,20 @@ name: RPM P0 Guard
 on:
   pull_request:
     paths:
-      - 'RuoYi-Vue-Plus-5.X/script/shell/**'
-      - 'RuoYi-Vue-Plus-5.X/script/sql/**'
-      - 'RuoYi-Vue-Plus-5.X/ruoyi-modules/ruoyi-rpm/**'
-      - 'RuoYi-Vue-Plus-5.X/docs/rpm_*.md'
-      - '.github/workflows/rpm-p0-guard.yml'
+      - 'backend/script/shell/**'
+      - 'backend/script/sql/**'
+      - 'backend/ruoyi-modules/ruoyi-rpm/**'
+      - 'backend/docs/rpm_*.md'
+      - 'backend/.github/workflows/rpm-p0-guard.yml'
   push:
     branches:
       - master
       - main
       - '5.X'
     paths:
-      - 'RuoYi-Vue-Plus-5.X/script/shell/**'
-      - 'RuoYi-Vue-Plus-5.X/script/sql/**'
-      - 'RuoYi-Vue-Plus-5.X/ruoyi-modules/ruoyi-rpm/**'
+      - 'backend/script/shell/**'
+      - 'backend/script/sql/**'
+      - 'backend/ruoyi-modules/ruoyi-rpm/**'
   workflow_dispatch:
     inputs:
       run_full:
@@ -31,7 +31,7 @@ on:
 defaults:
   run:
     shell: pwsh
-    working-directory: RuoYi-Vue-Plus-5.X
+    working-directory: backend
 
 jobs:
   dry-run:

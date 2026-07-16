@@ -352,7 +352,7 @@ rpm:
     ocr-tesseract:
       enabled: true
       # explicit path avoids relying on Machine TESSDATA_PREFIX (User env or auto still work as fallback)
-      datapath: F:/Code/RuoYi-Vue-Plus-5.X/RuoYi-Vue-Plus-5.X/script/tessdata
+      datapath: F:/Code/RuoYi-Vue-Plus-5.X/backend/script/tessdata
       language: chi_sim+eng
       dpi: 300
       max-pages: 10

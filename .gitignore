@@ -28,9 +28,15 @@ plus-ui-ts/components.d.ts
 # Local deployment bundle output
 dist/
 
-# Local docs & scripts (do not upload)
-RuoYi-Vue-Plus-5.X/docs/
-RuoYi-Vue-Plus-5.X/script/
+# Local docs & scripts noise under backend (handoff/sql 仍可按需提交；此处仅忽略本地垃圾)
+# 目录已由 RuoYi-Vue-Plus-5.X/ 迁至 backend/
+backend/docs/_ui_verify/
+backend/docs/screenshots/
+backend/script/tools/**/node_modules/
+backend/script/shell/*.log
+backend/script/sql/*_dump.sql
+backend/script/sql/*_local_dump.sql
+backend/script/sql/*_remote_dump.sql
 
 
 # Local junk / secrets / caches
