@@ -70,12 +70,6 @@
             <artifactId>ruoyi-job</artifactId>
         </dependency>
 
-        <!-- 代码生成-->
-        <dependency>
-            <groupId>org.dromara</groupId>
-            <artifactId>ruoyi-generator</artifactId>
-        </dependency>
-
         <!--  demo模块  -->
         <dependency>
             <groupId>org.dromara</groupId>

@@ -24,7 +24,10 @@ const iframeLoaded = () => {
   };
 };
 const open = async (definitionId, disabled) => {
-  const url = baseUrl + `/warm-flow-ui/index.html?id=${definitionId}&onlyDesignShow=true`;
+  // disabled=true 时设计器只读（查看定义图）；未传参时默认只读，避免误改已发布定义
+  const readOnly = disabled === true || disabled === 'true' || disabled === undefined || disabled === null;
+  const url =
+    baseUrl + `/warm-flow-ui/index.html?id=${definitionId}&disabled=${readOnly}&onlyDesignShow=true`;
   iframeUrl.value = url + '&Authorization=Bearer ' + getToken() + '&clientid=' + import.meta.env.VITE_APP_CLIENT_ID;
 };
 /** 关闭按钮 */

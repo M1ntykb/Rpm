@@ -117,6 +117,14 @@ watch(
     if (portalNav.value) {
       portalStore.syncFromRoute(path);
     }
+    // 移动端点菜单后收起侧栏，避免叠层挡住业务主区
+    if (device.value === 'mobile') {
+      if (portalNav.value) {
+        portalStore.closeSecondary();
+      } else {
+        appStore.closeSideBar({ withoutAnimation: false });
+      }
+    }
   },
   { immediate: true }
 );

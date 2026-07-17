@@ -289,20 +289,12 @@ oss:
   # 可选：强制公网基址（例 http://server.nceii.cn/prod-api）。空则按请求 Host + X-Forwarded-* 动态拼
   # browser-base-url: http://192.168.31.87/dev-api
 
---- # kkFileView 附件在线预览
-kkfileview:
-  enabled: true
-  base-url: http://server.nceii.cn:9997
-  watermark-txt: ''
-  # 留空：kkFileView 直接用 MinIO 预签名 URL 取文件（kkFileView 与 MinIO 同内网）
-  # 如 kkFileView 无法直连 MinIO，可改为后端可访问地址走令牌流式下载
-  stream-base-url: ''
-  # 关闭 kkagent：避免 kkFileView 代理回本机后端取文件（本机对 kkFileView 不可达，会导致 0/0）
-  kkagent: false
-  # v5 默认 Office 走 PDF 模式，保留原版式
-  office-preview-type: pdf
-  force-updated-cache: true
-  token-ttl-seconds: 600
+--- # 本机 LibreOffice：doc/docx → PDF 试验预览（装好后重启后端）
+oss:
+  libreoffice:
+    enabled: true
+    executable: 'C:\Program Files\LibreOffice\program\soffice.exe'
+    timeout-seconds: 120
 
 --- # RPM：月度填报提醒（开发环境每分钟联调；上线/联调完成后请删除本段或改回生产 cron）
 rpm:
@@ -365,3 +357,15 @@ rpm:
       member-region-top-ratio: 0.38
       member-region-bottom-ratio: 0.96
       member-region-page-seg-mode: 4
+  # 电子发票识别：本地 XML/PDF/OFD 解析 + 复用 apply-form OCR；外部 API 默认关闭
+  invoice:
+    ocr-enabled: true
+    ocr-max-pages: 3
+    external:
+      enabled: false
+      base-url: ''
+      parse-path: ''
+      app-key: ''
+      app-secret: ''
+      connect-timeout-ms: 5000
+      read-timeout-ms: 30000

@@ -144,6 +144,13 @@
         <span v-if="!closurePreOk" class="ml-2 text-sm text-gray-500">{{ closurePreHint }}</span>
       </el-card>
 
+      <el-card v-if="showClosingPending" shadow="hover" class="mb-3">
+        <template #header>
+          <span>{{ t('rpmMilestoneDetail.closureTitle') }}</span>
+        </template>
+        <el-alert type="info" show-icon :closable="false" :title="t('rpmMilestoneDetail.closurePendingNote')" />
+      </el-card>
+
       <el-card v-if="showClosureCard" shadow="hover" class="mb-3">
         <template #header>
           <span>{{ t('rpmMilestoneDetail.terminateTitle') }}</span>
@@ -154,7 +161,7 @@
         </el-button>
       </el-card>
 
-      <el-card v-else-if="project && project.projectStatus !== 'IN_PROGRESS'" shadow="hover">
+      <el-card v-else-if="project && !showClosureCard && !showClosingPending" shadow="hover">
         <el-descriptions :title="t('rpmMilestoneDetail.afterClosureNote')" :column="1" border size="small">
           <el-descriptions-item :label="t('rpmMilestone.status')">{{ t('rpmMilestoneDetail.afterClosureStatusDesc') }}</el-descriptions-item>
         </el-descriptions>
@@ -256,6 +263,7 @@ const detailRecord = ref<ProjectMilestoneVO | null>(null);
 const detailAttachmentIds = ref('');
 
 const showClosureCard = computed(() => project.value?.projectStatus === 'IN_PROGRESS');
+const showClosingPending = computed(() => project.value?.projectStatus === 'CLOSING');
 
 const loadProject = async () => {
   if (!projectId.value) return;

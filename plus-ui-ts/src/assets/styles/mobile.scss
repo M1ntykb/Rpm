@@ -1,6 +1,11 @@
 // 与 layout/index.vue WIDTH=992 对齐：CSS 使用 max-width: 991px
 $mobile-max: 991px;
 
+.page-filter-select {
+  width: 320px;
+  max-width: 100%;
+}
+
 @media (max-width: $mobile-max) {
   // 抽屉打开时锁住页面滚动（配合 layout 加在 body 上的 class）
   body.mobile-sidebar-open {
@@ -232,6 +237,111 @@ $mobile-max: 991px;
   .page-container .mb-\[10px\] .el-row {
     flex-wrap: wrap;
     row-gap: 8px;
+  }
+
+  // 工具栏：窄屏下按钮更紧凑，避免一行挤爆
+  .page-container .mb8 {
+    .el-col {
+      flex: 0 0 auto !important;
+      max-width: none !important;
+      width: auto !important;
+    }
+
+    .el-button {
+      padding: 8px 12px;
+      margin: 0 6px 6px 0;
+    }
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  // 卡片头筛选区：标题与下拉纵向全宽
+  .page-container .el-card__header {
+    padding: 12px;
+
+    > .flex,
+    .flex.flex-wrap.items-center {
+      flex-direction: column;
+      align-items: stretch !important;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .el-select,
+    .el-input,
+    .page-filter-select {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+  }
+
+  .page-filter-select {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  // Dialog / 表单：标签顶置，减少横向占位
+  .el-dialog .el-form:not(.el-form--inline),
+  .el-drawer .el-form:not(.el-form--inline) {
+    .el-form-item {
+      margin-bottom: 12px;
+    }
+
+    .el-form-item__label {
+      justify-content: flex-start !important;
+      height: auto !important;
+      line-height: 1.4 !important;
+      margin-bottom: 4px;
+      padding: 0 !important;
+      width: 100% !important;
+      text-align: left !important;
+    }
+
+    .el-form-item__content {
+      margin-left: 0 !important;
+    }
+  }
+
+  .el-dialog__footer,
+  .el-drawer__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+
+    .el-button {
+      margin: 0;
+    }
+  }
+
+  // 流程办理底栏：按钮自动换行，返回不挤掉审批
+  .approval-button-bar {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      float: none !important;
+    }
+
+    .el-button {
+      margin: 0 !important;
+      float: none !important;
+    }
+  }
+
+  .mobile-card-list {
+    .mobile-data-card__actions {
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
   }
 
   // 监控图表双列改单列

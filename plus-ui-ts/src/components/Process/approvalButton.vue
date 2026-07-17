@@ -1,5 +1,5 @@
 <template>
-  <div style="display: flex; justify-content: space-between">
+  <div class="approval-button-bar">
     <div>
       <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="info" @click="submitForm('draft', mode)">{{
         t('workflowProcessComponents.draft')
@@ -16,7 +16,7 @@
       <slot />
     </div>
     <div>
-      <el-button style="float: right" @click="goBack()">{{ t('workflowProcessComponents.backNav') }}</el-button>
+      <el-button @click="goBack()">{{ t('workflowProcessComponents.backNav') }}</el-button>
     </div>
   </div>
 </template>

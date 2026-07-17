@@ -3159,7 +3159,7 @@ REJECT: dept_leader / admin_approve → submit
 - 组织负责人：`#{@spelRuleComponent.selectDeptLeaderById(#undertakingDeptId)}`（优先 `sys_user_dept.is_leader`，回退 `sys_dept.leader`）
 - 科研管理员：`role:2003`
 - 分管领导 / 院领导：库中无角色，**本版不做第三级**（终止也两级）
-- 出国分支 / 结题新流：本轮不做
+- 出国分支：本轮不做
 
 **发起变量**（代码已写）：`undertakingDeptId`、`skipDeptLeader`（`RpmWorkflowVariableSupport`）。
 
@@ -3167,6 +3167,36 @@ REJECT: dept_leader / admin_approve → submit
 
 - `script/sql/rpm_warm_flow_v2_topology_seed.sql`（同内容在 `docs/superpowers/sql/`）
 - 生成/双库执行：`docs/superpowers/sql/generate_rpm_warm_flow_v2.py --apply`
+
+### 9.2.0 科技创新工作委员会角色脚手架（2026-07-16）
+
+- 组织：`科技创新工作委员会`（`2077582398139064322`）
+- 角色：`rpm_committee_member`(2004)、`rpm_committee_director`(2005)
+- 演示账号：`rpm_committee_member` / `rpm_committee_director`（主组织=科技委；主任为组织负责人）
+- 种子：`script/sql/rpm_committee_role_org_seed.sql`（本地+远程已执行）
+- **未做**：队长、党委书记；**未改** Warm-Flow 拓扑（预留 `role:2004`/`role:2005`）
+
+### 9.2.1 预申报 + 结题入引擎（2026-07-16 业务闭环）
+
+| flow_code | def id | 业务载体 | 起流 | Handler |
+|-----------|--------|----------|------|---------|
+| rpm_project_pre_apply | 204207…0001 | `rpm_project` | `submitPreApply`（失败整单回滚） | `RpmProjectPreApplyWorkflowHandler` |
+| rpm_project_closure | 204208…0001 | `rpm_project_closure_request` | `submitComplete` 门禁后（失败整单回滚） | `RpmProjectClosureWorkflowHandler` |
+
+- 拓扑与 v2 一致；`form_path=/workflow/rpmFlow/handle/index`
+- 结题提交后项目态 `CLOSING`，审批通过→`COMPLETED`，驳回→`IN_PROGRESS`
+- 预申报挂流期间禁止正式申报；审批管理页对已挂流预申报禁止非超管手工「通过」
+- SQL：`rpm_warm_flow_pre_apply_closure_seed.sql`、`rpm_project_closure_request_slave.sql`、`rpm_dict_closing_project_status.sql`
+- 目录文档：`docs/superpowers/specs/2026-07-16-rpm-workflow-catalog.md`（8 条）
+
+### 9.2.2 全员可查看流程定义图 / 进度图（2026-07-16）
+
+- **口径**：全部 RPM 角色（专员/负责人/管理员/科技委）可查看；**不可**改定义（无 `workflow:definition:edit`）
+- **定义图**：侧栏 `工作流 → 流程定义` → 已发布「查看」（`disabled=true`）
+- **进度图**：过程记录「查看流程图」或办理页「流程进度」
+- SQL：`script/sql/rpm_workflow_definition_view_bind.sql`（本地+远程主库已 apply）
+- 代码：`FlwDefinitionController` 读写拆分；`processDefinition/index.vue` 无 edit 只留查看；`design.vue` 补传 `disabled`
+- 点测前：业务账号重新登录刷新菜单；后端需加载新注解权限
 
 **缺口**：
 
@@ -3335,4 +3365,331 @@ REJECT: dept_leader / admin_approve → submit
 4. **双库一致**：组织隶属、角色菜单、工作流定义、rpm_project 对齐脚本需在本地与远程库分别执行并核对。
 5. **工作流在途单**：C 止血与 v2 升版后，建议用组织负责人/非负责人两条路径做冒烟；旧 version=1 在途单行为需单独评估。
 6. **已知产品债**：给专员挂 `system:user:list` 仅为 deptTree 历史耦合；长期可将 deptTree 权限改为 `system:dept:query` 并收回多余菜单入口。
+
+## 续：2026-07-17 工作总结（经费账单 + 项目合同 + OSS/预览）
+
+> 追加时间：2026-07-17（会话收尾）。以下按本会话实际落地代码核实，不臆造。  
+> 说明：Java 源在 `backend/ruoyi-modules/ruoyi-rpm/.../org/dromara/rpm/`（根 `.gitignore` 含 `org/`，易被索引忽略，读写用绝对路径）。
+
+### 一、账单上传（由「发票识别」重做）
+
+- **菜单/页面**：菜单名「账单上传」（`menu_id=1960`，挂科研经费 `1850`）；路径仍为 `/rpm/funding/invoice` → `plus-ui-ts/src/views/rpm/project/invoice/index.vue`
+- **API**：`/rpm/project/invoice/*`（`parse` / CRUD / `toExecution` / `export`）；权限 `rpm:invoice:*`
+- **分类**：仅申报经费预算表**十个支出大类**（D01/D05/D10/D13/D16/D20/D21/D25/D30/D31），下拉只显示名称不显示编码；I 行专项拨款不纳入
+- **表单**：无必填；分「通用信息」+「增值税票面（可选）」；字段含 `summary` / `currency` / `payment_method` / `dept_name` / `subject_code`·`subject_name`
+- **附件**：PDF/XML/OFD + 截图；`FileUpload` **勿传 `disabled`**（会隐藏「选取文件」）
+- **入账**：按大类匹配预算明细；`invoiceRecordId != null` 时跳过超预算校验
+- **SQL（本地曾执行）**：从库 `rpm_invoice_contract_slave.sql`、`rpm_invoice_bill_subject_patch.sql`、`rpm_invoice_bill_fields_patch.sql`；主库 `rpm_invoice_contract_menu_dict.sql`（含菜单改名、`rpm:invoice:export`=1966）
+- **文档**：`backend/docs/rpm_invoice_contract_guide.md`
+
+### 二、项目合同台账 + 附件识别填单
+
+- **表/菜单/前端**：`rpm_project_contract`；菜单 `1970`；`plus-ui-ts/src/views/rpm/project/contract/index.vue`；API `plus-ui-ts/src/api/rpm/project/contract.ts`
+- **字段**：裁剪自主营合同评审（科研可用）；金额库内单位为**元**；无 Warm-Flow 多级审批
+- **附件识别**：
+  - 后端：`ContractLocalParseService` / `ContractParseResult`；`POST /rpm/project/contract/parse`（`{ projectId, ossIds[] }`，取首个）；启发式抽甲乙方/金额/日期/条款等
+  - 前端：附件区「识别并填入表单」；支持 PDF/DOCX（旧版 `.doc` 需另存）；结果人工核对后保存
+  - 真实合同模版到位后可精调 `ContractLocalParseService` 规则，接口与按钮可不变
+
+### 三、OSS 上传误连从库（`sys_oss` 表不存在）— 已修
+
+- **现象**：`Table 'rpm_research_project.sys_oss' doesn't exist`（MinIO 已启仍失败）
+- **根因**：`RpmOssUploadServiceImpl` 类默认 `@DS("slave")` + 外层 `@Transactional` 占用从库连接；仅 `@DS("master")` 同事务内不会真正切主库
+- **修复**：
+  - 新增 `RpmSysOssMasterHelper`：`@DS("master")` + 写入 `REQUIRES_NEW`；读 `getById` 也走主库
+  - `RpmOssUploadServiceImpl` / 合同·账单 `parse` 读附件均改用该 Helper
+- **附带**：`RpmOssUploadController` 权限白名单补 `rpm:contract:add/edit`、`rpm:invoice:add/edit`（原先仅 projectFile/milestone/archive，纯合同角色会被 403）
+- **验收**：重启后端后，合同/账单选项目 → `/rpm/oss/upload` 上传成功，主库 `sys_oss` 有记录
+
+### 四、附件预览 Page Not Found — 已修
+
+- **现象**：kkFileView 页「Sorry, Page Not Found」（如 docx 预览）
+- **根因**：本机 MinIO `127.0.0.1:9000` + 远端 kkFileView `server.nceii.cn:9997`；`stream-base-url` 为空时把环回预签名交给远端 kk，不可达
+- **修复**（`SysOssServiceImpl`）：
+  - 预签名主机为 localhost/127.0.0.1 时抛错，走既有 Office→HTML 回退（docx 等）
+  - PDF 回退 `native-pdf`（浏览器代理/预签名）
+- **配置说明**：`application-dev.yml` `kkfileview.stream-base-url` 注释补充；若要 kk 原版式，需填 **kk 可达的后端基址**（勿用仅本机 `127.0.0.1`）
+- **环境**：本机 Docker `rpm-minio-sse`（`backend/docker/minio-sse/`）
+
+### 五、账单表单 UX（同会话后段）
+
+- 去掉「如：…」类示例占位
+- **部门**：组织树下拉（`deptTreeSelect`）；新增/换项目默认带入项目**承担部门**，可再改
+- **支付方式**：固定下拉——对公转账 / 微信 / 支付宝 / 银行/网银转账 / 其他（旧自由文本编辑时仍兼容显示）
+- 文件：`plus-ui-ts/src/views/rpm/project/invoice/index.vue`；i18n `zh_CN` / `en_US` 的 `rpmInvoice.*`
+
+### 六、关键路径速查
+
+| 类型 | 路径 |
+|------|------|
+| 账单页 | `plus-ui-ts/src/views/rpm/project/invoice/index.vue` |
+| 合同页 | `plus-ui-ts/src/views/rpm/project/contract/index.vue` |
+| 账单/合同 API | `plus-ui-ts/src/api/rpm/project/invoice.ts`、`contract.ts` |
+| OSS 主库 Helper | `.../rpm/service/support/RpmSysOssMasterHelper.java` |
+| 合同解析 | `.../rpm/service/support/contract/ContractLocalParseService.java` |
+| OSS 上传 | `.../rpm/service/impl/RpmOssUploadServiceImpl.java`、`RpmOssUploadController` |
+| 预览回退 | `.../system/service/impl/SysOssServiceImpl.java`（`buildPreviewOriginUrl` / PDF native） |
+| 指南 | `backend/docs/rpm_invoice_contract_guide.md` |
+
+### 七、未决 / 续接注意
+
+1. **重启后端**：OSS Helper、合同 parse、预览回退、上传权限均需重启（或重打 jar）才生效；前端账单/合同页热更新即可。
+2. **合同识别准确率**：当前为通用启发式；用户后续提供真实合同模版后再精调规则。
+3. **kk 原版式预览**：本地 MinIO 场景需配置 `kkfileview.stream-base-url` 为 kk 可达地址，或继续用 HTML/原生回退。
+4. **远程库**：账单/合同菜单与从库表结构若未同步到远程，部署前需对远端执行对应 SQL（以 `rpm_invoice_contract_*.sql` 为准）。
+5. **未 commit**：本会话相关改动按惯例未强制 git commit/push；提交前注意 `org/` 被 gitignore，确认团队实际纳入版本的路径策略。
+
+## 续：2026-07-17 工作总结（工作流业务闭环 + 科技委脚手架 + 全员看流程图）
+
+> 追加时间：2026-07-17（会话收尾）。与上文「经费账单 + 项目合同」同日另一会话线；以下按本会话落地核实。  
+> 范围选定：**选项 2 业务闭环补齐**（预申报 + 结题入 Warm-Flow）；明确不做分管/院领导第三级、出国分支、会签并签、队长/党委书记节点。
+
+### 一、预申报 + 结题完结入引擎（消灭硬编码双轨）
+
+- **新增流程（v2 拓扑，本地+远程已发布）**
+
+| flow_code | def id（约） | businessId | 起流 | Handler |
+|-----------|--------------|------------|------|---------|
+| `rpm_project_pre_apply` | `204207…0001` | `projectId` | `submitPreApply`（失败整单回滚） | `RpmProjectPreApplyWorkflowHandler` |
+| `rpm_project_closure` | `204208…0001` | `requestId` | `submitComplete` 门禁后（失败整单回滚） | `RpmProjectClosureWorkflowHandler` |
+
+- **拓扑**：`start → submit → skip_leader_gw` →（可选）`dept_leader` → `admin_approve` → `end`  
+  - 办理人：`dept_leader`=SpEL 组织负责人；`admin_approve`=`role:2003`  
+  - 变量：`undertakingDeptId`、`skipDeptLeader`  
+  - 办理页：`/workflow/rpmFlow/handle/index`
+- **业务态**：结题提交后 `CLOSING`；通过→`COMPLETED`；驳回→`IN_PROGRESS`；预申报挂流期间禁正式申报；已挂流预申报非超管禁手工「通过」
+- **从表/字典**：从库 `rpm_project_closure_request`；主库字典 `CLOSING`
+- **SQL/脚本**：`rpm_warm_flow_pre_apply_closure_seed.sql`、`rpm_project_closure_request_slave.sql`、`rpm_dict_closing_project_status.sql`；生成/apply：`docs/superpowers/sql/generate_rpm_warm_flow_pre_apply_closure.py`
+- **目录**：`docs/superpowers/specs/2026-07-16-rpm-workflow-catalog.md`（现 8 条流）；正文见本文件 §9.2.1
+
+### 二、科技创新工作委员会角色脚手架（未入拓扑）
+
+- 组织：`科技创新工作委员会`（`dept_id=2077582398139064322`）
+- 角色：`rpm_committee_member`(2004)、`rpm_committee_director`(2005)；演示账号同名（密码约定 `123456`）；主任为组织负责人 + `sys_dept.leader`
+- 种子：`script/sql/rpm_committee_role_org_seed.sql` + `docs/superpowers/sql/apply_rpm_committee_role_org.py`（本地+远程已执行）
+- **预留**：节点 `permission_flag` 可用 `role:2004` / `role:2005`；**本阶段未改**已发布 Warm-Flow 拓扑
+- **明确不做**：队长、党委书记角色与节点
+- 矩阵/handoff：`backend/docs/rpm_role_permission_matrix.md`、本文件 §9.2.0
+
+### 三、全员可查看流程定义图 / 进度图（只读）
+
+- **口径**：全部 RPM 角色（专员/负责人/管理员/科技委）可看；**不**授予 `workflow:definition:edit`
+- **定义图**：侧栏「工作流 → 流程定义」→ 已发布「查看」（warm-flow-ui `disabled=true`）
+- **进度图**：过程记录「查看流程图」或办理页「流程进度」（`instanceId` + `type=FlowChart`）
+- **权限 SQL**：`script/sql/rpm_workflow_definition_view_bind.sql`  
+  - 菜单：`11616/11620/11700/11850` + 过程记录 `1920/1921`  
+  - 本地 `ry_vue_5.x` + 远程 `base_hk_project_v2` 已 apply（`apply_rpm_workflow_definition_view.py`）  
+  - 核验：五角色均有定义查看菜单；`workflow:definition:edit` 绑定数 = 0
+- **代码**
+  - 后端：`FlwDefinitionController` 读=`list|query`，写=`edit`
+  - 前端：`processDefinition/index.vue` 无 edit 只留「查看」；隐藏未发布 Tab / 增删发布等
+  - `design.vue` 补传 `disabled`（修复只读查看仍可编辑的隐患）
+- **同步**：`rpm_role_permission_bind_patch.sql`、专员 reset、科技委种子、权限矩阵、catalog、本文件 §9.2.2
+
+### 四、链路与角色核查结论（会话内）
+
+- **链路**：预申报→正式→在研→（可选状态变更）→结题，代码层基本打通
+- **三角色对齐**：中层是 SpEL **组织负责人用户**，不是 `rpm_manager`(2002)；终审才是 `role:2003`。`rpm_manager` 若未设为组织负责人则看不到中层待办
+- **不一致点**：状态变更起流失败仍可降级手工批（与预申报/结题整单回滚不一致）— 未在本会话强改
+
+### 五、关键路径速查
+
+| 类型 | 路径 |
+|------|------|
+| 预申报 Handler | `.../rpm/handler/RpmProjectPreApplyWorkflowHandler.java` |
+| 结题 Handler | `.../rpm/handler/RpmProjectClosureWorkflowHandler.java` |
+| RPM 办理页 | `plus-ui-ts/src/views/workflow/rpm/handle/index.vue` |
+| 流程定义列表/设计 | `plus-ui-ts/src/views/workflow/processDefinition/index.vue`、`design.vue` |
+| 进度图组件 | `plus-ui-ts/src/components/Process/flowChart.vue` |
+| 定义 Controller | `.../workflow/controller/FlwDefinitionController.java` |
+| 预申报/结题种子 | `backend/script/sql/rpm_warm_flow_pre_apply_closure_seed.sql` |
+| 科技委种子 | `backend/script/sql/rpm_committee_role_org_seed.sql` |
+| 全员看图绑定 | `backend/script/sql/rpm_workflow_definition_view_bind.sql` |
+| 流程目录 | `docs/superpowers/specs/2026-07-16-rpm-workflow-catalog.md` |
+| 权限矩阵 | `backend/docs/rpm_role_permission_matrix.md` |
+
+### 六、未决 / 续接注意
+
+1. **重启后端 + 业务账号重登**：定义读写注解、菜单 perms 均依赖会话刷新；未重启时旧权限缓存可能仍生效。
+2. **科技委入拓扑**：脚手架已就绪，何时在管理员审批后挂可选科技委节点待产品确认（`role:2004`/`role:2005`）。
+3. **状态变更起流失败降级**与预申报/结题「失败整单回滚」口径是否统一，待定。
+4. **队长/党委书记**：本阶段明确不做。
+5. **未 commit**：本会话相关改动未强制 git commit/push。
+
+---
+
+## 续：2026-07-17 全量安全检测 + 本机/远程库与 MinIO 同步 + 移动端适配
+
+> 追加时间：2026-07-17（晚间会话）。与上文「工作流业务闭环」同日另一会话线；以下按本会话实际执行核实。  
+> 范围：全量漏洞检测（近期 diff）、本机为准同步远程库、附件/MinIO 上传下载与权限核查、剩余风险修复、移动端侧栏与业务页窄屏适配。
+
+### 一、全量漏洞检测结论（安全审查）
+
+| 级别 | 问题 | 本会话处理 |
+|------|------|------------|
+| High | 账单/合同 `parse` 任意 `ossId` 读 MinIO（IDOR） | **已修**：`RpmOssBelongGuards`，按项目固化目录校验 |
+| High | `application-prod-remote-override.yml` 明文生产密码 | **已改**：环境变量占位（`RPM_DB_*` / `RPM_REDIS_*`）；**仍建议轮换已暴露密码** |
+| High/中 | `download`/`preview`/`listByIds` 仅鉴权无归属 | **已修**：`SysOssServiceImpl.assertReadable` + RPM `RpmOssAccessChecker`（超管 / `system:oss:list` / 上传者 / 项目路径） |
+| Medium | 未发布流程定义可读（`unPublishList` / 草稿 `xmlString`） | **已修**：未发布仅 `workflow:definition:edit`；已发布仍 `list\|query` |
+| Medium | 专员授 `system:user:list` 扩大枚举面 | **已收紧**：`deptTree`/`listByDept` 改为 `dept:query OR user:list`；双库收回 2001/2002 的菜单 100/1001 |
+| — | FileUpload 缺 OSS 查/下载权 | 双库为 2001/2002/2003 补 `1600/1601/1602` |
+
+正向项（审查确认）：流程定义读写拆分、设计器默认只读、环回 MinIO 预览回退、发票 XML 禁 XXE、上传路径防 `../`。
+
+### 二、本机 → 远程数据库同步（以本机为准）
+
+- **源**：本机 master `ry_vue_5.x` / slave `rpm_research_project`  
+- **目标**：远程 `172.16.17.102` master `base_hk_project_v2` / slave `rpm_research_project`  
+- **时间戳**：`20260716_2327`（备份与对齐脚本执行点；业务日归口 **7-17**）
+- **备份**：`docs/superpowers/sql/_db_backups/remote_*_before_align_20260716_2327_*.sql`
+- **脚本**：`docs/superpowers/sql/_align_local_to_remote_full.py`
+- **说明文档**：`docs/superpowers/sql/2026-07-16-remote-align-local-2327.md`
+
+**主库**：补齐发票/合同菜单（1960–1975）及角色菜单；`sys_menu`/`sys_role_menu`/`sys_oss` 等与本机计数一致。  
+**从库**：创建 `rpm_invoice_record` / `rpm_project_contract`（及预算执行开票列）；覆盖预算/成员/文件/变更等差异表。  
+**OSS 配置**：同步元数据后，远程 `minio`/`image` endpoint 调整为 `host.docker.internal:9994`（与已镜像对象一致；密钥为远程公开 MinIO）。  
+**复验**：`compare_local_remote_dbs.py` + 深度对比 → 关键表 **DIFF=0**，`rpm_project` md5 一致。
+
+### 三、附件 / MinIO 核查与桶同步
+
+| 检查项 | 结果 |
+|--------|------|
+| 上传 | `/rpm/oss/upload` 含合同/账单权限；路径经 `RpmOssPathBuilder` |
+| 下载乱码 | `FileUtils` UTF-8 `filename*` + 前端 `download-filename` 解码，中文名正常 |
+| 下载不全 | 抽样 head/body 字节一致 |
+| 桶对账 | 本机 `:9000` ↔ 远程 `:9994`，桶 `cxzx-project-manage` |
+
+- **同步脚本**：`backend/script/tools/minio-sync/sync-buckets.mjs`（双向 push/pull）  
+- **终态**：两侧各 **84** 对象，`only-local=0` / `only-remote=0` / `size-mismatch=0`  
+- **权限 SQL**：`docs/superpowers/sql/2026-07-16-rpm-oss-dept-perm-harden.sql`（本机+远程已执行）
+
+### 四、剩余风险代码修复（摘要）
+
+| 组件 | 变更 |
+|------|------|
+| `RpmOssBelongGuards` / 账单·合同 parse | OSS 必须属于当前项目目录 |
+| `ISysOssAccessChecker` + `RpmOssAccessChecker` | 下载/预览/listByIds 项目级放行 |
+| `FlwDefinitionController` | 未发布列表/详情/XML 收紧 |
+| `SysUserController.deptTree` | `system:dept:query` OR `system:user:list` |
+| 单测 | `RpmOssBelongGuardsTest`、`RpmOssAccessCheckerTest`（编译 `-am` 通过） |
+
+### 五、移动端前端适配
+
+**目标**：侧栏不挡主业务区；窄屏避免功能被遮挡/占位过大。
+
+| 项 | 说明 |
+|----|------|
+| 侧栏 | 移动端**路由切换后自动收起**；门户抽屉 `min(82vw, 280px)`；主区始终全宽叠层 |
+| 全局 `mobile.scss` | 工具栏换行收紧；卡片头筛选纵向全宽；弹窗/抽屉表单标签顶置；审批底栏可换行 |
+| 发票 / 合同 | `MobileDataCard` 列表；窄屏隐藏批量改删；表单 `label-position=top` |
+| 预算执行 | 筛选全宽；跳转按钮 `size=small`；隐藏批量改删 |
+| 流程办理 | `approvalButton` 换行；变更对照列变窄；取消死高度 |
+
+关键文件：`layout/index.vue`、`assets/styles/mobile.scss`、`portal.scss`、`components/Process/approvalButton.vue`、`views/rpm/project/invoice|contract|budgetExecution/index.vue`、`views/workflow/rpm/handle/index.vue`。
+
+### 六、关键路径速查
+
+| 类型 | 路径 |
+|------|------|
+| 库对齐脚本/说明 | `docs/superpowers/sql/_align_local_to_remote_full.py`、`2026-07-16-remote-align-local-2327.md` |
+| 权限硬化 SQL | `docs/superpowers/sql/2026-07-16-rpm-oss-dept-perm-harden.sql` |
+| MinIO 双向同步 | `backend/script/tools/minio-sync/sync-buckets.mjs` |
+| OSS 归属校验 | `.../rpm/.../oss/RpmOssBelongGuards.java`、`RpmOssAccessChecker.java` |
+| OSS 下载鉴权 | `.../system/.../SysOssServiceImpl.java`（`assertReadable`） |
+| 生产覆盖配置模板 | `backend/script/deploy/application-prod-remote-override.yml`（仅占位符） |
+| 移动端样式 | `plus-ui-ts/src/assets/styles/mobile.scss` |
+
+### 七、未决 / 续接注意
+
+1. **重启远程后端 + 业务账号重登**：OSS endpoint、下载归属校验、流程未发布权限、角色菜单（收回 user:list / 补 OSS）均需生效。
+2. **密码轮换**：曾出现在 override yml / 同步脚本中的远程库与 Redis 密码，建议运维侧轮换并只走环境变量。
+3. **`content/{ossId}` HMAC 代理**：仍为免登录至过期；知签名即可读——属既有设计，未在本会话改签名模型。
+4. **移动端**：其余 RPM 页（项目管理筛选密度、历史归档抽屉等）可按同模式继续收敛；本会话优先发票/合同/预算执行/办理页。
+5. **未 commit**：本会话相关改动未强制 git commit/push。
+
+### 八、续接口令（下一 Agent / 下一窗口）
+
+1. 确认远程 jar/容器已带本会话后端改动并重启；专员/负责人**重登**后验：部门树可用、无「用户管理」侧栏、附件可下载预览。  
+2. 手机窄屏抽验：侧栏点菜单后是否自动收起；发票/合同是否为卡片列表；审批底栏按钮是否完整。  
+3. 若需提交：分批 commit（安全修复 / SQL 文档 / 前端移动适配），勿把含真实密码的临时脚本入库。
+
+---
+
+## 续：2026-07-17 下午 — 预算模块联调与 UX（总表/执行/自定义其他/维护明细）
+
+> 追加时间：2026-07-17 下午～傍晚（本会话）。与上文「工作流闭环」「安全+库同步+移动端」同日另一条业务线。  
+> 规格/计划：`docs/superpowers/specs/2026-07-17-rpm-budget-other-multi-custom-design.md`、`docs/superpowers/plans/2026-07-17-rpm-budget-other-multi-custom.md`。
+
+### 一、预算总表「全不填报」与执行下拉矛盾
+
+| 现象 | 根因 | 处理 |
+|------|------|------|
+| 预算明细页各大类开关全是「不填报」，页脚仍有支出合计；执行录入可选科目 | 加载后误调 `resetMajorAndFilters()`，把 `majorEnabled` 全置 false；执行侧直接读 `listProjectBudgetItem` 不过滤开关 | `budget/item/index.vue` 改为 `syncMajorEnabledFromLines()`（与申报弹窗一致） |
+
+### 二、申报成员学历选项
+
+- 去掉「高中」「职高/中专」  
+- 固定保留：专科 / 本科 / 硕士 / 博士；「其他」改为下拉 `allow-create` 直接输入自定义学历  
+- 涉及：`ApplyFormMembersSection.vue`、`project/index.vue`、中英 i18n  
+
+### 三、预算「其他」→ 加号多条自定义（方案 B + 后缀编号）
+
+**交互：**各大类不再预置「其他（可修改费用项目名称）」；「＋添加自定义费用项」新增空名称行；可删；编码 `*_OTHER` / `*_OTHER_2`…  
+
+**后端：**
+
+- `RpmApplyBudgetSubjectRules`：OTHER 族判定、固定模板集合、父子汇总含全部 OTHER；`D20/D30/D31` 仍为独立叶子（计入支出）  
+- 申报 `validateApplyBudgetItems`：固定科目各恰好一次 + OTHER 0～N  
+- `mergeApplyLinesWithTemplate`：追加应保留 OTHER；旧占位文案+0 不展示  
+- `saveApplyBudgetTable`：支持动态 OTHER upsert，删除未提交的旧 OTHER  
+
+**前端：**
+
+- `applyBudget/types.ts`、`useApplyBudgetMajorBlocks`（加号/删除/关大类 splice OTHER）  
+- 申报弹窗 / `ApplyFormBudgetSection` / 预算明细 / 历史归档 merge·save 对齐  
+
+**单测：**`RpmApplyBudgetSubjectRulesTest` + 申报/明细校验相关用例通过。
+
+### 四、表内文案：总计 / 去序号
+
+- 有固定子项的大类汇总行展示名改为 **「总计」**；分区标题仍用完整大类名（`APPLY_BUDGET_MAJOR_TITLES`）  
+- 小项去掉「1.」「2.」等序号前缀  
+- 加载固定科目时以模板名为准，避免库内旧文案残留  
+
+### 五、预算明细「维护明细」无跳转
+
+| 现象 | 根因 | 处理 |
+|------|------|------|
+| 跨项目近期版本表点「维护明细」无反应 | 已在 `/rpm/funding/budgetItem` 上 `router.push` 同路由，不触发 `onMounted` | `openBudgetEditor` 直接选中项目+版本并 `getList`；`router.replace` 同步 query；`watch` route.query |
+
+### 六、关键路径
+
+| 类型 | 路径 |
+|------|------|
+| 设计/计划 | `docs/superpowers/specs/2026-07-17-rpm-budget-other-multi-custom-design.md`、`plans/2026-07-17-rpm-budget-other-multi-custom.md` |
+| 科目规则 | `backend/.../RpmApplyBudgetSubjectRules.java` |
+| 申报/明细服务 | `RpmProjectApplyBudgetServiceImpl`、`RpmProjectBudgetItemServiceImpl` |
+| 前端类型/组合式 | `plus-ui-ts/src/api/rpm/project/applyBudget/types.ts`、`composables/rpm/useApplyBudgetMajorBlocks.ts` |
+| 预算明细页 | `plus-ui-ts/src/views/rpm/project/budget/item/index.vue` |
+
+### 七、未决 / 手测清单
+
+1. 申报/明细：加多条自定义 → 保存再开编码与合计正确；关大类后再开无空 OTHER。  
+2. 执行下拉可选支出类自定义叶子（I 族仍排除）。  
+3. 近期版本表「维护明细」进入对应项目+版本编辑区。  
+4. 旧数据占位「其他」+0 不展示；有金额的旧 `*_OTHER` 仍显示。  
+
+---
+
+## 2026-07-17 全日工作量总览（handoff5 日终）
+
+> 便于下一会话一眼看见「今天三线」；细节以上文各「续」节为准。
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| A | 预申报/结题工作流业务闭环、科技委脚手架、定义查看权、办理页进度图 | 已实现；待重启+重登验收 |
+| B | 全量安全检测修复、本机→远程库对齐、MinIO 桶同步、移动端侧栏/发票合同执行适配 | 已实现；密码轮换与远程重启待运维 |
+| C | 预算联调（不填报开关）、学历选项、OTHER 加号多条自定义、总计/去序号、「维护明细」切入编辑 | 已实现；待手测验收 |
+
+**建议下一窗口第一动作：**远程后端重启 + 业务账号重登后，按 A/B 验收清单抽验；同时手测 C 预算加号与「维护明细」。
 

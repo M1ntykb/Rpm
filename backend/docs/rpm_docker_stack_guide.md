@@ -7,7 +7,7 @@
   - **master** = `base_hk_project_v2`
   - **slave** = `rpm_research_project`
 - Redis：`172.16.17.102:6379` DB11
-- kkFileView：`http://server.nceii.cn:9997`
+- 附件预览：docx → 前端 `docx-preview`；旧 `.doc` → 后端 HTML；pdf/图片原生；xls/ppt 仅下载
 - OCR：镜像内 GraalVM JDK 21 + Tesseract + `script/tessdata`
 
 本机开发仍常用 master=`ry_vue_5.x`（与远端 `base_hk_project_v2` 表结构同构）。
@@ -44,12 +44,11 @@ $env:JAVA_HOME='D:\Jdk\graalvm-jdk-21.0.10+8.1'
 ## 手测清单
 
 1. http://localhost 登录 `rpm_specialist` / `rpm_manager` / `rpm_admin`
-2. 材料页预览（kkFileView）
+2. 材料页预览（docx → docx-preview 新窗口；.doc → HTML）
 3. 扫描 PDF 异步识别进度对话框
 
 ## 常见问题
 
 - 登录无验证码 / `NoClassDefFoundError: sun.font.SunFontManager`：镜像缺字体。`Dockerfile.admin` 已装 `fontconfig` + `dejavu-sans-fonts`；改 Dockerfile 后需 `docker compose build ruoyi-admin` 再 `--force-recreate`。验证：`Invoke-WebRequest http://127.0.0.1:8080/auth/code` 应返回 `data.img`
 - 容器访问不到 `172.16.17.102`：检查 Docker Desktop 网络/VPN；必要时在宿主机 `ping`/`Test-NetConnection`
-- kkFileView 0/0：配置 `KKFILEVIEW_STREAM_BASE_URL` 为 kkFileView 可达的后端地址
 - OCR 失败：`docker exec -it rpm-ruoyi-admin tesseract --list-langs`

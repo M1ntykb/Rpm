@@ -292,7 +292,7 @@ mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false "-Dtest=你的测试�
 - **回滚**：保留同步 `parseFromOss` 作 fallback；任务表独立，异常时 `DROP TABLE rpm_apply_form_parse_task` + 删除新文件即可；`async-enabled=false` 即回退同步。
 - **验证**：单测 `RpmApplyFormParseTaskServiceImplTest`（8/8 状态机/幂等/取消）+ `RpmApplyFormOcrResultCacheTest`（4/4 缓存键/灰度 gate）+ 成员提取/学历别名。真实 OCR 端到端仍建议在 MinIO 样表上浏览器抽查。
 - **后续待办**：① Nginx 同步 fallback 仍建议 `proxy_read_timeout` ≥600s；② tessdata 版本管理见 `docs/rpm_ocr_async_plan.md` §11；③ `historicalArchive` 已接入异步流；④ OCR 按页进度已实现（`OcrExtractOptions.reportFullPageProgress`：30 + pageIdx/pageCount×50）；⑤ 下一步工作清单：[`docs/rpm_next_work_checklist.md`](docs/rpm_next_work_checklist.md)。
-- **附件预览（2026-07-14）**：优先 kkFileView；未启用/失败时 docx/doc/xls/xlsx 回退 `content-html`（`RpmOssContentPreviewProvider#tryFillOfficeHtmlPreview`）；材料列表页已接 `openFilePreview`。
+- **附件预览（2026-07-17）**：docx 前端 `docx-preview` 新窗口页；旧 `.doc` 后端 POI→`content-html`；pdf/图片原生；xls/xlsx/ppt/pptx 仅下载。已移除 kkFileView。
 ### 文档与路线图
 - 全生命周期验收：`docs/rpm_lifecycle_acceptance.md`
 - P0 发版 Runbook：`docs/rpm_p0_runbook.md`

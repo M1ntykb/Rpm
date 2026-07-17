@@ -67,7 +67,7 @@ WHERE m.status = '0'
     1823
   )
   AND (
-    m.menu_id IN (1700, 1850, 1860, 1930, 11618, 11619, 11629, 11632, 11633, 1601)
+    m.menu_id IN (1700, 1850, 1860, 1930, 11616, 11618, 11619, 11620, 11629, 11632, 11633, 11700, 11850, 1601)
     OR m.perms IN (
       'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit',
       'rpm:project:export','rpm:project:submitPre','rpm:project:submitFormal',
@@ -90,6 +90,7 @@ WHERE m.status = '0'
       'rpm:terminate:list','rpm:terminate:query','rpm:terminate:add',
       'rpm:collectionSubmit:add',
       'workflow:task:list','workflow:task:start',
+      'workflow:definition:list','workflow:definition:query',
       'system:oss:upload'
     )
   );

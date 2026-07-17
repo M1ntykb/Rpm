@@ -21,6 +21,12 @@
           <el-link v-hasPermi="['rpm:budgetExec:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/budgetExecution' })">
             {{ t('projectManage.fundingGuide.linkBudgetExecution') }}
           </el-link>
+          <el-link v-hasPermi="['rpm:invoice:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/invoice' })">
+            {{ t('projectManage.fundingGuide.linkInvoice') }}
+          </el-link>
+          <el-link v-hasPermi="['rpm:contract:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/contract' })">
+            {{ t('projectManage.fundingGuide.linkContract') }}
+          </el-link>
           <el-link v-hasPermi="['rpm:budgetManage:query']" type="primary" :underline="false" @click="router.push({ path: '/rpm/funding/budgetManage' })">
             {{ t('projectManage.fundingGuide.linkDashboard') }}
           </el-link>
@@ -307,6 +313,12 @@
               }}</el-dropdown-item>
               <el-dropdown-item v-if="auth.hasPermi('rpm:budgetExec:list')" command="budgetExecution">{{
                 t('projectManage.drawer.actions.budgetExecution')
+              }}</el-dropdown-item>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:invoice:list')" command="invoice">{{
+                t('projectManage.drawer.actions.invoice')
+              }}</el-dropdown-item>
+              <el-dropdown-item v-if="auth.hasPermi('rpm:contract:list')" command="contract">{{
+                t('projectManage.drawer.actions.contract')
               }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -605,15 +617,38 @@ const showDrawerFundingMenu = computed(
     auth.hasPermi('rpm:budgetManage:query') ||
     auth.hasPermi('rpm:budget:list') ||
     auth.hasPermi('rpm:budgetItem:list') ||
-    auth.hasPermi('rpm:budgetExec:list')
+    auth.hasPermi('rpm:budgetExec:list') ||
+    auth.hasPermi('rpm:invoice:list') ||
+    auth.hasPermi('rpm:contract:list')
 );
 
-type DrawerFundingCommand = 'budgetManage' | 'budget' | 'budgetItem' | 'budgetExecution';
+type DrawerFundingCommand = 'budgetManage' | 'budget' | 'budgetItem' | 'budgetExecution' | 'invoice' | 'contract';
 const onDrawerFundingCommand = (cmd: DrawerFundingCommand) => {
-  if (cmd === 'budgetManage') goDrawerBudgetManage();
-  else if (cmd === 'budget') goDrawerBudget();
-  else if (cmd === 'budgetItem') goDrawerBudgetItem();
-  else goDrawerBudgetExecution();
+  switch (cmd) {
+    case 'budgetManage':
+      goDrawerBudgetManage();
+      break;
+    case 'budget':
+      goDrawerBudget();
+      break;
+    case 'budgetItem':
+      goDrawerBudgetItem();
+      break;
+    case 'budgetExecution':
+      goDrawerBudgetExecution();
+      break;
+    case 'invoice':
+      goDrawerInvoice();
+      break;
+    case 'contract':
+      goDrawerContract();
+      break;
+    default: {
+      const _exhaustive: never = cmd;
+      void _exhaustive;
+      break;
+    }
+  }
 };
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
@@ -825,6 +860,18 @@ const goDrawerBudgetExecution = () => {
   const id = detail.value?.projectId;
   if (!id) return;
   router.push({ path: '/rpm/funding/budgetExecution', query: { projectId: String(id) } });
+};
+
+const goDrawerInvoice = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/invoice', query: { projectId: String(id) } });
+};
+
+const goDrawerContract = () => {
+  const id = detail.value?.projectId;
+  if (!id) return;
+  router.push({ path: '/rpm/funding/contract', query: { projectId: String(id) } });
 };
 
 const handleRestoreFromTerminate = async () => {

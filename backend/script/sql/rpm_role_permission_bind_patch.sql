@@ -16,7 +16,7 @@
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT 2001, menu_id
 FROM sys_menu
-WHERE menu_id IN (1700, 1850, 1860, 1930, 11618, 11619, 11629, 11632, 11633, 11821, 1601)
+WHERE menu_id IN (1700, 1850, 1860, 1930, 11616, 11618, 11619, 11620, 11629, 11632, 11633, 11700, 11821, 11850, 1601)
    OR perms IN (
   'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit',
   'rpm:project:export',
@@ -37,8 +37,22 @@ WHERE menu_id IN (1700, 1850, 1860, 1930, 11618, 11619, 11629, 11632, 11633, 118
   'rpm:projectArchive:list','rpm:projectArchive:query',
   'rpm:terminate:list','rpm:terminate:query','rpm:terminate:add',
   'workflow:task:list','workflow:task:start',
+  'workflow:definition:list','workflow:definition:query',
   'system:oss:upload'
 );
+
+-- 全员可查看流程定义图 / 进度图入口（只读；不含 workflow:definition:edit）
+-- 完整补丁见 script/sql/rpm_workflow_definition_view_bind.sql
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.role_id, m.menu_id
+FROM sys_role r
+CROSS JOIN sys_menu m
+WHERE r.role_key IN (
+    'rpm_specialist', 'rpm_manager', 'rpm_admin',
+    'rpm_committee_member', 'rpm_committee_director'
+  )
+  AND r.del_flag = '0'
+  AND m.menu_id IN (11616, 11620, 11700, 11850, 1920, 1921);
 
 -- 「我发起的」菜单 11629（阶段一 B1；perms 为 workflow:task:start）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (2001, 11629);

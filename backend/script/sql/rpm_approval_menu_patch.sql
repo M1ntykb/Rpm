@@ -7,7 +7,7 @@
 -- 顶级目录：审批管理（menu_id 1900，避免与里程碑详情 1875 等冲突）
 INSERT INTO sys_menu
 (menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-SELECT 1900, '审批管理', 0, 3, 'rpmApproval', NULL, '', 1, 0, 'M', '0', '0', '', 'finished', 103, 1, SYSDATE(), NULL, NULL, '科研项目申报审批目录'
+SELECT 1900, '审批管理', 0, 2, 'rpmApproval', NULL, '', 1, 0, 'M', '0', '0', '', 'finished', 103, 1, SYSDATE(), NULL, NULL, '科研项目申报审批目录'
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE parent_id = 0 AND path = 'rpmApproval');
 

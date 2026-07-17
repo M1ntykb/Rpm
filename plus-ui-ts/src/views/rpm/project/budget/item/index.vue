@@ -135,7 +135,7 @@
               />
               <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
               <el-select
-                v-if="getApplyBudgetBlockFilterOptionCodes(block).length >= 2"
+                v-if="getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines).length >= 2"
                 v-model="blockChildFilterMulti[block.key]"
                 multiple
                 collapse-tags
@@ -146,7 +146,12 @@
                 style="width: min(100%, 420px)"
                 size="small"
               >
-                <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block)" :key="c" :label="applyLineLabel(c)" :value="c" />
+                <el-option
+                  v-for="c in getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines)"
+                  :key="c"
+                  :label="applyLineLabel(c)"
+                  :value="c"
+                />
               </el-select>
             </div>
             <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
@@ -156,11 +161,19 @@
                   <el-input
                     v-if="budgetSaveEnabled && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
                     v-model="scope.row.subjectName"
+                    :placeholder="t('rpmBudgetItem.customSubjectPlaceholder')"
                     maxlength="200"
                     size="small"
                     show-word-limit
                   />
-                  <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+                  <span
+                    v-else
+                    :class="{
+                      'text-primary font-medium': scope.row.subjectCode?.startsWith('I'),
+                      'font-medium': isExpenseParentRow(scope.row.subjectCode)
+                    }"
+                    >{{ scope.row.subjectName }}</span
+                  >
                 </template>
               </el-table-column>
               <el-table-column :label="t('rpmBudgetItem.amountWan')" width="130" align="right">
@@ -182,7 +195,25 @@
                   <el-input v-model="scope.row.remark" :placeholder="t('rpmBudgetItem.optional')" maxlength="500" :disabled="!budgetSaveEnabled" />
                 </template>
               </el-table-column>
+              <el-table-column v-if="budgetSaveEnabled" :label="t('rpmBudgetItem.actions')" width="90" align="center">
+                <template #default="scope">
+                  <el-button
+                    v-if="isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
+                    link
+                    type="danger"
+                    icon="Delete"
+                    @click="removeCustomOtherRow(scope.row.subjectCode!)"
+                  >
+                    {{ t('rpmBudgetItem.removeCustomLine') }}
+                  </el-button>
+                </template>
+              </el-table-column>
             </el-table>
+            <div v-if="budgetSaveEnabled && majorEnabled[block.key]" class="mt-2">
+              <el-button type="primary" link icon="Plus" size="small" @click="addCustomOtherRow(block)">
+                {{ t('rpmBudgetItem.addCustomLine') }}
+              </el-button>
+            </div>
           </div>
         </div>
         <div class="flex flex-wrap gap-6 text-sm">
@@ -213,7 +244,9 @@ import {
   DEFAULT_APPLY_BUDGET_TEMPLATE,
   getApplyBudgetBlockFilterOptionCodes,
   isApplyBudgetCustomSubjectRow,
+  isApplyBudgetOtherFamilyCode,
   recomputeApplyBudgetParentAmountsWan,
+  shouldDisplayOtherFamilyRow,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
@@ -298,10 +331,13 @@ const {
   majorEnabled,
   blockChildFilterMulti,
   resetMajorAndFilters,
+  syncMajorEnabledFromLines,
   majorBlockTitle,
   applyLineLabel,
   budgetRowsForBlock,
-  onMajorEnabledChange
+  onMajorEnabledChange,
+  addCustomOtherRow,
+  removeCustomOtherRow
 } = useApplyBudgetMajorBlocks(applyBudgetLines);
 
 const cloneTemplateLines = (): ApplyBudgetLine[] =>
@@ -320,12 +356,12 @@ const mergeTemplateWithApiRows = (rows: ProjectBudgetItemVO[]): ApplyBudgetLine[
       byCode.set(r.subjectCode, r);
     }
   }
-  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+  const fixed = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
     const db = byCode.get(t.subjectCode!);
     const base: ApplyBudgetLine = {
       itemId: db?.itemId,
       subjectCode: t.subjectCode,
-      subjectName: (db?.subjectName && String(db.subjectName).trim()) || t.subjectName,
+      subjectName: t.subjectName,
       amountWan: t.amountWan ?? 0,
       sortOrder: t.sortOrder,
       remark: db?.remark
@@ -335,6 +371,25 @@ const mergeTemplateWithApiRows = (rows: ProjectBudgetItemVO[]): ApplyBudgetLine[
     }
     return base;
   });
+  const others: ApplyBudgetLine[] = [];
+  for (const r of rows || []) {
+    const code = r.subjectCode != null ? String(r.subjectCode) : '';
+    if (!isApplyBudgetOtherFamilyCode(code)) continue;
+    const amountWan =
+      r.amount != null ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : 0;
+    const row: ApplyBudgetLine = {
+      itemId: r.itemId,
+      subjectCode: code,
+      subjectName: r.subjectName ?? '',
+      amountWan,
+      sortOrder: r.sortOrder,
+      remark: r.remark
+    };
+    if (!shouldDisplayOtherFamilyRow(row)) continue;
+    others.push(row);
+  }
+  others.sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+  return [...fixed, ...others];
 };
 
 const loadProjectOptions = async () => {
@@ -388,12 +443,60 @@ const loadPortfolioRecentBudgets = async () => {
   }
 };
 
-const goMaintainBudgetItems = (row: ProjectBudgetVO) => {
-  if (row.projectId == null || row.budgetId == null) return;
-  router.push({
-    path: '/rpm/funding/budgetItem',
-    query: { projectId: String(row.projectId), budgetId: String(row.budgetId) }
-  });
+const goMaintainBudgetItems = async (row: ProjectBudgetVO) => {
+  if (row.projectId == null || row.budgetId == null) {
+    proxy?.$modal.msgWarning(t('rpmBudgetItem.openItemEditorMissingIds'));
+    return;
+  }
+  // 已在本页时 router.push 同路由不会再次 onMounted，需直接切入项目/版本并加载明细
+  await openBudgetEditor(row.projectId, row.budgetId);
+};
+
+/** 选中项目+预算版本并加载费用预算表（同步 URL query，便于刷新/外链） */
+const openBudgetEditor = async (pid: string | number, bid: string | number) => {
+  const matchedProject = projectOptions.value.find((o) => String(o.value) === String(pid));
+  projectId.value = matchedProject?.value ?? pid;
+  portfolioRecentBudgets.value = [];
+  queryParams.pageNum = 1;
+  applyBudgetLines.value = [];
+  resetMajorAndFilters();
+  await refreshBudgetSaveEnabled();
+  await fetchBudgetOptions();
+  const matched = budgetOptions.value.find((x) => String(x.budgetId) === String(bid));
+  queryParams.budgetId = matched?.budgetId ?? bid;
+  currentBudgetTotalYuan.value = matched != null ? Number(matched.totalAmount ?? 0) : 0;
+  await getList();
+  const nextQuery = { projectId: String(pid), budgetId: String(bid) };
+  const sameQuery =
+    String(route.query.projectId ?? '') === nextQuery.projectId && String(route.query.budgetId ?? '') === nextQuery.budgetId;
+  if (!sameQuery) {
+    await router.replace({ path: route.path, query: nextQuery });
+  }
+};
+
+const applyQueryFromRoute = async () => {
+  const qp = route.query.projectId;
+  const qb = route.query.budgetId;
+  if (!qp) {
+    if (!projectId.value) {
+      await loadPortfolioRecentBudgets();
+    }
+    return;
+  }
+  const pid = Array.isArray(qp) ? qp[0] : qp;
+  const bidRaw = qb ? (Array.isArray(qb) ? qb[0] : qb) : undefined;
+  if (bidRaw) {
+    // 已选中同一组合则跳过，避免与 openBudgetEditor 的 replace 重复拉数
+    if (String(projectId.value ?? '') === String(pid) && String(queryParams.budgetId ?? '') === String(bidRaw) && applyBudgetLines.value.length) {
+      return;
+    }
+    await openBudgetEditor(pid as string | number, bidRaw as string | number);
+    return;
+  }
+  projectId.value = pid as string | number;
+  portfolioRecentBudgets.value = [];
+  await refreshBudgetSaveEnabled();
+  await fetchBudgetOptions();
 };
 
 const goBudgetManage = () => {
@@ -448,7 +551,8 @@ const getList = async () => {
       applyBudgetLines.value = cloneTemplateLines();
     }
     recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
-    resetMajorAndFilters();
+    // 与申报弹窗一致：按已有金额自动展开大类；勿用 reset（会把全部开关置为「不填报」导致明细被隐藏）
+    syncMajorEnabledFromLines();
   } finally {
     loading.value = false;
   }
@@ -457,11 +561,26 @@ const getList = async () => {
 const handleSaveTable = async () => {
   if (!queryParams.budgetId) return;
   recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
+  for (const r of applyBudgetLines.value) {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) continue;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    if (amt > 0 && !name) {
+      proxy?.$modal.msgError(t('rpmBudgetItem.customNameRequired'));
+      return;
+    }
+  }
+  const linesToSave = applyBudgetLines.value.filter((r) => {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) return true;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    return name !== '' || amt !== 0;
+  });
   saveLoading.value = true;
   try {
     await saveProjectBudgetApplyTable({
       budgetId: queryParams.budgetId,
-      items: applyBudgetLines.value.map((r) => ({
+      items: linesToSave.map((r) => ({
         itemId: r.itemId,
         subjectCode: r.subjectCode,
         subjectName: r.subjectName,
@@ -482,20 +601,17 @@ const handleSaveTable = async () => {
 
 onMounted(async () => {
   await loadProjectOptions();
-  const qp = route.query.projectId;
-  const qb = route.query.budgetId;
-  if (qp) {
-    projectId.value = Array.isArray(qp) ? qp[0] : qp;
-    await refreshBudgetSaveEnabled();
-    await fetchBudgetOptions();
-    if (qb) {
-      queryParams.budgetId = Array.isArray(qb) ? qb[0] : qb;
-      const b = budgetOptions.value.find((x) => String(x.budgetId) === String(queryParams.budgetId));
-      currentBudgetTotalYuan.value = b != null ? Number(b.totalAmount ?? 0) : 0;
-      await getList();
-    }
-  } else {
-    await loadPortfolioRecentBudgets();
-  }
+  await applyQueryFromRoute();
 });
+
+watch(
+  () => [route.query.projectId, route.query.budgetId] as const,
+  async ([pid, bid], [prevPid, prevBid]) => {
+    if (String(pid ?? '') === String(prevPid ?? '') && String(bid ?? '') === String(prevBid ?? '')) {
+      return;
+    }
+    // 仅处理外链/其它页带参进入；本页 openBudgetEditor 已加载时可被 applyQueryFromRoute 短路
+    await applyQueryFromRoute();
+  }
+);
 </script>

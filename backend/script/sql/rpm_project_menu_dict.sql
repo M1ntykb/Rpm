@@ -28,7 +28,7 @@ INSERT INTO sys_dict_data VALUES (20026, '000000', 7, '已结题', 'CLOSED', 'rp
 INSERT INTO sys_dict_data VALUES (20027, '000000', 8, '已归档', 'ARCHIVED', 'rpm_project_status', 'rpm-project-status-archived', 'success', 'N', 103, 1, sysdate(), NULL, NULL, '');
 
 -- 一级菜单：科研管理
-INSERT INTO sys_menu VALUES (1700, '科研管理', 0, 6, 'rpm', NULL, '', 1, 0, 'M', '0', '0', '', 'education', 103, 1, sysdate(), NULL, NULL, '科研管理目录');
+INSERT INTO sys_menu VALUES (1700, '科研管理', 0, 1, 'rpm', NULL, '', 1, 0, 'M', '0', '0', '', 'education', 103, 1, sysdate(), NULL, NULL, '科研管理目录');
 -- 项目申报
 INSERT INTO sys_menu VALUES (1701, '项目申报', 1700, 1, 'project', 'rpm/project/index', '', 1, 0, 'C', '0', '0', 'rpm:project:list', 'form', 103, 1, sysdate(), NULL, NULL, '科研项目申报');
 INSERT INTO sys_menu VALUES (1702, '项目申报查询', 1701, 1, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:project:query', '#', 103, 1, sysdate(), NULL, NULL, '');

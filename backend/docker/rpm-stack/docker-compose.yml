@@ -1,4 +1,4 @@
-# RPM 实装栈：仅前后端容器；MySQL/Redis/MinIO/kkFileView 走内网
+# RPM 实装栈：仅前后端容器；MySQL/Redis/MinIO 走内网
 # 用法见 script/shell/rpm_docker_stack_up.ps1
 
 services:

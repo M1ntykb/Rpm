@@ -22,7 +22,7 @@ export interface OssForm {
 }
 
 export interface OssPreviewVO {
-  previewMode?: 'native-pdf' | 'native-image' | 'content-html' | 'content-text' | 'kkfileview';
+  previewMode?: 'native-pdf' | 'native-image' | 'content-html' | 'content-text' | 'docx-preview' | 'office-pdf';
   previewUrl?: string;
   nativeUrl?: string;
   contentHtml?: string;

@@ -29,7 +29,7 @@
         />
         <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
         <el-select
-          v-if="getApplyBudgetBlockFilterOptionCodes(block).length >= 2"
+          v-if="getApplyBudgetBlockFilterOptionCodes(block, lines).length >= 2"
           v-model="blockChildFilterMulti[block.key]"
           multiple
           collapse-tags
@@ -40,7 +40,12 @@
           style="width: min(100%, 420px)"
           size="small"
         >
-          <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block)" :key="c" :label="applyLineLabel(c)" :value="c" />
+          <el-option
+            v-for="c in getApplyBudgetBlockFilterOptionCodes(block, lines)"
+            :key="c"
+            :label="applyLineLabel(c)"
+            :value="c"
+          />
         </el-select>
       </div>
       <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
@@ -50,11 +55,19 @@
             <el-input
               v-if="editable && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
               v-model="scope.row.subjectName"
+              :placeholder="t('projectApply.budget.customSubjectPlaceholder')"
               maxlength="200"
               size="small"
               show-word-limit
             />
-            <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+            <span
+              v-else
+              :class="{
+                'text-primary font-medium': scope.row.subjectCode?.startsWith('I'),
+                'font-medium': isApplyBudgetExpenseParentRow(scope.row.subjectCode)
+              }"
+              >{{ scope.row.subjectName }}</span
+            >
           </template>
         </el-table-column>
         <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="130" align="right">
@@ -84,7 +97,30 @@
             <span v-else>{{ scope.row.remark || '-' }}</span>
           </template>
         </el-table-column>
+        <el-table-column
+          v-if="editable"
+          :label="t('projectApply.budget.tableColumns.actions')"
+          width="90"
+          align="center"
+        >
+          <template #default="scope">
+            <el-button
+              v-if="isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
+              link
+              type="danger"
+              icon="Delete"
+              @click="removeCustomOtherRow(scope.row.subjectCode!)"
+            >
+              {{ t('projectApply.budget.removeCustomLine') }}
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
+      <div v-if="editable && majorEnabled[block.key]" class="mt-2">
+        <el-button type="primary" link icon="Plus" size="small" @click="addCustomOtherRow(block)">
+          {{ t('projectApply.budget.addCustomLine') }}
+        </el-button>
+      </div>
     </div>
     <div class="flex flex-wrap gap-6 text-sm mb-2">
       <span>
@@ -186,7 +222,9 @@ const {
   majorBlockTitle,
   applyLineLabel,
   budgetRowsForBlock,
-  onMajorEnabledChange
+  onMajorEnabledChange,
+  addCustomOtherRow,
+  removeCustomOtherRow
 } = useApplyBudgetMajorBlocks(lines, { onBlockCleared: syncTotalFromLines });
 
 const handleExportApplyBudget = () => {

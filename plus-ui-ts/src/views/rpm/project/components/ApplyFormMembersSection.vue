@@ -98,14 +98,12 @@ const disabled = computed(() => props.disabled);
 
 const { t } = useI18n();
 
+/** 固定选项；「其他」通过 allow-create 直接输入自定义学历 */
 const memberEducationOptions = computed(() => [
-  t('projectApply.form.members.educationOptions.highSchool'),
-  t('projectApply.form.members.educationOptions.vocational'),
   t('projectApply.form.members.educationOptions.associate'),
   t('projectApply.form.members.educationOptions.bachelor'),
   t('projectApply.form.members.educationOptions.master'),
-  t('projectApply.form.members.educationOptions.doctor'),
-  t('projectApply.form.members.educationOptions.other')
+  t('projectApply.form.members.educationOptions.doctor')
 ]);
 
 const handleAddMember = () => {

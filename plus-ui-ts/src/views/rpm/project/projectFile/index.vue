@@ -460,7 +460,7 @@ const handlePreview = async (row: ProjectFileVO) => {
   if (row.ossId == null) {
     return;
   }
-  await openFilePreview(row.ossId, 'dialog');
+  await openFilePreview(row.ossId);
 };
 
 onMounted(async () => {

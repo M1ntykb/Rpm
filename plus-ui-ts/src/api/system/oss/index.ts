@@ -19,12 +19,31 @@ export function listByIds(ossId: string | number): AxiosPromise<OssVO[]> {
   });
 }
 
-// 获取 OSS 附件 kkFileView 预览地址
+// 获取 OSS 附件在线预览信息
 export function getOssPreviewUrl(ossId: string | number): AxiosPromise<OssPreviewVO> {
   return request({
     url: '/resource/oss/preview/' + ossId,
     method: 'get'
   });
+}
+
+/** 鉴权下载为 Blob（预览用，不触发另存为） */
+export function downloadOssBlob(ossId: string | number): Promise<Blob> {
+  return request({
+    url: '/resource/oss/download/' + ossId,
+    method: 'get',
+    responseType: 'blob'
+  }) as Promise<Blob>;
+}
+
+/** LibreOffice 转 PDF 预览流（本机试验） */
+export function downloadOssAsPdfBlob(ossId: string | number): Promise<Blob> {
+  return request({
+    url: '/resource/oss/preview/as-pdf/' + ossId,
+    method: 'get',
+    responseType: 'blob',
+    timeout: 180000
+  }) as Promise<Blob>;
 }
 
 // 删除OSS对象存储

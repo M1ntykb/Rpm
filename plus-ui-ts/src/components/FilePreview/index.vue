@@ -31,7 +31,8 @@
     </div>
 
     <div v-else-if="previewDialogState.previewMode === 'native-pdf' && previewDialogState.nativeUrl" class="file-preview-frame-wrap">
-      <iframe :src="previewDialogState.nativeUrl" class="file-preview-frame" title="pdf-preview" sandbox="allow-same-origin allow-scripts" />
+      <!-- Edge/Chromium 内置 PDF 查看器在 sandbox iframe 中会被拦截；同源 content 流不设 sandbox -->
+      <iframe :src="previewDialogState.nativeUrl" class="file-preview-frame" title="pdf-preview" />
     </div>
 
     <div v-else-if="previewDialogState.previewMode === 'content-html' && previewDialogState.contentHtml" class="file-preview-content-wrap">

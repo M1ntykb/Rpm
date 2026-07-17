@@ -42,6 +42,14 @@
               changeRequestSummary.changeContent || dash
             }}</el-descriptions-item>
           </template>
+          <template v-if="closureRequestSummary">
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.closureReason')" :span="2">{{
+              closureRequestSummary.applyReason || dash
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.closureRequestStatus')">{{
+              closureRequestSummary.requestStatus || dash
+            }}</el-descriptions-item>
+          </template>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectNo')">{{ projectDetail.projectNo || dash }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectName')">{{ projectDetail.projectName || dash }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.applyStatus')">
@@ -62,7 +70,9 @@
           }}</el-descriptions-item>
         </el-descriptions>
 
-        <template v-if="resolvedFlowCode === FLOW_PROJECT_APPROVAL && showProjectExtraCollapse">
+        <template
+          v-if="(resolvedFlowCode === FLOW_PROJECT_APPROVAL || resolvedFlowCode === FLOW_PRE_APPLY) && showProjectExtraCollapse"
+        >
           <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.projectExtra') }}</el-divider>
           <el-collapse>
             <el-collapse-item :title="t('rpmWorkflowHandle.sections.projectExtraCollapse')" name="projExtra">
@@ -88,11 +98,8 @@
               <el-link type="primary" @click="proxy?.$download.oss(f.ossId)">
                 {{ f.originalName || f.fileName || f.ossId }}
               </el-link>
-              <el-button v-if="canPreviewAttachment(f)" type="primary" link class="ml-1" @click="handleAttachmentPreview(f.ossId, 'window')">
+              <el-button v-if="canPreviewAttachment(f)" type="primary" link class="ml-1" @click="handleAttachmentPreview(f.ossId)">
                 {{ t('upload.preview') }}
-              </el-button>
-              <el-button v-if="canPreviewAttachment(f)" type="primary" link class="ml-1" :title="t('upload.previewInDialog')" @click="handleAttachmentPreview(f.ossId, 'dialog')">
-                <el-icon><Monitor /></el-icon>
               </el-button>
             </span>
           </div>
@@ -109,9 +116,9 @@
             :title="t('rpmWorkflowHandle.sections.changeDiffTitle')"
           />
           <el-table v-if="changeDiffRows.length" :data="changeDiffRows" border size="small" class="mb-2">
-            <el-table-column :label="t('rpmWorkflowHandle.labels.diffField')" prop="field" min-width="220" show-overflow-tooltip />
-            <el-table-column :label="t('rpmWorkflowHandle.labels.diffBefore')" prop="before" min-width="220" show-overflow-tooltip />
-            <el-table-column :label="t('rpmWorkflowHandle.labels.diffAfter')" prop="after" min-width="220" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffField')" prop="field" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffBefore')" prop="before" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
+            <el-table-column :label="t('rpmWorkflowHandle.labels.diffAfter')" prop="after" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
           </el-table>
           <el-collapse>
             <el-collapse-item v-if="changeSnapshotBefore" :title="t('rpmWorkflowHandle.sections.snapshotBefore')" name="before">
@@ -138,6 +145,8 @@ import { getProjectChangeRequest } from '@/api/rpm/project/changeRequest';
 import type { ProjectChangeDiffItemVO, ProjectChangeRequestVO } from '@/api/rpm/project/changeRequest';
 import { getStatusRequest } from '@/api/rpm/project/statusRequest';
 import type { StatusRequestVO } from '@/api/rpm/project/statusRequest';
+import { getClosureRequest } from '@/api/rpm/project/closureRequest';
+import type { ClosureRequestVO } from '@/api/rpm/project/closureRequest';
 import { listByIds } from '@/api/system/oss';
 import type { OssVO } from '@/api/system/oss/types';
 import { getTask } from '@/api/workflow/task';
@@ -145,20 +154,22 @@ import type { FlowTaskVO } from '@/api/workflow/task/types';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
-import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
-import { Monitor } from '@element-plus/icons-vue';
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 import { useAppStore } from '@/store/modules/app';
 
 const FLOW_PROJECT_APPROVAL = 'rpm_project_approval';
 const FLOW_STATUS_REQUEST = 'rpm_project_status_request';
 const FLOW_PROJECT_CHANGE = 'rpm_project_change';
+const FLOW_PRE_APPLY = 'rpm_project_pre_apply';
+const FLOW_CLOSURE = 'rpm_project_closure';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 const { t, locale } = useI18n();
 const { rpm_apply_status, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_apply_status', 'rpm_project_status'));
 const appStore = useAppStore();
-const descColumns = computed(() => (appStore.device === 'mobile' ? 1 : 2));
+const isMobile = computed(() => appStore.device === 'mobile');
+const descColumns = computed(() => (isMobile.value ? 1 : 2));
 
 const dash = computed(() => t('rpmWorkflowHandle.empty'));
 
@@ -171,6 +182,7 @@ const pageTypeStr = ref('');
 const projectDetail = ref<ProjectVO | null>(null);
 const statusRequestSummary = ref<StatusRequestVO | null>(null);
 const changeRequestSummary = ref<ProjectChangeRequestVO | null>(null);
+const closureRequestSummary = ref<ClosureRequestVO | null>(null);
 const taskVariables = ref<Record<string, unknown>>({});
 const taskBanner = ref<{ title: string; desc: string } | null>(null);
 const statusRequestAttachments = ref<OssVO[]>([]);
@@ -194,11 +206,17 @@ const cardTitle = computed(() => {
   if (resolvedFlowCode.value === FLOW_PROJECT_APPROVAL) {
     return t('rpmWorkflowHandle.titles.projectApproval');
   }
+  if (resolvedFlowCode.value === FLOW_PRE_APPLY) {
+    return t('rpmWorkflowHandle.titles.preApply');
+  }
   if (resolvedFlowCode.value === FLOW_STATUS_REQUEST) {
     return t('rpmWorkflowHandle.titles.statusRequest');
   }
   if (resolvedFlowCode.value === FLOW_PROJECT_CHANGE) {
     return t('rpmWorkflowHandle.titles.projectChange');
+  }
+  if (resolvedFlowCode.value === FLOW_CLOSURE) {
+    return t('rpmWorkflowHandle.titles.closure');
   }
   return t('rpmWorkflowHandle.titles.generic');
 });
@@ -360,6 +378,7 @@ const loadPage = async () => {
   projectDetail.value = null;
   statusRequestSummary.value = null;
   changeRequestSummary.value = null;
+  closureRequestSummary.value = null;
 
   const q = proxy.$route.query as Record<string, string>;
   pageTypeStr.value = q.type || '';
@@ -383,7 +402,7 @@ const loadPage = async () => {
   }
 
   try {
-    if (fc === FLOW_PROJECT_APPROVAL) {
+    if (fc === FLOW_PROJECT_APPROVAL || fc === FLOW_PRE_APPLY) {
       const res = await getProject(workflowBizId.value);
       projectDetail.value = res.data;
     } else if (fc === FLOW_STATUS_REQUEST) {
@@ -412,6 +431,16 @@ const loadPage = async () => {
       const pid = cr.data?.projectId;
       if (!pid) {
         loadError.value = t('rpmWorkflowHandle.errors.changeNoProject');
+      } else {
+        const pr = await getProject(pid);
+        projectDetail.value = pr.data;
+      }
+    } else if (fc === FLOW_CLOSURE) {
+      const cr = await getClosureRequest(workflowBizId.value);
+      closureRequestSummary.value = cr.data;
+      const pid = cr.data?.projectId;
+      if (!pid) {
+        loadError.value = t('rpmWorkflowHandle.errors.closureNoProject');
       } else {
         const pr = await getProject(pid);
         projectDetail.value = pr.data;
@@ -448,8 +477,8 @@ const canPreviewAttachment = (file: OssVO) => {
   return isPreviewEnabled() && isPreviewableFileName(file.originalName || file.fileName);
 };
 
-const handleAttachmentPreview = async (ossId: string | number, mode: FilePreviewMode = 'window') => {
-  await openFilePreview(ossId, mode);
+const handleAttachmentPreview = async (ossId: string | number) => {
+  await openFilePreview(ossId);
 };
 
 watch(
@@ -479,6 +508,18 @@ watch(locale, () => {
 .rpm-flow-card {
   max-height: 78vh;
   overflow-y: auto;
+}
+
+@media (max-width: 991px) {
+  .rpm-flow-card {
+    max-height: none;
+  }
+
+  .handle-action-card {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
 }
 .task-banner-desc {
   font-size: 13px;

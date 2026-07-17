@@ -38,16 +38,7 @@
           <span class="el-icon-document"> {{ getFileName(file.name) }} </span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
-          <el-button v-if="canPreviewFile(file)" type="primary" link @click="handlePreview(file, 'window')">{{ t('upload.preview') }}</el-button>
-          <el-button
-            v-if="canPreviewFile(file)"
-            type="primary"
-            link
-            :title="t('upload.previewInDialog')"
-            @click="handlePreview(file, 'dialog')"
-          >
-            <el-icon><Monitor /></el-icon>
-          </el-button>
+          <el-button v-if="canPreviewFile(file)" type="primary" link @click="handlePreview(file)">{{ t('upload.preview') }}</el-button>
           <el-button type="danger" v-if="!disabled" link @click="handleDelete(index)">{{ t('upload.delete') }}</el-button>
         </div>
       </li>
@@ -56,12 +47,11 @@
 </template>
 
 <script setup lang="ts">
+import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
+import { globalHeaders } from '@/utils/request';
+import { delOss, listByIds } from '@/api/system/oss';
 import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
-import { delOss, listByIds } from '@/api/system/oss';
-import { globalHeaders } from '@/utils/request';
-import { isPreviewableFileName, isPreviewEnabled, openFilePreview, type FilePreviewMode } from '@/utils/filePreview';
-import { Monitor } from '@element-plus/icons-vue';
 
 interface UploadFileItem {
   name: string;
@@ -85,8 +75,6 @@ const props = defineProps({
   isShowTip: propTypes.bool.def(true),
   // 禁用组件（仅查看文件）
   disabled: propTypes.bool.def(false),
-  // 预览模式：window 新窗口 / dialog 弹窗 / both 两种都支持（默认新窗口，both 时显示弹窗入口）
-  previewMode: propTypes.string.def('both'),
   // 自定义上传地址；空则用系统 /resource/oss/upload
   uploadUrl: propTypes.string.def(''),
   // 额外表单字段，如 { projectId, category, docTypeId }
@@ -164,8 +152,9 @@ const handleBeforeUpload = (file: any) => {
   // 校检文件类型
   if (props.fileType.length) {
     const fileName = file.name.split('.');
-    const fileExt = fileName[fileName.length - 1];
-    const isTypeOk = props.fileType.indexOf(fileExt) >= 0;
+    const fileExt = String(fileName[fileName.length - 1] || '').toLowerCase();
+    const allowed = props.fileType.map((t) => String(t).toLowerCase());
+    const isTypeOk = allowed.includes(fileExt);
     if (!isTypeOk) {
       proxy?.$modal.msgError(t('upload.errTypeFile', { types: props.fileType.join('/') }));
       return false;
@@ -259,21 +248,11 @@ const canPreviewFile = (file: { name?: string; ossId?: string | number }) => {
   return isPreviewEnabled() && !!file.ossId && isPreviewableFileName(file.name);
 };
 
-const resolvePreviewMode = (mode?: FilePreviewMode): FilePreviewMode => {
-  if (mode) {
-    return mode;
-  }
-  if (props.previewMode === 'dialog') {
-    return 'dialog';
-  }
-  return 'window';
-};
-
-const handlePreview = async (file: { ossId?: string | number }, mode?: FilePreviewMode) => {
+const handlePreview = async (file: { ossId?: string | number }) => {
   if (!file.ossId) {
     return;
   }
-  await openFilePreview(file.ossId, resolvePreviewMode(mode));
+  await openFilePreview(file.ossId);
 };
 
 // 点击文件名：始终触发下载（文件名与列表显示一致）

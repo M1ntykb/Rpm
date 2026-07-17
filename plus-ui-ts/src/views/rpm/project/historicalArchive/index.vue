@@ -318,7 +318,9 @@ import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
 import {
   BUDGET_YUAN_PER_WAN,
   DEFAULT_APPLY_BUDGET_TEMPLATE,
+  isApplyBudgetOtherFamilyCode,
   recomputeApplyBudgetParentAmountsWan,
+  shouldDisplayOtherFamilyRow,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
 import { listByIds as listOssByIds } from '@/api/system/oss';
@@ -458,17 +460,38 @@ const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[
   for (const r of items) {
     if (r.subjectCode) byCode.set(String(r.subjectCode), r);
   }
-  const base = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+  const fixed = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
     const db = byCode.get(t.subjectCode!);
     return {
       itemId: db?.itemId,
       subjectCode: t.subjectCode,
-      subjectName: db?.subjectName ?? t.subjectName,
+      subjectName: t.subjectName,
       amountWan: db?.amount != null ? Math.round((Number(db.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : (t.amountWan ?? 0),
       sortOrder: db?.sortOrder ?? t.sortOrder,
       remark: db?.remark ?? ''
     };
   });
+  const others: ApplyBudgetLine[] = [];
+  for (const r of items) {
+    const code = r.subjectCode != null ? String(r.subjectCode) : '';
+    if (!isApplyBudgetOtherFamilyCode(code)) continue;
+    const amountWan =
+      r.amount != null
+        ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6
+        : Number(r.amountWan ?? 0);
+    const row: ApplyBudgetLine = {
+      itemId: r.itemId,
+      subjectCode: code,
+      subjectName: r.subjectName ?? '',
+      amountWan,
+      sortOrder: r.sortOrder,
+      remark: r.remark ?? ''
+    };
+    if (!shouldDisplayOtherFamilyRow(row)) continue;
+    others.push(row);
+  }
+  others.sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+  const base = [...fixed, ...others];
   recomputeApplyBudgetParentAmountsWan(base);
   return base;
 };
@@ -572,27 +595,57 @@ const openEditor = async (row: ProjectVO, mode: HistoricalArchiveMode = 'draft')
 
 const buildSavePayload = (): HistoricalArchiveSaveForm => ({ ...form.value, memberList: form.value.memberList || [] });
 
-const persistBudget = async (projectId: string | number) => {
+const persistBudget = async (projectId: string | number): Promise<boolean> => {
   syncBudgetTotals();
-  if (applyBudgetLines.value.length) {
-    await saveApplyBudget(projectId, applyBudgetLines.value);
+  if (!applyBudgetLines.value.length) return true;
+  for (const r of applyBudgetLines.value) {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) continue;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    if (amt > 0 && !name) {
+      proxy?.$modal.msgError(t('projectApply.budget.customNameRequired'));
+      return false;
+    }
   }
+  const payload = applyBudgetLines.value.filter((r) => {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) return true;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    return name !== '' || amt !== 0;
+  });
+  if (payload.length) {
+    await saveApplyBudget(projectId, payload);
+    applyBudgetLines.value = payload;
+  }
+  return true;
 };
 
-const saveDraft = async () => {
+const saveDraft = async (): Promise<boolean> => {
   await formRef.value?.validate();
   saving.value = true;
   try {
+    for (const r of applyBudgetLines.value) {
+      if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) continue;
+      const name = (r.subjectName ?? '').trim();
+      const amt = Number(r.amountWan ?? 0);
+      if (amt > 0 && !name) {
+        proxy?.$modal.msgError(t('projectApply.budget.customNameRequired'));
+        return false;
+      }
+    }
     await updateHistoricalDraft(buildSavePayload());
-    await persistBudget(form.value.projectId!);
+    const budgetOk = await persistBudget(form.value.projectId!);
+    if (!budgetOk) return false;
     proxy?.$modal.msgSuccess(t('historicalArchive.msg.saveOk'));
+    return true;
   } finally {
     saving.value = false;
   }
 };
 
 const saveAndConfirm = async () => {
-  await saveDraft();
+  const ok = await saveDraft();
+  if (!ok) return;
   await confirmHistoricalArchive(form.value.projectId!);
   proxy?.$modal.msgSuccess(t('historicalArchive.msg.confirmOk'));
   editor.visible = false;

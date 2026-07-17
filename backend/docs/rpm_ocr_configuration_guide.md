@@ -4,6 +4,8 @@
 
 本指南说明如何配置和优化 RPM 模块的 Tesseract OCR 功能，用于扫描 PDF 申报表的智能识别。
 
+> **发票识别**：经费模块电子发票 PDF 复用同一套 OCR 引擎（`rpm.invoice.ocr-enabled` + `rpm.apply-form.ocr-*`）。详见 [rpm_invoice_contract_guide.md](./rpm_invoice_contract_guide.md)。
+
 ## 前置条件
 
 1. Windows 操作系统

@@ -1,0 +1,21 @@
+# 放置于 ruoyi-admin.jar 同目录，启动加：--spring.config.additional-location=./application-prod-remote-override.yml
+# 远程 172.16.17.102：MySQL 5.7 + Redis 同机，主库 base_hk_project_v2（非 ry_vue_5.x）
+# 敏感项请用环境变量注入，勿把真实密码提交入库。
+spring:
+  datasource:
+    dynamic:
+      datasource:
+        master:
+          url: jdbc:mysql://localhost:3306/base_hk_project_v2?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+          username: ${RPM_DB_USER:root}
+          password: ${RPM_DB_PASSWORD:}
+        slave:
+          url: jdbc:mysql://localhost:3306/rpm_research_project?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+          username: ${RPM_DB_USER:root}
+          password: ${RPM_DB_PASSWORD:}
+  data:
+    redis:
+      host: ${RPM_REDIS_HOST:172.16.17.102}
+      port: ${RPM_REDIS_PORT:6379}
+      database: ${RPM_REDIS_DB:11}
+      password: ${RPM_REDIS_PASSWORD:}

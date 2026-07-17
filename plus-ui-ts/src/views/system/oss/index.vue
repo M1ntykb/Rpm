@@ -118,12 +118,7 @@
               <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="Download" @click="handleDownload(scope.row)"></el-button>
             </el-tooltip>
             <el-tooltip v-if="canPreviewRow(scope.row)" :content="t('sysOss.previewWindow')" placement="top">
-              <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="View" @click="handleFilePreview(scope.row, 'window')"></el-button>
-            </el-tooltip>
-            <el-tooltip v-if="canPreviewRow(scope.row)" :content="t('sysOss.previewDialog')" placement="top">
-              <el-button v-hasPermi="['system:oss:download']" link type="primary" @click="handleFilePreview(scope.row, 'dialog')">
-                <el-icon><Monitor /></el-icon>
-              </el-button>
+              <el-button v-hasPermi="['system:oss:download']" link type="primary" icon="View" @click="handleFilePreview(scope.row)"></el-button>
             </el-tooltip>
             <el-tooltip :content="t('common.delete')" placement="top">
               <el-button v-hasPermi="['system:oss:remove']" link type="primary" icon="Delete" @click="handleDelete(scope.row)"></el-button>
@@ -158,7 +153,6 @@ import { listOss, delOss } from '@/api/system/oss';
 import ImagePreview from '@/components/ImagePreview/index.vue';
 import { OssForm, OssQuery, OssVO } from '@/api/system/oss/types';
 import { isPreviewableSuffix, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
-import { Monitor } from '@element-plus/icons-vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -342,8 +336,8 @@ const canPreviewRow = (row: OssVO) => {
   return isPreviewEnabled() && isPreviewableSuffix(row.fileSuffix);
 };
 
-const handleFilePreview = async (row: OssVO, mode: 'window' | 'dialog' = 'window') => {
-  await openFilePreview(row.ossId, mode);
+const handleFilePreview = async (row: OssVO) => {
+  await openFilePreview(row.ossId);
 };
 
 /** 预览开关按钮  */

@@ -41,23 +41,23 @@
         <el-card shadow="hover">
           <template #header>
             <el-row :gutter="10" class="mb8">
-              <el-col :span="1.5">
+              <el-col v-hasPermi="['workflow:definition:edit']" :span="1.5">
                 <el-button type="primary" icon="Plus" @click="handleAdd()">{{ t('workflowProcessDefinition.add') }}</el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-hasPermi="['workflow:definition:edit']" :span="1.5">
                 <el-button type="success" icon="Edit" :disabled="single" @click="handleUpdate()">{{ t('workflowProcessDefinition.edit') }}</el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-hasPermi="['workflow:definition:edit']" :span="1.5">
                 <el-button type="danger" icon="Delete" :disabled="multiple" @click="handleDelete()">{{
                   t('workflowProcessDefinition.delete')
                 }}</el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-hasPermi="['workflow:definition:edit']" :span="1.5">
                 <el-button type="primary" icon="UploadFilled" @click="uploadDialog.visible = true">{{
                   t('workflowProcessDefinition.deployFile')
                 }}</el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-hasPermi="['workflow:definition:edit']" :span="1.5">
                 <el-button type="warning" icon="Download" :disabled="single" @click="handleExportDef">{{
                   t('workflowProcessDefinition.export')
                 }}</el-button>
@@ -67,9 +67,9 @@
           </template>
           <el-tabs v-model="activeName" class="demo-tabs" @tab-click="handleClick">
             <el-tab-pane :label="t('workflowProcessDefinition.tabPublished')" name="0"></el-tab-pane>
-            <el-tab-pane :label="t('workflowProcessDefinition.tabUnpublished')" name="1"></el-tab-pane>
+            <el-tab-pane v-if="canEditDefinition" :label="t('workflowProcessDefinition.tabUnpublished')" name="1"></el-tab-pane>
             <el-table v-loading="loading" border :data="processDefinitionList" @selection-change="handleSelectionChange">
-              <el-table-column type="selection" width="55" align="center" />
+              <el-table-column v-if="canEditDefinition" type="selection" width="55" align="center" />
               <el-table-column align="center" prop="id" label="id" v-if="false"></el-table-column>
               <el-table-column align="center" prop="flowName" :label="t('workflowTaskWait.flowName')" :show-overflow-tooltip="true"></el-table-column>
               <el-table-column
@@ -87,7 +87,13 @@
               <el-table-column align="center" prop="version" :label="t('workflowTaskWait.version')" width="80">
                 <template #default="scope"> v{{ scope.row.version }}.0</template>
               </el-table-column>
-              <el-table-column align="center" prop="activityStatus" :label="t('workflowProcessDefinition.activityStatus')" width="130">
+              <el-table-column
+                v-if="canEditDefinition"
+                align="center"
+                prop="activityStatus"
+                :label="t('workflowProcessDefinition.activityStatus')"
+                width="130"
+              >
                 <template #default="scope">
                   <el-switch
                     v-model="scope.row.activityStatus"
@@ -104,9 +110,15 @@
                   <el-tag v-else type="danger">{{ t('workflowProcessDefinition.tagInvalid') }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column fixed="right" :label="t('workflowTaskWait.actions')" align="center" width="170" class-name="small-padding fixed-width">
+              <el-table-column
+                fixed="right"
+                :label="t('workflowTaskWait.actions')"
+                align="center"
+                :width="canEditDefinition ? 170 : 100"
+                class-name="small-padding fixed-width"
+              >
                 <template #default="scope">
-                  <el-row :gutter="10" class="mb8">
+                  <el-row v-if="canEditDefinition" :gutter="10" class="mb8">
                     <el-col :span="1.5">
                       <el-button link type="primary" size="small" icon="Delete" @click="handleDelete(scope.row)">{{
                         t('workflowProcessDefinition.deleteFlow')
@@ -120,14 +132,21 @@
                   </el-row>
                   <el-row :gutter="10" class="mb8">
                     <el-col :span="1.5">
-                      <el-button link type="primary" v-if="scope.row.isPublish === 0" icon="Pointer" size="small" @click="design(scope.row)">{{
-                        t('workflowProcessDefinition.designFlow')
-                      }}</el-button>
-                      <el-button link type="primary" v-else icon="View" size="small" @click="designView(scope.row)">{{
-                        t('workflowProcessDefinition.viewFlow')
-                      }}</el-button>
+                      <el-button
+                        v-if="canEditDefinition && scope.row.isPublish === 0"
+                        link
+                        type="primary"
+                        icon="Pointer"
+                        size="small"
+                        @click="design(scope.row)"
+                      >
+                        {{ t('workflowProcessDefinition.designFlow') }}
+                      </el-button>
+                      <el-button v-else link type="primary" icon="View" size="small" @click="designView(scope.row)">
+                        {{ t('workflowProcessDefinition.viewFlow') }}
+                      </el-button>
                     </el-col>
-                    <el-col v-if="scope.row.isPublish !== 1" :span="1.5">
+                    <el-col v-if="canEditDefinition && scope.row.isPublish !== 1" :span="1.5">
                       <el-button link type="primary" size="small" icon="CircleCheck" @click="handlePublish(scope.row)">{{
                         t('workflowProcessDefinition.publishFlow')
                       }}</el-button>
@@ -241,9 +260,12 @@ import { CategoryTreeVO } from '@/api/workflow/category/types';
 import { FlowDefinitionQuery, FlowDefinitionVo, FlowDefinitionForm } from '@/api/workflow/definition/types';
 import { ElMessageBox, UploadRequestOptions, TabsPaneContext } from 'element-plus';
 import { ElMessageBoxOptions } from 'element-plus/es/components/message-box/src/message-box.type';
+import { checkPermi } from '@/utils/permission';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+/** 仅维护权限可改定义；业务角色仅查看定义图 */
+const canEditDefinition = computed(() => checkPermi(['workflow:definition:edit']));
 
 const queryFormRef = ref<ElFormInstance>();
 const categoryTreeRef = ref<ElTreeInstance>();
@@ -379,8 +401,12 @@ const handleSelectionChange = (selection: any) => {
 const getPageList = async () => {
   const query = proxy.$route.query;
   if (query.activeName) {
-    activeName.value = query.activeName;
+    activeName.value = query.activeName as string;
     proxy.$route.query.activeName = '';
+  }
+  // 无维护权限时仅展示已发布定义（定义图只读）
+  if (!canEditDefinition.value) {
+    activeName.value = '0';
   }
   if (activeName.value === '0') {
     getList();

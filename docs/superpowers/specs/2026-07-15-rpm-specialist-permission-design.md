@@ -29,6 +29,7 @@
 - 验收评审申请（不含 approve）
 - 字段/人员变更、状态变更提交（不含 approve）
 - 我的待办 / 已办 / 抄送 / 我发起的（可撤销）
+- 流程定义图 / 进度图只读：`workflow:definition:list/query` + 过程记录查看流程图（无 `workflow:definition:edit`）
 - 文件上传按钮 `system:oss:upload`（材料上传依赖）
 
 ## 4. 落地

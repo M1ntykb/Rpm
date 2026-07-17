@@ -48,6 +48,12 @@ export const constantRoutes: RouteRecordRaw[] = [
     hidden: true
   },
   {
+    path: '/oss/file-preview',
+    component: () => import('@/views/system/oss/filePreview.vue'),
+    hidden: true,
+    meta: { title: '文件预览', noCache: true }
+  },
+  {
     path: '/:pathMatch(.*)*',
     component: () => import('@/views/error/404.vue'),
     hidden: true

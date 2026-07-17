@@ -9,7 +9,7 @@
             filterable
             clearable
             :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 320px"
+            class="page-filter-select"
             @change="handleProjectChange"
           >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -18,7 +18,7 @@
       </template>
 
       <el-alert
-        v-if="!queryParams.projectId"
+        v-if="!queryParams.projectId && !isMobile"
         type="info"
         :closable="false"
         show-icon
@@ -26,9 +26,9 @@
         :title="t('rpmBudgetManage.portfolioOverviewHint')"
       />
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
-        <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain @click="goBudgetItem">{{ t('rpmBudgetExecution.goBudgetItem') }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain size="small" @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain size="small" @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain size="small" @click="goBudgetItem">{{ t('rpmBudgetExecution.goBudgetItem') }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">
@@ -38,11 +38,16 @@
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
+          <el-button v-hasPermi="['rpm:invoice:list']" type="primary" plain @click="goInvoice">{{
+            t('rpmBudgetExecution.goInvoice')
+          }}</el-button>
+        </el-col>
+        <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:budgetExec:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
             t('workflowProcessDefinition.edit')
           }}</el-button>
         </el-col>
-        <el-col :span="1.5">
+        <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:budgetExec:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
             t('workflowProcessDefinition.delete')
           }}</el-button>
@@ -109,8 +114,8 @@
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="520px" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" :width="isMobile ? '92%' : '520px'" append-to-body destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" :label-width="isMobile ? 'auto' : '100px'" :label-position="isMobile ? 'top' : 'right'">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
           <el-select
             v-model="form.projectId"
@@ -404,6 +409,13 @@ const goBudgetList = () => {
 
 const goBudgetItem = () => {
   router.push({ path: '/rpm/funding/budgetItem' });
+};
+
+const goInvoice = () => {
+  router.push({
+    path: '/rpm/funding/invoice',
+    query: queryParams.projectId ? { projectId: String(queryParams.projectId) } : {}
+  });
 };
 
 const handleSelectionChange = (selection: BudgetExecutionVO[]) => {

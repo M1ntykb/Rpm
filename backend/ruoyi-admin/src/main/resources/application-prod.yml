@@ -11,8 +11,8 @@ spring.boot.admin.client:
     metadata:
       username: ${spring.boot.admin.client.username}
       userpassword: ${spring.boot.admin.client.password}
-  username: @monitor.username@
-  password: @monitor.password@
+  username: '@monitor.username@'
+  password: '@monitor.password@'
 
 --- # snail-job 配置
 snail-job:
@@ -225,6 +225,16 @@ rpm:
       member-region-top-ratio: 0.38
       member-region-bottom-ratio: 0.96
       member-region-page-seg-mode: 4
+  invoice:
+    # 与 apply-form OCR 共用 tessdata；生产需先开启 apply-form.ocr-enabled
+    ocr-enabled: true
+    ocr-max-pages: 3
+    external:
+      enabled: false
+      base-url: ''
+      parse-path: ''
+      app-key: ''
+      app-secret: ''
 
 --- # OSS 上传超时（秒）：生产环境建议适当放宽，兼顾稳定性与故障快速感知
 oss:
@@ -238,17 +248,3 @@ oss:
   gateway-prefix: /prod-api
   # 公网验收请改为实际入口（与浏览器地址栏主机一致）
   # browser-base-url: http://server.nceii.cn/prod-api
-
---- # kkFileView 附件在线预览
-kkfileview:
-  enabled: true
-  base-url: http://server.nceii.cn:9997
-  watermark-txt: ''
-  # 留空：kkFileView 直接用 MinIO 预签名 URL 取文件（kkFileView 与 MinIO 同内网）
-  stream-base-url: ''
-  # 关闭 kkagent：生产环境若 kkFileView 直连 MinIO 即可，无需代理回后端
-  kkagent: false
-  office-preview-type: pdf
-  force-updated-cache: true
-  token-ttl-seconds: 600
-

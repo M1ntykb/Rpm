@@ -717,7 +717,7 @@
                 />
                 <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
                 <el-select
-                  v-if="getApplyBudgetBlockFilterOptionCodes(block).length >= 2"
+                  v-if="getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines).length >= 2"
                   v-model="blockChildFilterMulti[block.key]"
                   multiple
                   collapse-tags
@@ -728,7 +728,12 @@
                   style="width: min(100%, 420px)"
                   size="small"
                 >
-                  <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block)" :key="c" :label="applyLineLabel(c)" :value="c" />
+                  <el-option
+                    v-for="c in getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines)"
+                    :key="c"
+                    :label="applyLineLabel(c)"
+                    :value="c"
+                  />
                 </el-select>
               </div>
               <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
@@ -738,11 +743,19 @@
                     <el-input
                       v-if="applyBudgetEditable && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
                       v-model="scope.row.subjectName"
+                      :placeholder="t('projectApply.budget.customSubjectPlaceholder')"
                       maxlength="200"
                       size="small"
                       show-word-limit
                     />
-                    <span v-else :class="scope.row.subjectCode?.startsWith('I') ? 'text-primary font-medium' : ''">{{ scope.row.subjectName }}</span>
+                    <span
+                      v-else
+                      :class="{
+                        'text-primary font-medium': scope.row.subjectCode?.startsWith('I'),
+                        'font-medium': isApplyBudgetExpenseParentRow(scope.row.subjectCode)
+                      }"
+                      >{{ scope.row.subjectName }}</span
+                    >
                   </template>
                 </el-table-column>
                 <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="130" align="right">
@@ -769,7 +782,30 @@
                     />
                   </template>
                 </el-table-column>
+                <el-table-column
+                  v-if="applyBudgetEditable"
+                  :label="t('projectApply.budget.tableColumns.actions')"
+                  width="90"
+                  align="center"
+                >
+                  <template #default="scope">
+                    <el-button
+                      v-if="isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
+                      link
+                      type="danger"
+                      icon="Delete"
+                      @click="removeCustomOtherRow(scope.row.subjectCode!)"
+                    >
+                      {{ t('projectApply.budget.removeCustomLine') }}
+                    </el-button>
+                  </template>
+                </el-table-column>
               </el-table>
+              <div v-if="applyBudgetEditable && majorEnabled[block.key]" class="mt-2">
+                <el-button type="primary" link icon="Plus" size="small" @click="addCustomOtherRow(block)">
+                  {{ t('projectApply.budget.addCustomLine') }}
+                </el-button>
+              </div>
             </div>
             <div class="flex flex-wrap gap-6 text-sm mb-2">
               <span>
@@ -905,7 +941,9 @@ import {
   RPM_PROJECT_CATEGORY_OTHER,
   getApplyBudgetBlockFilterOptionCodes,
   isApplyBudgetCustomSubjectRow,
+  isApplyBudgetOtherFamilyCode,
   recomputeApplyBudgetParentAmountsWan,
+  shouldDisplayOtherFamilyRow,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
@@ -949,14 +987,12 @@ const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_
 const GENDER_MALE_VALUE = '\u7537';
 const GENDER_FEMALE_VALUE = '\u5973';
 
+/** 固定选项；「其他」通过 allow-create 直接输入自定义学历 */
 const memberEducationOptions = computed(() => [
-  t('projectApply.form.members.educationOptions.highSchool'),
-  t('projectApply.form.members.educationOptions.vocational'),
   t('projectApply.form.members.educationOptions.associate'),
   t('projectApply.form.members.educationOptions.bachelor'),
   t('projectApply.form.members.educationOptions.master'),
-  t('projectApply.form.members.educationOptions.doctor'),
-  t('projectApply.form.members.educationOptions.other')
+  t('projectApply.form.members.educationOptions.doctor')
 ]);
 
 const projectCategorySelectOptions = computed(() => {
@@ -1485,21 +1521,39 @@ const {
   majorBlockTitle,
   applyLineLabel,
   budgetRowsForBlock,
-  onMajorEnabledChange
+  onMajorEnabledChange,
+  addCustomOtherRow,
+  removeCustomOtherRow
 } = useApplyBudgetMajorBlocks(applyBudgetLines, { onBlockCleared: syncTotalFromLines });
 
 const mergeParsedBudgetLines = (parsed: NonNullable<ApplyFormParseVO['budgetLines']>): ApplyBudgetLine[] => {
   const byCode = new Map(parsed.map((r) => [String(r.subjectCode), r]));
-  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+  const fixed = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
     const p = byCode.get(String(t.subjectCode));
     return {
       subjectCode: t.subjectCode,
-      subjectName: p?.subjectName ?? t.subjectName,
+      subjectName: t.subjectName,
       amountWan: p?.amountWan != null ? Number(p.amountWan) : 0,
       sortOrder: t.sortOrder,
       remark: p?.remark ?? ''
     };
   });
+  const others: ApplyBudgetLine[] = [];
+  for (const p of parsed) {
+    const code = p.subjectCode != null ? String(p.subjectCode) : '';
+    if (!isApplyBudgetOtherFamilyCode(code)) continue;
+    const row: ApplyBudgetLine = {
+      subjectCode: code,
+      subjectName: p.subjectName ?? '',
+      amountWan: p.amountWan != null ? Number(p.amountWan) : 0,
+      sortOrder: p.sortOrder,
+      remark: p.remark ?? ''
+    };
+    if (!shouldDisplayOtherFamilyRow(row)) continue;
+    others.push(row);
+  }
+  others.sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+  return [...fixed, ...others];
 };
 
 const cloneDefaultBudgetLines = (): ApplyBudgetLine[] =>
@@ -1516,16 +1570,56 @@ const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[
   for (const r of items) {
     if (r.subjectCode) byCode.set(String(r.subjectCode), r);
   }
-  return DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
+  const fixed = DEFAULT_APPLY_BUDGET_TEMPLATE.map((t) => {
     const db = byCode.get(t.subjectCode!);
     return {
       itemId: db?.itemId,
       subjectCode: t.subjectCode,
-      subjectName: db?.subjectName ?? t.subjectName,
+      subjectName: t.subjectName,
       amountWan: db?.amount != null ? Math.round((Number(db.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : (t.amountWan ?? 0),
       sortOrder: db?.sortOrder ?? t.sortOrder,
       remark: db?.remark
     };
+  });
+  const others: ApplyBudgetLine[] = [];
+  for (const r of items) {
+    const code = r.subjectCode != null ? String(r.subjectCode) : '';
+    if (!isApplyBudgetOtherFamilyCode(code)) continue;
+    const amountWan =
+      r.amount != null
+        ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6
+        : Number(r.amountWan ?? 0);
+    const row: ApplyBudgetLine = {
+      itemId: r.itemId,
+      subjectCode: code,
+      subjectName: r.subjectName ?? '',
+      amountWan,
+      sortOrder: r.sortOrder,
+      remark: r.remark
+    };
+    if (!shouldDisplayOtherFamilyRow(row)) continue;
+    others.push(row);
+  }
+  others.sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+  return [...fixed, ...others];
+};
+
+/** 保存前：OTHER 有金额无名称拦截；空名称且金额 0 丢弃 */
+const prepareApplyBudgetLinesForSave = (source: ApplyBudgetLine[]): ApplyBudgetLine[] | null => {
+  for (const r of source) {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) continue;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    if (amt > 0 && !name) {
+      proxy?.$modal.msgError(t('projectApply.budget.customNameRequired'));
+      return null;
+    }
+  }
+  return source.filter((r) => {
+    if (!isApplyBudgetOtherFamilyCode(r.subjectCode)) return true;
+    const name = (r.subjectName ?? '').trim();
+    const amt = Number(r.amountWan ?? 0);
+    return name !== '' || amt !== 0;
   });
 };
 
@@ -1763,19 +1857,26 @@ const handleUpdate = async (row?: ProjectVO) => {
 
 const persistForm = async () => {
   syncTotalFromLines();
+  const budgetPayload =
+    applyBudgetEditable.value && applyBudgetLines.value.length
+      ? prepareApplyBudgetLinesForSave(applyBudgetLines.value)
+      : [];
+  if (budgetPayload === null) return;
   buttonLoading.value = true;
   try {
     if (form.value.projectId) {
       await updateProject(form.value);
-      if (applyBudgetEditable.value && applyBudgetLines.value.length) {
-        await saveApplyBudget(form.value.projectId, applyBudgetLines.value);
+      if (applyBudgetEditable.value && budgetPayload.length) {
+        await saveApplyBudget(form.value.projectId, budgetPayload);
+        applyBudgetLines.value = budgetPayload;
       }
       proxy?.$modal.msgSuccess(t('projectApply.modal.success.modify'));
     } else {
       const res: any = await addProject(form.value);
       const newId = res.data as string | number;
-      if (newId != null && applyBudgetEditable.value && applyBudgetLines.value.length) {
-        await saveApplyBudget(newId, applyBudgetLines.value);
+      if (newId != null && applyBudgetEditable.value && budgetPayload.length) {
+        await saveApplyBudget(newId, budgetPayload);
+        applyBudgetLines.value = budgetPayload;
       }
       proxy?.$modal.msgSuccess(t('projectApply.modal.success.add'));
     }
