@@ -3693,3 +3693,8 @@ REJECT: dept_leader / admin_approve → submit
 
 **建议下一窗口第一动作：**远程后端重启 + 业务账号重登后，按 A/B 验收清单抽验；同时手测 C 预算加号与「维护明细」。
 
+### 附：Git 注意（同日提交时发现）
+
+- 根目录 `.gitignore` 曾写裸规则 `org/`，导致 `backend/**/src/**/java/org/**` 全部被忽略，迁入 `backend/` 后 Java 源长期未入库。  
+- 已改为仅忽略仓库根 `/org/`，并补交 `backend` 下 Java/资源与测试。本地含明文密钥的 MinIO/库对齐脚本、`_db_backups` 仍不入库。
+

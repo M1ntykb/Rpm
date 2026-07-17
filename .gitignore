@@ -42,7 +42,8 @@ backend/script/sql/*_remote_dump.sql
 # Local junk / secrets / caches
 .tmp-docker-jar/
 IDEA.md
-org/
+# 仅忽略仓库根目录下的本地 org/ 目录，勿匹配 src/main/java/org/**
+/org/
 plus-ui-ts/NUL
 docs/superpowers/tmp-migrate-*.json
 backend/docker/_volumes/
