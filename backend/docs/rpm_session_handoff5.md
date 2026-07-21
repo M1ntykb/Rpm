@@ -3698,3 +3698,91 @@ REJECT: dept_leader / admin_approve → submit
 - 根目录 `.gitignore` 曾写裸规则 `org/`，导致 `backend/**/src/**/java/org/**` 全部被忽略，迁入 `backend/` 后 Java 源长期未入库。  
 - 已改为仅忽略仓库根 `/org/`，并补交 `backend` 下 Java/资源与测试。本地含明文密钥的 MinIO/库对齐脚本、`_db_backups` 仍不入库。
 
+---
+
+## 续接工作记录（2026-07-21，RPM 公告通知 + 里程碑临期提醒 + 持久化站内信）
+
+### 一、需求结论（已确认）
+
+| 项 | 结论 |
+|----|------|
+| 模块形态 | 独立 `rpm_notice`，与系统 `sys_notice` 并存 |
+| 发起权限 | 科研专员 `rpm_specialist` 不可发起；`rpm_manager` / `rpm_admin` / 超管可发（菜单 + `RpmNoticeRoleSupport` 双闸） |
+| 可见范围 | 发布勾选部门，**含全部下级**；主部门或 `sys_user_dept` 兼职命中即收信 |
+| 站内信 | **持久化收件箱** `rpm_user_message`（公告 + 临期提醒）+ SSE 实时推送 |
+| 临期规则 | 里程碑 `plan_date` 前 **7/3/1 天**；`milestone_status=2` 已完成则不发；仅里程碑（不含结题日/申报截止） |
+
+### 二、已完成
+
+**数据层（从库 `rpm_research_project`）**
+
+- `rpm_notice` / `rpm_notice_dept` / `rpm_user_message` / `rpm_milestone_remind_log`
+- 脚本：`backend/script/sql/rpm_notice_message_module.sql`（**分库执行**：DDL→从库；字典/菜单/角色→主库 `ry_vue_5.x`）
+- 本机已执行：四表已建；主库菜单 `1893–1900`、字典 `rpm_notice_type` / `rpm_notice_status`、角色绑定已写入
+
+**后端（`ruoyi-rpm`）**
+
+- 公告：`RpmNoticeController` `/rpm/notice`（list/query/add/edit/remove/publish/close）
+- 受众：`RpmNoticeAudienceResolver`（`selectDeptAndChildById` + 主/兼职用户）
+- 收件箱：`RpmUserMessageController` `/rpm/message/inbox`（list/unreadCount/read/readAll）
+- 扇出：发布时写 inbox + `RpmMessageDispatchService.dispatchAnnouncement`
+- 临期：`RpmMilestoneReminderScheduler`（cron `rpm.milestone-remind.cron`，默认每日 09:00）；收件人=负责人+DECL 且 `user_id` 非空；幂等日志
+- 消息配置扩展：`rpm.message.announcement.channels` / `rpm.message.milestone-remind.channels`（dev/docker 已配）
+
+**前端（`plus-ui-ts`）**
+
+- 公告管理：`views/rpm/notice/index.vue` + `api/rpm/notice`
+- 我的消息：`views/rpm/message/index.vue` + `api/rpm/message`
+- 铃铛：`notice` store 拉未读数 / hydrate 收件箱；SSE/WebSocket 到达后刷新未读；底部跳转「我的消息」
+- i18n：`zh_CN` / `en_US` 增加 `rpmNotice` / `rpmMessage`
+
+**权限种子**
+
+- 专员(2001)：仅 `1899/1900`（我的消息）
+- 负责人(2002)/管理员(2003)：`1893–1900` 全量
+
+### 三、验证
+
+| 项 | 结果 |
+|----|------|
+| 单测 | `RpmNoticeRoleSupportTest`、`RpmNoticeAudienceResolverTest`、`RpmMessageDispatchServiceAnnouncementTest`、`RpmMilestoneRemindWindowTest` 等通过 |
+| 本机库 | 从库四表 + 主库菜单/字典已落库 |
+| 手测 | 待：重登后发公告扇出、铃铛未读、D-7/3/1 临期（可改 cron 联调） |
+
+### 四、关键路径
+
+| 类型 | 路径 |
+|------|------|
+| SQL | `backend/script/sql/rpm_notice_message_module.sql` |
+| 公告/消息服务 | `.../service/impl/RpmNoticeServiceImpl.java`、`RpmUserMessageServiceImpl.java` |
+| 角色闸/受众 | `.../support/RpmNoticeRoleSupport.java`、`RpmNoticeAudienceResolver.java` |
+| 调度 | `.../job/RpmMilestoneReminderScheduler.java` |
+| 分发 | `.../message/RpmMessageDispatchService.java`、`RpmMessageProperties.java` |
+| 前端页 | `plus-ui-ts/src/views/rpm/notice/`、`views/rpm/message/` |
+| 铃铛 | `plus-ui-ts/src/store/modules/notice.ts`、`layout/components/notice/index.vue` |
+
+### 五、未决 / 下一动作
+
+1. [ ] 业务账号**重新登录**后可见「公告管理 / 我的消息」菜单。  
+2. [ ] 负责人发草稿→选部门→发布：目标部门用户 inbox 有信、铃铛未读 >0。  
+3. [ ] 专员账号：无发布按钮；仅能看自己的消息。  
+4. [ ] 造一条 `plan_date = today+7/3/1` 且未完成的里程碑，调短 cron 或等日扫验证幂等。  
+5. [ ] 远程库（若需）按脚本分库执行 DDL/菜单；远程账号重登。  
+6. [ ] DECL 成员未绑 `user_id` 的行仍无法通知（已知限制，与月度提醒一致）。
+
+### 六、Git / 推送约定（本仓库）
+
+- 远程：`origin` → `http://172.16.17.101:8418/HK_developers/Research_projectmanagement.git`，主分支 `master`。  
+- 提交信息风格（已对齐近期历史）：**中文 conventional commits**，如 `feat(rpm): …` / `fix(rpm): …` / `chore(rpm): …` / `docs(rpm): …`。  
+- 本条变更随同提交并推送 `master`；不含 MinIO 同步工具、`_db_backups`、本地对齐脚本等未入库杂项。
+
+---
+
+## 2026-07-21 当日工作量总览（handoff5）
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| D | RPM 公告（按组织含子级）+ 统一持久化站内信 + 里程碑 D-7/3/1 临期提醒 | 已实现；本机库已落；待重登手测与远程分库脚本 |
+
+**建议下一窗口第一动作：**重启后端（若未热加载）→ 负责人/专员分别重登 → 按第五节清单点测发布扇出与铃铛未读。
+

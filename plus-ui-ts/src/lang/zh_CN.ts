@@ -2272,7 +2272,7 @@ export default {
     read: '已读',
     unread: '未读',
     empty: '消息为空',
-    goWorkbench: '前往项目工作台',
+    goWorkbench: '前往我的消息',
     messageTitle: '消息',
     welcome: {
       凌晨: '凌晨好，欢迎登录科研项目管理系统',
@@ -2281,6 +2281,46 @@ export default {
       下午: '下午好，欢迎登录科研项目管理系统',
       晚上: '晚上好，欢迎登录科研项目管理系统'
     }
+  },
+  /** RPM · 公告管理 */
+  rpmNotice: {
+    title: '公告管理',
+    titlePh: '标题',
+    titleCol: '标题',
+    type: '类型',
+    status: '状态',
+    publishTime: '发布时间',
+    targetDepts: '目标组织',
+    targetDeptsPh: '请选择组织（含下级）',
+    content: '内容',
+    remark: '备注',
+    add: '新增公告',
+    edit: '修改公告',
+    publish: '发布',
+    close: '关闭',
+    titleRequired: '请输入标题',
+    deptRequired: '请选择目标组织',
+    deleteConfirm: '确认删除选中公告？',
+    publishConfirm: '确认发布该公告？将按目标组织扇出站内信。',
+    closeConfirm: '确认关闭该公告？'
+  },
+  /** RPM · 我的消息 */
+  rpmMessage: {
+    title: '我的消息',
+    readFilter: '已读状态',
+    read: '已读',
+    unread: '未读',
+    readAll: '全部已读',
+    markRead: '标为已读',
+    open: '打开',
+    bizType: '消息类型',
+    bizAnnouncement: '公告通知',
+    bizMilestone: '里程碑临期',
+    bizPeriod: '月度填报提醒',
+    msgTitle: '标题',
+    content: '内容',
+    readStatus: '状态',
+    createTime: '时间'
   },
   /** 布局 · 门户导航 */
   portal: {

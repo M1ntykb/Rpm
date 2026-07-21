@@ -303,8 +303,15 @@ rpm:
     first-cron: "0 * * * * ?"
     # 每分钟第 30 秒触发「二次提醒」逻辑（与上面错开，便于区分两条任务）
     second-cron: "30 * * * * ?"
+  milestone-remind:
+    # 开发联调可改为分钟级，例如 "0 */5 * * * ?"
+    cron: "0 0 9 * * ?"
   message:
     period-remind:
+      channels: SSE,LOG
+    announcement:
+      channels: SSE,LOG
+    milestone-remind:
       channels: SSE,LOG
     webhook:
       enabled: false

@@ -13,6 +13,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * 按配置向多个消息通道并行投递（单通道失败不阻断其余通道）。
@@ -22,6 +23,8 @@ import java.util.Set;
 public class RpmMessageDispatchService {
 
     public static final String BIZ_PERIOD_REMIND = "RPM_PERIOD_REMIND";
+    public static final String BIZ_ANNOUNCEMENT = "RPM_ANNOUNCEMENT";
+    public static final String BIZ_MILESTONE_REMIND = "RPM_MILESTONE_REMIND";
 
     private final RpmMessageProperties messageProperties;
     private final Map<RpmMessageChannelType, RpmMessageChannel> channelMap;
@@ -35,54 +38,71 @@ public class RpmMessageDispatchService {
     }
 
     public boolean isPeriodRemindEnabled() {
-        return resolvePeriodRemindChannels().stream().anyMatch(RpmMessageChannel::isAvailable);
+        return resolveChannels(messageProperties.getPeriodRemind()::getChannels).stream()
+            .anyMatch(RpmMessageChannel::isAvailable);
+    }
+
+    public boolean isAnnouncementEnabled() {
+        return resolveChannels(messageProperties.getAnnouncement()::getChannels).stream()
+            .anyMatch(RpmMessageChannel::isAvailable);
+    }
+
+    public boolean isMilestoneRemindEnabled() {
+        return resolveChannels(messageProperties.getMilestoneRemind()::getChannels).stream()
+            .anyMatch(RpmMessageChannel::isAvailable);
     }
 
     public List<RpmMessageChannelStatusVo> listPeriodRemindChannelStatuses() {
-        Set<RpmMessageChannelType> configuredTypes = resolveConfiguredPeriodRemindChannelTypes();
-        return channelMap.values().stream()
-            .sorted(Comparator.comparing(ch -> ch.type().name()))
-            .map(channel -> toStatusVo(channel, configuredTypes.contains(channel.type())))
-            .toList();
+        return listChannelStatuses(messageProperties.getPeriodRemind()::getChannels);
     }
 
     public void dispatchPeriodRemind(List<Long> userIds, String message) {
-        RpmMessageDispatchRequest request = buildPeriodRemindRequest(userIds, message);
-        dispatchToPeriodRemindChannels(request);
+        dispatch(BIZ_PERIOD_REMIND, "月度填报提醒", userIds, message,
+            messageProperties.getPeriodRemind()::getChannels);
     }
 
     public List<RpmMessageChannelDispatchResultVo> dispatchPeriodRemindWithResults(List<Long> userIds, String message) {
-        RpmMessageDispatchRequest request = buildPeriodRemindRequest(userIds, message);
-        return dispatchToPeriodRemindChannelsWithResults(request);
+        return dispatchWithResults(BIZ_PERIOD_REMIND, "月度填报提醒", userIds, message,
+            messageProperties.getPeriodRemind()::getChannels);
     }
 
-    private RpmMessageDispatchRequest buildPeriodRemindRequest(List<Long> userIds, String message) {
-        return RpmMessageDispatchRequest.builder()
-            .bizType(BIZ_PERIOD_REMIND)
-            .subject("月度填报提醒")
+    public void dispatchAnnouncement(List<Long> userIds, String message) {
+        dispatch(BIZ_ANNOUNCEMENT, "公告通知", userIds, message,
+            messageProperties.getAnnouncement()::getChannels);
+    }
+
+    public void dispatchMilestoneRemind(List<Long> userIds, String message) {
+        dispatch(BIZ_MILESTONE_REMIND, "里程碑临期提醒", userIds, message,
+            messageProperties.getMilestoneRemind()::getChannels);
+    }
+
+    private void dispatch(String bizType, String subject, List<Long> userIds, String message,
+                          Supplier<List<String>> channelCodes) {
+        RpmMessageDispatchRequest request = RpmMessageDispatchRequest.builder()
+            .bizType(bizType)
+            .subject(subject)
             .message(message)
             .userIds(userIds)
             .build();
-    }
-
-    private void dispatchToPeriodRemindChannels(RpmMessageDispatchRequest request) {
-        for (RpmMessageChannel channel : resolvePeriodRemindChannels()) {
+        for (RpmMessageChannel channel : resolveChannels(channelCodes)) {
             if (!channel.isAvailable()) {
                 continue;
             }
             try {
                 channel.send(request);
             } catch (Exception ex) {
-                log.error("[rpm-msg] channel={} dispatch failed: {}", channel.type(), ex.getMessage(), ex);
+                log.error("[rpm-msg] channel={} bizType={} dispatch failed: {}",
+                    channel.type(), bizType, ex.getMessage(), ex);
             }
         }
     }
 
-    private List<RpmMessageChannelDispatchResultVo> dispatchToPeriodRemindChannelsWithResults(
-        RpmMessageDispatchRequest request) {
-        Set<RpmMessageChannelType> configuredTypes = resolveConfiguredPeriodRemindChannelTypes();
+    private List<RpmMessageChannelDispatchResultVo> dispatchWithResults(
+        String bizType, String subject, List<Long> userIds, String message,
+        Supplier<List<String>> channelCodes) {
+        Set<RpmMessageChannelType> configuredTypes = resolveConfiguredTypes(channelCodes);
         List<RpmMessageChannelDispatchResultVo> results = new ArrayList<>();
-        for (RpmMessageChannel channel : resolvePeriodRemindChannels()) {
+        for (RpmMessageChannel channel : resolveChannels(channelCodes)) {
             RpmMessageChannelDispatchResultVo result = new RpmMessageChannelDispatchResultVo();
             result.setChannel(channel.type().name());
             result.setConfigured(configuredTypes.contains(channel.type()));
@@ -95,16 +115,30 @@ public class RpmMessageDispatchService {
             }
             result.setAttempted(true);
             try {
-                channel.send(request);
+                channel.send(RpmMessageDispatchRequest.builder()
+                    .bizType(bizType)
+                    .subject(subject)
+                    .message(message)
+                    .userIds(userIds)
+                    .build());
                 result.setSuccess(true);
             } catch (Exception ex) {
-                log.error("[rpm-msg] channel={} dispatch failed: {}", channel.type(), ex.getMessage(), ex);
+                log.error("[rpm-msg] channel={} bizType={} dispatch failed: {}",
+                    channel.type(), bizType, ex.getMessage(), ex);
                 result.setSuccess(false);
                 result.setErrorMessage(ex.getMessage());
             }
             results.add(result);
         }
         return results;
+    }
+
+    private List<RpmMessageChannelStatusVo> listChannelStatuses(Supplier<List<String>> channelCodes) {
+        Set<RpmMessageChannelType> configuredTypes = resolveConfiguredTypes(channelCodes);
+        return channelMap.values().stream()
+            .sorted(Comparator.comparing(ch -> ch.type().name()))
+            .map(channel -> toStatusVo(channel, configuredTypes.contains(channel.type())))
+            .toList();
     }
 
     private RpmMessageChannelStatusVo toStatusVo(RpmMessageChannel channel, boolean configured) {
@@ -116,8 +150,8 @@ public class RpmMessageDispatchService {
         return vo;
     }
 
-    private Set<RpmMessageChannelType> resolveConfiguredPeriodRemindChannelTypes() {
-        List<String> codes = messageProperties.getPeriodRemind().getChannels();
+    private Set<RpmMessageChannelType> resolveConfiguredTypes(Supplier<List<String>> channelCodes) {
+        List<String> codes = channelCodes.get();
         if (codes == null || codes.isEmpty()) {
             return Set.of();
         }
@@ -131,8 +165,8 @@ public class RpmMessageDispatchService {
         return types;
     }
 
-    private List<RpmMessageChannel> resolvePeriodRemindChannels() {
-        List<String> codes = messageProperties.getPeriodRemind().getChannels();
+    private List<RpmMessageChannel> resolveChannels(Supplier<List<String>> channelCodes) {
+        List<String> codes = channelCodes.get();
         if (codes == null || codes.isEmpty()) {
             return List.of();
         }

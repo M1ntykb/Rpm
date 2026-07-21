@@ -27,6 +27,7 @@ import { AppMain, Navbar, Settings, TagsView } from './components';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePortalStore } from '@/store/modules/portal';
+import { useNoticeStore } from '@/store/modules/notice';
 import { initWebSocket } from '@/utils/websocket';
 import { initSSE } from '@/utils/sse';
 
@@ -165,6 +166,7 @@ onMounted(() => {
 
 onMounted(() => {
   initSSE(import.meta.env.VITE_APP_BASE_API + '/resource/sse');
+  void useNoticeStore().hydrateFromInbox();
 });
 
 const handleClickOutside = () => {

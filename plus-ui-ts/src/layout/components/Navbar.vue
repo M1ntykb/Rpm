@@ -119,7 +119,7 @@ const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 const portalStore = usePortalStore();
 const noticeStore = storeToRefs(useNoticeStore());
-const newNotice = ref(<number>0);
+const newNotice = computed(() => Number(noticeStore.unreadCount.value || 0));
 const sidebarActive = computed(() => (settingsStore.portalNav ? portalStore.secondaryOpen : appStore.sidebar.opened));
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -236,14 +236,6 @@ const handleCommand = (command: string) => {
     commandMap[command]();
   }
 };
-//用深度监听 消息
-watch(
-  () => noticeStore.state.value.notices,
-  (newVal) => {
-    newNotice.value = newVal.filter((item: any) => !item.read).length;
-  },
-  { deep: true }
-);
 </script>
 
 <style lang="scss" scoped>

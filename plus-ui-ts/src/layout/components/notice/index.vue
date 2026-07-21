@@ -43,8 +43,12 @@ const displayMessage = (message: string) => {
 
 const getTableData = async () => {
   state.loading = true;
-  newsList.value = noticeStore.state.notices;
-  state.loading = false;
+  try {
+    await noticeStore.hydrateFromInbox();
+    newsList.value = noticeStore.state.notices;
+  } finally {
+    state.loading = false;
+  }
 };
 
 const onNewsClick = (item: any) => {
@@ -53,7 +57,7 @@ const onNewsClick = (item: any) => {
 };
 
 const onGoToWorkbenchClick = () => {
-  window.open('/rpm/project', '_self');
+  window.open('/rpm/message', '_self');
 };
 
 onMounted(() => {

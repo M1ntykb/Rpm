@@ -17,11 +17,25 @@ public class RpmMessageProperties {
 
     private PeriodRemind periodRemind = new PeriodRemind();
 
+    private Announcement announcement = new Announcement();
+
+    private MilestoneRemind milestoneRemind = new MilestoneRemind();
+
     private Webhook webhook = new Webhook();
 
     @Data
     public static class PeriodRemind {
         /** 月度填报提醒启用的通道，如 SSE,LOG,WEBHOOK */
+        private List<String> channels = new ArrayList<>(List.of("SSE"));
+    }
+
+    @Data
+    public static class Announcement {
+        private List<String> channels = new ArrayList<>(List.of("SSE"));
+    }
+
+    @Data
+    public static class MilestoneRemind {
         private List<String> channels = new ArrayList<>(List.of("SSE"));
     }
 

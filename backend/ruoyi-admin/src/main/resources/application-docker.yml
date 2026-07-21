@@ -89,6 +89,10 @@ rpm:
   message:
     period-remind:
       channels: LOG
+    announcement:
+      channels: LOG
+    milestone-remind:
+      channels: LOG
     webhook:
       enabled: false
       url: ''

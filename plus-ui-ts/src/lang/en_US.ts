@@ -2296,7 +2296,7 @@ export default {
     read: 'Read',
     unread: 'Unread',
     empty: 'No messages',
-    goWorkbench: 'Go to workbench',
+    goWorkbench: 'Go to my messages',
     messageTitle: 'Message',
     welcome: {
       凌晨: 'Good early morning — welcome to the Research Project Management System',
@@ -2305,6 +2305,46 @@ export default {
       下午: 'Good afternoon — welcome to the Research Project Management System',
       晚上: 'Good evening — welcome to the Research Project Management System'
     }
+  },
+  /** RPM · Notice management */
+  rpmNotice: {
+    title: 'Announcements',
+    titlePh: 'Title',
+    titleCol: 'Title',
+    type: 'Type',
+    status: 'Status',
+    publishTime: 'Published at',
+    targetDepts: 'Target orgs',
+    targetDeptsPh: 'Select departments (includes children)',
+    content: 'Content',
+    remark: 'Remark',
+    add: 'Add announcement',
+    edit: 'Edit announcement',
+    publish: 'Publish',
+    close: 'Close',
+    titleRequired: 'Title is required',
+    deptRequired: 'Select target departments',
+    deleteConfirm: 'Delete selected announcements?',
+    publishConfirm: 'Publish this announcement and fan-out inbox messages?',
+    closeConfirm: 'Close this announcement?'
+  },
+  /** RPM · My messages */
+  rpmMessage: {
+    title: 'My messages',
+    readFilter: 'Read status',
+    read: 'Read',
+    unread: 'Unread',
+    readAll: 'Mark all read',
+    markRead: 'Mark read',
+    open: 'Open',
+    bizType: 'Type',
+    bizAnnouncement: 'Announcement',
+    bizMilestone: 'Milestone due',
+    bizPeriod: 'Period report',
+    msgTitle: 'Title',
+    content: 'Content',
+    readStatus: 'Status',
+    createTime: 'Time'
   },
   /** Layout · portal nav */
   portal: {

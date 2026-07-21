@@ -30,11 +30,13 @@ export const initSSE = (url: any) => {
     if (!data.value) return;
     const rawMessage = String(data.value ?? '');
     const message = localizeNoticeMessage(rawMessage);
-    useNoticeStore().addNotice({
+    const store = useNoticeStore();
+    store.addNotice({
       message: rawMessage,
       read: false,
       time: formatNoticeTime()
     });
+    void store.refreshUnreadCount();
     ElNotification({
       title: String(i18n.global.t('notice.messageTitle')),
       message,
