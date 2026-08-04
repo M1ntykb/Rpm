@@ -3786,3 +3786,82 @@ REJECT: dept_leader / admin_approve → submit
 
 **建议下一窗口第一动作：**重启后端（若未热加载）→ 负责人/专员分别重登 → 按第五节清单点测发布扇出与铃铛未读。
 
+---
+
+## 续接工作记录（2026-08-04，全量安全诊断与整改）
+
+### 一、背景与范围
+
+四路并行静态审计（rpm 业务后端 / SQL 层 / 配置凭据 / 前端）+ 最高危发现人工逐行复核；范围：`ruoyi-rpm` 全量（402 Java / 29 Controller）、框架配置、全部 yml、`plus-ui-ts`、脚本与 docker。结论：rpm 鉴权与数据权限体系整体完善，未发现高危越权；最大风险集中在凭据管理与个别代码点。共 27 项发现（严重 4 / 高 5 / 中 11 / 低 7），按 P0→P1→P2 三阶段当日完成代码侧全部整改。
+
+### 二、已完成（按阶段）
+
+**P0 凭据防泄露（代码侧）**
+
+- 全部 yml 凭据改环境变量占位：`application-prod.yml`（MySQL×2/Redis/SnailJob token）、`application-dev.yml`（Redis/token）、snailjob-server prod/dev、`application-docker.yml`
+- `application.yml` 删除 JWT/RSA 默认值（生产缺失即启动失败）；开发默认值移入 `application-dev.yml` 并标注「公开演示值仅限本地」
+- `pom.xml` 三环境 monitor 口令去 `123456`；5 个 ps1 移除硬编码生产密码改强制环境变量；`rpm_minio_remote_config_patch.sql` 改 `@rpm_minio_secret` 会话变量传入
+- 新密钥已生成（gitignore 保护）：`backend/script/keys/generated-secrets-20260804.txt`（JWT + 2048 位 RSA×2，前后端映射已核对）
+- `.gitignore` 增补：`script/keys/`、`tools/minio-sync/`、`docs/superpowers/sql/_*.py`、`_db_backups/`、`script/sql/_out_*.txt`、`**/.env`（`git check-ignore` 逐项验证生效）
+- 前端 `.env.production` 移除密钥改 CI 注入；新值写入 gitignored `.env.production.local`
+
+**P1 代码修复**
+
+- SQL 注入：`RpmApplyRuleServiceImpl:133/136` → `apply` + `{0}` 参数绑定（原 `inSql` 直拼 BO 字段）
+- Actuator：prod 仅 `health,info` + `show-details: NEVER`；snailjob-server（原无鉴权全暴露）/monitor-admin 同步收缩；prod 关闭 springdoc api-docs 与 swagger-ui
+- 存储型 XSS：里程碑 `documentUrl` 前后端双重 http/https 白名单 + `noopener`（新增 `safeExternalHttpUrl` 工具与 i18n 文案）
+- 上传：新增 `RpmOssUploadGuards`（扩展名白名单 / 50MB 上限 / contentType 服务端按后缀映射，杜绝 html/svg 可执行内容）
+- Mass Assignment：新增 `RpmSysUserDeptMasterHelper`（主库 REQUIRES_NEW 只读），项目保存校验负责人/部门真实存在且归属一致（含 sys_user_dept 多组织）；`RpmProjectFileServiceImpl`/`RpmApplyRuleServiceImpl` 删除审计字段 BO 映射
+- `RpmOssMigrateController` 补 `@SaCheckRole("superadmin")`；登录页预填 admin/123456 仅 DEV 构建
+
+**P2 加固**
+
+- CORS 可配置化（prod 收敛域名白名单）；全局异常兜底统一「系统繁忙」（不再回显内部明细）；两份 nginx 增加安全响应头（nosniff/X-Frame-Options/Referrer-Policy/CSP/Permissions-Policy），TLS 示例去除已废弃协议
+- 前端：导入弹窗与 docx 预览 DOMPurify 消毒、onmessage 加 origin 校验、logout 清除 sessionStorage 明文密码、删除 `html2Text` 死代码、SSE 改 `event-source-polyfill`（token 走 Header，不再进 URL/日志）
+- OFD zip 炸弹上限（单文件 10MB / 累计 50MB）；发票/合同解析新增 `RpmParseDownloadGuards` 下载限流 50MB；`RpmOssBelongGuards` 子串匹配改目录段精确匹配
+- 消息通道权限串规范化：`rpm:message:channel:query/test` 替换借用 + 幂等种子 `backend/script/sql/rpm_message_channel_perm.sql`（待执行）
+- CI：新增 `.github/workflows/security-dependency-scan.yml`（OWASP dependency-check + npm audit，每周 + 手动）
+- fastjson 结论：全仓无 autoType 调用，1.2.83 pin 仅约束 JustAuth 传递依赖，风险可控
+- 顺手修复：`RpmInvoiceRecordServiceImpl` 乱码注释还原
+
+### 三、验证
+
+| 项 | 结果 |
+|----|------|
+| 后端编译 | `mvn -pl ruoyi-modules/ruoyi-rpm -am compile`（含 common-web 全依赖链）通过 |
+| 前端构建 | `npm run build:prod` 通过 |
+| 前端 lint | 全部变更文件 ESLint 零错误 |
+| yml 语法 | 全部改动文件通过（Maven `@占位符@` 替换后复核） |
+
+### 四、关键路径
+
+| 类型 | 路径 |
+|------|------|
+| 新密钥（不入库） | `backend/script/keys/generated-secrets-20260804.txt` |
+| 上传/下载守卫 | `.../service/support/oss/RpmOssUploadGuards.java`、`RpmParseDownloadGuards.java` |
+| 用户/部门校验 | `.../service/support/RpmSysUserDeptMasterHelper.java` |
+| 权限种子（待执行） | `backend/script/sql/rpm_message_channel_perm.sql` |
+| 前端外链工具 | `plus-ui-ts/src/utils/validate.ts`（`safeExternalHttpUrl`） |
+| SSE（token 走 Header） | `plus-ui-ts/src/utils/sse.ts`（event-source-polyfill） |
+| 依赖扫描 CI | `.github/workflows/security-dependency-scan.yml` |
+
+### 五、未决 / 运维动作清单
+
+1. [ ] **轮换凭据**：生产 MySQL/Redis（旧 `Hky*2103`）、远端 MinIO root+bucket 两套密钥、SnailJob token（含 `sj_group_config`）、monitor 口令；并按 `generated-secrets-20260804.txt` 注入新 JWT/RSA
+2. [ ] DB 建最小权限业务账号替代 root
+3. [ ] 主库执行 `rpm_message_channel_perm.sql`（否则非超管无法访问消息通道运维接口）
+4. [ ] 本地开发设置 `RPM_REDIS_PASSWORD`（dev Redis 已改环境变量注入）
+5. [ ] git 历史清密（BFG/filter-repo）属破坏性操作，轮换完成后可再决策
+6. [ ] AES ECB→CBC/GCM 前后端协议级改造（低危，每请求随机密钥已缓解，留联调窗口）
+7. [ ] 历史 handoff 文档含旧密码记录，轮换后自然失效，未做改写
+
+---
+
+## 2026-08-04 当日工作量总览（handoff5）
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| E | 全量安全诊断（27 项发现）+ P0/P1/P2 三阶段整改 | 代码侧全部完成并验证通过；凭据轮换/种子 SQL/环境变量注入待运维 |
+
+**建议下一窗口第一动作：**按第五节清单轮换生产凭据并注入新环境变量 → 重启远程后端 → 主库执行 `rpm_message_channel_perm.sql` → 抽验：申报规则列表（注入回归）、上传白名单拦截、里程碑外链协议过滤、SSE 通知可达。
+
