@@ -9,8 +9,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.oss.core.OssClient;
-import org.dromara.common.oss.factory.OssFactory;
+import org.dromara.rpm.service.support.oss.RpmParseDownloadGuards;
 import org.dromara.rpm.domain.RpmInvoiceRecord;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectBudget;
@@ -37,7 +36,6 @@ import org.dromara.system.domain.vo.SysOssVo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -231,7 +229,7 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
             if (inv.getBudgetExecutionId() != null) {
                 continue;
             }
-            // ???????????????????????
+            // 金额为空或非正数的发票不转执行（避免产生无效/负向预算执行记录）
             if (inv.getAmountWithTax() == null || inv.getAmountWithTax().compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
@@ -331,10 +329,8 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
     }
 
     private byte[] downloadOssBytes(SysOssVo oss) {
-        OssClient storage = OssFactory.instance(oss.getService());
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        storage.download(oss.getFileName(), out, null);
-        return out.toByteArray();
+        // 安全：解析前限流下载（50MB 上限），防超大文件解析 DoS
+        return RpmParseDownloadGuards.downloadLimited(oss);
     }
 
     private RpmInvoiceRecord mustGet(Long invoiceId) {

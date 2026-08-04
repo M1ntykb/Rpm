@@ -144,14 +144,26 @@ public class InvoiceLocalParseService {
         }
     }
 
+    /** OFD(zip) 单个 XML 解压上限：10MB */
+    private static final long OFD_MAX_ENTRY_BYTES = 10L * 1024 * 1024;
+    /** OFD(zip) 累计解压上限：50MB（防 zip 炸弹耗尽内存） */
+    private static final long OFD_MAX_TOTAL_BYTES = 50L * 1024 * 1024;
+
     private void fillFromOfdZip(InvoiceParseResult result, byte[] bytes) throws IOException {
         List<byte[]> xmlParts = new ArrayList<>();
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
+            long total = 0;
             while ((entry = zis.getNextEntry()) != null) {
                 String en = entry.getName() == null ? "" : entry.getName().toLowerCase(Locale.ROOT);
                 if (!entry.isDirectory() && en.endsWith(".xml")) {
-                    xmlParts.add(zis.readAllBytes());
+                    // 安全：限制单文件与累计解压字节数，防 zip 炸弹 DoS
+                    byte[] part = readEntryLimited(zis, OFD_MAX_ENTRY_BYTES);
+                    total += part.length;
+                    if (total > OFD_MAX_TOTAL_BYTES) {
+                        throw new IOException("OFD 解压内容超过安全上限，已中止解析");
+                    }
+                    xmlParts.add(part);
                 }
             }
         }
@@ -176,6 +188,21 @@ public class InvoiceLocalParseService {
         if (!hasCoreFields(result)) {
             result.setParseMessage("OFD 未解析到完整票面，建议改用电子发票 XML 或 PDF");
         }
+    }
+
+    private static byte[] readEntryLimited(ZipInputStream zis, long maxBytes) throws IOException {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        long read = 0;
+        int n;
+        while ((n = zis.read(buf)) != -1) {
+            read += n;
+            if (read > maxBytes) {
+                throw new IOException("OFD 内单个 XML 超过大小限制，已中止解析");
+            }
+            bos.write(buf, 0, n);
+        }
+        return bos.toByteArray();
     }
 
     private void evaluateStatus(InvoiceParseResult result) {

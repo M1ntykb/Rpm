@@ -15,11 +15,20 @@ public final class RpmOssUploadErrorMessages {
     public static final int CODE_CATEGORY_INVALID = 520943;
     /** 存储分区无效。 */
     public static final int CODE_ZONE_INVALID = 520944;
+    /** 上传文件不能为空。 */
+    public static final int CODE_FILE_REQUIRED = 520945;
+    /** 文件类型不允许。 */
+    public static final int CODE_FILE_TYPE_NOT_ALLOWED = 520946;
+    /** 文件大小超限。 */
+    public static final int CODE_FILE_SIZE_EXCEEDED = 520947;
 
     public static final String PROJECT_REQUIRED = "项目ID不能为空";
     public static final String PROJECT_NOT_FOUND = "项目不存在";
     public static final String CATEGORY_INVALID = "附件类别无效";
     public static final String ZONE_INVALID = "存储分区无效";
+    public static final String FILE_REQUIRED = "上传文件不能为空";
+    public static final String FILE_TYPE_NOT_ALLOWED = "不支持的文件类型（仅允许办公文档/图片/压缩包等）";
+    public static final String FILE_SIZE_EXCEEDED = "文件大小超过 50MB 限制";
 
     private RpmOssUploadErrorMessages() {
     }
@@ -38,5 +47,17 @@ public final class RpmOssUploadErrorMessages {
 
     public static ServiceException zoneInvalid() {
         return new ServiceException(ZONE_INVALID, CODE_ZONE_INVALID);
+    }
+
+    public static ServiceException fileRequired() {
+        return new ServiceException(FILE_REQUIRED, CODE_FILE_REQUIRED);
+    }
+
+    public static ServiceException fileTypeNotAllowed() {
+        return new ServiceException(FILE_TYPE_NOT_ALLOWED, CODE_FILE_TYPE_NOT_ALLOWED);
+    }
+
+    public static ServiceException fileSizeExceeded() {
+        return new ServiceException(FILE_SIZE_EXCEEDED, CODE_FILE_SIZE_EXCEEDED);
     }
 }

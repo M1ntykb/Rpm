@@ -135,11 +135,8 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
         e.setOssId(bo.getOssId());
         e.setFileName(bo.getFileName());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
+        // 安全：审计字段（createBy/createDept/createTime/updateBy/updateTime）禁止由请求体写入，
+        // 交由 MetaObjectHandler 自动填充，防审计记录伪造
         return e;
     }
 

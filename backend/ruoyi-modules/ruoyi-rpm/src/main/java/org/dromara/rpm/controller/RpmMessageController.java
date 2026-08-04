@@ -36,7 +36,7 @@ public class RpmMessageController extends BaseController {
     /**
      * 查询已注册通道及月度填报提醒配置状态。
      */
-    @SaCheckPermission("rpm:periodRecord:query")
+    @SaCheckPermission("rpm:message:channel:query")
     @GetMapping("/channel/status")
     public R<List<RpmMessageChannelStatusVo>> channelStatus() {
         return R.ok(messageDispatchService.listPeriodRemindChannelStatuses());
@@ -45,7 +45,7 @@ public class RpmMessageController extends BaseController {
     /**
      * 向当前登录用户投递一条测试提醒（不写入 remind_log，不触发 scheduler 扫描）。
      */
-    @SaCheckPermission("rpm:periodRecord:edit")
+    @SaCheckPermission("rpm:message:channel:test")
     @Log(title = "RPM消息通道", businessType = BusinessType.OTHER)
     @PostMapping("/periodRemind/test")
     public R<List<RpmMessageChannelDispatchResultVo>> testPeriodRemind() {

@@ -50,11 +50,9 @@ public class RpmProjectFileController extends BaseController {
     }
 
     @SaCheckPermission("rpm:projectFile:query")
-    @GetMapping("/{fileId}")
-    public R<RpmProjectFileVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long fileId) {
+    @GetMapping("/{fileId}")    public R<RpmProjectFileVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long fileId) {
         return R.ok(projectFileService.queryById(fileId));
     }
-
     @SaCheckPermission("rpm:projectFile:add")
     @Log(title = "项目材料", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS, message = "{repeat.submit.message}")

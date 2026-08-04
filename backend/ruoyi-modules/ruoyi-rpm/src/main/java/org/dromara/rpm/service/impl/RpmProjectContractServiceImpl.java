@@ -9,8 +9,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.oss.core.OssClient;
-import org.dromara.common.oss.factory.OssFactory;
+import org.dromara.rpm.service.support.oss.RpmParseDownloadGuards;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectContract;
 import org.dromara.rpm.domain.bo.RpmProjectContractBo;
@@ -31,7 +30,6 @@ import org.dromara.system.domain.vo.SysOssVo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
@@ -155,10 +153,8 @@ public class RpmProjectContractServiceImpl implements IRpmProjectContractService
     }
 
     private byte[] downloadOssBytes(SysOssVo oss) {
-        OssClient storage = OssFactory.instance(oss.getService());
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        storage.download(oss.getFileName(), out, null);
-        return out.toByteArray();
+        // 安全：解析前限流下载（50MB 上限），防超大文件解析 DoS
+        return RpmParseDownloadGuards.downloadLimited(oss);
     }
 
     @Override

@@ -3,8 +3,10 @@ package org.dromara.common.web.config;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
 import org.dromara.common.core.utils.ObjectUtils;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.web.handler.GlobalExceptionHandler;
 import org.dromara.common.web.interceptor.PlusWebInvokeTimeInterceptor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.format.FormatterRegistry;
@@ -15,6 +17,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.Arrays;
 import java.util.Date;
 
 /**
@@ -24,6 +27,13 @@ import java.util.Date;
  */
 @AutoConfiguration
 public class ResourcesConfig implements WebMvcConfigurer {
+
+    /**
+     * 允许的跨域来源（逗号分隔，支持通配模式）。默认 * 兼容开发联调；
+     * 生产环境务必在 application-prod.yml 收敛为前端域名白名单（security.cors.allowed-origin-patterns）。
+     */
+    @Value("${security.cors.allowed-origin-patterns:*}")
+    private String allowedOriginPatterns;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -54,8 +64,11 @@ public class ResourcesConfig implements WebMvcConfigurer {
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        // 设置访问源地址
-        config.addAllowedOriginPattern("*");
+        // 设置访问源地址（经 security.cors.allowed-origin-patterns 配置，生产收敛为白名单）
+        Arrays.stream(StringUtils.split(allowedOriginPatterns, ","))
+            .map(String::trim)
+            .filter(StringUtils::isNotBlank)
+            .forEach(config::addAllowedOriginPattern);
         // 设置访问源请求头
         config.addAllowedHeader("*");
         // 设置访问源请求方法

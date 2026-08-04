@@ -15,6 +15,7 @@ import org.dromara.rpm.service.support.RpmOssUploadErrorMessages;
 import org.dromara.rpm.service.support.RpmSysOssMasterHelper;
 import org.dromara.rpm.service.support.oss.RpmOssCategoryResolver;
 import org.dromara.rpm.service.support.oss.RpmOssPathBuilder;
+import org.dromara.rpm.service.support.oss.RpmOssUploadGuards;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,8 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
             throw RpmOssUploadErrorMessages.projectRequired();
         }
         projectService.ensureProjectAccessible(projectId);
+        // 安全：服务端独立校验文件类型/大小白名单（前端校验可绕过），contentType 由服务端按后缀映射
+        RpmOssUploadGuards.assertUploadAllowed(file);
         RpmProject project = projectMapper.selectById(projectId);
         if (project == null) {
             throw RpmOssUploadErrorMessages.projectNotFound();
@@ -98,6 +101,6 @@ public class RpmOssUploadServiceImpl implements IRpmOssUploadService {
         OssClient storage = OssFactory.instance();
         String key = RpmOssPathBuilder.buildObjectKey(
             storage.getPrefix(), ym, dir, cat, file.getOriginalFilename(), storage::exists, storageZone);
-        return sysOssMasterHelper.upload(file, key);
+        return sysOssMasterHelper.upload(RpmOssUploadGuards.withServerContentType(file), key);
     }
 }

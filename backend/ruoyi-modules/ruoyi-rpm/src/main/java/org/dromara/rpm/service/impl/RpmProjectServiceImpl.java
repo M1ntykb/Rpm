@@ -89,6 +89,7 @@ import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmSysUserDeptMasterHelper;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
@@ -234,6 +235,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
     private final RpmHistoricalArchiveSupplementSessionStore supplementSessionStore;
+    private final RpmSysUserDeptMasterHelper sysUserDeptMasterHelper;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -1569,6 +1571,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         RpmProject add = projectFromBo(bo);
         normalizeDraftApplyFields(add);
         validEntityBeforeSave(add, true);
+        // 安全：归属字段（数据权限过滤列）必须真实存在且一致，防伪造 leaderUserId/undertakingDeptId 污染归属与统计
+        validateLeaderAndDept(add.getLeaderUserId(), add.getUndertakingDeptId());
         add.setApplyStatus(APPLY_DRAFT);
         if (StringUtils.isBlank(add.getProjectStatus())) {
             add.setProjectStatus("PREPARING");
@@ -1621,6 +1625,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             normalizeDraftApplyFields(update);
         }
         validEntityBeforeSave(update, false);
+        validateLeaderAndDept(update.getLeaderUserId(), update.getUndertakingDeptId());
         update.setApplyStatus(exist.getApplyStatus());
         update.setProjectStatus(exist.getProjectStatus());
         update.setPreApplyTime(exist.getPreApplyTime());
@@ -2062,6 +2067,23 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 throw RpmProjectLifecycleErrorMessages.projectCategoryInvalid();
             }
             entity.setProjectCategory(c);
+        }
+    }
+
+    /**
+     * 归属字段防伪造校验：负责人/承担部门必须真实存在且负责人归属该部门（主组织或 sys_user_dept 多组织）。
+     * leaderUserId/undertakingDeptId 是 @DataPermission 过滤列，伪造可污染数据可见性与统计。
+     */
+    private void validateLeaderAndDept(Long leaderUserId, Long undertakingDeptId) {
+        if (leaderUserId != null && !sysUserDeptMasterHelper.userExists(leaderUserId)) {
+            throw RpmProjectLifecycleErrorMessages.leaderNotFound();
+        }
+        if (undertakingDeptId != null && !sysUserDeptMasterHelper.deptExists(undertakingDeptId)) {
+            throw RpmProjectLifecycleErrorMessages.undertakingDeptNotFound();
+        }
+        if (leaderUserId != null && undertakingDeptId != null
+            && !sysUserDeptMasterHelper.userInDept(leaderUserId, undertakingDeptId)) {
+            throw RpmProjectLifecycleErrorMessages.leaderDeptMismatch();
         }
     }
 

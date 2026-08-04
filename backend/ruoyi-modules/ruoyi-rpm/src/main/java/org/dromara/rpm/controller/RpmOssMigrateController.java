@@ -1,6 +1,8 @@
 package org.dromara.rpm.controller;
 
+import cn.dev33.satoken.annotation.SaCheckRole;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.constant.TenantConstants;
 import org.dromara.common.core.domain.R;
 import org.dromara.common.log.annotation.Log;
 import org.dromara.common.log.enums.BusinessType;
@@ -30,6 +32,8 @@ public class RpmOssMigrateController extends BaseController {
      *
      * @param dryRun 默认 true，仅预演不改存储
      */
+    // 安全：声明式角色校验（与方法内 isSuperAdmin 双保险），避免依赖手工判断的纵深防御缺口
+    @SaCheckRole(TenantConstants.SUPER_ADMIN_ROLE_KEY)
     @Log(title = "RPM附件迁移", businessType = BusinessType.UPDATE)
     @PostMapping("/migrate")
     public R<RpmOssMigrateReportVo> migrate(@RequestParam(defaultValue = "true") boolean dryRun) {

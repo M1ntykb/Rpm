@@ -3,6 +3,7 @@ package org.dromara.rpm.domain.bo;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.dromara.common.core.validate.AddGroup;
@@ -47,6 +48,8 @@ public class RpmProjectMilestoneBo extends BaseEntity {
 
     private String completionNote;
 
+    /** 材料外链：仅允许 http/https，防 javascript: 协议存储型 XSS */
+    @Pattern(regexp = "^$|^https?://\\S{1,492}$", message = "材料链接仅支持 http/https 格式", groups = {AddGroup.class, EditGroup.class})
     private String documentUrl;
 
     private String attachmentOssIds;

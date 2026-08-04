@@ -116,11 +116,7 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
         e.setSortOrder(bo.getSortOrder());
         e.setStatus(bo.getStatus());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
+        // 安全：审计字段禁止由请求体写入，交由 MetaObjectHandler 自动填充，防审计记录伪造
         return e;
     }
 
@@ -129,11 +125,12 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
         lqw.like(StringUtils.isNotBlank(bo.getRuleName()), RpmApplyRule::getRuleName, bo.getRuleName());
         lqw.like(StringUtils.isNotBlank(bo.getRuleCode()), RpmApplyRule::getRuleCode, bo.getRuleCode());
         lqw.eq(StringUtils.isNotBlank(bo.getStatusEq()), RpmApplyRule::getStatus, bo.getStatusEq());
+        // 安全：inSql 字符串拼接存在 SQL 注入风险，统一改为 apply + {0} 占位符（走 PreparedStatement 参数绑定）
         if (StringUtils.isNotBlank(bo.getProjectCategoryEq())) {
-            lqw.inSql(RpmApplyRule::getRuleId, "select rule_id from rpm_apply_rule_category where project_category = '" + bo.getProjectCategoryEq() + "'");
+            lqw.apply("rule_id IN (select rule_id from rpm_apply_rule_category where project_category = {0})", bo.getProjectCategoryEq());
         }
         if (StringUtils.isNotBlank(bo.getApplyStageEq())) {
-            lqw.inSql(RpmApplyRule::getRuleId, "select rule_id from rpm_apply_rule_stage where apply_stage = '" + bo.getApplyStageEq() + "'");
+            lqw.apply("rule_id IN (select rule_id from rpm_apply_rule_stage where apply_stage = {0})", bo.getApplyStageEq());
         }
         lqw.orderByAsc(RpmApplyRule::getSortOrder).orderByDesc(RpmApplyRule::getRuleId);
         return lqw;

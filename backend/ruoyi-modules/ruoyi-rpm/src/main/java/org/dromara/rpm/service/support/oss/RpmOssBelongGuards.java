@@ -29,11 +29,24 @@ public final class RpmOssBelongGuards {
         Long projectId = project.getProjectId();
         if (matchesProjectDir(normalized, project.getOssStorageDir())
             || matchesProjectDir(normalized, project.getOssArchiveDir())
-            || normalized.contains("/" + projectId + "_")
-            || normalized.contains("/" + projectId + "/")) {
+            || matchesProjectIdSegment(normalized, projectId)) {
             return;
         }
         throw new ServiceException("附件不存在或无权访问");
+    }
+
+    /**
+     * 安全：按路径段精确匹配（原 contains 子串匹配理论上可能与 yyyy/MM 目录段误判），
+     * 目录段约定为 {@code {projectId}_{项目名}} 或 {@code {projectId}}。
+     */
+    private static boolean matchesProjectIdSegment(String normalizedKey, Long projectId) {
+        String id = String.valueOf(projectId);
+        for (String segment : normalizedKey.split("/")) {
+            if (segment.equals(id) || segment.startsWith(id + "_")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean matchesProjectDir(String normalizedKey, String projectDir) {
@@ -41,6 +54,11 @@ public final class RpmOssBelongGuards {
             return false;
         }
         String dir = projectDir.replace('\\', '/');
-        return normalizedKey.contains("/" + dir + "/");
+        for (String segment : normalizedKey.split("/")) {
+            if (segment.equals(dir)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -72,6 +72,12 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final int CODE_CLOSURE_FLOW_START_FAILED = 520829;
     /** 已有进行中的结题完结申请。 */
     public static final int CODE_CLOSURE_PENDING_EXISTS = 520830;
+    /** 项目负责人不存在。 */
+    public static final int CODE_LEADER_NOT_FOUND = 520831;
+    /** 承担部门不存在。 */
+    public static final int CODE_UNDERTAKING_DEPT_NOT_FOUND = 520832;
+    /** 项目负责人不属于所选承担部门。 */
+    public static final int CODE_LEADER_DEPT_MISMATCH = 520833;
 
     public static final String CLOSURE_SUBMITTER_FORBIDDEN =
         "仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请";
@@ -114,6 +120,9 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final String CLOSURE_FLOW_START_FAILED =
         "结题完结审批流程发起失败，请稍后重试；若持续失败请联系管理员检查流程定义";
     public static final String CLOSURE_PENDING_EXISTS = "已有进行中的结题完结申请，请勿重复提交";
+    public static final String LEADER_NOT_FOUND = "项目负责人不存在，请重新选择";
+    public static final String UNDERTAKING_DEPT_NOT_FOUND = "承担部门不存在，请重新选择";
+    public static final String LEADER_DEPT_MISMATCH = "项目负责人不属于所选承担部门，请重新选择";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -243,5 +252,17 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException closurePendingExists() {
         return new ServiceException(CLOSURE_PENDING_EXISTS, CODE_CLOSURE_PENDING_EXISTS);
+    }
+
+    public static ServiceException leaderNotFound() {
+        return new ServiceException(LEADER_NOT_FOUND, CODE_LEADER_NOT_FOUND);
+    }
+
+    public static ServiceException undertakingDeptNotFound() {
+        return new ServiceException(UNDERTAKING_DEPT_NOT_FOUND, CODE_UNDERTAKING_DEPT_NOT_FOUND);
+    }
+
+    public static ServiceException leaderDeptMismatch() {
+        return new ServiceException(LEADER_DEPT_MISMATCH, CODE_LEADER_DEPT_MISMATCH);
     }
 }
