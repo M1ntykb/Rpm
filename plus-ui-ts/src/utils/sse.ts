@@ -1,8 +1,13 @@
+import { EventSourcePolyfill } from 'event-source-polyfill';
 import { getToken } from '@/utils/auth';
 import { ElNotification } from 'element-plus';
 import { useNoticeStore } from '@/store/modules/notice';
 import i18n from '@/lang/index';
 import { formatNoticeTime, localizeNoticeMessage } from '@/utils/runtimeMessageI18n';
+
+// 重连参数：与原 useEventSource autoReconnect 行为一致（5 次重试，间隔 5s）
+const SSE_MAX_RETRIES = 5;
+const SSE_RETRY_DELAY_MS = 5000;
 
 // 初始化
 export const initSSE = (url: any) => {
@@ -10,29 +15,12 @@ export const initSSE = (url: any) => {
     return;
   }
 
-  url = url + '?Authorization=Bearer ' + getToken() + '&clientid=' + import.meta.env.VITE_APP_CLIENT_ID;
-  const { data, error } = useEventSource(url, [], {
-    autoReconnect: {
-      retries: 5,
-      delay: 5000,
-      onFailed() {
-        console.log('Failed to connect after 5 retries');
-      }
-    }
-  });
-
-  watch(error, () => {
-    console.log('SSE connection error:', error.value);
-    error.value = null;
-  });
-
-  watch(data, () => {
-    if (!data.value) return;
-    const rawMessage = String(data.value ?? '');
-    const message = localizeNoticeMessage(rawMessage);
+  const handleMessage = (raw: string) => {
+    if (!raw) return;
+    const message = localizeNoticeMessage(raw);
     const store = useNoticeStore();
     store.addNotice({
-      message: rawMessage,
+      message: raw,
       read: false,
       time: formatNoticeTime()
     });
@@ -43,6 +31,29 @@ export const initSSE = (url: any) => {
       type: 'success',
       duration: 3000
     });
-    data.value = null;
-  });
+  };
+
+  // 安全：token 经请求头传递（原 URL query 方式会进入 nginx 访问日志/浏览器历史）
+  const connect = (retriesLeft: number) => {
+    const es = new EventSourcePolyfill(String(url), {
+      headers: {
+        Authorization: 'Bearer ' + getToken(),
+        clientid: import.meta.env.VITE_APP_CLIENT_ID
+      },
+      heartbeatTimeout: 120000
+    });
+    es.onmessage = (event: MessageEvent) => {
+      handleMessage(String(event.data ?? ''));
+    };
+    es.onerror = () => {
+      es.close();
+      if (retriesLeft > 0) {
+        window.setTimeout(() => connect(retriesLeft - 1), SSE_RETRY_DELAY_MS);
+      } else {
+        console.log('Failed to connect after ' + SSE_MAX_RETRIES + ' retries');
+      }
+    };
+  };
+
+  connect(SSE_MAX_RETRIES);
 };

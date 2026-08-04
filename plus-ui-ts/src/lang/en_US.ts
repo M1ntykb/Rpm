@@ -1561,6 +1561,7 @@ export default {
     sortOrder: 'Sort order',
     validationNameRequired: 'Name is required',
     validationUrlMax: 'URL length must not exceed 500',
+    validationUrlProtocol: 'Only http/https links are allowed',
     addSuccess: 'Added successfully',
     updateSuccess: 'Updated successfully',
     deleteSuccess: 'Deleted successfully',

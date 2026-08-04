@@ -193,9 +193,17 @@
             detailRecord.completionNote || t('rpmWorkflowHandle.empty')
           }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmMilestone.documentUrl')">
-            <el-link v-if="detailRecord.documentUrl" :href="detailRecord.documentUrl" target="_blank" type="primary">{{
-              detailRecord.documentUrl
-            }}</el-link>
+            <template v-if="detailRecord.documentUrl">
+              <el-link
+                v-if="safeExternalHttpUrl(detailRecord.documentUrl)"
+                :href="safeExternalHttpUrl(detailRecord.documentUrl)"
+                target="_blank"
+                rel="noopener noreferrer"
+                type="primary"
+                >{{ detailRecord.documentUrl }}</el-link
+              >
+              <span v-else>{{ detailRecord.documentUrl }}</span>
+            </template>
             <span v-else>{{ t('rpmWorkflowHandle.empty') }}</span>
           </el-descriptions-item>
           <el-descriptions-item :label="t('workflowSpel.remark')">{{ detailRecord.remark || t('rpmWorkflowHandle.empty') }}</el-descriptions-item>
@@ -217,6 +225,7 @@ import { getProjectMilestone, listProjectMilestone, ProjectMilestoneVO } from '@
 import { listProjectDocTypes, listProjectFile, ProjectDocTypeVO, ProjectFileVO } from '@/api/rpm/project/projectFile';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { safeExternalHttpUrl } from '@/utils/validate';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();

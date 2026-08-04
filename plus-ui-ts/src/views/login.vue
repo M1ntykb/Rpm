@@ -125,10 +125,11 @@ const userStore = useUserStore();
 const router = useRouter();
 const { t } = useI18n();
 
+// 安全：默认账号密码仅在开发构建预填，生产构建必须留空（防默认凭据诱导登录）
 const loginForm = ref<LoginData>({
   tenantId: '000000',
-  username: 'admin',
-  password: '123456',
+  username: import.meta.env.DEV ? 'admin' : '',
+  password: import.meta.env.DEV ? '123456' : '',
   rememberMe: false,
   code: '',
   uuid: ''
@@ -546,8 +547,7 @@ watch(
 
 @media (max-width: 991px) {
   .login {
-    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
-      env(safe-area-inset-left, 0);
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   }
 
   .login-layout {

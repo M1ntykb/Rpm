@@ -20,23 +20,14 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmMilestone.portfolioOverviewHint')"
-      />
+      <el-alert v-if="!queryParams.projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.portfolioOverviewHint')" />
       <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.alert')" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:periodRecord:list']" type="primary" plain @click="goPeriodRecord">{{
           t('rpmMilestone.goPeriodRecord')
         }}</el-button>
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
-          t('rpmMilestone.goProjectManage')
-        }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmMilestone.goProjectManage') }}</el-button>
       </div>
 
       <el-descriptions
@@ -109,15 +100,9 @@
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
-          <el-button
-            v-hasPermi="['rpm:milestone:remove']"
-            type="danger"
-            plain
-            icon="Delete"
-            :disabled="multiple"
-            @click="handleDelete()"
-            >{{ t('workflowProcessDefinition.delete') }}</el-button
-          >
+          <el-button v-hasPermi="['rpm:milestone:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+            t('workflowProcessDefinition.delete')
+          }}</el-button>
         </el-col>
       </el-row>
 
@@ -142,9 +127,14 @@
         <el-table-column :label="t('rpmMilestone.actualDate')" prop="actualDate" width="110" />
         <el-table-column :label="t('rpmMilestone.material')" min-width="100">
           <template #default="scope">
-            <el-link v-if="scope.row.documentUrl" :href="scope.row.documentUrl" target="_blank" type="primary">{{
-              t('rpmMilestone.externalLink')
-            }}</el-link>
+            <el-link
+              v-if="safeExternalHttpUrl(scope.row.documentUrl)"
+              :href="safeExternalHttpUrl(scope.row.documentUrl)"
+              target="_blank"
+              rel="noopener noreferrer"
+              type="primary"
+              >{{ t('rpmMilestone.externalLink') }}</el-link
+            >
             <el-tag v-if="scope.row.attachmentOssIds" size="small" class="ml-1" type="info">{{ t('workflowProcessComponents.attachment') }}</el-tag>
             <span v-if="!scope.row.documentUrl && !scope.row.attachmentOssIds">{{ t('rpmWorkflowHandle.empty') }}</span>
           </template>
@@ -195,13 +185,7 @@
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="form.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="form.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -256,13 +240,7 @@
           <el-input v-model="form.documentUrl" maxlength="500" show-word-limit :placeholder="t('rpmMilestone.documentUrlPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('workflowProcessComponents.attachment')" prop="attachmentOssIds">
-          <FileUpload
-            v-model="form.attachmentOssIds"
-            :upload-url="rpmOssUploadUrl"
-            :data="rpmOssData"
-            :limit="5"
-            :file-size="20"
-          />
+          <FileUpload v-model="form.attachmentOssIds" :upload-url="rpmOssUploadUrl" :data="rpmOssData" :limit="5" :file-size="20" />
         </el-form-item>
         <el-form-item :label="t('rpmMilestone.sortOrder')" prop="sortOrder">
           <el-input-number v-model="form.sortOrder" :min="0" :max="9999" controls-position="right" style="width: 160px" />
@@ -297,6 +275,7 @@ import {
 } from '@/api/rpm/project/milestone';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { safeExternalHttpUrl } from '@/utils/validate';
 
 const route = useRoute();
 const router = useRouter();
@@ -369,12 +348,8 @@ const initForm: ProjectMilestoneForm = {
 const form = ref<ProjectMilestoneForm>({ ...initForm });
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
-const rpmOssUploadUrl = computed(() =>
-  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
-const rpmOssData = computed(() =>
-  effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'MILESTONE' } : {}
-);
+const rpmOssUploadUrl = computed(() => (effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
+const rpmOssData = computed(() => (effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'MILESTONE' } : {}));
 
 const rules = computed(() => ({
   projectId: [
@@ -390,7 +365,19 @@ const rules = computed(() => ({
     }
   ],
   milestoneName: [{ required: true, message: t('rpmMilestone.validationNameRequired'), trigger: 'blur' }],
-  documentUrl: [{ max: 500, message: t('rpmMilestone.validationUrlMax'), trigger: 'blur' }]
+  documentUrl: [
+    { max: 500, message: t('rpmMilestone.validationUrlMax'), trigger: 'blur' },
+    {
+      validator: (_r: unknown, v: string, cb: (e?: Error) => void) => {
+        if (v && !safeExternalHttpUrl(v)) {
+          cb(new Error(t('rpmMilestone.validationUrlProtocol')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'blur'
+    }
+  ]
 }));
 
 const loadProjectOptions = async () => {

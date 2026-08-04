@@ -33,6 +33,25 @@ export const isExternal = (path: string) => {
 };
 
 /**
+ * 安全外链：仅放行 http/https 协议，其余（javascript:/data:/vbscript: 等）返回空串。
+ * 用户输入的 URL 需要渲染为 href 时必须经此过滤，防存储型 XSS。
+ * @param {string} rawUrl
+ * @returns {string}
+ */
+export const safeExternalHttpUrl = (rawUrl?: string | null): string => {
+  if (!rawUrl) {
+    return '';
+  }
+  const trimmed = rawUrl.trim();
+  try {
+    const u = new URL(trimmed, window.location.origin);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? trimmed : '';
+  } catch {
+    return '';
+  }
+};
+
+/**
  * @param {string} str
  * @returns {Boolean}
  */

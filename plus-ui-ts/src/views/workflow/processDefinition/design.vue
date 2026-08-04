@@ -16,6 +16,10 @@ const baseUrl = import.meta.env.VITE_APP_BASE_API;
 const iframeLoaded = () => {
   // iframe监听组件内设计器保存事件
   window.onmessage = (event) => {
+    // 安全：仅接受同源 iframe 消息，防任意窗口伪造事件触发页面动作
+    if (event.origin !== window.location.origin) {
+      return;
+    }
     switch (event.data.method) {
       case 'close':
         close();
@@ -26,8 +30,7 @@ const iframeLoaded = () => {
 const open = async (definitionId, disabled) => {
   // disabled=true 时设计器只读（查看定义图）；未传参时默认只读，避免误改已发布定义
   const readOnly = disabled === true || disabled === 'true' || disabled === undefined || disabled === null;
-  const url =
-    baseUrl + `/warm-flow-ui/index.html?id=${definitionId}&disabled=${readOnly}&onlyDesignShow=true`;
+  const url = baseUrl + `/warm-flow-ui/index.html?id=${definitionId}&disabled=${readOnly}&onlyDesignShow=true`;
   iframeUrl.value = url + '&Authorization=Bearer ' + getToken() + '&clientid=' + import.meta.env.VITE_APP_CLIENT_ID;
 };
 /** 关闭按钮 */

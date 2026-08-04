@@ -46,8 +46,7 @@ export const useUserStore = defineStore('user', () => {
     if (res) {
       const data = res.data;
       const user = data.user;
-      const profile =
-        user.avatar == '' || user.avatar == null ? defAva : resolveMediaUrl(user.avatar);
+      const profile = user.avatar == '' || user.avatar == null ? defAva : resolveMediaUrl(user.avatar);
 
       if (data.roles && data.roles.length > 0) {
         // 验证返回的roles是否是一个非空数组
@@ -61,12 +60,7 @@ export const useUserStore = defineStore('user', () => {
       avatar.value = profile;
       userId.value = user.userId;
       deptId.value = user.deptId;
-      deptIds.value =
-        user.deptIds?.length
-          ? [...user.deptIds]
-          : user.deptId != null && user.deptId !== ('' as any)
-            ? [user.deptId]
-            : [];
+      deptIds.value = user.deptIds?.length ? [...user.deptIds] : user.deptId != null && user.deptId !== ('' as any) ? [user.deptId] : [];
       leaderDeptIds.value = user.leaderDeptIds?.length ? [...user.leaderDeptIds] : [];
       deptName.value = user.deptName ?? '';
       tenantId.value = user.tenantId;
@@ -86,6 +80,8 @@ export const useUserStore = defineStore('user', () => {
     leaderDeptIds.value = [];
     deptName.value = '';
     removeToken();
+    // 安全：清除「记住密码」遗留的明文密码与业务缓存，防共享电脑场景下被下一使用者读取
+    sessionStorage.removeItem('password');
   };
 
   const setAvatar = (value: string) => {

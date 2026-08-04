@@ -1546,6 +1546,7 @@ export default {
     sortOrder: '排序',
     validationNameRequired: '名称不能为空',
     validationUrlMax: '外链长度不能超过 500',
+    validationUrlProtocol: '外链仅支持 http/https 格式',
     addSuccess: '新增成功',
     updateSuccess: '修改成功',
     deleteSuccess: '删除成功',

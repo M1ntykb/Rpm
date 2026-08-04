@@ -19,6 +19,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { renderAsync } from 'docx-preview';
+import DOMPurify from 'dompurify';
 import { getOssPreviewUrl, downloadOssBlob, downloadOssAsPdfBlob } from '@/api/system/oss';
 import { blobValidate } from '@/utils/ruoyi';
 import i18n from '@/lang/index';
@@ -101,6 +102,8 @@ const loadPreview = async () => {
         renderFooters: true,
         experimental: true
       });
+      // 安全：docx-preview 不做输出消毒（可含 javascript: 超链接等），渲染结果回写前统一 DOMPurify
+      el.innerHTML = DOMPurify.sanitize(el.innerHTML, { USE_PROFILES: { html: true } });
       return;
     }
 

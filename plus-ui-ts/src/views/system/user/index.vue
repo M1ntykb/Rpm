@@ -31,7 +31,12 @@
                   <el-input v-model="queryParams.nickName" :placeholder="t('sysUser.nickNamePlaceholder')" clearable @keyup.enter="handleQuery" />
                 </el-form-item>
                 <el-form-item :label="t('sysUser.phonenumber')" prop="phonenumber">
-                  <el-input v-model="queryParams.phonenumber" :placeholder="t('sysUser.phonenumberPlaceholder')" clearable @keyup.enter="handleQuery" />
+                  <el-input
+                    v-model="queryParams.phonenumber"
+                    :placeholder="t('sysUser.phonenumberPlaceholder')"
+                    clearable
+                    @keyup.enter="handleQuery"
+                  />
                 </el-form-item>
 
                 <el-form-item :label="t('common.status')" prop="status">
@@ -85,8 +90,12 @@
                     <el-dropdown-menu>
                       <el-dropdown-item icon="Download" @click="importTemplate">{{ t('sysUser.downloadTemplate') }}</el-dropdown-item>
                       <!-- 注意 由于el-dropdown-item标签是延迟加载的 所以v-has-permi自定义标签不生效 需要使用v-if调用方法执行 -->
-                      <el-dropdown-item v-if="checkPermi(['system:user:import'])" icon="Top" @click="handleImport">{{ t('sysUser.importData') }}</el-dropdown-item>
-                      <el-dropdown-item v-if="checkPermi(['system:user:export'])" icon="Download" @click="handleExport">{{ t('sysUser.exportData') }}</el-dropdown-item>
+                      <el-dropdown-item v-if="checkPermi(['system:user:import'])" icon="Top" @click="handleImport">{{
+                        t('sysUser.importData')
+                      }}</el-dropdown-item>
+                      <el-dropdown-item v-if="checkPermi(['system:user:export'])" icon="Download" @click="handleExport">{{
+                        t('sysUser.exportData')
+                      }}</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -101,22 +110,45 @@
             </template>
             <el-table-column type="selection" width="50" align="center" />
             <el-table-column v-if="columns[0].visible" key="userId" :label="t('sysUser.userId')" align="center" prop="userId" />
-            <el-table-column v-if="columns[1].visible" key="userName" :label="t('sysUser.userName')" align="center" prop="userName" :show-overflow-tooltip="true" />
-            <el-table-column v-if="columns[2].visible" key="nickName" :label="t('sysUser.nickName')" align="center" prop="nickName" :show-overflow-tooltip="true" />
-            <el-table-column v-if="columns[3].visible" key="deptName" :label="t('sysUser.dept')" align="center" prop="deptName" :show-overflow-tooltip="true">
+            <el-table-column
+              v-if="columns[1].visible"
+              key="userName"
+              :label="t('sysUser.userName')"
+              align="center"
+              prop="userName"
+              :show-overflow-tooltip="true"
+            />
+            <el-table-column
+              v-if="columns[2].visible"
+              key="nickName"
+              :label="t('sysUser.nickName')"
+              align="center"
+              prop="nickName"
+              :show-overflow-tooltip="true"
+            />
+            <el-table-column
+              v-if="columns[3].visible"
+              key="deptName"
+              :label="t('sysUser.dept')"
+              align="center"
+              prop="deptName"
+              :show-overflow-tooltip="true"
+            >
               <template #default="scope">
                 <span>{{ scope.row.deptName || '-' }}</span>
-                <el-tag
-                  v-if="scope.row.secondaryDeptIds && scope.row.secondaryDeptIds.length"
-                  size="small"
-                  type="info"
-                  class="ml-1"
-                >
+                <el-tag v-if="scope.row.secondaryDeptIds && scope.row.secondaryDeptIds.length" size="small" type="info" class="ml-1">
                   {{ t('sysUser.secondaryDeptCount', { n: scope.row.secondaryDeptIds.length }) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column v-if="columns[4].visible" key="phonenumber" :label="t('sysUser.phonenumber')" align="center" prop="phonenumber" width="120" />
+            <el-table-column
+              v-if="columns[4].visible"
+              key="phonenumber"
+              :label="t('sysUser.phonenumber')"
+              align="center"
+              prop="phonenumber"
+              width="120"
+            />
             <el-table-column v-if="columns[5].visible" key="status" :label="t('common.status')" align="center">
               <template #default="scope">
                 <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
@@ -304,12 +336,16 @@
         <el-icon class="el-icon--upload">
           <i-ep-upload-filled />
         </el-icon>
-        <div class="el-upload__text">{{ t('sysUser.dragUpload') }}<em>{{ t('sysUser.clickUpload') }}</em></div>
+        <div class="el-upload__text">
+          {{ t('sysUser.dragUpload') }}<em>{{ t('sysUser.clickUpload') }}</em>
+        </div>
         <template #tip>
           <div class="text-center el-upload__tip">
             <div class="el-upload__tip"><el-checkbox v-model="upload.updateSupport" />{{ t('sysUser.updateExistUser') }}</div>
             <span>{{ t('sysUser.importFormatTip') }}</span>
-            <el-link type="primary" :underline="false" style="font-size: 12px; vertical-align: baseline" @click="importTemplate">{{ t('sysUser.downloadTemplate') }}</el-link>
+            <el-link type="primary" :underline="false" style="font-size: 12px; vertical-align: baseline" @click="importTemplate">{{
+              t('sysUser.downloadTemplate')
+            }}</el-link>
           </div>
         </template>
       </el-upload>
@@ -325,6 +361,7 @@
 
 <script setup name="User" lang="ts">
 import { useI18n } from 'vue-i18n';
+import DOMPurify from 'dompurify';
 import api from '@/api/system/user';
 import { UserForm, UserQuery, UserVO } from '@/api/system/user/types';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
@@ -616,9 +653,15 @@ const handleFileSuccess = (response: any, file: UploadFile) => {
   upload.open = false;
   upload.isUploading = false;
   uploadRef.value?.handleRemove(file);
-  ElMessageBox.alert("<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>" + response.msg + '</div>', t('sysUser.importResult'), {
-    dangerouslyUseHTMLString: true
-  });
+  // 安全：导入结果回含 Excel 单元格内容（用户可控），先 DOMPurify 消毒再按 HTML 渲染，防存储型 XSS
+  const safeMsg = DOMPurify.sanitize(String(response.msg ?? ''), { USE_PROFILES: { html: true } });
+  ElMessageBox.alert(
+    "<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>" + safeMsg + '</div>',
+    t('sysUser.importResult'),
+    {
+      dangerouslyUseHTMLString: true
+    }
+  );
   getList();
 };
 
@@ -658,9 +701,7 @@ const handleUpdate = async (row?: UserForm) => {
   dialog.title = t('sysUser.editUser');
   Object.assign(form.value, data.user);
   postOptions.value = data.posts;
-  roleOptions.value = Array.from(
-    new Map([...data.roles, ...data.user.roles].map(role => [role.roleId, role])).values()
-  );
+  roleOptions.value = Array.from(new Map([...data.roles, ...data.user.roles].map((role) => [role.roleId, role])).values());
   form.value.postIds = data.postIds;
   form.value.roleIds = data.roleIds;
   form.value.secondaryDeptIds = data.user.secondaryDeptIds ?? [];
