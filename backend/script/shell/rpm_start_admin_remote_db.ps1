@@ -7,11 +7,13 @@ param(
     [string]$SlaveDb = 'rpm_research_project',
     [string]$Profile = 'dev',
     [string]$RedisHost = '172.16.17.102',
-    [string]$RedisPassword = 'Hky*2103',
+    [string]$RedisPassword = $env:RPM_REDIS_PASSWORD,
     [int]$Port = 8080
 )
 
-if (-not $RemotePwd) { $RemotePwd = 'Hky*2103' }
+# 安全整改（2026-08-04）：移除硬编码远程密码，必须经环境变量注入
+if (-not $RemotePwd) { throw '请先设置环境变量 RPM_REMOTE_MYSQL_PWD（旧硬编码密码已移除）' }
+if (-not $RedisPassword) { throw '请先设置环境变量 RPM_REDIS_PASSWORD（旧硬编码密码已移除）' }
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent

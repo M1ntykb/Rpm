@@ -25,16 +25,15 @@ spring:
     check-template-location: false
 
 --- # Actuator 监控端点的配置项
+# 安全整改（2026-08-04）：仅暴露只读健康/信息端点，屏蔽 env/heapdump/logfile
 management:
   endpoints:
     web:
       exposure:
-        include: '*'
+        include: health,info
   endpoint:
     health:
-      show-details: ALWAYS
-    logfile:
-      external-file: ./logs/ruoyi-monitor-admin.log
+      show-details: NEVER
 
 --- # 监控配置
 spring.boot.admin.client:

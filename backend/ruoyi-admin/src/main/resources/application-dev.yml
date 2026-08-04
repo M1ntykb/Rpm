@@ -17,7 +17,8 @@ snail-job:
   # 需要在 SnailJob 后台组管理创建对应名称的组,然后创建任务的时候选择对应的组,才能正确分派任务
   group: "ruoyi_group"
   # SnailJob 接入验证令牌 详见 script/sql/ry_job.sql `sj_group_config` 表
-  token: "SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT"
+  # 安全：默认空值，本地/联调经环境变量 SNAIL_JOB_TOKEN 注入（旧令牌已泄露须轮换）
+  token: ${SNAIL_JOB_TOKEN:}
   server:
     host: 127.0.0.1
     port: 17888
@@ -101,8 +102,8 @@ spring.data:
     port: 6379
     # 数据库索引
     database: 11
-    # 远端 Redis 密码（用于研发联调环境）
-    password: Hky*2103
+    # 远端 Redis 密码（用于研发联调环境；环境变量注入，旧密码已泄露须轮换）
+    password: ${RPM_REDIS_PASSWORD:}
     # 连接超时时间
     timeout: 10s
     # 是否开启ssl
@@ -376,3 +377,14 @@ rpm:
       app-secret: ''
       connect-timeout-ms: 5000
       read-timeout-ms: 30000
+
+--- # Sa-Token 开发默认值（公开已知串，仅限本地/联调；application.yml 已无默认值，生产必须注入 JWT_SECRET_KEY）
+sa-token:
+  jwt-secret-key: ${JWT_SECRET_KEY:RuoyiDevOnlyJwtSecretKey_ChangeInProd_Min32Chars}
+
+--- # 接口加解密开发默认值（RuoYi 上游公开演示密钥对，仅限本地；生产必须注入重新生成的 2048 位密钥对）
+api-decrypt:
+  # 响应加密公钥（对应前端解密私钥，见 plus-ui-ts/.env.development）
+  publicKey: ${API_DECRYPT_PUBLIC_KEY:MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAJnNwrj4hi/y3CCJu868ghCG5dUj8wZK++RNlTLcXoMmdZWEQ/u02RgD5LyLAXGjLOjbMtC+/J9qofpSGTKSx/MCAwEAAQ==}
+  # 请求解密私钥（对应前端加密公钥）
+  privateKey: ${API_DECRYPT_PRIVATE_KEY:MIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEAqhHyZfSsYourNxaY7Nt+PrgrxkiA50efORdI5U5lsW79MmFnusUA355oaSXcLhu5xxB38SMSyP2KvuKNPuH3owIDAQABAkAfoiLyL+Z4lf4Myxk6xUDgLaWGximj20CUf+5BKKnlrK+Ed8gAkM0HqoTt2UZwA5E2MzS4EI2gjfQhz5X28uqxAiEA3wNFxfrCZlSZHb0gn2zDpWowcSxQAgiCstxGUoOqlW8CIQDDOerGKH5OmCJ4Z21v+F25WaHYPxCFMvwxpcw99EcvDQIgIdhDTIqD2jfYjPTY8Jj3EDGPbH2HHuffvflECt3Ek60CIQCFRlCkHpi7hthhYhovyloRYsM+IS9h/0BzlEAuO0ktMQIgSPT3aFAgJYwKpqRYKlLDVcflZFCKY7u3UP8iWi1Qw0Y=}

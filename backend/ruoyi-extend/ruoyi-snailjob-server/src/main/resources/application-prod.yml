@@ -3,8 +3,9 @@ spring:
     type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://172.16.17.102:3306/base_hk_project_v2?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: Hky*2103
+    # 安全：凭据经环境变量注入（旧密码已泄露须轮换；建议最小权限业务账号）
+    username: ${RPM_MYSQL_USER:root}
+    password: ${RPM_MYSQL_PASSWORD:}
     hikari:
       connection-timeout: 30000
       validation-timeout: 5000

@@ -9,7 +9,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $RemotePwd) { $RemotePwd = 'Hky*2103'; $env:RPM_REMOTE_MYSQL_PWD = $RemotePwd }
+# 安全整改（2026-08-04）：移除硬编码远程库密码，必须经环境变量注入
+if (-not $RemotePwd) { throw '请先设置环境变量 RPM_REMOTE_MYSQL_PWD（旧硬编码密码已移除）' }
+$env:RPM_REMOTE_MYSQL_PWD = $RemotePwd
 $env:RPM_MYSQL_PWD = $RemotePwd
 
 Write-Host '=== rpm_remote_execute ===' -ForegroundColor Cyan

@@ -24,7 +24,9 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $localPwd = if ($env:RPM_MYSQL_PWD) { $env:RPM_MYSQL_PWD } else { '123456' }
-$remotePwd = if ($env:RPM_REMOTE_MYSQL_PWD) { $env:RPM_REMOTE_MYSQL_PWD } else { 'Hky*2103' }
+# 安全整改（2026-08-04）：移除硬编码远程库密码，必须经环境变量注入
+if (-not $env:RPM_REMOTE_MYSQL_PWD) { throw '请先设置环境变量 RPM_REMOTE_MYSQL_PWD（旧硬编码密码已移除）' }
+$remotePwd = $env:RPM_REMOTE_MYSQL_PWD
 
 if (-not $MysqlExe) {
     foreach ($c in @(

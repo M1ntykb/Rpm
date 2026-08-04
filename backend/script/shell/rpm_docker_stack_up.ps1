@@ -30,7 +30,8 @@ if (-not (Test-Path (Join-Path $stackDir '.env'))) {
 if (-not $SkipPreflight) {
     Write-Host '=== Preflight DB sync ==='
     if (-not $env:RPM_MYSQL_PWD) { $env:RPM_MYSQL_PWD = '123456' }
-    if (-not $env:RPM_REMOTE_MYSQL_PWD) { $env:RPM_REMOTE_MYSQL_PWD = 'Hky*2103' }
+    # 安全整改（2026-08-04）：移除硬编码远程库密码，必须经环境变量注入
+    if (-not $env:RPM_REMOTE_MYSQL_PWD) { throw '请先设置环境变量 RPM_REMOTE_MYSQL_PWD（旧硬编码密码已移除）' }
     & (Join-Path $PSScriptRoot 'rpm_docker_preflight_db_sync.ps1') -Strict
     if ($LASTEXITCODE -ne 0) { throw "preflight failed exit=$LASTEXITCODE" }
 }

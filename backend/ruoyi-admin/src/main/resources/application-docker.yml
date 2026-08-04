@@ -14,7 +14,8 @@ spring.boot.admin.client:
 snail-job:
   enabled: false
   group: "ruoyi_group"
-  token: ${SNAIL_JOB_TOKEN:SJ_cKqBTPzCsWA3VyuCfFoccmuIEGXjr5KT}
+  # 安全：仓库内不再提供默认令牌（旧令牌已泄露须轮换），经环境变量注入
+  token: ${SNAIL_JOB_TOKEN:}
   server:
     host: 127.0.0.1
     port: 17888

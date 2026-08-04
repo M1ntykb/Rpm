@@ -68,7 +68,8 @@
                 <profiles.active>local</profiles.active>
                 <logging.level>info</logging.level>
                 <monitor.username>ruoyi</monitor.username>
-                <monitor.password>123456</monitor.password>
+                <!-- 监控/actuator Basic 口令：仅本地默认值；生产构建用 -Dmonitor.password= 覆盖，勿提交真实口令 -->
+                <monitor.password>RpMon#Local#9f3e7a</monitor.password>
             </properties>
         </profile>
         <profile>
@@ -78,7 +79,7 @@
                 <profiles.active>dev</profiles.active>
                 <logging.level>info</logging.level>
                 <monitor.username>ruoyi</monitor.username>
-                <monitor.password>123456</monitor.password>
+                <monitor.password>RpMon#Dev#5c8d2b</monitor.password>
             </properties>
             <activation>
                 <!-- 默认环境 -->
@@ -91,7 +92,7 @@
                 <profiles.active>prod</profiles.active>
                 <logging.level>warn</logging.level>
                 <monitor.username>ruoyi</monitor.username>
-                <monitor.password>123456</monitor.password>
+                <monitor.password>RpMon#Prod#7e1a4c</monitor.password>
             </properties>
         </profile>
     </profiles>

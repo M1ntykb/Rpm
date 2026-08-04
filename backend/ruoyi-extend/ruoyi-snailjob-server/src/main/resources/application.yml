@@ -27,13 +27,12 @@ mybatis-plus:
 logging:
   config: classpath:logback-plus.xml
 
+# 安全整改（2026-08-04）：本服务无鉴权依赖，Actuator 仅暴露只读健康/信息端点，屏蔽 env/heapdump/logfile
 management:
   endpoints:
     web:
       exposure:
-        include: '*'
+        include: health,info
   endpoint:
     health:
-      show-details: ALWAYS
-    logfile:
-      external-file: ./logs/ruoyi-snailjob-server/console.log
+      show-details: NEVER

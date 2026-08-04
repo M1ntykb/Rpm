@@ -2,7 +2,8 @@
 param(
     [string] $JavaHome = 'D:\Jdk\graalvm-jdk-21.0.10+8.1',
     [string] $RedisCli = 'D:\Redis\redis-cli.exe',
-    [string] $RedisPassword = 'Hky*2103',
+    # 安全整改（2026-08-04）：移除硬编码密码，与 application-dev.yml 一致走 RPM_REDIS_PASSWORD
+    [string] $RedisPassword = $env:RPM_REDIS_PASSWORD,
     [string] $Profile = 'dev'
 )
 
