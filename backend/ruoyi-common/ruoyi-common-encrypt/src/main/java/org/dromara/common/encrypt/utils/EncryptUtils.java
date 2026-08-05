@@ -2,13 +2,17 @@ package org.dromara.common.encrypt.utils;
 
 import cn.hutool.core.codec.Base64;
 import cn.hutool.core.util.ArrayUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.crypto.SecureUtil;
 import cn.hutool.crypto.SmUtil;
 import cn.hutool.crypto.asymmetric.KeyType;
 import cn.hutool.crypto.asymmetric.RSA;
 import cn.hutool.crypto.asymmetric.SM2;
+import cn.hutool.crypto.symmetric.SymmetricCrypto;
 
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -105,6 +109,58 @@ public class EncryptUtils {
             throw new IllegalArgumentException("AES秘钥长度要求为16位、24位、32位");
         }
         return SecureUtil.aes(password.getBytes(StandardCharsets.UTF_8)).decryptStr(data, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * AES/CBC 加密（接口传输协议 v2）
+     *
+     * <p>安全：替代 ECB（相同明文块产生相同密文块，泄露结构模式）。
+     * 协议：{@code payload = Base64( IV(16字节) || 密文 )}；IV 每条消息随机生成并前置传输，
+     * 密钥仍为 16/24/32 位字符串的 UTF-8 字节（与旧协议一致）。前端 crypto-js CBC/Pkcs7 对应。</p>
+     *
+     * @param data     待加密数据
+     * @param password 秘钥字符串
+     * @return Base64(IV||密文)
+     */
+    public static String encryptByAesCbc(String data, String password) {
+        byte[] key = aesKeyBytes(password);
+        byte[] iv = RandomUtil.randomBytes(16);
+        SymmetricCrypto aes = new SymmetricCrypto("AES/CBC/PKCS5Padding",
+            new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        byte[] cipher = aes.encrypt(data, StandardCharsets.UTF_8);
+        return Base64.encode(ArrayUtil.addAll(iv, cipher));
+    }
+
+    /**
+     * AES/CBC 解密（接口传输协议 v2）：从 {@code Base64(IV||密文)} 取前 16 字节为 IV。
+     *
+     * @param data     待解密数据（Base64）
+     * @param password 秘钥字符串
+     * @return 解密后字符串
+     */
+    public static String decryptByAesCbc(String data, String password) {
+        byte[] key = aesKeyBytes(password);
+        byte[] payload = Base64.decode(data);
+        if (payload == null || payload.length <= 16 || payload.length % 16 != 0) {
+            throw new IllegalArgumentException("AES/CBC 密文格式非法");
+        }
+        byte[] iv = ArrayUtil.sub(payload, 0, 16);
+        byte[] cipher = ArrayUtil.sub(payload, 16, payload.length);
+        SymmetricCrypto aes = new SymmetricCrypto("AES/CBC/PKCS5Padding",
+            new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
+        return aes.decryptStr(cipher, StandardCharsets.UTF_8);
+    }
+
+    private static byte[] aesKeyBytes(String password) {
+        if (StrUtil.isBlank(password)) {
+            throw new IllegalArgumentException("AES需要传入秘钥信息");
+        }
+        // aes算法的秘钥要求是16位、24位、32位
+        int[] array = {16, 24, 32};
+        if (!ArrayUtil.contains(array, password.length())) {
+            throw new IllegalArgumentException("AES秘钥长度要求为16位、24位、32位");
+        }
+        return password.getBytes(StandardCharsets.UTF_8);
     }
 
     /**

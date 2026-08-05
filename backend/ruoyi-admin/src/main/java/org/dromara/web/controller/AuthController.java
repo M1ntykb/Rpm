@@ -131,7 +131,8 @@ public class AuthController {
         try {
             String decryptedAes = EncryptUtils.decryptByRsa(encryptedAes, apiDecryptPrivateKey);
             String aesPassword = EncryptUtils.decryptByBase64(decryptedAes);
-            return EncryptUtils.decryptByAes(trimmedBody, aesPassword);
+            // AES/CBC（payload = Base64(IV||密文)，协议 v2 替代 ECB）
+            return EncryptUtils.decryptByAesCbc(trimmedBody, aesPassword);
         } catch (Exception e) {
             log.warn("登录请求体解密失败, headerFlag={}", headerFlag, e);
             throw new ServiceException("登录请求解密失败，请检查前后端加密配置是否一致");

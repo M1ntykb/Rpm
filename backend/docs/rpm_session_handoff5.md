@@ -3852,8 +3852,36 @@ REJECT: dept_leader / admin_approve → submit
 3. [ ] 主库执行 `rpm_message_channel_perm.sql`（否则非超管无法访问消息通道运维接口）
 4. [ ] 本地开发设置 `RPM_REDIS_PASSWORD`（dev Redis 已改环境变量注入）
 5. [ ] git 历史清密（BFG/filter-repo）属破坏性操作，轮换完成后可再决策
-6. [ ] AES ECB→CBC/GCM 前后端协议级改造（低危，每请求随机密钥已缓解，留联调窗口）
+6. [x] ~~AES ECB→CBC/GCM 前后端协议级改造~~（2026-08-05 联调窗口完成，见下节）
 7. [ ] 历史 handoff 文档含旧密码记录，轮换后自然失效，未做改写
+
+---
+
+## 续接工作记录（2026-08-05，AES CBC 协议迁移联调窗口）
+
+### 一、改造内容
+
+接口加解密 AES 由 **ECB 迁移至 CBC**（前后端同步硬切换，不留 ECB 回落路径）：
+
+- **协议 v2**：`payload = Base64( IV(16字节) || 密文 )`；IV 每条消息随机生成并前置传输；密钥仍为 32 位随机字符串的 UTF-8 字节（与旧协议一致）；Java 侧 `AES/CBC/PKCS5Padding` ↔ 前端 crypto-js `CBC/Pkcs7`（二者填充等价）
+- **后端 3 处切换**：`DecryptRequestBodyWrapper`（CryptoFilter 请求解密）、`EncryptResponseBodyWrapper`（响应加密）、`AuthController.normalizeLoginBody`（登录手工解密兜底）；`EncryptUtils` 新增 `encryptByAesCbc`/`decryptByAesCbc`（hutool SymmetricCrypto + IvParameterSpec），旧 ECB 方法保留仅供 mybatis 字段加密器（当前停用）使用
+- **前端 1 处切换**：`crypto.ts` `encryptWithAes`/`decryptWithAes`（`request.ts` 唯一调用方）；IV 用 `CryptoJS.lib.WordArray.random(16)` 生成
+
+### 二、联调验证（全部通过）
+
+| 项 | 结果 |
+|----|------|
+| 跨语言字节级往返 | Node(crypto-js)↔Java(hutool) 双向 × 4 载荷（中文 JSON / 多块长文含 emoji / 恰好 16B / 单字符）全部 PASS |
+| 后端编译 | `ruoyi-common-encrypt` + `ruoyi-admin` 全依赖链通过 |
+| 前端 | ESLint 零错误；`npm run build:prod` 通过 |
+| **真实链路** | 本机 dev 实例（JDK21）：CBC v2 登录 `code:200 + access_token` 签发成功；旧 ECB 载荷 `500` 被拒（协议切换生效） |
+
+验证脚本（gitignore）：`backend/script/keys/aes-cbc-node.mjs`、`AesCbcJava.java`、`aes-cbc-login-test.mjs`。
+
+### 三、部署注意
+
+- **前后端必须同窗口发布**：旧 bundle 的 ECB 请求会被新后端拒绝（500），新 bundle 不会被旧后端识别；nginx 发布新前端 + 重启后端同一窗口完成即可
+- 无 `@ApiEncrypt(response = true)` 端点当前启用，响应加密路径（`EncryptResponseBodyWrapper`）改动经字节级往返覆盖验证
 
 ---
 
@@ -3862,6 +3890,7 @@ REJECT: dept_leader / admin_approve → submit
 | 线 | 主题 | 状态 |
 |----|------|------|
 | E | 全量安全诊断（27 项发现）+ P0/P1/P2 三阶段整改 | 代码侧全部完成并验证通过；凭据轮换/种子 SQL/环境变量注入待运维 |
+| F | AES ECB→CBC 协议迁移（08-05 联调窗口） | 已实现并真实链路验证通过；随前后端同窗口发布 |
 
-**建议下一窗口第一动作：**按第五节清单轮换生产凭据并注入新环境变量 → 重启远程后端 → 主库执行 `rpm_message_channel_perm.sql` → 抽验：申报规则列表（注入回归）、上传白名单拦截、里程碑外链协议过滤、SSE 通知可达。
+**建议下一窗口第一动作：**按 08-04 第五节清单轮换生产凭据并注入新环境变量 → 同一窗口发布新前端 bundle + 重启远程后端（AES CBC 硬切换）→ 主库执行 `rpm_message_channel_perm.sql` → 抽验：登录、申报规则列表（注入回归）、上传白名单拦截、里程碑外链协议过滤、SSE 通知可达。
 

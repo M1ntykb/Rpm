@@ -86,8 +86,8 @@ public class EncryptResponseBodyWrapper extends HttpServletResponseWrapper {
 
         // 获取原始内容
         String originalBody = this.getContent();
-        // 对内容进行加密
-        return EncryptUtils.encryptByAes(originalBody, aesPassword);
+        // 对内容进行加密（AES/CBC，payload = Base64(IV||密文)，协议 v2 替代 ECB）
+        return EncryptUtils.encryptByAesCbc(originalBody, aesPassword);
     }
 
     @Override

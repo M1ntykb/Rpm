@@ -34,8 +34,8 @@ public class DecryptRequestBodyWrapper extends HttpServletRequestWrapper {
         request.setCharacterEncoding(Constants.UTF8);
         byte[] readBytes = IoUtil.readBytes(request.getInputStream(), false);
         String requestBody = new String(readBytes, StandardCharsets.UTF_8);
-        // 解密 body 采用 AES 加密
-        String decryptBody = EncryptUtils.decryptByAes(requestBody, aesPassword);
+        // 解密 body 采用 AES/CBC（payload = Base64(IV||密文)，协议 v2 替代 ECB）
+        String decryptBody = EncryptUtils.decryptByAesCbc(requestBody, aesPassword);
         body = decryptBody.getBytes(StandardCharsets.UTF_8);
     }
 

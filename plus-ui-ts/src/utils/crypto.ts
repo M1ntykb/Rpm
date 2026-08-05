@@ -38,28 +38,40 @@ export const decryptBase64 = (str: string) => {
 };
 
 /**
- * 使用密钥对数据进行加密
+ * 使用密钥对数据进行加密（AES/CBC/Pkcs7，协议 v2）
+ *
+ * 安全：替代 ECB（相同明文块产生相同密文块，泄露结构模式）。
+ * payload = Base64(IV(16字节) || 密文)，IV 每消息随机生成并前置传输，
+ * 与服务端 EncryptUtils.decryptByAesCbc 对应。
+ *
  * @param message
  * @param aesKey
  * @returns {string}
  */
 export const encryptWithAes = (message: string, aesKey: CryptoJS.lib.WordArray) => {
+  const iv = CryptoJS.lib.WordArray.random(16);
   const encrypted = CryptoJS.AES.encrypt(message, aesKey, {
-    mode: CryptoJS.mode.ECB,
+    iv,
+    mode: CryptoJS.mode.CBC,
     padding: CryptoJS.pad.Pkcs7
   });
-  return encrypted.toString();
+  // IV 前置与密文拼接后统一 Base64
+  return CryptoJS.enc.Base64.stringify(iv.concat(encrypted.ciphertext));
 };
 
 /**
- * 使用密钥对数据进行解密
+ * 使用密钥对数据进行解密（AES/CBC/Pkcs7，协议 v2：Base64(IV||密文)）
  * @param message
  * @param aesKey
  * @returns {string}
  */
 export const decryptWithAes = (message: string, aesKey: CryptoJS.lib.WordArray) => {
-  const decrypted = CryptoJS.AES.decrypt(message, aesKey, {
-    mode: CryptoJS.mode.ECB,
+  const payload = CryptoJS.enc.Base64.parse(message);
+  const iv = CryptoJS.lib.WordArray.create(payload.words.slice(0, 4), 16);
+  const ciphertext = CryptoJS.lib.WordArray.create(payload.words.slice(4), payload.sigBytes - 16);
+  const decrypted = CryptoJS.AES.decrypt(CryptoJS.lib.CipherParams.create({ ciphertext }), aesKey, {
+    iv,
+    mode: CryptoJS.mode.CBC,
     padding: CryptoJS.pad.Pkcs7
   });
   return decrypted.toString(CryptoJS.enc.Utf8);
