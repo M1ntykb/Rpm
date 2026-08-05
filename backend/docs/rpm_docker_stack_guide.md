@@ -47,6 +47,19 @@ $env:JAVA_HOME='D:\Jdk\graalvm-jdk-21.0.10+8.1'
 2. 材料页预览（docx → docx-preview 新窗口；.doc → HTML）
 3. 扫描 PDF 异步识别进度对话框
 
+## HTTPS / WSS（INF-01）
+
+默认栈仅暴露 HTTP `:80`，便于本地联调。生产若由本机 Nginx 终止 TLS：
+
+1. 将 `server.crt` / `server.key` 放入 `backend/docker/rpm-stack/cert/`（勿提交私钥）
+2. 在 `docker-compose.yml` 的 `ruoyi-web` 服务中：
+   - 取消 `443:443` 端口映射注释
+   - 取消 volumes 中 `nginx.ssl.conf` 与 `cert` 挂载注释
+3. `docker compose up -d --force-recreate ruoyi-web`
+4. 浏览器访问 `https://localhost`；WebSocket 使用 `wss://`
+
+若 TLS 已在上游 CDN/负载均衡终止：可继续使用默认 `nginx.conf`，但必须确认上游向后端传递 `X-Forwarded-Proto=https`，业务入口不得长期明文暴露。
+
 ## 常见问题
 
 - 登录无验证码 / `NoClassDefFoundError: sun.font.SunFontManager`：镜像缺字体。`Dockerfile.admin` 已装 `fontconfig` + `dejavu-sans-fonts`；改 Dockerfile 后需 `docker compose build ruoyi-admin` 再 `--force-recreate`。验证：`Invoke-WebRequest http://127.0.0.1:8080/auth/code` 应返回 `data.img`

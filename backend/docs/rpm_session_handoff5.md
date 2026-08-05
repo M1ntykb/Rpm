@@ -3857,6 +3857,16 @@ REJECT: dept_leader / admin_approve → submit
 
 ---
 
+## 2026-08-04 当日工作量总览（handoff5）
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| E | 全量安全诊断（27 项发现）+ P0/P1/P2 三阶段整改 | 代码侧全部完成并验证通过；凭据轮换/种子 SQL/环境变量注入待运维 |
+
+（线 F AES CBC、线 G 本机环境清单见 2026-08-05 节。）
+
+---
+
 ## 续接工作记录（2026-08-05，AES CBC 协议迁移联调窗口）
 
 ### 一、改造内容
@@ -3885,12 +3895,51 @@ REJECT: dept_leader / admin_approve → submit
 
 ---
 
-## 2026-08-04 当日工作量总览（handoff5）
+## 续接工作记录（2026-08-05，本机环境与账户清单整理）
+
+### 一、背景
+
+安全整改后凭据改为环境变量注入、部分脚本去除硬编码默认值，本机/远程路径与口令散落在 handoff1–5、yml、ps1、docker 配置中，不便检索。按 handoff1–5 与现网配置汇总一份**本机环境与账户清单**，供后续会话与运维自查。
+
+### 二、产出物
+
+| 项 | 路径 | 说明 |
+|----|------|------|
+| 本机环境与账户清单 | `backend/script/keys/local-env-accounts.md` | **gitignore 保护，禁止入库**；含工具链路径、端口、DB/Redis/MinIO、应用账号、监控口令、JWT/RSA/SnailJob、整改后必设环境变量、常用启动命令 |
+| 新生产密钥（08-04 生成） | `backend/script/keys/generated-secrets-20260804.txt` | 同目录 gitignore；JWT + 2048 位 RSA×2，待注入生产 |
+
+清单已用 `git check-ignore` 验证被 `.gitignore` 的 `backend/script/keys/` 规则覆盖。
+
+### 三、清单覆盖范围（摘要，完整见文件）
+
+| 类别 | 要点 |
+|------|------|
+| 工具链 | JDK `D:\Jdk\graalvm-jdk-21.0.10+8.1`、Maven `F:\Code\MAVEN\apache-maven-3.9.2`、Node/npm、`F:\Code\mysql\bin\mysql.exe`、`D:\Redis\redis-cli.exe`、LibreOffice、tessdata |
+| 本机端口 | 后端 8080、前端 80、monitor 9090、SnailJob 8800/17888、MinIO 9000/9001、OCR 侧车 10000 |
+| 本机库 | master `ry_vue_5.x` / slave `rpm_research_project`，`root`/`123456` |
+| 远程库/Redis ⟳ | `172.16.17.102`，口令 `Hky*2103`（待轮换；走 `RPM_REMOTE_MYSQL_PWD` / `RPM_REDIS_PASSWORD`） |
+| MinIO | 本机 `M1nt031019`/bucket `rpm`；远程 `minio`/`Hky_2103_minio`/bucket `cxzx-project-manage`（待轮换） |
+| 业务账号 | `admin`/`rpm_*` 演示三角色密码 `123456`；冒烟 `rpm_*_t`/`admin123` |
+| 监控 | `ruoyi` + Local/Dev/Prod 三套 `RpMon#…` 口令（pom profile） |
+| 密钥 | JWT/RSA 生产值见 `generated-secrets-20260804.txt`；SnailJob token 待轮换；接口加解密已切 AES/CBC |
+
+标记 ⟳ 项与 08-04 第五节运维清单一致：轮换后请同步更新 `local-env-accounts.md`。
+
+### 四、未决
+
+1. [ ] 凭据轮换完成后，更新 `local-env-accounts.md` 中 ⟳ 项为新值（仍勿入库）
+2. [ ] 生产注入新 JWT/RSA 后，确认本机 `plus-ui-ts/.env.production.local` 与后端环境变量配对一致
+
+---
+
+## 2026-08-05 当日工作量总览（handoff5）
 
 | 线 | 主题 | 状态 |
 |----|------|------|
-| E | 全量安全诊断（27 项发现）+ P0/P1/P2 三阶段整改 | 代码侧全部完成并验证通过；凭据轮换/种子 SQL/环境变量注入待运维 |
-| F | AES ECB→CBC 协议迁移（08-05 联调窗口） | 已实现并真实链路验证通过；随前后端同窗口发布 |
+| F | AES ECB→CBC 协议迁移（联调窗口） | 已实现并真实链路验证通过；已推送；前后端须同窗口发布 |
+| G | 本机环境与账户清单整理 | 已产出 `backend/script/keys/local-env-accounts.md`（gitignore，不入库） |
 
-**建议下一窗口第一动作：**按 08-04 第五节清单轮换生产凭据并注入新环境变量 → 同一窗口发布新前端 bundle + 重启远程后端（AES CBC 硬切换）→ 主库执行 `rpm_message_channel_perm.sql` → 抽验：登录、申报规则列表（注入回归）、上传白名单拦截、里程碑外链协议过滤、SSE 通知可达。
+（08-04 线 E 见上文「2026-08-04 当日工作量总览」。）
+
+**建议下一窗口第一动作：**按 08-04 第五节清单轮换生产凭据并注入新环境变量 → 同一窗口发布新前端 bundle + 重启远程后端（AES CBC 硬切换）→ 主库执行 `rpm_message_channel_perm.sql` → 抽验：登录、申报规则列表（注入回归）、上传白名单拦截、里程碑外链协议过滤、SSE 通知可达 → 轮换后回写 `local-env-accounts.md`。
 
