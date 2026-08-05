@@ -71,10 +71,6 @@
         </dependency>
 
         <!--  demo模块  -->
-        <dependency>
-            <groupId>org.dromara</groupId>
-            <artifactId>ruoyi-demo</artifactId>
-        </dependency>
 
         <!--  科研项目管理模块  -->
         <dependency>
@@ -144,5 +140,17 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>demo</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.dromara</groupId>
+                    <artifactId>ruoyi-demo</artifactId>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
 </project>

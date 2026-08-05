@@ -19,7 +19,8 @@ export default defineConfig(({ mode, command }) => {
     // https://cn.vitejs.dev/config/#resolve-extensions
     plugins: createPlugins(env, command === 'build'),
     server: {
-      host: '0.0.0.0',
+      // INF/依赖安全：默认仅本机；局域网联调设 VITE_DEV_HOST=0.0.0.0（已升 Vite≥6.4.3）
+      host: env.VITE_DEV_HOST || '127.0.0.1',
       port: Number(env.VITE_APP_PORT),
       open: true,
       proxy: {

@@ -17,6 +17,7 @@ import org.dromara.system.domain.vo.SysUserVo;
 import org.dromara.system.mapper.SysNoticeMapper;
 import org.dromara.system.mapper.SysUserMapper;
 import org.dromara.system.service.ISysNoticeService;
+import org.dromara.system.service.support.NoticeContentSanitizer;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
@@ -33,6 +34,7 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
 
     private final SysNoticeMapper baseMapper;
     private final SysUserMapper userMapper;
+    private final NoticeContentSanitizer noticeContentSanitizer;
 
     /**
      * 分页查询通知公告列表
@@ -92,6 +94,7 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
     @Override
     public int insertNotice(SysNoticeBo bo) {
         SysNotice notice = MapstructUtils.convert(bo, SysNotice.class);
+        notice.setNoticeContent(noticeContentSanitizer.sanitize(notice.getNoticeContent()));
         return baseMapper.insert(notice);
     }
 
@@ -104,6 +107,7 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
     @Override
     public int updateNotice(SysNoticeBo bo) {
         SysNotice notice = MapstructUtils.convert(bo, SysNotice.class);
+        notice.setNoticeContent(noticeContentSanitizer.sanitize(notice.getNoticeContent()));
         return baseMapper.updateById(notice);
     }
 

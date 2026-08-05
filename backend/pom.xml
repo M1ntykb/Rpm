@@ -14,7 +14,8 @@
 
     <properties>
         <revision>5.5.2</revision>
-        <spring-boot.version>3.5.9</spring-boot.version>
+        <!-- GHSA-wwpq-f5c3-7hvx / CVE-2026-40973：≥3.5.14 -->
+        <spring-boot.version>3.5.14</spring-boot.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>21</java.version>
@@ -27,7 +28,8 @@
         <mybatis-plus.version>3.5.14</mybatis-plus.version>
         <p6spy.version>3.9.1</p6spy.version>
         <hutool.version>5.8.40</hutool.version>
-        <spring-boot-admin.version>3.5.5</spring-boot-admin.version>
+        <!-- 与 Spring Boot 3.5.14 对齐 -->
+        <spring-boot-admin.version>3.5.10</spring-boot-admin.version>
         <redisson.version>3.52.0</redisson.version>
         <lock4j.version>2.2.7</lock4j.version>
         <dynamic-ds.version>4.3.1</dynamic-ds.version>
@@ -37,6 +39,7 @@
         <lombok.version>1.18.40</lombok.version>
         <bouncycastle.version>1.80</bouncycastle.version>
         <justauth.version>1.16.7</justauth.version>
+        <owasp-html-sanitizer.version>20260313.1</owasp-html-sanitizer.version>
         <!-- 离线IP地址定位库 -->
         <ip2region.version>3.3.1</ip2region.version>
         <!-- OSS 配置 -->
@@ -67,9 +70,7 @@
                 <!-- 环境标识，需要与配置文件的名称相对应 -->
                 <profiles.active>local</profiles.active>
                 <logging.level>info</logging.level>
-                <monitor.username>ruoyi</monitor.username>
-                <!-- 监控/actuator Basic 口令：仅本地默认值；生产构建用 -Dmonitor.password= 覆盖，勿提交真实口令 -->
-                <monitor.password>RpMon#Local#9f3e7a</monitor.password>
+                <!-- 监控凭据必须通过 MONITOR_USERNAME / MONITOR_PASSWORD 环境变量提供 -->
             </properties>
         </profile>
         <profile>
@@ -78,8 +79,6 @@
                 <!-- 环境标识，需要与配置文件的名称相对应 -->
                 <profiles.active>dev</profiles.active>
                 <logging.level>info</logging.level>
-                <monitor.username>ruoyi</monitor.username>
-                <monitor.password>RpMon#Dev#5c8d2b</monitor.password>
             </properties>
             <activation>
                 <!-- 默认环境 -->
@@ -91,8 +90,6 @@
             <properties>
                 <profiles.active>prod</profiles.active>
                 <logging.level>warn</logging.level>
-                <monitor.username>ruoyi</monitor.username>
-                <monitor.password>RpMon#Prod#7e1a4c</monitor.password>
             </properties>
         </profile>
     </profiles>
@@ -132,6 +129,12 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+                <artifactId>owasp-java-html-sanitizer</artifactId>
+                <version>${owasp-html-sanitizer.version}</version>
             </dependency>
 
             <dependency>

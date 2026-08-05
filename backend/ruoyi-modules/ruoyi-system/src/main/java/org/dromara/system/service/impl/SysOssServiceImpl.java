@@ -39,6 +39,7 @@ import org.dromara.system.service.ISysOssContentPreviewProvider;
 import org.dromara.system.service.ISysOssService;
 import org.dromara.system.service.OssContentAccessService;
 import org.dromara.system.service.support.LibreOfficePdfConverter;
+import org.dromara.system.service.support.oss.SecureUploadService;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.cache.annotation.CacheEvict;
@@ -102,6 +103,7 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
     /** 走 content-text 的后缀（与 RpmOssContentPreviewProvider 文本集对齐的可预览子集） */
     private static final Set<String> TEXT_CONTENT_PREVIEW_SUFFIXES = Set.of("txt", "csv", "md");
 
+    private final SecureUploadService secureUploadService;
     private final SysOssMapper baseMapper;
     private final OssContentAccessService ossContentAccessService;
     private final LibreOfficePdfConverter libreOfficePdfConverter;
@@ -537,17 +539,18 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             throw new ServiceException("上传文件不能为空");
         }
         String originalfileName = file.getOriginalFilename();
-        String suffix = StringUtils.substring(originalfileName, originalfileName.lastIndexOf("."), originalfileName.length());
+        SecureUploadService.ValidatedUpload validated = secureUploadService.validate(file);
+        String suffix = validated.suffix();
         OssClient storage = OssFactory.instance();
         UploadResult uploadResult;
         try {
-            uploadResult = storage.uploadSuffix(file.getBytes(), suffix, file.getContentType());
+            uploadResult = storage.uploadSuffix(file.getInputStream(), suffix, file.getSize(), validated.contentType());
         } catch (IOException e) {
             throw new ServiceException(e.getMessage());
         }
         SysOssExt ext1 = new SysOssExt();
         ext1.setFileSize(file.getSize());
-        ext1.setContentType(file.getContentType());
+        ext1.setContentType(validated.contentType());
         // 保存文件信息
         return buildResultEntity(originalfileName, suffix, storage.getConfigKey(), uploadResult, ext1);
     }
@@ -561,6 +564,7 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
             throw new ServiceException("对象存储路径不能为空");
         }
         String originalfileName = file.getOriginalFilename();
+        SecureUploadService.ValidatedUpload validated = secureUploadService.validate(file);
         if (StringUtils.isBlank(originalfileName)) {
             throw new ServiceException("原始文件名不能为空");
         }
@@ -571,13 +575,13 @@ public class SysOssServiceImpl implements ISysOssService, OssService {
         OssClient storage = OssFactory.instance();
         UploadResult uploadResult;
         try {
-            uploadResult = storage.upload(file.getInputStream(), objectKey, file.getSize(), file.getContentType());
+            uploadResult = storage.upload(file.getInputStream(), objectKey, file.getSize(), validated.contentType());
         } catch (IOException e) {
             throw new ServiceException(e.getMessage());
         }
         SysOssExt ext1 = new SysOssExt();
         ext1.setFileSize(file.getSize());
-        ext1.setContentType(file.getContentType());
+        ext1.setContentType(validated.contentType());
         return buildResultEntity(originalfileName, suffix, storage.getConfigKey(), uploadResult, ext1);
     }
 

@@ -108,6 +108,11 @@ public interface IFlwInstanceService {
      * @param pageQuery  分页
      * @return 结果
      */
+    /**
+     * 激活或挂起流程实例。
+     */
+    boolean changeActive(Long instanceId, boolean active);
+
     TableDataInfo<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo instanceBo, PageQuery pageQuery);
 
     /**

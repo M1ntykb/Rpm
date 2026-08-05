@@ -77,8 +77,9 @@ redisson:
 
 --- # OSS 超时（实际 endpoint 读库 sys_oss_config）
 oss:
+  content-sign-secret: ${OSS_CONTENT_SIGN_SECRET}
   upload-subscribe-timeout-seconds: 20
-  presign-duration-seconds: 86400
+  presign-duration-seconds: ${OSS_CONTENT_URL_TTL_SECONDS:600}
   browser-proxy-enabled: true
   gateway-prefix: /prod-api
   # 公网入口示例：http://server.nceii.cn/prod-api

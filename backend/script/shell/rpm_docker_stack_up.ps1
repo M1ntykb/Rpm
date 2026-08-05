@@ -78,4 +78,5 @@ Pop-Location
 Write-Host ''
 Write-Host 'Stack started. Open http://localhost  (API via /prod-api -> :8080)'
 Write-Host 'Backend direct: http://localhost:8080'
+Write-Host 'HTTPS: place cert/server.crt+key, enable nginx.ssl.conf in docker-compose (see rpm_docker_stack_guide.md INF-01)'
 Write-Host 'Logs: docker logs -f rpm-ruoyi-admin'

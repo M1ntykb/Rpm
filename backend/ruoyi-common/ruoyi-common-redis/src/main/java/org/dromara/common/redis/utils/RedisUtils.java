@@ -223,6 +223,18 @@ public class RedisUtils {
     }
 
     /**
+     * 仅当缓存值与期望值一致时原子删除。
+     *
+     * @param key 缓存键
+     * @param expectedValue 期望值
+     * @return 是否成功消费
+     */
+    public static <T> boolean compareAndDeleteCacheObject(final String key, final T expectedValue) {
+        RBucket<T> bucket = CLIENT.getBucket(key);
+        return bucket.compareAndSet(expectedValue, null);
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值

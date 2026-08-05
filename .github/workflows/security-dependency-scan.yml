@@ -1,6 +1,6 @@
-# 安全依赖扫描（2026-08-04 安全整改）
-# - 后端：OWASP dependency-check（仅 CVSS>=9 阻断，避免历史噪声打断主干）
-# - 前端：npm audit（high 及以上，仅生产依赖）
+# 安全依赖扫描（2026-08-04 安全整改；2026-08-05 按审计报告加固）
+# - 后端：OWASP dependency-check（CVSS>=9 阻断）
+# - 前端：npm audit（high 及以上，生产依赖）+ 全量审计报告产物
 # 触发：每周日定时 + 手动；报告上传为 artifact 供审阅
 
 name: Security Dependency Scan
@@ -29,6 +29,27 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
           cache: 'maven'
+
+      - name: Assert Spring Boot floor (GHSA-wwpq-f5c3-7hvx)
+        run: |
+          ver=$(grep -oP '(?<=<spring-boot.version>)[^<]+' pom.xml | head -n1)
+          echo "spring-boot.version=$ver"
+          # 要求 >= 3.5.14（简单字符串比较：主版本锁定 3.5.x）
+          python3 - <<'PY'
+          import re, sys
+          from pathlib import Path
+          text = Path("pom.xml").read_text(encoding="utf-8")
+          m = re.search(r"<spring-boot\.version>([^<]+)</spring-boot\.version>", text)
+          if not m:
+              sys.exit("spring-boot.version not found")
+          ver = m.group(1).strip()
+          parts = [int(x) for x in ver.split(".")[:3]]
+          while len(parts) < 3:
+              parts.append(0)
+          if parts < [3, 5, 14]:
+              sys.exit(f"Spring Boot {ver} < 3.5.14 — refuse (GHSA-wwpq-f5c3-7hvx)")
+          print(f"OK: Spring Boot {ver}")
+          PY
 
       - name: Run OWASP dependency-check
         run: mvn -B -ntp org.owasp:dependency-check-maven:12.1.0:aggregate -DfailBuildOnCVSS=9 -Dformats=HTML,JSON
@@ -61,5 +82,46 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Assert critical package floors
+        run: |
+          node -e "
+          const pkg = require('./package.json');
+          const assertMin = (name, current, min) => {
+            const toNums = (v) => String(v).replace(/^\\^|~/, '').split('.').map((x) => parseInt(x, 10) || 0);
+            const a = toNums(current), b = toNums(min);
+            for (let i = 0; i < 3; i++) {
+              if ((a[i] || 0) > (b[i] || 0)) return;
+              if ((a[i] || 0) < (b[i] || 0)) {
+                console.error(name + ' ' + current + ' < ' + min);
+                process.exit(1);
+              }
+            }
+          };
+          assertMin('vite', pkg.devDependencies.vite, '6.4.3');
+          assertMin('vitest', pkg.devDependencies.vitest, '3.2.6');
+          assertMin('axios', pkg.dependencies.axios, '1.15.2');
+          assertMin('echarts', pkg.dependencies.echarts, '6.1.0');
+          assertMin('dompurify', pkg.dependencies.dompurify, '3.4.12');
+          if (pkg.dependencies['js-cookie']) {
+            console.error('js-cookie must remain removed (unused + GHSA-qjx8-664m-686j)');
+            process.exit(1);
+          }
+          console.log('OK: frontend security floors');
+          "
+
       - name: npm audit (production deps, high+)
         run: npm audit --omit=dev --audit-level=high
+
+      - name: npm audit full report (non-blocking)
+        if: always()
+        continue-on-error: true
+        run: npm audit --json > npm-audit-full.json || true
+
+      - name: Upload npm audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: plus-ui-ts/npm-audit-full.json
+          retention-days: 30
+          if-no-files-found: ignore

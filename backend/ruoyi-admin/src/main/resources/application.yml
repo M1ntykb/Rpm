@@ -200,8 +200,6 @@ springdoc:
       url: https://gitee.com/dromara/RuoYi-Vue-Plus
   #这里定义了两个分组，可定义多个，也可以不定义
   group-configs:
-    - group: 1.演示模块
-      packages-to-scan: org.dromara.demo
     - group: 2.通用模块
       packages-to-scan: org.dromara.web
     - group: 3.系统模块
@@ -216,8 +214,7 @@ xss:
   # 过滤开关
   enabled: true
   # 排除链接
-  excludeUrls:
-    - /system/notice
+  excludeUrls: []
 
 --- # 分布式锁 lock4j 全局配置
 lock4j:

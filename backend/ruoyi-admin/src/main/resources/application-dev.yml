@@ -8,8 +8,8 @@ spring.boot.admin.client:
     metadata:
       username: ${spring.boot.admin.client.username}
       userpassword: ${spring.boot.admin.client.password}
-  username: "@monitor.username@"
-  password: "@monitor.password@"
+  username: "${MONITOR_USERNAME:ruoyi}"
+  password: ${MONITOR_PASSWORD}
 
 --- # snail-job 配置
 snail-job:
@@ -280,9 +280,10 @@ captcha:
 
 --- # OSS 上传超时（秒）：网络异常时快速失败，避免接口长时间阻塞
 oss:
+  content-sign-secret: ${OSS_CONTENT_SIGN_SECRET}
   upload-subscribe-timeout-seconds: 20
   # MinIO/私有桶预签名 URL 有效期（秒）；浏览器代理签名复用此时长
-  presign-duration-seconds: 86400
+  presign-duration-seconds: ${OSS_CONTENT_URL_TTL_SECONDS:600}
   # 头像/附件走同网关代理（/dev-api → 后端 → MinIO），电脑/手机/公网一致，避免 127.0.0.1:9000 不可达
   browser-proxy-enabled: true
   # 与前端 VITE_APP_BASE_API 一致

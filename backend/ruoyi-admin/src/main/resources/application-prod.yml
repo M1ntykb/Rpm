@@ -11,8 +11,8 @@ spring.boot.admin.client:
     metadata:
       username: ${spring.boot.admin.client.username}
       userpassword: ${spring.boot.admin.client.password}
-  username: '@monitor.username@'
-  password: '@monitor.password@'
+  username: '${MONITOR_USERNAME:ruoyi}'
+  password: ${MONITOR_PASSWORD}
 
 --- # snail-job 配置
 snail-job:
@@ -240,11 +240,12 @@ rpm:
 
 --- # OSS 上传超时（秒）：生产环境建议适当放宽，兼顾稳定性与故障快速感知
 oss:
+  content-sign-secret: ${OSS_CONTENT_SIGN_SECRET}
   upload-subscribe-timeout-seconds: 60
-  # MinIO 私有桶预签名有效期（秒）；头像/FileUpload 展示依赖 matchingUrl 生成预签名 URL
-  # 生产推荐：保持 bucket 私有 + access_policy=1 + 本项 86400；勿将桶设为 public 却仍写 access_policy=1
+  # 浏览器代理内容签名有效期（秒），服务端上限为 900 秒
+  # 生产推荐：保持 bucket 私有 + access_policy=1；勿将桶设为 public 却仍写 access_policy=1
   # 运维：sys_oss_config 改 endpoint/密钥后需重启或 PUT /resource/oss/config/changeStatus 刷新 Redis
-  presign-duration-seconds: 86400
+  presign-duration-seconds: ${OSS_CONTENT_URL_TTL_SECONDS:600}
   # 头像/附件经 Nginx /prod-api 同源代理，验收时电脑/手机/公网均可访问
   browser-proxy-enabled: true
   gateway-prefix: /prod-api
@@ -271,4 +272,4 @@ springdoc:
 --- # 安全整改（2026-08-04）：跨域来源收敛为前端域名白名单（逗号分隔多个；按实际部署域名修改）
 security:
   cors:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://server.nceii.cn}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS}

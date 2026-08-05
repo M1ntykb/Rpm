@@ -7,7 +7,8 @@
 
 -- 菜单权限编码补齐（原流程菜单多数 perms 为空）
 UPDATE sys_menu SET perms = 'workflow:task:list' WHERE menu_id IN (11619, 11632, 11633);
-UPDATE sys_menu SET perms = 'workflow:task:monitor' WHERE menu_id IN (11631, 11621);
+UPDATE sys_menu SET perms = 'workflow:task:monitor' WHERE menu_id = 11631;
+UPDATE sys_menu SET perms = 'workflow:instance:list' WHERE menu_id = 11621;
 UPDATE sys_menu SET perms = 'workflow:task:start' WHERE menu_id IN (11629);
 
 -- 为“我的任务(11618)”和“流程监控(11630)”增加功能按钮权限（幂等）

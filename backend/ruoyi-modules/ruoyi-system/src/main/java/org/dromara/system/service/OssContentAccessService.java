@@ -1,20 +1,21 @@
 package org.dromara.system.service;
 
+import cn.hutool.core.util.HexUtil;
 import cn.hutool.crypto.digest.HMac;
 import cn.hutool.crypto.digest.HmacAlgorithm;
-import jakarta.servlet.http.HttpServletRequest;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.common.core.utils.ServletUtils;
 import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 
 /**
- * 浏览器同网关访问附件/头像：HMAC 签名 URL（可重复访问至过期，适配 img 重试）。
+ * 浏览器同网关访问附件/头像的短期 HMAC 签名 URL。
  */
 @Service
 @RequiredArgsConstructor
@@ -24,7 +25,17 @@ public class OssContentAccessService {
     private static final String GATEWAY_PREFIX_KEY = "oss.gateway-prefix";
     private static final String BROWSER_BASE_URL_KEY = "oss.browser-base-url";
     private static final String PRESIGN_DURATION_KEY = "oss.presign-duration-seconds";
-    private static final long DEFAULT_TTL_SECONDS = 86400L;
+    private static final String SIGN_SECRET_KEY = "oss.content-sign-secret";
+    private static final long DEFAULT_TTL_SECONDS = 600L;
+    private static final long MAX_TTL_SECONDS = 900L;
+    private static final int MIN_SECRET_BYTES = 32;
+
+    @PostConstruct
+    public void validateConfiguration() {
+        if (isBrowserProxyEnabled()) {
+            resolveSecret();
+        }
+    }
 
     public boolean isBrowserProxyEnabled() {
         return Boolean.TRUE.equals(SpringUtils.getProperty(PROXY_ENABLED_KEY, Boolean.class, Boolean.FALSE));
@@ -40,11 +51,18 @@ public class OssContentAccessService {
         if (ossId == null || exp == null || StringUtils.isBlank(sign)) {
             throw new ServiceException("附件访问签名无效");
         }
-        if (Instant.now().getEpochSecond() > exp) {
-            throw new ServiceException("附件访问签名已过期");
+        long now = Instant.now().getEpochSecond();
+        if (exp < now || exp > now + MAX_TTL_SECONDS) {
+            throw new ServiceException("附件访问签名已过期或有效期非法");
         }
-        String expect = sign(ossId, exp);
-        if (!expect.equalsIgnoreCase(sign)) {
+        byte[] expected = HexUtil.decodeHex(sign(ossId, exp));
+        byte[] actual;
+        try {
+            actual = HexUtil.decodeHex(sign);
+        } catch (RuntimeException e) {
+            throw new ServiceException("附件访问签名无效");
+        }
+        if (!MessageDigest.isEqual(expected, actual)) {
             throw new ServiceException("附件访问签名无效");
         }
     }
@@ -56,12 +74,9 @@ public class OssContentAccessService {
     }
 
     private String resolveSecret() {
-        String secret = SpringUtils.getProperty("oss.content-sign-secret");
-        if (StringUtils.isBlank(secret)) {
-            secret = SpringUtils.getProperty("sa-token.jwt-secret-key");
-        }
-        if (StringUtils.isBlank(secret)) {
-            secret = "RuoyiOssContentSignFallbackSecret_ChangeMe";
+        String secret = SpringUtils.getProperty(SIGN_SECRET_KEY);
+        if (StringUtils.isBlank(secret) || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException("oss.content-sign-secret 必须配置为至少 32 字节的独立随机密钥");
         }
         return secret;
     }
@@ -71,7 +86,7 @@ public class OssContentAccessService {
         if (duration == null || duration <= 0) {
             return DEFAULT_TTL_SECONDS;
         }
-        return duration;
+        return Math.min(duration, MAX_TTL_SECONDS);
     }
 
     private String resolveBrowserBase() {
@@ -79,39 +94,21 @@ public class OssContentAccessService {
         if (StringUtils.isNotBlank(configured)) {
             return trimTrailingSlash(configured.trim());
         }
-        HttpServletRequest request = ServletUtils.getRequest();
-        if (request == null) {
-            String prefix = normalizePrefix(SpringUtils.getProperty(GATEWAY_PREFIX_KEY, ""));
-            return StringUtils.isBlank(prefix) ? "" : prefix;
-        }
-        String proto = firstNonBlank(request.getHeader("X-Forwarded-Proto"), request.getScheme());
-        String host = firstNonBlank(request.getHeader("X-Forwarded-Host"), request.getHeader("Host"));
-        String prefix = normalizePrefix(SpringUtils.getProperty(GATEWAY_PREFIX_KEY, ""));
-        if (StringUtils.isBlank(host)) {
-            return prefix;
-        }
-        return proto + "://" + host + prefix;
+        return normalizePrefix(SpringUtils.getProperty(GATEWAY_PREFIX_KEY, ""));
     }
 
     private static String normalizePrefix(String prefix) {
         if (StringUtils.isBlank(prefix)) {
             return "";
         }
-        String p = prefix.trim();
-        if (!p.startsWith("/")) {
-            p = "/" + p;
+        String normalized = prefix.trim();
+        if (!normalized.startsWith("/")) {
+            normalized = "/" + normalized;
         }
-        return trimTrailingSlash(p);
+        return trimTrailingSlash(normalized);
     }
 
     private static String trimTrailingSlash(String value) {
-        if (value.endsWith("/")) {
-            return value.substring(0, value.length() - 1);
-        }
-        return value;
-    }
-
-    private static String firstNonBlank(String a, String b) {
-        return StringUtils.isNotBlank(a) ? a : b;
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }

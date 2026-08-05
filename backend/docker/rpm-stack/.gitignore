@@ -1,2 +1,6 @@
 .env
 dist/
+# TLS 私钥与证书（INF-01）；仅保留 cert/.gitkeep 与 README
+cert/*
+!cert/.gitkeep
+!cert/README.md

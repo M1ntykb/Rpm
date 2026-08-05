@@ -19,20 +19,18 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 
 /**
- * 通用配置
+ * 通用 Web 配置。
  *
  * @author Lion Li
  */
 @AutoConfiguration
 public class ResourcesConfig implements WebMvcConfigurer {
 
-    /**
-     * 允许的跨域来源（逗号分隔，支持通配模式）。默认 * 兼容开发联调；
-     * 生产环境务必在 application-prod.yml 收敛为前端域名白名单（security.cors.allowed-origin-patterns）。
-     */
-    @Value("${security.cors.allowed-origin-patterns:*}")
+    /** 允许的跨域来源，默认空列表（拒绝跨域）。 */
+    @Value("${security.cors.allowed-origin-patterns:}")
     private String allowedOriginPatterns;
 
     @Override
@@ -64,21 +62,18 @@ public class ResourcesConfig implements WebMvcConfigurer {
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        // 设置访问源地址（经 security.cors.allowed-origin-patterns 配置，生产收敛为白名单）
         Arrays.stream(StringUtils.split(allowedOriginPatterns, ","))
             .map(String::trim)
             .filter(StringUtils::isNotBlank)
+            .filter(origin -> !"*".equals(origin))
             .forEach(config::addAllowedOriginPattern);
-        // 设置访问源请求头
-        config.addAllowedHeader("*");
-        // 设置访问源请求方法
-        config.addAllowedMethod("*");
-        // 有效期 1800秒
+        config.setAllowedHeaders(List.of(
+            "Authorization", "Content-Type", "Accept", "X-Requested-With",
+            "clientid", "encrypt-key", "tenant-id"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setMaxAge(1800L);
-        // 添加映射路径，拦截一切请求
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
-        // 返回新的CorsFilter
         return new CorsFilter(source);
     }
 

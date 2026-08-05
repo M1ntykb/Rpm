@@ -8,7 +8,11 @@ logs/
 
 # IDE and local workspace metadata
 **/.idea/
-**/.vscode/
+# 共享 Cursor/VS Code 工作区配置（npm 任务检测依赖）；其余本地 .vscode 仍忽略
+**/.vscode/*
+!**/.vscode/settings.json
+!**/.vscode/tasks.json
+!**/.vscode/extensions.json
 .cursor-rules/
 
 # Java build artifacts
@@ -44,7 +48,12 @@ backend/script/sql/*_remote_dump.sql
 IDEA.md
 # 仅忽略仓库根目录下的本地 org/ 目录，勿匹配 src/main/java/org/**
 /org/
+# Windows 保留设备名文件（CON/PRN/AUX/NUL 等）。曾出现 plus-ui-ts/NUL，会导致 Cursor/VS Code
+# 无法 openTextDocument，从而报「npm 任务检测: 无法分析文件 .../package.json」
 plus-ui-ts/NUL
+plus-ui-ts/CON
+plus-ui-ts/PRN
+plus-ui-ts/AUX
 docs/superpowers/tmp-migrate-*.json
 backend/docker/_volumes/
 **/__pycache__/

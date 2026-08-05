@@ -1,5 +1,6 @@
 package org.dromara.workflow.controller;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.convert.Convert;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
@@ -10,7 +11,6 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
-import org.dromara.warm.flow.core.service.InsService;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.dromara.workflow.domain.bo.FlowCancelBo;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
@@ -36,7 +36,6 @@ import java.util.Map;
 @RequestMapping("/workflow/instance")
 public class FlwInstanceController extends BaseController {
 
-    private final InsService insService;
     private final IFlwInstanceService flwInstanceService;
 
     /**
@@ -45,6 +44,7 @@ public class FlwInstanceController extends BaseController {
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
      */
+    @SaCheckPermission("workflow:instance:list")
     @GetMapping("/pageByRunning")
     public TableDataInfo<FlowInstanceVo> selectRunningInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         return flwInstanceService.selectRunningInstanceList(flowInstanceBo, pageQuery);
@@ -56,6 +56,7 @@ public class FlwInstanceController extends BaseController {
      * @param flowInstanceBo 流程实例
      * @param pageQuery      分页
      */
+    @SaCheckPermission("workflow:instance:list")
     @GetMapping("/pageByFinish")
     public TableDataInfo<FlowInstanceVo> selectFinishInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         return flwInstanceService.selectFinishInstanceList(flowInstanceBo, pageQuery);
@@ -66,6 +67,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param businessId 业务id
      */
+    @SaCheckPermission("workflow:instance:query")
     @GetMapping("/getInfo/{businessId}")
     public R<FlowInstanceVo> getInfo(@PathVariable Long businessId) {
         return R.ok(flwInstanceService.queryByBusinessId(businessId));
@@ -76,6 +78,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param businessIds 业务id
      */
+    @SaCheckPermission("workflow:instance:remove")
     @DeleteMapping("/deleteByBusinessIds/{businessIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
     public R<Void> deleteByBusinessIds(@PathVariable List<Long> businessIds) {
@@ -87,6 +90,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param instanceIds 实例id
      */
+    @SaCheckPermission("workflow:instance:remove")
     @DeleteMapping("/deleteByInstanceIds/{instanceIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
     public R<Void> deleteByInstanceIds(@PathVariable List<Long> instanceIds) {
@@ -98,6 +102,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param instanceIds 实例id
      */
+    @SaCheckPermission("workflow:instance:remove")
     @DeleteMapping("/deleteHisByInstanceIds/{instanceIds}")
     @Log(title = "流程实例管理", businessType = BusinessType.DELETE)
     public R<Void> deleteHisByInstanceIds(@PathVariable List<Long> instanceIds) {
@@ -110,6 +115,7 @@ public class FlwInstanceController extends BaseController {
      * @param bo 参数
      */
     @RepeatSubmit()
+    @SaCheckPermission("workflow:instance:edit")
     @PutMapping("/cancelProcessApply")
     @Log(title = "流程实例管理", businessType = BusinessType.UPDATE)
     public R<Void> cancelProcessApply(@RequestBody FlowCancelBo bo) {
@@ -123,10 +129,11 @@ public class FlwInstanceController extends BaseController {
      * @param active 激活/挂起
      */
     @RepeatSubmit()
+    @SaCheckPermission("workflow:instance:edit")
     @PutMapping("/active/{id}")
     @Log(title = "流程实例管理", businessType = BusinessType.UPDATE)
     public R<Boolean> active(@PathVariable Long id, @RequestParam boolean active) {
-        return R.ok(active ? insService.active(id) : insService.unActive(id));
+        return R.ok(flwInstanceService.changeActive(id, active));
     }
 
     /**
@@ -135,6 +142,7 @@ public class FlwInstanceController extends BaseController {
      * @param flowInstanceBo 参数
      * @param pageQuery      分页
      */
+    @SaCheckPermission("workflow:instance:list")
     @GetMapping("/pageByCurrent")
     public TableDataInfo<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         return flwInstanceService.selectCurrentInstanceList(flowInstanceBo, pageQuery);
@@ -145,6 +153,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param businessId 业务id
      */
+    @SaCheckPermission("workflow:instance:query")
     @GetMapping("/flowHisTaskList/{businessId}")
     public R<Map<String, Object>> flowHisTaskList(@PathVariable String businessId) {
         return R.ok(flwInstanceService.flowHisTaskList(businessId));
@@ -155,6 +164,7 @@ public class FlwInstanceController extends BaseController {
      *
      * @param instanceId 流程实例id
      */
+    @SaCheckPermission("workflow:instance:variable")
     @GetMapping("/instanceVariable/{instanceId}")
     public R<Map<String, Object>> instanceVariable(@PathVariable Long instanceId) {
         return R.ok(flwInstanceService.instanceVariable(instanceId));
@@ -166,6 +176,7 @@ public class FlwInstanceController extends BaseController {
      * @param bo 参数
      */
     @RepeatSubmit()
+    @SaCheckPermission("workflow:instance:variable")
     @PutMapping("/updateVariable")
     @Log(title = "流程实例管理", businessType = BusinessType.UPDATE)
     public R<Void> updateVariable(@Validated @RequestBody FlowVariableBo bo) {
@@ -179,6 +190,7 @@ public class FlwInstanceController extends BaseController {
      */
     @Log(title = "流程实例管理", businessType = BusinessType.INSERT)
     @RepeatSubmit()
+    @SaCheckPermission("workflow:instance:edit")
     @PostMapping("/invalid")
     public R<Boolean> invalid(@Validated @RequestBody FlowInvalidBo bo) {
         return R.ok(flwInstanceService.processInvalid(bo));

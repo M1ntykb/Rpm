@@ -28,6 +28,7 @@ import org.dromara.system.mapper.SysUserMapper;
 import org.dromara.web.domain.vo.LoginVo;
 import org.dromara.web.service.IAuthStrategy;
 import org.dromara.web.service.SysLoginService;
+import org.dromara.web.service.VerificationCodeService;
 import org.springframework.stereotype.Service;
 
 /**
@@ -42,6 +43,7 @@ public class SmsAuthStrategy implements IAuthStrategy {
 
     private final SysLoginService loginService;
     private final SysUserMapper userMapper;
+    private final VerificationCodeService verificationCodeService;
 
     @Override
     public LoginVo login(String body, SysClientVo client) {
@@ -52,7 +54,7 @@ public class SmsAuthStrategy implements IAuthStrategy {
         String smsCode = loginBody.getSmsCode();
         LoginUser loginUser = TenantHelper.dynamic(tenantId, () -> {
             SysUserVo user = loadUserByPhonenumber(phonenumber);
-            loginService.checkLogin(LoginType.SMS, tenantId, user.getUserName(), () -> !validateSmsCode(tenantId, phonenumber, smsCode));
+            loginService.checkLogin(LoginType.SMS, tenantId, user.getUserName(), () -> !validateSmsCode(tenantId, client.getClientId(), phonenumber, smsCode));
             // 此处可根据登录用户的数据不同 自行创建 loginUser 属性不够用继承扩展就行了
             return loginService.buildLoginUser(user);
         });
@@ -78,13 +80,9 @@ public class SmsAuthStrategy implements IAuthStrategy {
     /**
      * 校验短信验证码
      */
-    private boolean validateSmsCode(String tenantId, String phonenumber, String smsCode) {
-        String code = RedisUtils.getCacheObject(GlobalConstants.CAPTCHA_CODE_KEY + phonenumber);
-        if (StringUtils.isBlank(code)) {
-            loginService.recordLogininfor(tenantId, phonenumber, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire"));
-            throw new CaptchaExpireException();
-        }
-        return code.equals(smsCode);
+    private boolean validateSmsCode(String tenantId, String clientId, String phonenumber, String smsCode) {
+        return verificationCodeService.consume(tenantId, clientId, VerificationCodeService.PURPOSE_LOGIN,
+            VerificationCodeService.CHANNEL_SMS, phonenumber, smsCode);
     }
 
     private SysUserVo loadUserByPhonenumber(String phonenumber) {

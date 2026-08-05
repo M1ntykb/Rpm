@@ -5,6 +5,7 @@ import cn.hutool.captcha.AbstractCaptcha;
 import cn.hutool.captcha.generator.CodeGenerator;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,16 +22,23 @@ import org.dromara.common.ratelimiter.annotation.RateLimiter;
 import org.dromara.common.ratelimiter.enums.LimitType;
 import org.dromara.common.redis.utils.RedisUtils;
 import org.dromara.common.web.config.properties.CaptchaProperties;
+import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.common.web.enums.CaptchaType;
 import org.dromara.sms4j.api.SmsBlend;
 import org.dromara.sms4j.api.entity.SmsResponse;
 import org.dromara.sms4j.core.factory.SmsFactory;
+import org.dromara.system.domain.SysUser;
+import org.dromara.system.mapper.SysUserMapper;
 import org.dromara.web.domain.vo.CaptchaVo;
+import org.dromara.web.service.VerificationCodeService;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
@@ -50,60 +58,81 @@ public class CaptchaController {
 
     private final CaptchaProperties captchaProperties;
     private final MailProperties mailProperties;
+    private final SysUserMapper userMapper;
+    private final VerificationCodeService verificationCodeService;
 
     /**
-     * 短信验证码
-     *
-     * @param phonenumber 用户手机号
+     * 发送短信验证码。发送操作仅允许 POST，避免浏览器预取触发。
      */
-    @RateLimiter(key = "#phonenumber", time = 60, count = 1)
-    @GetMapping("/resource/sms/code")
-    public R<Void> smsCode(@NotBlank(message = "{user.phonenumber.not.blank}") String phonenumber) {
-        String key = GlobalConstants.CAPTCHA_CODE_KEY + phonenumber;
-        String code = RandomUtil.randomNumbers(4);
-        RedisUtils.setCacheObject(key, code, Duration.ofMinutes(Constants.CAPTCHA_EXPIRATION));
-        // 验证码模板id 自行处理 (查数据库或写死均可)
-        String templateId = "";
+    @PostMapping("/resource/sms/code")
+    public R<Void> smsCode(
+        @NotBlank(message = "{user.phonenumber.not.blank}") @RequestParam String phonenumber,
+        @RequestParam(required = false) String tenantId,
+        @RequestParam(required = false) String clientId,
+        @RequestParam(required = false) String purpose,
+        @RequestHeader(value = "clientid", required = false) String headerClientId) {
+        String resolvedPurpose = verificationCodeService.normalizePurpose(purpose);
+        String resolvedClientId = verificationCodeService.resolveClientId(StringUtils.blankToDefault(clientId, headerClientId));
+        verificationCodeService.checkSendRate(tenantId, resolvedPurpose, VerificationCodeService.CHANNEL_SMS, phonenumber);
+        if (!targetExists(tenantId, VerificationCodeService.CHANNEL_SMS, phonenumber)) {
+            return R.ok();
+        }
+        String code = RandomUtil.randomNumbers(6);
         LinkedHashMap<String, String> map = new LinkedHashMap<>(1);
         map.put("code", code);
         SmsBlend smsBlend = SmsFactory.getSmsBlend("config1");
-        SmsResponse smsResponse = smsBlend.sendMessage(phonenumber, templateId, map);
+        SmsResponse smsResponse = smsBlend.sendMessage(phonenumber, "", map);
         if (!smsResponse.isSuccess()) {
             log.error("验证码短信发送异常 => {}", smsResponse);
-            return R.fail(smsResponse.getData().toString());
+            return R.fail("验证码发送失败，请稍后重试");
         }
+        verificationCodeService.store(tenantId, resolvedClientId, resolvedPurpose,
+            VerificationCodeService.CHANNEL_SMS, phonenumber, code);
         return R.ok();
     }
 
     /**
-     * 邮箱验证码
-     *
-     * @param email 邮箱
+     * 发送邮箱验证码。
      */
-    @GetMapping("/resource/email/code")
-    public R<Void> emailCode(@NotBlank(message = "{user.email.not.blank}") String email) {
+    @PostMapping("/resource/email/code")
+    public R<Void> emailCode(
+        @NotBlank(message = "{user.email.not.blank}") @RequestParam String email,
+        @RequestParam(required = false) String tenantId,
+        @RequestParam(required = false) String clientId,
+        @RequestParam(required = false) String purpose,
+        @RequestHeader(value = "clientid", required = false) String headerClientId) {
         if (!mailProperties.getEnabled()) {
             return R.fail("当前系统没有开启邮箱功能！");
         }
-        SpringUtils.getAopProxy(this).emailCodeImpl(email);
+        String resolvedPurpose = verificationCodeService.normalizePurpose(purpose);
+        String resolvedClientId = verificationCodeService.resolveClientId(StringUtils.blankToDefault(clientId, headerClientId));
+        verificationCodeService.checkSendRate(tenantId, resolvedPurpose, VerificationCodeService.CHANNEL_EMAIL, email);
+        if (!targetExists(tenantId, VerificationCodeService.CHANNEL_EMAIL, email)) {
+            return R.ok();
+        }
+        String code = RandomUtil.randomNumbers(6);
+        try {
+            MailUtils.sendText(email, "身份验证码", "您本次验证码为：" + code + "，有效期为"
+                + Constants.CAPTCHA_EXPIRATION + "分钟，请勿泄露给他人。");
+        } catch (Exception e) {
+            log.error("验证码邮件发送异常", e);
+            throw new ServiceException("验证码发送失败，请稍后重试");
+        }
+        verificationCodeService.store(tenantId, resolvedClientId, resolvedPurpose,
+            VerificationCodeService.CHANNEL_EMAIL, email, code);
         return R.ok();
     }
 
-    /**
-     * 邮箱验证码
-     * 独立方法避免验证码关闭之后仍然走限流
-     */
-    @RateLimiter(key = "#email", time = 60, count = 1)
-    public void emailCodeImpl(String email) {
-        String key = GlobalConstants.CAPTCHA_CODE_KEY + email;
-        String code = RandomUtil.randomNumbers(4);
-        RedisUtils.setCacheObject(key, code, Duration.ofMinutes(Constants.CAPTCHA_EXPIRATION));
-        try {
-            MailUtils.sendText(email, "登录验证码", "您本次验证码为：" + code + "，有效性为" + Constants.CAPTCHA_EXPIRATION + "分钟，请尽快填写。");
-        } catch (Exception e) {
-            log.error("验证码短信发送异常 => {}", e.getMessage());
-            throw new ServiceException(e.getMessage());
-        }
+    private boolean targetExists(String tenantId, String channel, String target) {
+        return TenantHelper.dynamic(StringUtils.blankToDefault(tenantId, "000000"), () -> {
+            LambdaQueryWrapper<SysUser> query = new LambdaQueryWrapper<>();
+            if (VerificationCodeService.CHANNEL_SMS.equals(channel)) {
+                query.eq(SysUser::getPhonenumber, target);
+            } else {
+                query.eq(SysUser::getEmail, target);
+            }
+            return userMapper.exists(query);
+        });
     }
 
     /**

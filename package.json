@@ -1,5 +1,18 @@
 {
-  "dependencies": {
-    "@qwen-code/sdk": "^0.1.5"
+  "name": "ruoyi-vue-plus-5x",
+  "private": true,
+  "description": "Monorepo root. Frontend app lives in plus-ui-ts; do not install unrelated packages here.",
+  "scripts": {
+    "dev": "npm --prefix plus-ui-ts run dev",
+    "build:prod": "npm --prefix plus-ui-ts run build:prod",
+    "build:dev": "npm --prefix plus-ui-ts run build:dev",
+    "preview": "npm --prefix plus-ui-ts run preview",
+    "lint:eslint": "npm --prefix plus-ui-ts run lint:eslint",
+    "lint:eslint:fix": "npm --prefix plus-ui-ts run lint:eslint:fix",
+    "prettier": "npm --prefix plus-ui-ts run prettier"
+  },
+  "engines": {
+    "node": ">=18.18.0",
+    "npm": ">=8.9.0"
   }
 }

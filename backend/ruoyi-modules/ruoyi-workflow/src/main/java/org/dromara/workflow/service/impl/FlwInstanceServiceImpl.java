@@ -1,5 +1,6 @@
 package org.dromara.workflow.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
@@ -83,6 +84,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public TableDataInfo<FlowInstanceVo> selectRunningInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         QueryWrapper<FlowInstanceBo> queryWrapper = buildQueryWrapper(flowInstanceBo);
+        restrictInstanceList(queryWrapper);
         queryWrapper.in("fi.flow_status", BusinessStatusEnum.runningStatus());
         Page<FlowInstanceVo> page = flwInstanceMapper.selectInstanceList(pageQuery.build(), queryWrapper);
         return TableDataInfo.build(page);
@@ -97,6 +99,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public TableDataInfo<FlowInstanceVo> selectFinishInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         QueryWrapper<FlowInstanceBo> queryWrapper = buildQueryWrapper(flowInstanceBo);
+        restrictInstanceList(queryWrapper);
         queryWrapper.in("fi.flow_status", BusinessStatusEnum.finishStatus());
         Page<FlowInstanceVo> page = flwInstanceMapper.selectInstanceList(pageQuery.build(), queryWrapper);
         return TableDataInfo.build(page);
@@ -111,6 +114,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public FlowInstanceVo queryByBusinessId(Long businessId) {
         FlowInstance instance = this.selectInstByBusinessId(Convert.toStr(businessId));
+        assertInstanceAccess(instance);
         FlowInstanceVo instanceVo = BeanUtil.toBean(instance, FlowInstanceVo.class);
         Definition definition = defService.getById(instanceVo.getDefinitionId());
         instanceVo.setFlowName(definition.getFlowName());
@@ -183,10 +187,10 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteByBusinessIds(List<String> businessIds) {
         List<FlowInstance> flowInstances = flowInstanceMapper.selectList(new LambdaQueryWrapper<FlowInstance>().in(FlowInstance::getBusinessId, businessIds));
-        if (CollUtil.isEmpty(flowInstances)) {
-            log.warn("未找到对应的流程实例信息，无法执行删除操作。");
-            return false;
+        if (flowInstances.size() != new HashSet<>(businessIds).size()) {
+            throw new ServiceException("流程实例不存在或无权操作");
         }
+        flowInstances.forEach(this::assertInstanceAccess);
         return insService.remove(StreamUtils.toList(flowInstances, FlowInstance::getId));
     }
 
@@ -199,6 +203,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteByInstanceIds(List<Long> instanceIds) {
         // 获取实例信息
+        assertInstanceIdsAccess(instanceIds);
         List<Instance> instances = insService.getByIds(instanceIds);
         if (CollUtil.isEmpty(instances)) {
             log.warn("未找到对应的流程实例信息，无法执行删除操作。");
@@ -233,6 +238,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteHisByInstanceIds(List<Long> instanceIds) {
         // 获取实例信息
+        assertInstanceIdsAccess(instanceIds);
         List<Instance> instances = insService.getByIds(instanceIds);
         if (CollUtil.isEmpty(instances)) {
             log.warn("未找到对应的流程实例信息，无法执行删除操作。");
@@ -271,10 +277,11 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean cancelProcessApply(FlowCancelBo bo) {
-        Instance instance = selectInstByBusinessId(bo.getBusinessId());
+        FlowInstance instance = selectInstByBusinessId(bo.getBusinessId());
         if (instance == null) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
+        assertInstanceAccess(instance);
         Definition definition = defService.getById(instance.getDefinitionId());
         if (definition == null) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_DEF);
@@ -290,6 +297,42 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             .ignore(true);
         taskService.revoke(instance.getId(), flowParams);
         return true;
+    }
+
+    @Override
+    public boolean changeActive(Long instanceId, boolean active) {
+        assertInstanceIdAccess(instanceId);
+        return active ? insService.active(instanceId) : insService.unActive(instanceId);
+    }
+
+    private void restrictInstanceList(QueryWrapper<FlowInstanceBo> queryWrapper) {
+        if (!canManageAllInstances()) {
+            queryWrapper.eq("fi.create_by", LoginHelper.getUserIdStr());
+        }
+    }
+
+    private void assertInstanceIdsAccess(List<Long> instanceIds) {
+        List<FlowInstance> instances = flowInstanceMapper.selectByIds(instanceIds);
+        if (instances.size() != new HashSet<>(instanceIds).size()) {
+            throw new ServiceException("流程实例不存在或无权操作");
+        }
+        instances.forEach(this::assertInstanceAccess);
+    }
+
+    private void assertInstanceIdAccess(Long instanceId) {
+        assertInstanceAccess(flowInstanceMapper.selectById(instanceId));
+    }
+
+    private void assertInstanceAccess(FlowInstance instance) {
+        if (instance == null || (!canManageAllInstances()
+            && !StringUtils.equals(LoginHelper.getUserIdStr(), instance.getCreateBy()))) {
+            throw new ServiceException("流程实例不存在或无权访问");
+        }
+    }
+
+    private boolean canManageAllInstances() {
+        return LoginHelper.isSuperAdmin() || LoginHelper.isTenantAdmin()
+            || StpUtil.hasPermission("workflow:instance:manage");
     }
 
     /**
@@ -317,6 +360,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         if (ObjectUtil.isNull(flowInstance)) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
+        assertInstanceAccess(flowInstance);
         Long instanceId = flowInstance.getId();
 
         // 先组装待审批任务（运行中的任务）
@@ -383,6 +427,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
         FlowInstance flowInstance = flowInstanceMapper.selectById(instanceId);
+        assertInstanceAccess(flowInstance);
         Map<String, Object> variableMap = Optional.ofNullable(flowInstance.getVariableMap()).orElse(Collections.emptyMap());
         List<Map<String, Object>> variableList = variableMap.entrySet().stream()
             .map(entry -> Map.of("key", entry.getKey(), "value", entry.getValue()))
@@ -402,6 +447,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         if (flowInstance == null) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
+        assertInstanceAccess(flowInstance);
         Map<String, Object> variableMap = new HashMap<>(Optional.ofNullable(flowInstance.getVariableMap()).orElse(Collections.emptyMap()));
         if (!variableMap.containsKey(bo.getKey())) {
             log.error("变量不存在: {}", bo.getKey());
@@ -420,6 +466,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      */
     @Override
     public void setVariable(Long instanceId, Map<String, Object> variable) {
+        assertInstanceIdAccess(instanceId);
         Instance instance = insService.getById(instanceId);
         if (instance != null) {
             taskService.mergeVariable(instance, variable);
@@ -454,6 +501,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean processInvalid(FlowInvalidBo bo) {
+        assertInstanceIdAccess(bo.getId());
         Instance instance = insService.getById(bo.getId());
         if (instance != null) {
             BusinessStatusEnum.checkInvalidStatus(instance.getFlowStatus());
@@ -473,6 +521,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean terminateByInstanceId(Long instanceId, String comment) {
+        assertInstanceIdAccess(instanceId);
         Instance instance = insService.getById(instanceId);
         if (instance != null) {
             BusinessStatusEnum.checkInvalidStatus(instance.getFlowStatus());

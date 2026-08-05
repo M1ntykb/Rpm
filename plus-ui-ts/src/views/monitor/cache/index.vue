@@ -143,7 +143,8 @@ const getList = async () => {
   const res = await getCache();
   proxy?.$modal.closeLoading();
   cache.value = res.data;
-  const commandstatsIntance = echarts.init(commandstats.value, 'macarons');
+  // ECharts 6：未注册自定义主题时使用默认主题（原 macarons 未引入）
+  const commandstatsIntance = echarts.init(commandstats.value);
   commandstatsIntance.setOption({
     tooltip: {
       trigger: 'item',
@@ -162,7 +163,7 @@ const getList = async () => {
       }
     ]
   });
-  const usedmemoryInstance = echarts.init(usedmemory.value, 'macarons');
+  const usedmemoryInstance = echarts.init(usedmemory.value);
   usedmemoryInstance.setOption({
     tooltip: {
       formatter: '{b} <br/>{a} : ' + cache.value.info.used_memory_human

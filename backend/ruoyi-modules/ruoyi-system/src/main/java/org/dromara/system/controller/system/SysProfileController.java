@@ -26,6 +26,7 @@ import org.dromara.system.domain.vo.SysUserVo;
 import org.dromara.system.enums.UserOssCategory;
 import org.dromara.system.service.ISysOssService;
 import org.dromara.system.service.ISysUserService;
+import org.dromara.system.service.support.oss.SecureUploadService;
 import org.dromara.system.service.support.oss.SysUserOssPathBuilder;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -48,6 +49,7 @@ public class SysProfileController extends BaseController {
 
     private final ISysUserService userService;
     private final ISysOssService ossService;
+    private final SecureUploadService secureUploadService;
 
     /**
      * 个人信息
@@ -120,32 +122,22 @@ public class SysProfileController extends BaseController {
     @Log(title = "用户头像", businessType = BusinessType.UPDATE)
     @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<AvatarVo> avatar(@RequestPart("avatarfile") MultipartFile avatarfile) {
-        if (ObjectUtil.isNotNull(avatarfile) && !avatarfile.isEmpty()) {
-            String extension = FileUtil.extName(avatarfile.getOriginalFilename());
-            if (!StringUtils.equalsAnyIgnoreCase(extension, MimeTypeUtils.IMAGE_EXTENSION)) {
-                return R.fail("文件格式不正确，请上传" + Arrays.toString(MimeTypeUtils.IMAGE_EXTENSION) + "格式");
-            }
-            Long userId = LoginHelper.getUserId();
-            String tenantId = LoginHelper.getTenantId();
-            SysUserVo user = userService.selectUserById(userId);
-            String ym = user.getOssStorageYm();
-            if (StringUtils.isBlank(ym)) {
-                ym = SysUserOssPathBuilder.resolveYm(new Date());
-                String resolvedYm = ym;
-                DataPermissionHelper.ignore(() -> userService.updateUserOssStorageYm(userId, resolvedYm));
-            }
-            OssClient storage = OssFactory.instance();
-            String key = SysUserOssPathBuilder.buildObjectKey(
-                storage.getPrefix(), tenantId, ym, userId, UserOssCategory.AVATAR,
-                avatarfile.getOriginalFilename(), storage::exists);
-            SysOssVo oss = ossService.upload(avatarfile, key);
-            String avatar = oss.getUrl();
-            boolean updateSuccess = DataPermissionHelper.ignore(() -> userService.updateUserAvatar(userId, oss.getOssId()));
-            if (updateSuccess) {
-                return R.ok(new AvatarVo(avatar));
-            }
+        MultipartFile safeAvatar = secureUploadService.sanitizeAvatar(avatarfile);
+        Long userId = LoginHelper.getUserId();
+        String tenantId = LoginHelper.getTenantId();
+        SysUserVo user = userService.selectUserById(userId);
+        String ym = user.getOssStorageYm();
+        if (StringUtils.isBlank(ym)) {
+            ym = SysUserOssPathBuilder.resolveYm(new Date());
+            String resolvedYm = ym;
+            DataPermissionHelper.ignore(() -> userService.updateUserOssStorageYm(userId, resolvedYm));
         }
-        return R.fail("上传图片异常，请联系管理员");
+        OssClient storage = OssFactory.instance();
+        String key = SysUserOssPathBuilder.buildObjectKey(storage.getPrefix(), tenantId, ym, userId,
+            UserOssCategory.AVATAR, safeAvatar.getOriginalFilename(), storage::exists);
+        SysOssVo oss = ossService.upload(safeAvatar, key);
+        boolean updated = DataPermissionHelper.ignore(() -> userService.updateUserAvatar(userId, oss.getOssId()));
+        return updated ? R.ok(new AvatarVo(oss.getUrl())) : R.fail("上传图片异常，请联系管理员");
     }
 
     /**

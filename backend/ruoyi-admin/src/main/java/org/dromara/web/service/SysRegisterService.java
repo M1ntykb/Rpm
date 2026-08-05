@@ -1,5 +1,6 @@
 package org.dromara.web.service;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -38,6 +39,7 @@ public class SysRegisterService {
     private final ISysUserService userService;
     private final SysUserMapper userMapper;
     private final CaptchaProperties captchaProperties;
+    private final VerificationCodeService verificationCodeService;
 
     /**
      * 注册
@@ -82,33 +84,48 @@ public class SysRegisterService {
      * 忘记密码：通过用户名 + 验证码重置密码
      */
     public void resetPassword(ForgotPasswordBody body) {
-        String tenantId = body.getTenantId();
+        String tenantId = StringUtils.blankToDefault(body.getTenantId(), "000000");
         String username = body.getUsername();
         String newPassword = body.getNewPassword();
         String confirmPassword = body.getConfirmPassword();
         if (!StringUtils.equals(newPassword, confirmPassword)) {
             throw new UserException("两次密码输入不一致");
         }
-        if (captchaProperties.getEnable()) {
-            validateCaptcha(tenantId, username, body.getCode(), body.getUuid());
-        }
 
-        boolean updated = TenantHelper.dynamic(tenantId, () -> {
+        Long userId = TenantHelper.dynamic(tenantId, () -> {
             SysUser user = userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
                 .eq(SysUser::getUserName, username)
                 .last("limit 1"));
-            if (user == null) {
-                return false;
+            if (user == null || !matchesBoundTarget(user, body.getVerificationType(), body.getVerificationTarget())) {
+                return null;
             }
-            SysUser upd = new SysUser();
-            upd.setUserId(user.getUserId());
-            upd.setPassword(BCrypt.hashpw(newPassword));
-            return userMapper.updateById(upd) > 0;
+            boolean verified = verificationCodeService.consume(tenantId, body.getClientId(),
+                VerificationCodeService.PURPOSE_RESET_PASSWORD, body.getVerificationType(),
+                body.getVerificationTarget(), body.getVerificationCode());
+            if (!verified) {
+                return null;
+            }
+            SysUser update = new SysUser();
+            update.setUserId(user.getUserId());
+            update.setPassword(BCrypt.hashpw(newPassword));
+            return userMapper.updateById(update) > 0 ? user.getUserId() : null;
         });
-        if (!updated) {
-            throw new UserException("user.not.exists", username);
+        if (userId == null) {
+            recordLogininfor(tenantId, username, Constants.LOGIN_FAIL, "密码重置身份验证失败");
+            throw new UserException("账号信息或身份验证码错误");
         }
-        recordLogininfor(tenantId, username, Constants.LOGIN_SUCCESS, "密码重置成功");
+        StpUtil.kickout(userId);
+        recordLogininfor(tenantId, username, Constants.LOGIN_SUCCESS, "密码重置成功，已注销现有会话");
+    }
+
+    private boolean matchesBoundTarget(SysUser user, String verificationType, String target) {
+        if (VerificationCodeService.CHANNEL_SMS.equals(verificationType)) {
+            return StringUtils.equals(user.getPhonenumber(), target);
+        }
+        if (VerificationCodeService.CHANNEL_EMAIL.equals(verificationType)) {
+            return StringUtils.equalsIgnoreCase(user.getEmail(), target);
+        }
+        return false;
     }
 
     /**
