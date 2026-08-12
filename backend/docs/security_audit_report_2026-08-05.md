@@ -16,9 +16,9 @@
 | 审计类型 | 静态代码审计、配置审计、前端依赖 SCA、后端显式依赖核查 |
 | 审计范围 | Java/Spring Boot 后端、Vue/TypeScript 前端、Nginx/Docker 配置、认证授权、文件处理、凭据管理及第三方依赖 |
 | 未覆盖内容 | 生产环境渗透测试、DAST、云资源/IAM、数据库权限、WAF/CDN、真实网络拓扑和完整 Maven 传递依赖扫描 |
-| 风险状态 | 后端 BE-01～BE-12 已完成代码整改；BE-02 的任务参与者授权仍需业务确认，BE-05/BE-06 的历史凭据仍需运维轮换；前端发现项不在本轮整改范围 |
-| 文档版本 | v1.2（2026-08-05：已执行 BE-01～BE-12 后端安全整改与回归验证） |
-| 最新整改复测 | 2026-08-05 |
+| 风险状态 | 后端 BE-01～BE-12 与前端 FE-01～FE-08 已完成代码整改；BE-05/BE-06 历史凭据轮换及生产 TLS、Cookie、CORS/Origin 白名单仍需运维闭环 |
+| 文档版本 | v1.6（2026-08-12：BE-02 参与者只读规则经业务确认落地，含任务级 IDOR 与 rpm 驳回次生修复；此前完成统一安全事件日志、回归测试、CI 门禁与 SBOM） |
+| 最新整改复测 | 2026-08-12 |
 | 文档用途 | 安全评审 / 整改立项 / 研发排期 / 复测验收 |
 
 ### 1.1 风险等级定义
@@ -66,16 +66,21 @@
 
 > **处置原则：** 账号接管、工作流越权和生产凭据泄漏建议按 **P0 紧急事件** 处理，而不是按一般代码优化处理。
 
-### 2.2 本轮后端整改结论（2026-08-05）
+### 2.2 整改与复测结论（截至 2026-08-12）
 
 | 项目 | 结论 |
 |---|---|
 | 后端代码整改 | BE-01～BE-12 已完成对应代码、配置和 SQL 修复 |
 | 编译验证 | `ruoyi-admin`、`ruoyi-workflow`、`ruoyi-system` 及其依赖模块编译成功，Maven Reactor 共 30 个模块 `BUILD SUCCESS` |
-| 自动化测试 | 新增 8 个安全回归测试，结果为 8 通过、0 失败、0 错误、0 跳过 |
+| 自动化测试 | 安全回归测试累计 68 项全部通过（验证码一次性/并发消费、忘记密码所有权、工作流同租户/跨租户/批量 ID 越权、参与者只读通道、任务级 IDOR、安全事件告警等） |
+| 安全告警 | 新增统一 `SecurityEventLogger`：限流命中、验证码消费失败、密码重置拒绝、登录锁定、CSRF 拦截均输出结构化 `security_event`，窗口达阈值输出 ERROR 级 `security_alert` 供日志平台告警 |
+| CI 门禁 | 新增 `security-regression.yml`（后端安全测试 + 前端 Vitest + Gitleaks 秘密扫描阻断）；`security-dependency-scan.yml` 增加前后端 CycloneDX SBOM 产物 |
 | 差异质量检查 | `git diff --check -- backend` 通过；根 POM 未发现连续问号乱码 |
-| 业务待确认 | BE-02 当前采用“流程发起人或管理员”最低授权策略；任务参与者访问非本人发起流程的规则需业务确认 |
+| 业务规则已确认 | BE-02 参与者只读通道：只读三入口放行任务参与者（待办/转办/委托/抄送/历史办理/协作），写操作仍限发起人与管理通道；角色绑定见 `script/sql/rpm_workflow_instance_read_permission_patch.sql` |
 | 运维待闭环 | 轮换历史监控、MinIO/KMS、MySQL、Redis 等真实凭据，并配置生产环境密钥和 CORS 白名单 |
+| 前端安全整改 | FE-01～FE-08 已完成：Web 使用 HttpOnly Cookie，会话 Token 不再进入 Web Storage、iframe/WebSocket URL 或 SSE Header，外链/iframe/redirect 统一实施安全 URL 策略 |
+| 本轮新增验证 | URL 安全 Vitest 30 项通过；CSRF JUnit 4 项通过；定向 ESLint、前端生产构建及后端 30 模块聚合编译通过 |
+| 验证限制 | 全量 `vue-tsc --noEmit` 仍受仓库既有类型基线错误阻断，本轮安全整改文件未出现在报错列表中 |
 | 前端联动 | 验证码发送接口已由 GET 改为 POST；忘记密码请求必须携带验证码目标、渠道、验证码和客户端标识 |
 
 ---
@@ -112,7 +117,7 @@
 | 编号 | 标题 | 等级 | 优先级 | 方向 | 整改状态 |
 |---|---|---|---|---|---|
 | BE-01 | 忘记密码接口缺少账号所有权验证 | Critical | P0 | 后端 | ✅ 后端已修复 |
-| BE-02 | 工作流实例接口缺少权限和资源归属校验 | High | P0 | 后端 | 🔶 核心越权已修复，参与者规则待确认 |
+| BE-02 | 工作流实例接口缺少权限和资源归属校验 | High | P0 | 后端 | ✅ 已修复（2026-08-12 参与者只读规则经业务确认落地） |
 | BE-03 | 生产应用包含无权限 Demo Controller | High | P0 | 后端 / DevOps | ✅ 后端已修复 |
 | BE-04 | 短信和邮箱验证码接口可被批量滥用 | High | P1 | 后端 | ✅ 后端已修复 |
 | BE-05 | 生产监控凭据硬编码在 Git 跟踪文件中 | High | P0 | DevOps / 安全 | 🔶 代码已修复，待轮换历史凭据 |
@@ -123,14 +128,14 @@
 | BE-10 | 头像上传仅检查扩展名 | Medium | P1 | 后端 | ✅ 后端已修复并测试 |
 | BE-11 | XSS 过滤机制覆盖和处理方式不足 | Medium | P2 | 后端 | ✅ 后端已修复并测试 |
 | BE-12 | CORS 默认配置过于开放 | Medium | P2 | 后端 | ✅ 代码已修复，待配置生产白名单 |
-| FE-01 | Bearer Token 长期存储在 localStorage | High | P1 | 前端 | ⬜ |
-| FE-02 | 用户原始密码明文存储在 sessionStorage | High | P0/P1 | 前端 | ⬜ |
-| FE-03 | Token 被拼入 iframe URL | High | P0 | 前后端 | ⬜ |
-| FE-04 | Token 被拼入 WebSocket 握手 URL | High | P0 | 前后端 | ⬜ |
-| FE-05 | CSP 允许不安全脚本执行 | Medium | P2 | 前端 / 运维 | ⬜ |
-| FE-06 | 动态 iframe 缺少协议、来源白名单和 sandbox | Medium-Low | P2 | 前端 | ⬜ |
-| FE-07 | 外部菜单 URL 校验不严格 | Low-Medium | P2 | 前端 | ⬜ |
-| FE-08 | 登录 redirect 缺少站内白名单 | Low | P3 | 前端 | ⬜ |
+| FE-01 | Bearer Token 长期存储在 localStorage | High | P1 | 前端 | ✅ 代码已修复，生产 Cookie/TLS 待验证 |
+| FE-02 | 用户原始密码明文存储在 sessionStorage | High | P0/P1 | 前端 | ✅ 已修复 |
+| FE-03 | Token 被拼入 iframe URL | High | P0 | 前后端 | ✅ 已修复，历史日志待清理 |
+| FE-04 | Token 被拼入 WebSocket 握手 URL | High | P0 | 前后端 | ✅ 已采用 HttpOnly Cookie + Origin 校验修复 |
+| FE-05 | CSP 允许不安全脚本执行 | Medium | P2 | 前端 / 运维 | ✅ 已移除 `unsafe-eval`，nonce/`unsafe-inline` 待加固 |
+| FE-06 | 动态 iframe 缺少协议、来源白名单和 sandbox | Medium-Low | P2 | 前端 | ✅ 已修复 |
+| FE-07 | 外部菜单 URL 校验不严格 | Low-Medium | P2 | 前端 | ✅ 已修复，生产外链白名单待配置 |
+| FE-08 | 登录 redirect 缺少站内白名单 | Low | P3 | 前端 | ✅ 已修复 |
 | INF-01 | 默认 Nginx 仅监听 HTTP | Medium→High* | P1/P2 | 运维 | ✅ 配置已就绪，生产待启用证书 |
 
 \* 无上游 TLS 终止时应按 High 处理。
@@ -227,7 +232,7 @@
 - [x] 同一重置令牌第二次使用失败
 - [x] 重置密码后旧 Token 全部失效
 - [x] 不存在通过错误响应枚举用户名的差异
-- [ ] 对暴力请求和批量账号重置尝试有明确限流和告警（限流已实现，安全告警待接入）
+- [x] 对暴力请求和批量账号重置尝试有明确限流和告警（发送多维限流 + 验证码消费失败/重置拒绝均输出 `security_event` 并在窗口达阈值后输出 `security_alert`；接入具体告警平台为运维动作）
 
 ---
 
@@ -239,20 +244,22 @@
 | 整改优先级 | P0 |
 
 
-**整改状态（2026-08-05）**：🔶 核心越权修复完成，任务参与者授权规则待业务确认
+**整改状态（2026-08-12）**：✅ 修复完成，参与者只读规则已经业务确认并落地
 
 **已实施修复**
 
 - 控制器增加实例列表、查询、删除、修改和变量操作等细粒度权限。
 - 服务层对详情、列表、删除、撤销、历史、变量、作废、激活/挂起和终止等操作执行资源归属校验。
-- 普通用户仅允许访问本人发起的实例；超级管理员、租户管理员或具有 `workflow:instance:manage` 权限的人员可跨发起人管理。
 - 批量删除逐条校验全部 ID，混入不存在或无权实例时整批拒绝。
 - 已同步 MySQL、PostgreSQL、Oracle、SQL Server 初始化 SQL，并新增 MySQL 幂等升级脚本。
 
-**剩余风险与决策**
+**参与者授权规则（2026-08-12 与业务确认后实施）**
 
-- 当前未把“任务参与者、候选用户、候选组”自动视为实例管理授权主体；如业务要求参与者读取非本人发起流程，需要设计只读/操作权限边界后再开放。
-- 建议后续补充工作流同租户、跨租户、批量 ID 越权自动化测试及变量修改前后值审计。
+- 读写断言拆分：写操作（删除/撤销/作废/激活/变量修改/终止）维持 `assertInstanceAccess`（仅发起人/超管/租户管理员/`workflow:instance:manage`）；只读入口（`getInfo`、`flowHisTaskList`、`instanceVariable`）改用 `assertInstanceReadAccess`，额外放行任务参与者。
+- 参与者认定（新增 `FlowParticipantChecker`）：待办办理人（flow_user 审批/转办/委托）+ 抄送人（type=4）+ 历史办理人 `flow_his_task.approver` + 协作人 `collaborator`；引擎完成任务后删除 flow_user 行，历史侧必须查 flow_his_task；参与者通道不跨越租户边界。
+- 权限注解层：新增幂等 SQL 补丁 `script/sql/rpm_workflow_instance_read_permission_patch.sql`，为 `rpm_specialist`/`rpm_manager`/`rpm_admin` 补绑 `workflow:instance:query`（11823）与 `workflow:instance:variable`（11826）；服务层断言仍是最终防线。已于 2026-08-12 在开发库 `ry_vue_5.x` 执行并验证：连带补齐了此前未落地的 BE-02 菜单补丁（11621 perms 更正 + 11823～11827 菜单创建），并将 `workflow:instance:manage`（11827）授予 `rpm_admin` 以恢复管理员的全局流程视图；写类按钮（11824/11825）未授予任何业务角色。生产库需按同一补丁重放。
+- 次生修复 1：`getTask/{taskId}` 任务级 IDOR——`FlwTaskServiceImpl.selectById` 新增 `assertTaskReadAccess`（管理通道 `workflow:task:monitor` / 发起人 / 参与者），此前任意登录用户可按 taskId 遍历读取任务详情。
+- 次生修复 2：审批管理"正式申报手工驳回"必然 403——操作者（负责人/科研管理员）并非发起人，`RpmApprovalManageServiceImpl` 改走新增的内部终止通道 `terminateInstanceInternal`（调用方已完成自身角色校验，javadoc 明确禁止控制器直调）。
 
 **涉及文件**
 
@@ -308,8 +315,10 @@
 - [x] 普通用户不能读取或操作不属于自己的流程（当前按发起人归属）
 - [x] 直接修改 ID 不能绕过权限
 - [x] 管理员权限必须由明确权限项授予
-- [ ] 服务层单元测试覆盖同租户越权、跨租户越权和批量 ID 越权（待补充）
-- [ ] 所有高风险流程操作均可在审计日志中追溯（现有操作日志需结合业务审计要求复核）
+- [x] 服务层单元测试覆盖同租户越权、跨租户越权和批量 ID 越权（`FlwInstanceServiceAuthTest`，2026-08-12 通过）
+- [x] 所有高风险流程操作均可在审计日志中追溯（Controller 操作日志 + 2026-08-12 新增流程变量修改前后值 `workflow_variable_updated` 审计事件；日志平台侧保留与检索验证为运维动作）
+- [x] 任务参与者只读访问其参与流程的规则已经业务确认并实现（只读三入口放行参与者，写操作仍限发起人/管理通道；`FlowParticipantCheckerTest` 6 项 + `FlwTaskServiceAuthTest` 5 项 + 实例授权测试合计 30 项通过）
+- [x] 任务详情接口（getTask）已增加办理人/管理人校验，消除任务级 IDOR
 
 ---
 
@@ -373,7 +382,7 @@
 
 - [x] 默认生产构建不再依赖 `ruoyi-demo`
 - [x] 默认构建不注册 `/demo/**` Controller
-- [ ] CI 增加检查，禁止生产依赖重新引入 Demo 模块（待补充）
+- [x] CI 增加检查，禁止生产依赖重新引入 Demo 模块
 
 ---
 
@@ -431,7 +440,7 @@
 
 - [x] 同一 IP 轮换手机号不能无限发送
 - [x] 目标、来源 IP 和租户均有发送预算
-- [ ] 达到阈值后请求被拒绝并产生安全告警（拒绝已实现，告警待接入）
+- [x] 达到阈值后请求被拒绝并产生安全告警（拒绝 + `verification_send_rate_limited` 事件/告警日志已落地；告警平台对接为运维动作）
 - [x] GET 请求不能触发短信或邮件发送
 
 ---
@@ -547,7 +556,7 @@
 - [ ] 相关基础设施凭据已全部轮换（待运维执行）
 - [x] 本轮涉及的示例和 Compose 配置已改为占位值或必填环境变量
 - [x] 已新增 `backend/.dockerignore` 排除 `.env`
-- [ ] CI 秘密扫描对新增泄漏可阻断（待补充）
+- [x] CI 秘密扫描对新增泄漏可阻断（2026-08-12 新增 Gitleaks 工作树扫描，命中即失败阻断；历史凭据轮换后可扩展为增量提交扫描）
 
 ---
 
@@ -862,6 +871,10 @@
 | `OSS_CONTENT_SIGN_SECRET` | 浏览器代理启用时必填，至少 32 字节高熵随机值 |
 | `OSS_CONTENT_URL_TTL_SECONDS` | 可选，默认 600 秒，服务端上限 900 秒 |
 | `CORS_ALLOWED_ORIGINS` | 生产前端真实来源白名单，不允许使用 `*` |
+| `AUTH_COOKIE_SECURE` | 生产 HTTPS 必须设置为 `true`；仅本地 HTTP 开发环境允许关闭 |
+| `SECURITY_TRUSTED_ORIGINS` | 仅跨域 Cookie SPA 场景配置完整 Origin，逗号分隔，禁止 `*`；同源可留空 |
+| `WEBSOCKET_ALLOWED_ORIGINS` | 跨域 WebSocket 的精确 Origin 白名单，禁止 `*`；同源部署可留空 |
+| `VITE_APP_TRUSTED_EXTERNAL_HOSTS` | 前端构建变量，逗号分隔 HTTPS 外链/iframe 主机白名单；默认空列表拒绝外部主机 |
 
 #### 凭据轮换
 
@@ -871,42 +884,44 @@
 
 ## 6. 前端漏洞及高危问题
 
+> **本轮整改状态（2026-08-12）：** FE-01～FE-08 已完成代码整改与定向复测。浏览器端认证已迁移到同源 HttpOnly Cookie，会话 Token 不再进入 Web Storage、iframe URL、WebSocket URL 或 SSE 请求头；安全 URL、iframe、外链和登录回跳策略已统一收口。生产环境仍需完成 HTTPS、Cookie、CORS/Origin 白名单和历史 Token 日志清理验证。
+
 ### FE-01 Bearer Token 长期存储在 localStorage
 
 | 项目 | 内容 |
 |---|---|
 | 风险等级 | High |
 | 整改优先级 | P1 |
+| 整改状态 | ✅ 代码已完成并通过定向复测（2026-08-12）；生产 Cookie/TLS 待部署验证 |
 
 **涉及文件**
 
-- `plus-ui-ts/src/utils/auth.ts:1-9`
+- `plus-ui-ts/src/utils/auth.ts`
+- `plus-ui-ts/src/store/modules/user.ts`
+- `plus-ui-ts/src/utils/request.ts`
+- `plus-ui-ts/src/api/login.ts`
+- `backend/ruoyi-admin/src/main/java/org/dromara/web/controller/AuthController.java`
+- `backend/ruoyi-common/ruoyi-common-satoken/src/main/resources/common-satoken.yml`
 
 **问题描述**
 
-`useStorage()` 默认使用 `localStorage`。Token 可被以下主体读取：
+原实现将长期 Bearer Token 保存在 `localStorage`，同源 XSS、恶意扩展或被攻陷的第三方脚本可读取并外传 Token。
 
-- 同源 XSS
-- 恶意浏览器扩展
-- 被攻陷的同源第三方脚本
-- 能够读取浏览器存储的本地恶意程序
+**已实施整改**
 
-**整改建议**
-
-推荐认证架构：
-
-- Access Token 仅保存在内存中
-- Access Token 有效期控制在较短范围
-- Refresh Token 使用 `HttpOnly + Secure + SameSite` Cookie
-- 实施 Refresh Token 轮换
-- 检测旧 Refresh Token 重用
-- 注销、改密、用户禁用、权限变化后吊销会话
+- Web SPA 改用同源 HttpOnly Cookie 会话，前端 JavaScript 不再持久化、读取或注入 access token。
+- 登录请求通过 `X-Session-Mode: cookie` 明确选择 Cookie 会话；Cookie 模式的登录响应不再返回 access token 或 refresh token。
+- Cookie 设置为 `HttpOnly`、`SameSite=Lax`、`Path=/` 和会话级 Cookie；生产默认 `Secure=true`。
+- Axios 开启 `withCredentials`；前端只保留内存认证状态，并在启动时清理旧版 `localStorage.Admin-Token` 和 `sessionStorage.Admin-Token`。
+- 后端继续支持 Authorization Bearer Header，供移动端和第三方 API 客户端使用，不要求其迁移到浏览器 Cookie 模式。
+- Cookie 认证的状态变更请求增加 Origin/Referer 校验，登录入口也纳入 Login CSRF 防护。
 
 **验收标准**
 
-- [ ] `localStorage`、`sessionStorage` 和 IndexedDB 中不存在长期认证 Token
-- [ ] 前端 JavaScript 无法读取 Refresh Token
-- [ ] Token 过期、刷新、注销和多标签页场景通过回归测试
+- [x] `localStorage`、`sessionStorage` 和 IndexedDB 中不存在 Web 端长期认证 Token
+- [x] 前端 JavaScript 无法读取 HttpOnly 会话 Token
+- [x] Cookie 认证的状态变更请求执行 Origin/Referer 校验
+- [ ] 生产环境已在全链路 HTTPS 下验证 `AUTH_COOKIE_SECURE=true`、登录、刷新、注销和多标签页行为
 
 ---
 
@@ -916,36 +931,26 @@
 |---|---|
 | 风险等级 | High |
 | 整改优先级 | P0/P1 |
+| 整改状态 | ✅ 已完成并通过定向扫描（2026-08-12） |
 
 **涉及文件**
 
 - `plus-ui-ts/src/views/login.vue`
-  - 写入密码：约 203～215 行
-  - 读取回填：约 265～270 行
 
 **问题描述**
 
-“记住我”功能将用户原始密码写入 `sessionStorage`。虽然标签页关闭后通常会清理，但在会话期间任何同源脚本都能够读取。
+原“记住我”逻辑将用户原始密码写入 `sessionStorage`。密码在会话期间可被任意同源脚本读取，并可能因跨站复用产生超出本系统的影响。
 
-密码泄漏的危害通常高于 Token 泄漏，因为用户可能在其他系统复用相同密码。
+**已实施整改**
 
-**整改建议**
-
-- 删除所有密码持久化代码
-- “记住我”只保存用户名、租户和登录偏好
-- 使用浏览器密码管理器
-- 表单设置标准属性：
-
-```html
-autocomplete="username"
-autocomplete="current-password"
-```
+- 删除密码保存与读取回填逻辑，仅主动清理旧版 `sessionStorage.password`。
+- 登录表单保留标准 `autocomplete="username"` 和 `autocomplete="current-password"`，交由浏览器密码管理器处理。
 
 **验收标准**
 
-- [ ] 登录前后浏览器存储中均不存在密码
-- [ ] 刷新页面不通过 JavaScript 自动回填原始密码
-- [ ] 代码扫描不能搜索到密码写入浏览器存储的调用
+- [x] 登录前后浏览器存储中均不存在用户原始密码
+- [x] 刷新页面不通过 JavaScript 自动回填已持久化密码
+- [x] 定向代码扫描未发现密码写入浏览器存储的调用
 
 ---
 
@@ -955,36 +960,28 @@ autocomplete="current-password"
 |---|---|
 | 风险等级 | High |
 | 整改优先级 | P0 |
+| 整改状态 | ✅ 代码已完成并通过定向扫描（2026-08-12）；历史日志清理待运维闭环 |
 
 **涉及文件**
 
-- `plus-ui-ts/src/components/Process/flowChart.vue:20-25`
-- `plus-ui-ts/src/views/workflow/processDefinition/design.vue:30-34`
+- `plus-ui-ts/src/components/Process/flowChart.vue`
+- `plus-ui-ts/src/views/workflow/processDefinition/design.vue`
 
 **风险**
 
-Token 可能进入：
+Token 进入 URL 后可能被浏览器历史、Nginx/网关/APM 访问日志、错误报告、Referer、截图和运维记录持久化。
 
-- Nginx 和应用访问日志
-- API 网关、WAF、APM
-- 浏览器历史
-- 错误报告
-- iframe 的 Referer
-- 截图和运维记录
+**已实施整改**
 
-**整改建议**
-
-- 禁止长期 Token 进入 URL
-- 为 iframe 签发一次性短期访问票据
-- 票据仅允许访问指定实例或流程定义
-- 票据应绑定用户、客户端、目标资源和用途
-- 票据使用后失效，最长有效期建议不超过 60 秒
-- 同源环境可使用 HttpOnly Cookie
+- Warm Flow iframe URL 不再附加 Token 或 clientid。
+- 同源 iframe 依赖 HttpOnly Cookie 完成认证，前端脚本无法读取或复制会话 Token。
+- iframe 增加最小化 `sandbox` 和 `referrerpolicy="strict-origin-when-cross-origin"`。
 
 **验收标准**
 
-- [ ] iframe URL 中不存在 Token
-- [ ] 检查浏览器历史、Nginx 日志和 APM 中不再出现 Token
+- [x] iframe URL 中不存在 Token 或 clientid
+- [x] iframe 使用同源 HttpOnly Cookie，不由 JavaScript 注入认证凭据
+- [ ] 已清理并核查整改前浏览器历史、Nginx、网关、WAF 和 APM 中可能留存的 Token
 
 ---
 
@@ -994,28 +991,32 @@ Token 可能进入：
 |---|---|
 | 风险等级 | High |
 | 整改优先级 | P0 |
+| 整改状态 | ✅ 已采用 HttpOnly Cookie + 精确 Origin 校验完成整改（2026-08-12） |
 
 **涉及文件**
 
-- `plus-ui-ts/src/utils/websocket.ts:7-13`
+- `plus-ui-ts/src/utils/websocket.ts`
+- `backend/ruoyi-common/ruoyi-common-websocket/src/main/java/org/dromara/common/websocket/config/WebSocketConfig.java`
+- WebSocket 握手拦截器及 `application.yml` 配置
 
 **风险**
 
 WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组件记录。长期 Token 一旦进入握手 URL，应按可能已经泄漏处理。
 
-**整改建议**
+**已实施整改**
 
-- 使用一次性 WebSocket Ticket
-- Ticket 通过正常 HTTPS API 获取
-- Ticket 仅允许建立一次连接
-- WebSocket 服务消费 Ticket 后立即删除
-- 连接建立后在服务端绑定用户身份和权限
-- 清理现有代理和 APM 日志中的 Token 数据
+- WebSocket URL 不再携带 Token 或 clientid，浏览器同源连接使用 HttpOnly Cookie 认证。
+- 后端仍允许非浏览器客户端通过 Bearer Header 认证。
+- 握手身份从服务端会话 Token extra 中取得 clientid，不再信任 URL/Header 中重复传入的 clientid。
+- WebSocket Origin 使用精确白名单；空白名单采用 Spring 默认同源策略，显式配置 `*` 会在启动阶段失败。
+- 本轮未采用一次性 WebSocket Ticket；当前方案以同源 HttpOnly Cookie 和严格 Origin 校验消除 URL Token 暴露风险。
 
 **验收标准**
 
-- [ ] WebSocket URL 中不存在 Token
-- [ ] Ticket 一次性消费且过期后不可用
+- [x] WebSocket URL 中不存在 Token 或 clientid
+- [x] WebSocket 握手执行同源或精确 Origin 白名单校验
+- [x] 通配 Origin `*` 被禁止
+- [ ] 跨域部署时已使用 `WEBSOCKET_ALLOWED_ORIGINS` 配置并验证每个可信 Origin
 
 ---
 
@@ -1025,44 +1026,25 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 |---|---|
 | 风险等级 | Medium |
 | 整改优先级 | P2 |
+| 整改状态 | ✅ 已移除 `unsafe-eval` 与字符串 timer（2026-08-12）；`unsafe-inline`/nonce 属后续纵深加固 |
 
 **涉及文件**
 
-- `backend/docker/rpm-stack/nginx.conf:7-12`
-- `backend/script/docker/nginx/conf/nginx.conf:70-75`
-- `plus-ui-ts/src/layout/components/Settings/index.vue:204-207`
+- `backend/docker/rpm-stack/nginx.conf`
+- `backend/script/docker/nginx/conf/nginx.conf`
+- `plus-ui-ts/src/layout/components/Settings/index.vue`
 
-**问题描述**
+**已实施整改**
 
-CSP 允许 `unsafe-inline` 和 `unsafe-eval`。前端存在字符串形式的 `setTimeout`：
-
-```ts
-setTimeout('window.location.reload()', 1000);
-```
-
-**整改建议**
-
-先改为函数回调：
-
-```ts
-setTimeout(() => window.location.reload(), 1000);
-```
-
-然后逐步实施：
-
-```text
-script-src 'self' 'nonce-...';
-object-src 'none';
-base-uri 'self';
-frame-ancestors 'self';
-```
-
-建议先使用 `Content-Security-Policy-Report-Only` 收集违规情况，再切换强制策略。
+- 两份 Nginx CSP 的 `script-src` 已移除 `'unsafe-eval'`。
+- 字符串形式的 `setTimeout` 已替换为函数回调。
+- 当前 CSP 仍保留 `'unsafe-inline'`；建议后续通过 Report-Only 观测后迁移到 nonce/hash 策略。
 
 **验收标准**
 
-- [ ] CSP 不再依赖 `unsafe-eval`
-- [ ] 字符串形式的 `setTimeout` / `setInterval` 已消除
+- [x] CSP 不再依赖 `unsafe-eval`
+- [x] 字符串形式的 `setTimeout` / `setInterval` 已消除
+- [ ] CSP 已完成 nonce/hash 化并移除 `unsafe-inline`
 
 ---
 
@@ -1072,26 +1054,27 @@ frame-ancestors 'self';
 |---|---|
 | 风险等级 | Medium-Low |
 | 整改优先级 | P2 |
+| 整改状态 | ✅ 已完成并通过 URL 安全测试（2026-08-12） |
 
 **涉及文件**
 
-- `plus-ui-ts/src/components/iFrame/index.vue:1-16`
-- `plus-ui-ts/src/layout/components/InnerLink/index.vue:1-15`
-- `plus-ui-ts/src/layout/components/IframeToggle/index.vue:1-27`
+- `plus-ui-ts/src/utils/securityUrl.ts`
+- `plus-ui-ts/src/components/iFrame/index.vue`
+- `plus-ui-ts/src/layout/components/InnerLink/index.vue`
+- Warm Flow iframe 组件
 
-**整改建议**
+**已实施整改**
 
-- 使用 `new URL()` 解析地址
-- 只允许 `https:`
-- 对域名实施明确白名单
-- 拒绝 `javascript:`、`data:`、`file:` 和协议相对 URL
-- 根据页面能力配置最小化 `sandbox`
-- 外部站点与主站身份域隔离
+- 统一使用 `new URL()` 解析 iframe 地址，站内路径允许加载；外部地址仅允许 HTTPS。
+- 外部主机必须命中 `VITE_APP_TRUSTED_EXTERNAL_HOSTS` 显式白名单，默认空列表即默认拒绝外部主机。
+- 拒绝 `javascript:`、`data:`、`file:`、协议相对 URL、URL 凭据、控制字符和编码绕过。
+- iframe 增加 `sandbox` 和 `referrerpolicy`，按当前业务所需能力最小化授权。
 
 **验收标准**
 
-- [ ] iframe 使用来源白名单和最小化 sandbox
-- [ ] 非白名单域名无法加载
+- [x] iframe 使用来源白名单和 sandbox/referrer policy
+- [x] 非白名单外部域名和非 HTTPS 地址无法加载
+- [ ] 生产构建已配置并核验所需的 `VITE_APP_TRUSTED_EXTERNAL_HOSTS`
 
 ---
 
@@ -1101,46 +1084,27 @@ frame-ancestors 'self';
 |---|---|
 | 风险等级 | Low-Medium |
 | 整改优先级 | P2 |
+| 整改状态 | ✅ 已完成并通过 URL 安全测试（2026-08-12）；生产白名单待配置 |
 
 **涉及文件**
 
-- URL 判断函数：`plus-ui-ts/src/utils/validate.ts:17-24`
-- 主要调用点：
-  - `plus-ui-ts/src/components/TopNav/index.vue:121-123`
-  - `plus-ui-ts/src/layout/components/MegaMenu/index.vue:94-98`
-  - `plus-ui-ts/src/layout/components/PortalRail/index.vue:58-61`
-  - `plus-ui-ts/src/layout/components/Sidebar/index.vue:110-113`
-  - `plus-ui-ts/src/layout/components/TopBar/search.vue:272-279`
+- `plus-ui-ts/src/utils/securityUrl.ts`
+- `plus-ui-ts/src/layout/components/Sidebar/Link.vue`
+- 其他外链和内链入口组件
 
-**问题描述**
+**已实施整改**
 
-当前逻辑仅判断字符串是否包含 `http://` 或 `https://`，不是严格的 URL 解析和协议验证。
-
-**整改建议**
-
-统一封装安全外链函数：
-
-```ts
-const openTrustedExternalUrl = (rawUrl: string) => {
-  const url = new URL(rawUrl);
-
-  if (url.protocol !== 'https:') {
-    throw new Error('Unsupported URL protocol');
-  }
-
-  if (!TRUSTED_HOSTS.has(url.hostname)) {
-    throw new Error('Untrusted URL host');
-  }
-
-  window.open(url.toString(), '_blank', 'noopener,noreferrer');
-};
-```
+- 外链统一进行严格 URL 解析，仅允许 HTTPS、无 URL 凭据且命中显式主机白名单的地址。
+- 默认白名单为空，除当前同主机 HTTPS 地址外，外部主机默认拒绝。
+- 新窗口统一使用 `noopener,noreferrer`，阻断 `window.opener` 和 Referer 泄漏。
+- 拒绝协议相对 URL、编码绕过、主机后缀欺骗和未显式允许的子域。
 
 **验收标准**
 
-- [ ] 外链只允许 HTTPS 和受信域名
-- [ ] 新窗口显式设置 `noopener,noreferrer`
-- [ ] 菜单地址使用 `javascript:`、`data:` 和协议相对 URL 时被拒绝
+- [x] 外链只允许 HTTPS 和受信域名
+- [x] 新窗口显式设置 `noopener,noreferrer`
+- [x] `javascript:`、`data:`、协议相对 URL、凭据和主机绕过均被拒绝
+- [ ] 生产构建已配置并核验所需的 `VITE_APP_TRUSTED_EXTERNAL_HOSTS`
 
 ---
 
@@ -1150,24 +1114,24 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 |---|---|
 | 风险等级 | Low |
 | 整改优先级 | P3 |
+| 整改状态 | ✅ 已完成并通过 30 项 URL 安全测试（2026-08-12） |
 
 **涉及文件**
 
-- `plus-ui-ts/src/views/login.vue:191-221`
+- `plus-ui-ts/src/utils/securityUrl.ts`
+- `plus-ui-ts/src/views/login.vue`
 
-**说明**
+**已实施整改**
 
-当前 Vue Router 行为下未确认可形成明确的开放重定向，但仍建议实施防御性限制：
-
-- 只允许单个 `/` 开头
-- 拒绝 `//`
-- 拒绝包含协议的值
-- 优先使用命名路由白名单
+- 登录回跳参数统一规范化为同源站内路径。
+- 拒绝绝对 URL、协议相对 URL、反斜杠、控制字符、URL 凭据和多重编码绕过；异常输入回退到首页。
+- URL 单元测试覆盖绝对 URL、协议相对地址、编码绕过、凭据、子域和主机后缀绕过等 30 个用例。
 
 **验收标准**
 
-- [ ] 登录 redirect 只能跳转站内路径
-- [ ] 绝对 URL、双斜杠和编码绕过均无效
+- [x] 登录 redirect 只能跳转同源站内路径
+- [x] 绝对 URL、双斜杠、反斜杠和编码绕过均无效
+- [x] URL 安全测试 30 项全部通过
 
 ---
 
@@ -1286,7 +1250,9 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 - `npm audit --omit=dev --audit-level=high` 阻断
 - 全量 audit JSON 作为 artifact 留存
 
-**仍建议补充：** OSV Scanner、Trivy、CycloneDX SBOM、Gitleaks/TruffleHog、Maven Enforcer
+**已补充（2026-08-12）：** CycloneDX SBOM（后端 `cyclonedx-maven-plugin:makeAggregateBom` + 前端 `cdxgen`，artifact 保留 90 天）、Gitleaks 工作树秘密扫描（`security-regression.yml`，命中即阻断）
+
+**仍建议补充：** OSV Scanner、Trivy、Maven Enforcer
 
 **建议阻断规则**
 
@@ -1333,13 +1299,13 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 | 编号 | 整改项 | 负责方向 | 状态 |
 |---|---|---|---|
 | BE-01 | 关闭或重构忘记密码接口 | 后端、产品、测试 | ✅ 后端已完成 |
-| BE-02 | 工作流接口增加功能权限和资源归属校验 | 后端、业务 | 🔶 核心修复完成，参与者规则待确认 |
-| BE-03 | 生产构建移除 Demo 模块 | 后端、DevOps | ✅ 已完成 |
+| BE-02 | 工作流接口增加功能权限和资源归属校验 | 后端、业务 | ✅ 已完成（2026-08-12 参与者只读规则经业务确认落地） |
+| BE-03 | 生产构建移除 Demo 模块 | 后端、DevOps | ✅ 已完成（含 CI 依赖图门禁） |
 | BE-05 | 轮换生产监控凭据 | DevOps、安全 | 🔶 代码已清理，凭据轮换待执行 |
 | BE-06 | 轮换基础设施凭据 | DevOps、安全 | 🔶 配置已清理，凭据轮换待执行 |
-| FE-02 | 删除明文密码浏览器存储 | 前端 | ⬜ |
-| FE-03 | 移除 iframe URL 中的 Token | 前后端 | ⬜ |
-| FE-04 | 移除 WebSocket URL 中的 Token | 前后端 | ⬜ |
+| FE-02 | 删除明文密码浏览器存储 | 前端 | ✅ 已完成 |
+| FE-03 | 移除 iframe URL 中的 Token | 前后端 | ✅ 已完成，历史日志待清理 |
+| FE-04 | 移除 WebSocket URL 中的 Token | 前后端 | ✅ 已完成（HttpOnly Cookie + Origin 校验） |
 
 ### 10.2 P1：当前发布周期完成
 
@@ -1347,7 +1313,7 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 |---|---|
 | 验证码多维限流 | ✅ 已完成 |
 | 验证码原子消费 | ✅ 已完成 |
-| 调整 Token 存储架构 | ⬜ |
+| 调整 Token 存储架构 | ✅ 代码已完成，生产 Cookie/TLS 待验证 |
 | 删除 OSS 固定兜底密钥 | ✅ 已完成，生产密钥待配置 |
 | 完善 OSS 和头像上传校验 | ✅ 已完成并通过测试 |
 | 升级 Spring Boot、Vitest、Vite、Axios 等关键依赖 | ✅ 2026-08-05 |
@@ -1357,23 +1323,23 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 
 | 整改项 | 状态 |
 |---|---|
-| 收紧 CSP | ⬜ |
+| 收紧 CSP | 🔶 已移除 `unsafe-eval`；nonce/`unsafe-inline` 后续加固 |
 | 将 CORS 改为默认拒绝 | ✅ 已完成，生产白名单待配置 |
 | 重构后端 XSS 防护 | ✅ 已完成并通过测试 |
-| 增加 iframe 和外部 URL 白名单 | ⬜ |
-| 增加安全日志和异常告警 | ⬜ |
-| 将安全测试纳入发布流程 | ⬜ |
+| 增加 iframe 和外部 URL 白名单 | ✅ 已完成，生产外链白名单待配置 |
+| 增加安全日志和异常告警 | ✅ 2026-08-12（统一 `SecurityEventLogger`：`security_event`/`security_alert` 结构化日志，覆盖验证码限流与消费失败、密码重置拒绝、登录锁定、CSRF 拦截；接入告警平台为运维动作） |
+| 将安全测试纳入发布流程 | ✅ 2026-08-12（`security-regression.yml`：PR/push 自动运行后端安全测试与前端 Vitest，失败阻断） |
 
 ### 10.4 P3：持续治理
 
 | 整改项 | 状态 |
 |---|---|
-| 建立 SBOM | ⬜ |
-| 定期执行 SCA、SAST 和 DAST | ⬜ |
+| 建立 SBOM | ✅ 2026-08-12（CI 每周生成后端 `cyclonedx-maven-plugin` 与前端 `cdxgen` CycloneDX SBOM 并保存 90 天产物） |
+| 定期执行 SCA、SAST 和 DAST | 🔶 SCA 已由 dependency-check + npm audit 周扫覆盖；SAST/DAST 待建设 |
 | 定期开展授权渗透测试 | ⬜ |
-| 建立秘密轮换和泄漏响应流程 | ⬜ |
+| 建立秘密轮换和泄漏响应流程 | 🔶 CI 已阻断新增泄漏（Gitleaks）；轮换与响应流程待运维建立 |
 | 建立安全豁免到期机制 | ⬜ |
-| 对认证、工作流和文件上传增加持续安全回归测试 | 🔶 已新增上传/XSS 测试，认证和工作流测试待补充 |
+| 对认证、工作流和文件上传增加持续安全回归测试 | ✅ 2026-08-12（上传/XSS + 认证 + 工作流越权 + CSRF + 安全事件告警，累计 51 项并纳入 CI） |
 
 ---
 
@@ -1399,19 +1365,23 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 - [x] 公告富文本通过明确 HTML 白名单清洗
 - [x] CORS 默认拒绝未授权来源携带凭据访问
 - [ ] 生产环境已配置并验证 `OSS_CONTENT_SIGN_SECRET`、`CORS_ALLOWED_ORIGINS` 等环境变量
-- [ ] 工作流变量修改、作废、终止等敏感操作满足业务审计日志要求
+- [x] Controller 高风险流程操作已统一接入操作日志，流程变量修改不保存请求数据（2026-08-12 起变量前后值由 `workflow_variable_updated` 安全事件补充记录）
+- [ ] 生产环境日志保留、检索和告警验证（代码侧 `security_event`/`security_alert` 已就绪，待日志平台配置）
 ### 11.2 前端验收
 
-- [ ] 浏览器存储中不存在用户密码
-- [ ] `localStorage` 中不存在长期 Bearer Token
-- [ ] iframe URL 中不存在 Token
-- [ ] WebSocket URL 中不存在 Token
-- [ ] 外链只允许 HTTPS 和受信域名
-- [ ] 新窗口显式设置 `noopener,noreferrer`
-- [ ] iframe 使用来源白名单和最小化 sandbox
-- [ ] 登录 redirect 只能跳转站内路径
-- [ ] CSP 不再依赖 `unsafe-eval`
-- [ ] 恶意 HTML、SVG 和富文本 payload 无法执行脚本
+- [x] 浏览器存储中不存在用户密码
+- [x] `localStorage` 中不存在长期 Bearer Token
+- [x] iframe URL 中不存在 Token
+- [x] WebSocket URL 中不存在 Token
+- [x] 外链只允许 HTTPS 和受信域名
+- [x] 新窗口显式设置 `noopener,noreferrer`
+- [x] iframe 使用来源白名单和最小化 sandbox
+- [x] 登录 redirect 只能跳转站内路径
+- [x] CSP 不再依赖 `unsafe-eval`
+- [x] 恶意 HTML、SVG 和富文本 payload 无法执行脚本（后端既有 8 项上传/XSS 安全测试通过）
+- [ ] 生产 HTTPS 下已验证 HttpOnly/Secure Cookie、登录、注销和多标签页行为
+- [ ] 生产已配置并验证 `SECURITY_TRUSTED_ORIGINS`、`WEBSOCKET_ALLOWED_ORIGINS` 和 `VITE_APP_TRUSTED_EXTERNAL_HOSTS`
+- [ ] 整改前浏览器历史、Nginx、网关、WAF 和 APM 中可能留存的 URL Token 已完成清理或失效处置
 
 ### 11.3 依赖验收
 
@@ -1421,7 +1391,7 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 - [x] 生产依赖 `npm audit --omit=dev --audit-level=high` 无 High+
 - [ ] 完整 Maven 传递依赖树 SCA 无未豁免 Critical（需 CI/本地 OWASP 全量跑通）
 - [ ] 所有历史 High 风险均完成修复或具有正式风险接受记录
-- [ ] 生成 CycloneDX SBOM 并随发布产物保存
+- [x] 生成 CycloneDX SBOM 并随发布产物保存（2026-08-12：CI 生成后端聚合 SBOM 与前端 SBOM，artifact 保留 90 天）
 
 ---
 
@@ -1484,7 +1454,47 @@ const openTrustedExternalUrl = (rawUrl: string) => {
 
 执行结果：`Tests run: 8, Failures: 0, Errors: 0, Skipped: 0`，Maven `BUILD SUCCESS`。
 
-仍建议补充：密码重置、验证码并发消费、工作流同租户/跨租户越权和批量 ID 越权测试。
+~~仍建议补充：密码重置、验证码并发消费、工作流同租户/跨租户越权和批量 ID 越权测试。~~（已于 2026-08-12 补齐，见 12.7）
+
+### 12.7 第二阶段安全回归测试与告警落地（2026-08-12）
+
+**新增统一安全事件组件**
+
+- `backend/ruoyi-common/ruoyi-common-security/src/main/java/org/dromara/common/security/event/SecurityEventLogger.java`
+- 覆盖事件：验证码发送限流命中（`verification_send_rate_limited`）、验证码消费失败（`verification_consume_failed`）、密码重置拒绝（`password_reset_rejected`）、登录锁定（`login_locked`）、CSRF 来源拦截（`csrf_origin_rejected`）、流程变量修改前后值审计（`workflow_variable_updated`）
+- 同一事件类型在滑动窗口内达到阈值后输出一次 ERROR 级 `security_alert`，供 ELK/Loki/SLS 等日志平台按关键字配置告警
+
+**新增测试文件**
+
+- `backend/ruoyi-common/ruoyi-common-security/src/test/java/org/dromara/common/security/event/SecurityEventLoggerTest.java`（5 项：结构化日志、日志注入清洗、阈值告警唯一触发、窗口过期重置、事件类型隔离）
+- `backend/ruoyi-modules/ruoyi-workflow/src/test/java/org/dromara/workflow/service/impl/FlwInstanceServiceAuthTest.java`（13 项：本人读取、同租户横向越权、跨租户越权、`workflow:instance:manage` 授权、租户管理员边界、超管跨租户、空实例、批量混入他人实例整批拒绝、批量 ID 数量不一致拒绝、业务 ID 批量删除校验、列表归属约束）
+- `backend/ruoyi-admin/src/test/java/org/dromara/web/service/VerificationCodeServiceTest.java`（9 项：空码拒绝、重放失败、8 线程并发消费仅一次成功、租户/客户端/用途/渠道/目标五维绑键、失败安全事件、用途白名单、三维限流预算）
+- `backend/ruoyi-admin/src/test/java/org/dromara/web/service/SysRegisterServiceTest.java`（5 项：用户不存在拒绝、绑定目标不匹配拒绝且不消费验证码、验证码错误拒绝、确认密码前置校验、成功后 BCrypt 落库并 `kickout` 全会话）
+
+**执行结果（2026-08-12）**
+
+| 范围 | 结果 |
+|---|---|
+| 后端安全回归测试 | 68 项通过、0 失败（`FlwInstanceServiceAuthTest` 19、`FlwTaskServiceAuthTest` 5、`FlowParticipantCheckerTest` 6、`VerificationCodeServiceTest` 9、`SysRegisterServiceTest` 5、`SecurityEventLoggerTest` 5、`CsrfOriginValidatorTest` 4、`SecureUploadServiceTest` 6、`SysUserOssPathBuilderTest` 7、`NoticeContentSanitizerTest` 2） |
+| 前端 Vitest | `npm run test:unit`：30 项通过 |
+| 受影响模块编译 | `ruoyi-admin`、`ruoyi-workflow`、`ruoyi-common-security` 及上游 30 模块 `BUILD SUCCESS` |
+| CI | 新增 `.github/workflows/security-regression.yml`（后端测试 + 前端 Vitest + Gitleaks 阻断）；`security-dependency-scan.yml` 新增前后端 CycloneDX SBOM 产物 |
+
+---
+
+### 12.6 本轮前端与认证安全复测（2026-08-12）
+
+| 验证项 | 结果 |
+|---|---|
+| URL 安全单元测试 | `securityUrl.test.ts`：1 个测试文件通过，30 个测试通过 |
+| CSRF Origin 校验测试 | `CsrfOriginValidatorTest`：4 通过、0 失败、0 错误、0 跳过 |
+| 前端定向 ESLint | 本轮安全整改涉及的 API、认证、iframe、外链、redirect、SSE/WebSocket 文件全部通过 |
+| 前端生产构建 | `npm run build:prod` 通过，Vite 完成 3378 个模块转换 |
+| 后端聚合编译 | Maven Reactor 30/30 模块 `SUCCESS`，`BUILD SUCCESS` |
+| 全量前端类型检查 | `vue-tsc --noEmit` 受仓库既有类型基线错误阻断；本轮安全整改文件未出现在错误列表中 |
+| 敏感模式扫描 | 未发现 URL Token、密码浏览器存储、SSE Bearer Header 或 Nginx `unsafe-eval` 匹配 |
+
+本轮复测属于代码与本地构建验证，不替代生产环境冒烟、DAST 或历史日志清理。上线前仍需验证 TLS 终止、Secure Cookie、CORS/Origin 白名单和跨域 WebSocket 行为。
 
 ---
 
