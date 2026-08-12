@@ -257,7 +257,7 @@
 
 - 读写断言拆分：写操作（删除/撤销/作废/激活/变量修改/终止）维持 `assertInstanceAccess`（仅发起人/超管/租户管理员/`workflow:instance:manage`）；只读入口（`getInfo`、`flowHisTaskList`、`instanceVariable`）改用 `assertInstanceReadAccess`，额外放行任务参与者。
 - 参与者认定（新增 `FlowParticipantChecker`）：待办办理人（flow_user 审批/转办/委托）+ 抄送人（type=4）+ 历史办理人 `flow_his_task.approver` + 协作人 `collaborator`；引擎完成任务后删除 flow_user 行，历史侧必须查 flow_his_task；参与者通道不跨越租户边界。
-- 权限注解层：新增幂等 SQL 补丁 `script/sql/rpm_workflow_instance_read_permission_patch.sql`，为 `rpm_specialist`/`rpm_manager`/`rpm_admin` 补绑 `workflow:instance:query`（11823）与 `workflow:instance:variable`（11826）；服务层断言仍是最终防线。已于 2026-08-12 在开发库 `ry_vue_5.x` 执行并验证：连带补齐了此前未落地的 BE-02 菜单补丁（11621 perms 更正 + 11823～11827 菜单创建），并将 `workflow:instance:manage`（11827）授予 `rpm_admin` 以恢复管理员的全局流程视图；写类按钮（11824/11825）未授予任何业务角色。生产库需按同一补丁重放。
+- 权限注解层：新增幂等 SQL 补丁 `script/sql/rpm_workflow_instance_read_permission_patch.sql`，为 `rpm_specialist`/`rpm_manager`/`rpm_admin` 补绑 `workflow:instance:query`（11823）与 `workflow:instance:variable`（11826）；服务层断言仍是最终防线。已于 2026-08-12 在开发库与远程库（172.16.17.102）`ry_vue_5.x` 执行并验证：连带补齐了此前未落地的 BE-02 菜单补丁（11621 perms 更正 + 11823～11827 菜单创建），并将 `workflow:instance:manage`（11827）授予 `rpm_admin` 以恢复管理员的全局流程视图；写类按钮（11824/11825）未授予任何业务角色。其他环境按同一补丁重放即可。
 - 次生修复 1：`getTask/{taskId}` 任务级 IDOR——`FlwTaskServiceImpl.selectById` 新增 `assertTaskReadAccess`（管理通道 `workflow:task:monitor` / 发起人 / 参与者），此前任意登录用户可按 taskId 遍历读取任务详情。
 - 次生修复 2：审批管理"正式申报手工驳回"必然 403——操作者（负责人/科研管理员）并非发起人，`RpmApprovalManageServiceImpl` 改走新增的内部终止通道 `terminateInstanceInternal`（调用方已完成自身角色校验，javadoc 明确禁止控制器直调）。
 

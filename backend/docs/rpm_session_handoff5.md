@@ -4017,7 +4017,7 @@ REJECT: dept_leader / admin_approve → submit
 ### 三、DB 执行记录（当日代执行）
 
 - **本地主库 `ry_vue_5.x` 已执行并验证**：发现该库从未跑过 BE-02 菜单补丁（11621 perms 仍为 `workflow:task:monitor`、11823-11827 不存在），已连带补齐（11621 perms 更正 + 5 个按钮菜单创建）；11823/11826 绑定 `rpm_specialist`/`rpm_manager`/`rpm_admin`（6 行）；11827（`workflow:instance:manage`）绑定 `rpm_admin` 恢复管理员全局流程视图（不写则管理员流程实例页只剩本人发起）；写类按钮 11824/11825 未授予任何业务角色。
-- **远程库 `172.16.17.102` 待执行**：按 `rpm_workflow_instance_read_permission_patch.sql` 重放（含前置 BE-02 菜单补丁，两份均为幂等）。
+- **远程库 `172.16.17.102` 已执行并验证**（2026-08-12 当日）：预检确认远程同样未跑过 BE-02 菜单补丁、角色 ID 与表结构同本地，按相同顺序完成（11621 更正 + 菜单 5 行 + 绑定 7 行），结果与本地一致。
 - DBX 的 `INSERT...SELECT` 被高风险策略拦截，实际执行用显式 VALUES；补丁文件已同步为等价写法并注明前置依赖。
 
 ### 四、验证与提交
@@ -4028,8 +4028,8 @@ REJECT: dept_leader / admin_approve → submit
 
 ### 五、未决
 
-1. [ ] 远程库执行 `rpm_workflow_instance_read_permission_patch.sql`（连同前置 `security_audit_workflow_permission_patch_20260805.sql`）
-2. [ ] 抽验：普通审批人打开他人发起待办的"流程进度"弹窗应可加载；无关账号直调 `/workflow/instance/flowHisTaskList/{他人业务id}` 应 403；rpm 审批管理正式申报驳回应可正常终止流程
+1. [x] ~~远程库执行 `rpm_workflow_instance_read_permission_patch.sql`（连同前置 `security_audit_workflow_permission_patch_20260805.sql`）~~（2026-08-12 已执行并验证）
+2. [ ] 抽验（远程发布后）：普通审批人打开他人发起待办的"流程进度"弹窗应可加载；无关账号直调 `/workflow/instance/flowHisTaskList/{他人业务id}` 应 403；rpm 审批管理正式申报驳回应可正常终止流程
 3. [ ] 凭据轮换、生产 TLS/Cookie/CORS/Origin 白名单验证、历史 URL Token 日志清理（承接 08-04/08-05 清单）
 4. [ ] `security_alert` 日志接入告警平台规则（代码侧已就绪）
 
@@ -4041,7 +4041,7 @@ REJECT: dept_leader / admin_approve → submit
 |----|------|------|
 | H | 前端样式体系七阶段 + 侧边栏业务归类（6 目录）+ 详情页三件套（新窗口/提示折叠/「其他」自定义） | 已完成；本地+远程库菜单 patch 均已执行 |
 | I | 安全审计未闭环项补齐（安全事件告警、工作流/认证回归测试、CI 门禁与 SBOM） | 已完成；68+30 项测试通过 |
-| J | BE-02 参与者只读规则业务确认与落地（含任务级 IDOR、rpm 驳回次生修复、角色 SQL 补丁） | 已完成；本地库已执行，远程库待执行 |
+| J | BE-02 参与者只读规则业务确认与落地（含任务级 IDOR、rpm 驳回次生修复、角色 SQL 补丁） | 已完成；本地与远程库均已执行验证 |
 
-**建议下一窗口第一动作：**远程库执行 `rpm_workflow_instance_read_permission_patch.sql`（含前置菜单补丁）→ 发布前端 + 重启后端 → 抽验本节"五、未决-2"清单与审批记录弹窗 → 回归门户轨分组与详情页新窗口。
+**建议下一窗口第一动作：**发布前端 + 重启后端 → 抽验本节"五、未决-2"清单与审批记录弹窗 → 回归门户轨分组与详情页新窗口。
 
