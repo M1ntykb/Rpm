@@ -12,17 +12,12 @@
 import InnerLink from '../InnerLink/index.vue';
 
 import { useTagsViewStore } from '@/store/modules/tagsView';
+import { appendTrustedIframeQuery } from '@/utils/securityUrl';
 
 const route = useRoute();
 const tagsViewStore = useTagsViewStore();
 
-function iframeUrl(url: string | undefined, query: any) {
-  if (Object.keys(query).length > 0) {
-    const params = Object.keys(query)
-      .map((key) => key + '=' + query[key])
-      .join('&');
-    return url + '?' + params;
-  }
-  return url;
+function iframeUrl(url: string | undefined, query: Record<string, unknown> | undefined) {
+  return appendTrustedIframeQuery(url, query);
 }
 </script>

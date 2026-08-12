@@ -1,11 +1,19 @@
 <template>
   <div v-loading="loading" :style="'height:' + height">
-    <iframe :src="url" frameborder="no" style="width: 100%; height: 100%" scrolling="auto" />
+    <iframe
+      :src="url"
+      frameborder="no"
+      style="width: 100%; height: 100%"
+      scrolling="auto"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+      referrerpolicy="strict-origin-when-cross-origin"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { propTypes } from '@/utils/propTypes';
+import { resolveTrustedIframeUrl } from '@/utils/securityUrl';
 
 const props = defineProps({
   src: propTypes.string.isRequired
@@ -13,7 +21,7 @@ const props = defineProps({
 
 const height = ref(document.documentElement.clientHeight - 94.5 + 'px;');
 const loading = ref(true);
-const url = computed(() => props.src);
+const url = computed(() => resolveTrustedIframeUrl(props.src) || 'about:blank');
 
 onMounted(() => {
   setTimeout(() => {

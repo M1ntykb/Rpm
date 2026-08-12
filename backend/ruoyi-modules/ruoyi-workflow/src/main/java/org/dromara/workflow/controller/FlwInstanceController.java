@@ -178,7 +178,7 @@ public class FlwInstanceController extends BaseController {
     @RepeatSubmit()
     @SaCheckPermission("workflow:instance:variable")
     @PutMapping("/updateVariable")
-    @Log(title = "流程实例管理", businessType = BusinessType.UPDATE)
+    @Log(title = "流程实例管理", businessType = BusinessType.UPDATE, isSaveRequestData = false)
     public R<Void> updateVariable(@Validated @RequestBody FlowVariableBo bo) {
         return toAjax(flwInstanceService.updateVariable(bo));
     }

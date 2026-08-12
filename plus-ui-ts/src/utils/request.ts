@@ -1,6 +1,5 @@
 import axios, { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { useUserStore } from '@/store/modules/user';
-import { getToken } from '@/utils/auth';
 import { tansParams, blobValidate } from '@/utils/ruoyi';
 import cache from '@/plugins/cache';
 import { HttpStatus } from '@/enums/RespEnum';
@@ -19,7 +18,6 @@ let downloadLoadingInstance: LoadingInstance;
 export const isRelogin = { show: false };
 export const globalHeaders = () => {
   return {
-    Authorization: 'Bearer ' + getToken(),
     clientid: import.meta.env.VITE_APP_CLIENT_ID
   };
 };
@@ -30,6 +28,7 @@ axios.defaults.headers['clientid'] = import.meta.env.VITE_APP_CLIENT_ID;
 const service = axios.create({
   baseURL: import.meta.env.VITE_APP_BASE_API,
   timeout: 50000,
+  withCredentials: true,
   transitional: {
     // 超时错误更明确
     clarifyTimeoutError: true
@@ -42,15 +41,11 @@ service.interceptors.request.use(
     // 对应国际化资源文件后缀
     config.headers['Content-Language'] = getLanguage();
 
-    const isToken = config.headers?.isToken === false;
     // 是否需要防止数据重复提交
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
     // 是否需要加密
     const isEncrypt = config.headers?.isEncrypt === 'true';
 
-    if (getToken() && !isToken) {
-      config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
-    }
     // get请求映射params参数
     if (config.method === 'get' && config.params) {
       let url = config.url + '?' + tansParams(config.params);
@@ -139,7 +134,8 @@ service.interceptors.response.use(
           type: 'warning'
         }).then(() => {
           isRelogin.show = false;
-          useUserStore().logout().then(() => {
+          useUserStore().clearLocalSession();
+          Promise.resolve().then(() => {
             router.replace({
               path: '/login',
               query: {

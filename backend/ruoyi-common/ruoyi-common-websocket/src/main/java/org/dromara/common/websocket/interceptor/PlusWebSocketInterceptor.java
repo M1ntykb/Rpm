@@ -4,7 +4,6 @@ import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.model.LoginUser;
-import org.dromara.common.core.utils.ServletUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.springframework.http.server.ServerHttpRequest;
@@ -39,15 +38,13 @@ public class PlusWebSocketInterceptor implements HandshakeInterceptor {
             // 检查是否登录 是否有token
             LoginUser loginUser = LoginHelper.getLoginUser();
 
-            // 解决 ws 不走 mvc 拦截器问题(cloud 版本不受影响)
-            // 检查 header 与 param 里的 clientid 与 token 里的是否一致
-            String headerCid = ServletUtils.getRequest().getHeader(LoginHelper.CLIENT_KEY);
-            String paramCid = ServletUtils.getParameter(LoginHelper.CLIENT_KEY);
-            String clientId = StpUtil.getExtra(LoginHelper.CLIENT_KEY).toString();
-            if (!StringUtils.equalsAny(clientId, headerCid, paramCid)) {
-                // token 无效
+            // 浏览器 WebSocket 无法自定义认证请求头，身份直接取自已校验的 Cookie/Header Token。
+            // Origin 由 WebSocketConfig 的精确白名单或默认同源策略校验。
+            Object clientIdExtra = StpUtil.getExtra(LoginHelper.CLIENT_KEY);
+            String clientId = clientIdExtra == null ? null : clientIdExtra.toString();
+            if (StringUtils.isBlank(clientId)) {
                 throw NotLoginException.newInstance(StpUtil.getLoginType(),
-                    "-100", "客户端ID与Token不匹配",
+                    "-100", "Token缺少客户端身份",
                     StpUtil.getTokenValue());
             }
 

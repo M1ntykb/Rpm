@@ -6,6 +6,7 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Opt;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.CacheConstants;
@@ -22,6 +23,7 @@ import org.dromara.common.log.event.LogininforEvent;
 import org.dromara.common.mybatis.helper.DataPermissionHelper;
 import org.dromara.common.redis.utils.RedisUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.security.event.SecurityEventLogger;
 import org.dromara.common.tenant.exception.TenantException;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.system.domain.SysUser;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -63,6 +66,7 @@ public class SysLoginService {
     private final ISysPostService postService;
     private final SysUserMapper userMapper;
     private final SysUserDeptMapper userDeptMapper;
+    private final SecurityEventLogger securityEventLogger;
 
     /**
      * 退出登录
@@ -189,6 +193,10 @@ public class SysLoginService {
         // 锁定时间内登录 则踢出
         if (errorNumber >= maxRetryCount) {
             recordLogininfor(tenantId, username, loginFail, MessageUtils.message(loginType.getRetryLimitExceed(), maxRetryCount, lockTime));
+            securityEventLogger.alertOnThreshold("login_locked", 10, Duration.ofMinutes(10), Map.of(
+                "tenantId", StringUtils.blankToDefault(tenantId, "-"),
+                "usernameHash", DigestUtil.sha256Hex(StringUtils.blankToDefault(username, "")),
+                "loginType", loginType.name()));
             throw new UserException(loginType.getRetryLimitExceed(), maxRetryCount, lockTime);
         }
 
@@ -199,6 +207,10 @@ public class SysLoginService {
             // 达到规定错误次数 则锁定登录
             if (errorNumber >= maxRetryCount) {
                 recordLogininfor(tenantId, username, loginFail, MessageUtils.message(loginType.getRetryLimitExceed(), maxRetryCount, lockTime));
+                securityEventLogger.alertOnThreshold("login_locked", 10, Duration.ofMinutes(10), Map.of(
+                    "tenantId", StringUtils.blankToDefault(tenantId, "-"),
+                    "usernameHash", DigestUtil.sha256Hex(StringUtils.blankToDefault(username, "")),
+                    "loginType", loginType.name()));
                 throw new UserException(loginType.getRetryLimitExceed(), maxRetryCount, lockTime);
             } else {
                 // 未达到规定错误次数

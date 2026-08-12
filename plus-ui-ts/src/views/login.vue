@@ -27,7 +27,7 @@
           </el-select>
         </el-form-item>
         <el-form-item prop="username">
-          <el-input v-model="loginForm.username" type="text" size="large" auto-complete="off" clearable :placeholder="proxy.$t('login.username')">
+          <el-input v-model="loginForm.username" type="text" size="large" autocomplete="username" clearable :placeholder="proxy.$t('login.username')">
             <template #prefix><svg-icon icon-class="user" class="el-input__icon input-icon" /></template>
           </el-input>
         </el-form-item>
@@ -36,7 +36,7 @@
             v-model="loginForm.password"
             type="password"
             size="large"
-            auto-complete="off"
+            autocomplete="current-password"
             show-password
             :placeholder="proxy.$t('login.password')"
             @keyup.enter="handleLogin"
@@ -116,6 +116,7 @@ import { forgotPassword, getCodeImg, getRegisterEnabled, getTenantList } from '@
 import { useUserStore } from '@/store/modules/user';
 import { ForgotPasswordForm, LoginData, TenantVO } from '@/api/types';
 import { resolveAuthErrorMessage } from '@/utils/authFeedback';
+import { normalizeInternalRedirect } from '@/utils/securityUrl';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
 
@@ -191,7 +192,7 @@ const forgotRules: ElFormRules = {
 watch(
   () => router.currentRoute.value,
   (newRoute: any) => {
-    redirect.value = newRoute.query && newRoute.query.redirect && decodeURIComponent(newRoute.query.redirect);
+    redirect.value = normalizeInternalRedirect(newRoute.query?.redirect);
   },
   { immediate: true }
 );
@@ -200,19 +201,16 @@ const handleLogin = () => {
   loginRef.value?.validate(async (valid: boolean, fields: any) => {
     if (valid) {
       loading.value = true;
-      // 记住登录信息：tenantId/username/rememberMe 标志长期存 localStorage；
-      // 密码仅存 sessionStorage（关闭标签页即失效），避免明文密码长期持久化被 XSS/扩展窃取。
+      // “记住我”仅保存账号、租户与偏好，密码交由浏览器密码管理器处理。
+      sessionStorage.removeItem('password');
       if (loginForm.value.rememberMe) {
         localStorage.setItem('tenantId', String(loginForm.value.tenantId));
         localStorage.setItem('username', String(loginForm.value.username));
-        localStorage.setItem('rememberMe', String(loginForm.value.rememberMe));
-        sessionStorage.setItem('password', String(loginForm.value.password));
+        localStorage.setItem('rememberMe', 'true');
       } else {
-        // 取消勾选时清空两处存储
         localStorage.removeItem('tenantId');
         localStorage.removeItem('username');
         localStorage.removeItem('rememberMe');
-        sessionStorage.removeItem('password');
       }
       // 调用action的登录方法
       const [err] = await to(userStore.login(loginForm.value));
@@ -265,13 +263,13 @@ const getForgotCode = async () => {
 const getLoginData = () => {
   const tenantId = localStorage.getItem('tenantId');
   const username = localStorage.getItem('username');
-  // 密码只在 sessionStorage 内回填（同一会话/标签页内有效），不再从 localStorage 读取
-  const password = sessionStorage.getItem('password');
+  // 清理旧版本遗留的明文密码，禁止从浏览器存储回填密码。
+  sessionStorage.removeItem('password');
   const rememberMe = localStorage.getItem('rememberMe');
   loginForm.value = {
     tenantId: tenantId === null ? String(loginForm.value.tenantId) : tenantId,
     username: username === null ? String(loginForm.value.username) : username,
-    password: password === null ? String(loginForm.value.password) : String(password),
+    password: String(loginForm.value.password),
     rememberMe: rememberMe === null ? false : Boolean(rememberMe)
   } as LoginData;
 };
@@ -362,12 +360,38 @@ watch(
   height: 100%;
   background-image: url('../assets/images/login-background.jpg');
   background-size: cover;
+  overflow: hidden;
 }
 
+// 品牌色渐变遮罩 + 装饰性光斑（替代原深蓝硬编码，与全局品牌色统一）
 .login-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(120deg, rgba(0, 6, 102, 0.68) 0%, rgba(26, 35, 126, 0.62) 100%);
+  background: linear-gradient(120deg, rgba(23, 32, 92, 0.72) 0%, rgba(67, 97, 238, 0.52) 100%);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -18%;
+    right: -12%;
+    width: 46vw;
+    height: 46vw;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124, 58, 237, 0.4) 0%, transparent 68%);
+    pointer-events: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -22%;
+    left: -10%;
+    width: 40vw;
+    height: 40vw;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(63, 140, 255, 0.35) 0%, transparent 68%);
+    pointer-events: none;
+  }
 }
 
 .login-layout {
@@ -382,10 +406,12 @@ watch(
 .login-brand {
   color: #fff;
   padding: 32px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
+  border-radius: calc(var(--card-radius, 12px) + 4px);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
+  box-shadow: var(--shadow-lg);
 }
 
 .brand-badge {
@@ -436,38 +462,49 @@ watch(
 
   .title {
     margin: 0 0 6px 0;
-    color: #1a237e;
+    color: var(--el-color-primary, #4361ee);
     font-size: 28px;
   }
 
   :deep(.lang-select--style) {
     line-height: 0;
-    color: #7483a3;
+    color: var(--text-secondary, #64748b);
   }
 }
 
 .title-desc {
   margin-bottom: 22px;
-  color: #6b7280;
+  color: var(--text-secondary, #64748b);
   font-size: 13px;
   line-height: 1.5;
   word-break: break-word;
 }
 
+// 登录卡：玻璃拟态（模糊 + 半透明 + 高光边框），跟随圆角档位
 .login-form {
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 18px 48px rgba(12, 25, 82, 0.2);
+  border-radius: calc(var(--card-radius, 12px) + 4px);
+  background: var(--glass-bg-strong, rgba(255, 255, 255, 0.88));
+  backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.5);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+  box-shadow: var(--shadow-xl, 0 18px 48px rgba(12, 25, 82, 0.2));
   width: 100%;
   padding: 28px 28px 8px 28px;
   z-index: 1;
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
+
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 24px 56px rgba(12, 25, 82, 0.24);
+    box-shadow: 0 24px 56px rgba(12, 25, 82, 0.28);
   }
+
+  // 不支持 backdrop-filter 时降级为实色卡
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--bg-card, #fff);
+  }
+
   .el-input {
     height: 40px;
     input {
@@ -482,12 +519,21 @@ watch(
   }
 }
 
+// 主登录按钮：品牌渐变（跟随主题色）
 .login-btn {
-  background: linear-gradient(120deg, #000666 0%, #1a237e 100%);
-  border-color: #1a237e;
+  background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
+  border: none;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--btn-radius, 10px);
   font-weight: 600;
+  transition:
+    opacity var(--transition-fast, 0.2s ease),
+    box-shadow var(--transition-fast, 0.2s ease);
+
+  &:hover {
+    opacity: 0.92;
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .login-helper-row {
@@ -502,18 +548,13 @@ watch(
   height: 44px;
   margin-top: 12px;
   margin-left: 0 !important;
-  border-radius: 10px;
+  border-radius: var(--btn-radius, 10px);
   font-weight: 600;
-  border-color: #d1d5db;
-  color: #374151;
+  border-color: var(--border-medium, #d1d5db);
+  color: var(--text-primary, #374151);
+  background: transparent;
   box-sizing: border-box;
   padding: 0 16px;
-}
-
-.login-tip {
-  font-size: 13px;
-  text-align: center;
-  color: #bfbfbf;
 }
 
 .login-code {
@@ -543,6 +584,25 @@ watch(
 .login-code-img {
   height: 40px;
   padding-left: 12px;
+}
+
+// 暗黑模式：遮罩加深，卡片用暗色玻璃
+html.dark {
+  .login-overlay {
+    background: linear-gradient(120deg, rgba(2, 6, 23, 0.82) 0%, rgba(30, 41, 82, 0.66) 100%);
+  }
+
+  .login-form {
+    border-color: var(--glass-border, rgba(148, 163, 184, 0.14));
+
+    &:hover {
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  .secondary-action-btn {
+    border-color: var(--border-medium, #475569);
+  }
 }
 
 @media (max-width: 991px) {

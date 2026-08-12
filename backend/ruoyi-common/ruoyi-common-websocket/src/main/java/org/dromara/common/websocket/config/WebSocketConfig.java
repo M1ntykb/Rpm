@@ -1,6 +1,7 @@
 package org.dromara.common.websocket.config;
 
 import cn.hutool.core.util.StrUtil;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.websocket.config.properties.WebSocketProperties;
 import org.dromara.common.websocket.handler.PlusWebSocketHandler;
 import org.dromara.common.websocket.interceptor.PlusWebSocketInterceptor;
@@ -13,6 +14,8 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+
+import java.util.Arrays;
 
 /**
  * WebSocket 配置
@@ -33,17 +36,21 @@ public class WebSocketConfig {
             webSocketProperties.setPath("/websocket");
         }
 
-        // 如果允许跨域访问的地址为空，则设置为 "*"，表示允许所有来源的跨域请求
-        if (StrUtil.isBlank(webSocketProperties.getAllowedOrigins())) {
-            webSocketProperties.setAllowedOrigins("*");
-        }
+        String[] allowedOrigins = Arrays.stream(StringUtils.split(webSocketProperties.getAllowedOrigins(), ","))
+            .map(String::trim)
+            .filter(StringUtils::isNotBlank)
+            .peek(origin -> {
+                if ("*".equals(origin)) {
+                    throw new IllegalArgumentException("websocket.allowedOrigins 禁止配置为 *");
+                }
+            })
+            .toArray(String[]::new);
 
-        // 返回一个WebSocketConfigurer对象，用于配置WebSocket
+        // 空列表保留 Spring WebSocket 的默认同源策略；跨域必须显式配置精确 Origin。
         return registry -> registry
-            // 添加WebSocket处理程序和拦截器到指定路径，设置允许的跨域来源
             .addHandler(webSocketHandler, webSocketProperties.getPath())
             .addInterceptors(handshakeInterceptor)
-            .setAllowedOrigins(webSocketProperties.getAllowedOrigins());
+            .setAllowedOrigins(allowedOrigins);
     }
 
     @Bean

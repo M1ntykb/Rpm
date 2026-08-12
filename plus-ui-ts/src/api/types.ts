@@ -41,7 +41,7 @@ export interface LoginData {
  * 登录响应
  */
 export interface LoginResult {
-  access_token: string;
+  access_token?: string;
 }
 
 /**

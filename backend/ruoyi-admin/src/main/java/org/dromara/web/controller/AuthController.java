@@ -57,6 +57,9 @@ import java.util.concurrent.TimeUnit;
 @RequestMapping("/auth")
 public class AuthController {
 
+    private static final String SESSION_MODE_HEADER = "X-Session-Mode";
+    private static final String COOKIE_SESSION_MODE = "cookie";
+
     private final SysLoginService loginService;
     private final SysRegisterService registerService;
     private final ISysConfigService configService;
@@ -96,6 +99,12 @@ public class AuthController {
         loginService.checkTenant(loginBody.getTenantId());
         // 登录
         LoginVo loginVo = IAuthStrategy.login(normalizedBody, client, grantType);
+        // Web SPA 使用 HttpOnly Cookie，不将可被 JavaScript 读取的访问/刷新令牌放入响应体；
+        // 未声明 Cookie 模式的移动端、第三方客户端仍保留原有响应契约。
+        if (COOKIE_SESSION_MODE.equalsIgnoreCase(request.getHeader(SESSION_MODE_HEADER))) {
+            loginVo.setAccessToken(null);
+            loginVo.setRefreshToken(null);
+        }
 
         Long userId = LoginHelper.getUserId();
         scheduledExecutorService.schedule(() -> {

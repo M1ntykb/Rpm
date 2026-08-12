@@ -17,5 +17,9 @@ public class SecurityProperties {
      */
     private String[] excludes;
 
+    /**
+     * Cookie 会话允许的额外可信来源，仅接受完整 Origin（协议、主机、可选端口），禁止通配符。
+     */
+    private String[] trustedOrigins;
 
 }

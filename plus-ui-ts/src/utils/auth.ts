@@ -1,9 +1,24 @@
-const TokenKey = 'Admin-Token';
+const LegacyTokenKey = 'Admin-Token';
 
-const tokenStorage = useStorage<null | string>(TokenKey, null);
+let authenticated = false;
 
-export const getToken = () => tokenStorage.value;
+const clearLegacyToken = () => {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(LegacyTokenKey);
+  sessionStorage.removeItem(LegacyTokenKey);
+};
 
-export const setToken = (access_token: string) => (tokenStorage.value = access_token);
+// Web 端改用 HttpOnly Cookie 会话；启动时主动清理旧版本遗留的可读 Token。
+clearLegacyToken();
 
-export const removeToken = () => (tokenStorage.value = null);
+export const hasSession = () => authenticated;
+
+export const markSessionAuthenticated = () => {
+  authenticated = true;
+  clearLegacyToken();
+};
+
+export const clearSessionState = () => {
+  authenticated = false;
+  clearLegacyToken();
+};

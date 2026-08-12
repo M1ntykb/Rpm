@@ -19,6 +19,8 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.security.event.SecurityEventLogger;
+import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.warm.flow.core.FlowEngine;
 import org.dromara.warm.flow.core.constant.ExceptionCons;
 import org.dromara.warm.flow.core.dto.FlowParams;
@@ -36,6 +38,7 @@ import org.dromara.warm.flow.orm.entity.FlowTask;
 import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.common.enums.TaskStatusEnum;
 import org.dromara.workflow.domain.bo.FlowCancelBo;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
@@ -74,6 +77,8 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     private final IFlwTaskService flwTaskService;
     private final FlwInstanceMapper flwInstanceMapper;
     private final FlwCategoryMapper flwCategoryMapper;
+    private final SecurityEventLogger securityEventLogger;
+    private final FlowParticipantChecker flowParticipantChecker;
 
     /**
      * 分页查询正在运行的流程实例
@@ -114,7 +119,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public FlowInstanceVo queryByBusinessId(Long businessId) {
         FlowInstance instance = this.selectInstByBusinessId(Convert.toStr(businessId));
-        assertInstanceAccess(instance);
+        assertInstanceReadAccess(instance);
         FlowInstanceVo instanceVo = BeanUtil.toBean(instance, FlowInstanceVo.class);
         Definition definition = defService.getById(instanceVo.getDefinitionId());
         instanceVo.setFlowName(definition.getFlowName());
@@ -323,9 +328,45 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         assertInstanceAccess(flowInstanceMapper.selectById(instanceId));
     }
 
+    /**
+     * 写操作与敏感操作的访问断言：仅发起人 / 超管 / 租户管理员 / workflow:instance:manage
+     */
     private void assertInstanceAccess(FlowInstance instance) {
-        if (instance == null || (!canManageAllInstances()
-            && !StringUtils.equals(LoginHelper.getUserIdStr(), instance.getCreateBy()))) {
+        if (instance == null) {
+            throw new ServiceException("流程实例不存在或无权访问");
+        }
+        assertSameTenant(instance);
+        if (!canManageAllInstances()
+            && !StringUtils.equals(LoginHelper.getUserIdStr(), instance.getCreateBy())) {
+            throw new ServiceException("流程实例不存在或无权访问");
+        }
+    }
+
+    /**
+     * 只读访问断言（BE-02 业务确认 2026-08-12）：在写操作断言基础上，
+     * 额外放行"任务参与者"（待办办理人/转办/委托/抄送 + 历史办理人/协作人）。
+     * 参与者通道不跨越租户边界；删除、撤销、作废、变量修改等写操作不得使用本断言。
+     */
+    private void assertInstanceReadAccess(FlowInstance instance) {
+        if (instance == null) {
+            throw new ServiceException("流程实例不存在或无权访问");
+        }
+        assertSameTenant(instance);
+        if (canManageAllInstances()
+            || StringUtils.equals(LoginHelper.getUserIdStr(), instance.getCreateBy())) {
+            return;
+        }
+        if (!flowParticipantChecker.isParticipant(instance.getId(), LoginHelper.getUserIdStr())) {
+            throw new ServiceException("流程实例不存在或无权访问");
+        }
+    }
+
+    private void assertSameTenant(FlowInstance instance) {
+        String currentTenantId = TenantHelper.getTenantId();
+        if (!LoginHelper.isSuperAdmin()
+            && StringUtils.isNotBlank(currentTenantId)
+            && StringUtils.isNotBlank(instance.getTenantId())
+            && !StringUtils.equals(currentTenantId, instance.getTenantId())) {
             throw new ServiceException("流程实例不存在或无权访问");
         }
     }
@@ -360,7 +401,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         if (ObjectUtil.isNull(flowInstance)) {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
-        assertInstanceAccess(flowInstance);
+        assertInstanceReadAccess(flowInstance);
         Long instanceId = flowInstance.getId();
 
         // 先组装待审批任务（运行中的任务）
@@ -427,7 +468,7 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
         FlowInstance flowInstance = flowInstanceMapper.selectById(instanceId);
-        assertInstanceAccess(flowInstance);
+        assertInstanceReadAccess(flowInstance);
         Map<String, Object> variableMap = Optional.ofNullable(flowInstance.getVariableMap()).orElse(Collections.emptyMap());
         List<Map<String, Object>> variableList = variableMap.entrySet().stream()
             .map(entry -> Map.of("key", entry.getKey(), "value", entry.getValue()))
@@ -453,9 +494,20 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             log.error("变量不存在: {}", bo.getKey());
             return false;
         }
+        // 变量修改属高风险操作：记录前后值审计（控制器操作日志不保存请求数据，此处补齐）
+        Object oldValue = variableMap.get(bo.getKey());
         variableMap.put(bo.getKey(), bo.getValue());
         flowInstance.setVariable(FlowEngine.jsonConvert.objToStr(variableMap));
-        return flowInstanceMapper.updateById(flowInstance) > 0;
+        boolean updated = flowInstanceMapper.updateById(flowInstance) > 0;
+        if (updated) {
+            securityEventLogger.event("workflow_variable_updated", Map.of(
+                "instanceId", bo.getInstanceId(),
+                "key", bo.getKey(),
+                "operator", StringUtils.blankToDefault(LoginHelper.getUserIdStr(), "-"),
+                "oldValue", abbreviate(oldValue),
+                "newValue", abbreviate(bo.getValue())));
+        }
+        return updated;
     }
 
     /**
@@ -522,6 +574,19 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean terminateByInstanceId(Long instanceId, String comment) {
         assertInstanceIdAccess(instanceId);
+        return doTerminate(instanceId, comment);
+    }
+
+    /**
+     * 内部终止通道：调用方（如审批管理驳回）已自行完成业务授权校验，此处不再重复归属断言。
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean terminateInstanceInternal(Long instanceId, String comment) {
+        return doTerminate(instanceId, comment);
+    }
+
+    private boolean doTerminate(Long instanceId, String comment) {
         Instance instance = insService.getById(instanceId);
         if (instance != null) {
             BusinessStatusEnum.checkInvalidStatus(instance.getFlowStatus());
@@ -532,5 +597,12 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             .hisStatus(TaskStatusEnum.TERMINATION.getStatus());
         taskService.terminationByInsId(instanceId, flowParams);
         return true;
+    }
+
+    /**
+     * 审计值截断，避免超长变量撑爆日志行
+     */
+    private static String abbreviate(Object value) {
+        return StringUtils.abbreviate(String.valueOf(value), 200);
     }
 }

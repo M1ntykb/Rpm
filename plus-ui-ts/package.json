@@ -15,7 +15,8 @@
     "lint:eslint:fix": "eslint --fix",
     "lint:files": "eslint",
     "format:files": "prettier --write",
-    "prettier": "prettier --write ."
+    "prettier": "prettier --write .",
+    "test:unit": "vitest run"
   },
   "repository": {
     "type": "git",

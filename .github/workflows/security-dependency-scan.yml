@@ -51,6 +51,19 @@ jobs:
           print(f"OK: Spring Boot {ver}")
           PY
 
+      - name: Assert production build excludes demo module
+        run: |
+          set -euo pipefail
+          mvn -B -ntp -Pprod -pl ruoyi-admin -am dependency:tree \
+            -Dincludes=org.dromara:ruoyi-demo \
+            -DoutputFile=demo-dependency-tree.txt
+          if grep -q 'org.dromara:ruoyi-demo' demo-dependency-tree.txt; then
+            echo 'ruoyi-demo must not be present in the production dependency graph'
+            cat demo-dependency-tree.txt
+            exit 1
+          fi
+          echo 'OK: production dependency graph excludes ruoyi-demo'
+
       - name: Run OWASP dependency-check
         run: mvn -B -ntp org.owasp:dependency-check-maven:12.1.0:aggregate -DfailBuildOnCVSS=9 -Dformats=HTML,JSON
         env:
@@ -63,6 +76,19 @@ jobs:
           name: dependency-check-report
           path: backend/target/dependency-check-report.*
           retention-days: 30
+
+      # 生成 CycloneDX SBOM 并随扫描产物保存（审计报告 11.3 依赖验收项）
+      - name: Generate backend CycloneDX SBOM
+        run: mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom -DskipTests
+
+      - name: Upload backend SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-backend-cyclonedx
+          path: backend/target/bom.*
+          retention-days: 90
+          if-no-files-found: ignore
 
   frontend-npm-audit:
     name: Frontend npm audit
@@ -124,4 +150,17 @@ jobs:
           name: npm-audit-report
           path: plus-ui-ts/npm-audit-full.json
           retention-days: 30
+          if-no-files-found: ignore
+
+      # 前端 CycloneDX SBOM（依赖安装后生成，含完整解析结果）
+      - name: Generate frontend CycloneDX SBOM
+        run: npx --yes @cyclonedx/cdxgen --type npm --required-only false -o sbom-frontend.json .
+
+      - name: Upload frontend SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-frontend-cyclonedx
+          path: plus-ui-ts/sbom-frontend.json
+          retention-days: 90
           if-no-files-found: ignore

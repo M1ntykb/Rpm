@@ -20,6 +20,7 @@ export function login(data: LoginData): AxiosPromise<LoginResult> {
     url: '/auth/login',
     headers: {
       isToken: false,
+      'X-Session-Mode': 'cookie',
       isEncrypt: true,
       repeatSubmit: false
     },

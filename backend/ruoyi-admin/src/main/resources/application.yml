@@ -105,9 +105,22 @@ sa-token:
   # JWT 签名密钥：仓库不再提供默认值，必须通过环境变量 JWT_SECRET_KEY 注入高强度随机串（建议 ≥32 字符），缺失将启动失败
   # 本地/联调环境的开发默认值见 application-dev.yml（公开已知串，仅限本地）
   jwt-secret-key: ${JWT_SECRET_KEY}
+  # Web 使用 HttpOnly 会话 Cookie；生产默认要求 HTTPS
+  is-read-body: false
+  is-read-header: true
+  is-read-cookie: true
+  is-lasting-cookie: false
+  cookie-auto-fill-prefix: true
+  cookie:
+    path: /
+    secure: ${AUTH_COOKIE_SECURE:true}
+    http-only: true
+    same-site: Lax
 
 # security配置
 security:
+  # Cookie 会话允许的额外可信 Origin，逗号分隔；同源无需配置，禁止使用 *
+  trusted-origins: ${SECURITY_TRUSTED_ORIGINS:}
   # 排除路径
   excludes:
     - /*.html
@@ -247,7 +260,7 @@ websocket:
   # 路径
   path: /resource/websocket
   # 设置访问源地址
-  allowedOrigins: '*'
+  allowedOrigins: ${WEBSOCKET_ALLOWED_ORIGINS:}
 
 --- # warm-flow工作流配置
 warm-flow:

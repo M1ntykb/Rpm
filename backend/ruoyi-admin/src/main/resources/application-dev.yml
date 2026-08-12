@@ -381,6 +381,9 @@ rpm:
 
 --- # Sa-Token 开发默认值（公开已知串，仅限本地/联调；application.yml 已无默认值，生产必须注入 JWT_SECRET_KEY）
 sa-token:
+  # 本地 HTTP 开发环境允许非 Secure Cookie；生产配置仍默认 true
+  cookie:
+    secure: ${AUTH_COOKIE_SECURE:false}
   jwt-secret-key: ${JWT_SECRET_KEY:RuoyiDevOnlyJwtSecretKey_ChangeInProd_Min32Chars}
 
 --- # 接口加解密开发默认值（RuoYi 上游公开演示密钥对，仅限本地；生产必须注入重新生成的 2048 位密钥对）

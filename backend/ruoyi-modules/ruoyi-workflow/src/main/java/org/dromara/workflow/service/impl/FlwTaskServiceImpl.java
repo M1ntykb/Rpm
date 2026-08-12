@@ -1,5 +1,6 @@
 package org.dromara.workflow.service.impl;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
@@ -44,6 +45,7 @@ import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.warm.flow.orm.mapper.FlowTaskMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.common.constant.FlowConstant;
 import org.dromara.workflow.common.enums.TaskAssigneeType;
 import org.dromara.workflow.common.enums.TaskStatusEnum;
@@ -94,6 +96,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
     private final IFlwCommonService flwCommonService;
     private final IFlwNodeExtService flwNodeExtService;
     private final FlwInstanceBizExtMapper flwInstanceBizExtMapper;
+    private final FlowParticipantChecker flowParticipantChecker;
 
     /**
      * 启动任务
@@ -604,11 +607,12 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         if (ObjectUtil.isNull(task)) {
             return null;
         }
-        FlowTaskVo flowTaskVo = BeanUtil.toBean(task, FlowTaskVo.class);
         Instance instance = insService.getById(task.getInstanceId());
         if (ObjectUtil.isNull(instance)) {
             throw new ServiceException("流程实例不存在或已删除，任务数据不完整");
         }
+        assertTaskReadAccess(task, instance);
+        FlowTaskVo flowTaskVo = BeanUtil.toBean(task, FlowTaskVo.class);
         Definition definition = defService.getById(task.getDefinitionId());
         if (ObjectUtil.isNull(definition)) {
             throw new ServiceException("流程定义不存在，任务数据不完整");
@@ -643,6 +647,24 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         flowTaskVo.setNodeRatio(flowNode.getNodeRatio());
         flowTaskVo.setApplyNode(flowNode.getNodeCode().equals(flwCommonService.applyNodeCode(task.getDefinitionId())));
         return flowTaskVo;
+    }
+
+    /**
+     * 任务读取访问断言（堵 taskId 遍历 IDOR）。
+     * 放行：超管 / 租户管理员 / workflow:task:monitor / 流程发起人 / 任务参与者（含历史办理人与抄送）。
+     */
+    void assertTaskReadAccess(Task task, Instance instance) {
+        if (LoginHelper.isSuperAdmin() || LoginHelper.isTenantAdmin()
+            || StpUtil.hasPermission("workflow:task:monitor")) {
+            return;
+        }
+        String userId = LoginHelper.getUserIdStr();
+        if (StringUtils.isNotBlank(userId)
+            && (StringUtils.equals(userId, instance.getCreateBy())
+            || flowParticipantChecker.isParticipant(task.getInstanceId(), userId))) {
+            return;
+        }
+        throw new ServiceException("任务不存在或无权访问");
     }
 
     /**

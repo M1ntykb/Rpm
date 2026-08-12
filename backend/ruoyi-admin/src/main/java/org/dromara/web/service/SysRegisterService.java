@@ -2,9 +2,11 @@ package org.dromara.web.service;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.crypto.digest.BCrypt;
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.Constants;
 import org.dromara.common.core.constant.GlobalConstants;
 import org.dromara.common.core.domain.model.ForgotPasswordBody;
@@ -19,6 +21,7 @@ import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.log.event.LogininforEvent;
 import org.dromara.common.redis.utils.RedisUtils;
+import org.dromara.common.security.event.SecurityEventLogger;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.common.web.config.properties.CaptchaProperties;
 import org.dromara.system.domain.SysUser;
@@ -27,11 +30,15 @@ import org.dromara.system.mapper.SysUserMapper;
 import org.dromara.system.service.ISysUserService;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.util.Map;
+
 /**
  * 注册校验方法
  *
  * @author Lion Li
  */
+@Slf4j
 @RequiredArgsConstructor
 @Service
 public class SysRegisterService {
@@ -40,6 +47,7 @@ public class SysRegisterService {
     private final SysUserMapper userMapper;
     private final CaptchaProperties captchaProperties;
     private final VerificationCodeService verificationCodeService;
+    private final SecurityEventLogger securityEventLogger;
 
     /**
      * 注册
@@ -111,6 +119,10 @@ public class SysRegisterService {
             return userMapper.updateById(update) > 0 ? user.getUserId() : null;
         });
         if (userId == null) {
+            // 批量账号重置探测：窗口内达到阈值时输出 security_alert 供日志平台告警
+            securityEventLogger.alertOnThreshold("password_reset_rejected", 10, Duration.ofMinutes(10), Map.of(
+                "tenantId", tenantId,
+                "usernameHash", DigestUtil.sha256Hex(StringUtils.blankToDefault(username, ""))));
             recordLogininfor(tenantId, username, Constants.LOGIN_FAIL, "密码重置身份验证失败");
             throw new UserException("账号信息或身份验证码错误");
         }

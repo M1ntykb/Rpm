@@ -1,13 +1,21 @@
-# 内置配置 不允许修改 如需修改请在 nacos 上写相同配置覆盖
-# Sa-Token配置
+# Sa-Token 安全默认配置；业务环境可在 application-*.yml 或配置中心覆盖
 sa-token:
   # 允许动态设置 token 有效期
   dynamic-active-timeout: true
-  # 允许从 请求参数 读取 token
-  is-read-body: true
-  # 允许从 header 读取 token
+  # 禁止从请求参数/Body读取 token，避免凭据进入 URL、日志与业务载荷
+  is-read-body: false
+  # 保留 Header Token，兼容移动端和第三方 API 客户端
   is-read-header: true
-  # 关闭 cookie 鉴权 从根源杜绝 csrf 漏洞风险
-  is-read-cookie: false
+  # Web 端使用 HttpOnly Cookie 会话
+  is-read-cookie: true
+  # 会话 Cookie，不持久化到浏览器磁盘
+  is-lasting-cookie: false
+  # Cookie 中保存原始 token，读取时自动补充 Bearer 前缀
+  cookie-auto-fill-prefix: true
+  cookie:
+    path: /
+    secure: ${AUTH_COOKIE_SECURE:false}
+    http-only: true
+    same-site: Lax
   # token前缀
   token-prefix: "Bearer"

@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-import { isExternal } from '@/utils/validate';
+import { isAbsoluteHttpUrl, resolveTrustedExternalUrl } from '@/utils/securityUrl';
 
 const props = defineProps({
   to: {
@@ -14,23 +14,27 @@ const props = defineProps({
   }
 });
 
-const isExt = computed(() => {
-  return isExternal(props.to as string);
-});
+const rawTarget = computed(() => (typeof props.to === 'string' ? props.to : ''));
+const externalUrl = computed(() => resolveTrustedExternalUrl(rawTarget.value));
+const isBlockedExternalUrl = computed(() => isAbsoluteHttpUrl(rawTarget.value) && !externalUrl.value);
 
 const type = computed(() => {
-  if (isExt.value) {
-    return 'a';
-  }
+  if (externalUrl.value) return 'a';
+  if (isBlockedExternalUrl.value) return 'span';
   return 'router-link';
 });
 
 function linkProps() {
-  if (isExt.value) {
+  if (externalUrl.value) {
     return {
-      href: props.to,
+      href: externalUrl.value,
       target: '_blank',
-      rel: 'noopener'
+      rel: 'noopener noreferrer'
+    };
+  }
+  if (isBlockedExternalUrl.value) {
+    return {
+      'aria-disabled': 'true'
     };
   }
   return {

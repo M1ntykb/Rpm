@@ -69,7 +69,7 @@ public class ResourcesConfig implements WebMvcConfigurer {
             .forEach(config::addAllowedOriginPattern);
         config.setAllowedHeaders(List.of(
             "Authorization", "Content-Type", "Accept", "X-Requested-With",
-            "clientid", "encrypt-key", "tenant-id"));
+            "clientid", "encrypt-key", "tenant-id", "X-Session-Mode"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setMaxAge(1800L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

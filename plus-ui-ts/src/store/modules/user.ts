@@ -1,5 +1,5 @@
 import { to } from 'await-to-js';
-import { getToken, removeToken, setToken } from '@/utils/auth';
+import { clearSessionState, markSessionAuthenticated } from '@/utils/auth';
 import { login as loginApi, logout as logoutApi, getInfo as getUserInfo } from '@/api/login';
 import { LoginData } from '@/api/types';
 import defAva from '@/assets/images/profile.jpg';
@@ -8,7 +8,8 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
 export const useUserStore = defineStore('user', () => {
-  const token = ref(getToken());
+  const authenticated = ref(false);
+  const sessionChecked = ref(false);
   const name = ref('');
   const nickname = ref('');
   const userId = ref<string | number>('');
@@ -24,25 +25,42 @@ export const useUserStore = defineStore('user', () => {
   const roles = ref<Array<string>>([]); // 用户角色编码集合 → 判断路由权限
   const permissions = ref<Array<string>>([]); // 用户权限编码集合 → 判断按钮权限
 
-  /**
-   * 登录
-   * @param userInfo
-   * @returns
-   */
+  const clearLocalSession = () => {
+    authenticated.value = false;
+    sessionChecked.value = true;
+    name.value = '';
+    nickname.value = '';
+    userId.value = '';
+    avatar.value = '';
+    roles.value = [];
+    permissions.value = [];
+    deptId.value = undefined;
+    deptIds.value = [];
+    leaderDeptIds.value = [];
+    deptName.value = '';
+    tenantId.value = '';
+    clearSessionState();
+    // 安全：清除旧版本遗留的明文密码，防止共享电脑上的下一位使用者读取。
+    sessionStorage.removeItem('password');
+  };
+
+  /** 使用服务端下发的 HttpOnly Cookie 建立 Web 会话，不在浏览器存储访问令牌。 */
   const login = async (userInfo: LoginData): Promise<void> => {
     const [err, res] = await to(loginApi(userInfo));
     if (res) {
-      const data = res.data;
-      setToken(data.access_token);
-      token.value = data.access_token;
+      authenticated.value = true;
+      sessionChecked.value = true;
+      markSessionAuthenticated();
       return Promise.resolve();
     }
+    clearLocalSession();
     return Promise.reject(err);
   };
 
-  // 获取用户信息
+  // 获取用户信息，同时用于页面刷新后探测 HttpOnly Cookie 会话。
   const getInfo = async (): Promise<void> => {
     const [err, res] = await to(getUserInfo());
+    sessionChecked.value = true;
     if (res) {
       const data = res.data;
       const user = data.user;
@@ -64,24 +82,21 @@ export const useUserStore = defineStore('user', () => {
       leaderDeptIds.value = user.leaderDeptIds?.length ? [...user.leaderDeptIds] : [];
       deptName.value = user.deptName ?? '';
       tenantId.value = user.tenantId;
+      authenticated.value = true;
+      markSessionAuthenticated();
       return Promise.resolve();
     }
+    clearLocalSession();
     return Promise.reject(err);
   };
 
-  // 注销
+  // 注销；即使服务端会话已经失效，也必须清理本地状态。
   const logout = async (): Promise<void> => {
-    await logoutApi();
-    token.value = '';
-    roles.value = [];
-    permissions.value = [];
-    deptId.value = undefined;
-    deptIds.value = [];
-    leaderDeptIds.value = [];
-    deptName.value = '';
-    removeToken();
-    // 安全：清除「记住密码」遗留的明文密码与业务缓存，防共享电脑场景下被下一使用者读取
-    sessionStorage.removeItem('password');
+    try {
+      await logoutApi();
+    } finally {
+      clearLocalSession();
+    }
   };
 
   const setAvatar = (value: string) => {
@@ -105,7 +120,8 @@ export const useUserStore = defineStore('user', () => {
     leaderDeptIds,
     deptName,
     tenantId,
-    token,
+    authenticated,
+    sessionChecked,
     name,
     nickname,
     avatar,
@@ -114,6 +130,7 @@ export const useUserStore = defineStore('user', () => {
     login,
     getInfo,
     logout,
+    clearLocalSession,
     setAvatar,
     useDefaultAvatar,
     refreshAvatar

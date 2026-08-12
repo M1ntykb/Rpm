@@ -215,7 +215,9 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         if (StringUtils.isBlank(comment)) {
             comment = "审批管理：正式申报驳回，终止流程";
         }
-        svc.terminateByInstanceId(flowInstanceId, comment);
+        // 本方法上游已通过 assertRoleCanApprove 完成业务角色校验，操作者（负责人/科研管理员）
+        // 通常并非流程发起人，因此走内部终止通道，避免被实例归属校验误拦截（BE-02 次生修复）
+        svc.terminateInstanceInternal(flowInstanceId, comment);
     }
 
     /**

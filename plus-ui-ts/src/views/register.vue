@@ -259,7 +259,7 @@ watch(
 .register-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(120deg, rgba(0, 6, 102, 0.68) 0%, rgba(26, 35, 126, 0.62) 100%);
+  background: linear-gradient(120deg, rgba(23, 32, 92, 0.72) 0%, rgba(67, 97, 238, 0.52) 100%);
 }
 
 .register-layout {
@@ -274,10 +274,12 @@ watch(
 .register-brand {
   color: #fff;
   padding: 32px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
+  border-radius: calc(var(--card-radius, 12px) + 4px);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(var(--glass-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
+  box-shadow: var(--shadow-lg);
 }
 
 .brand-badge {
@@ -328,36 +330,44 @@ watch(
 
   .title {
     margin: 0 0 6px 0;
-    color: #1a237e;
+    color: var(--el-color-primary, #4361ee);
     font-size: 28px;
   }
 
   :deep(.lang-select--style) {
     line-height: 0;
-    color: #7483a3;
+    color: var(--text-secondary, #64748b);
   }
 }
 
 .title-desc {
   margin-bottom: 22px;
-  color: #6b7280;
+  color: var(--text-secondary, #64748b);
   font-size: 13px;
   line-height: 1.5;
   word-break: break-word;
 }
 
 .register-form {
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 18px 48px rgba(12, 25, 82, 0.2);
+  border-radius: calc(var(--card-radius, 12px) + 4px);
+  background: var(--glass-bg-strong, rgba(255, 255, 255, 0.88));
+  backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.5);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+  box-shadow: var(--shadow-xl, 0 18px 48px rgba(12, 25, 82, 0.2));
   width: 100%;
   padding: 28px 28px 8px 28px;
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
+
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 24px 56px rgba(12, 25, 82, 0.24);
+    box-shadow: 0 24px 56px rgba(12, 25, 82, 0.28);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--bg-card, #fff);
   }
 
   .el-input {
@@ -411,11 +421,19 @@ watch(
 }
 
 .register-btn {
-  background: linear-gradient(120deg, #000666 0%, #1a237e 100%);
-  border-color: #1a237e;
+  background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
+  border: none;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--btn-radius, 10px);
   font-weight: 600;
+  transition:
+    opacity var(--transition-fast, 0.2s ease),
+    box-shadow var(--transition-fast, 0.2s ease);
+
+  &:hover {
+    opacity: 0.92;
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .helper-row {
@@ -423,6 +441,13 @@ watch(
   display: flex;
   justify-content: space-between;
   font-size: 12px;
+}
+
+// 暗黑模式：遮罩加深
+html.dark {
+  .register-overlay {
+    background: linear-gradient(120deg, rgba(2, 6, 23, 0.82) 0%, rgba(30, 41, 82, 0.66) 100%);
+  }
 }
 
 @media (max-width: 991px) {

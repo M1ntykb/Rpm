@@ -1,3 +1,5 @@
+import { isAbsoluteHttpUrl, resolveTrustedExternalUrl } from './securityUrl';
+
 /**
  * 路径匹配器
  * @param {string} pattern
@@ -19,18 +21,14 @@ export function isPathMatch(pattern: string, path: string) {
  * @returns {Boolean}
  * @param url
  */
-export const isHttp = (url: string): boolean => {
-  return url.indexOf('http://') !== -1 || url.indexOf('https://') !== -1;
-};
+export const isHttp = isAbsoluteHttpUrl;
 
 /**
  * 判断path是否为外链
  * @param {string} path
  * @returns {Boolean}
  */
-export const isExternal = (path: string) => {
-  return /^(https?:|mailto:|tel:)/.test(path);
-};
+export const isExternal = isAbsoluteHttpUrl;
 
 /**
  * 安全外链：仅放行 http/https 协议，其余（javascript:/data:/vbscript: 等）返回空串。
@@ -39,16 +37,7 @@ export const isExternal = (path: string) => {
  * @returns {string}
  */
 export const safeExternalHttpUrl = (rawUrl?: string | null): string => {
-  if (!rawUrl) {
-    return '';
-  }
-  const trimmed = rawUrl.trim();
-  try {
-    const u = new URL(trimmed, window.location.origin);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? trimmed : '';
-  } catch {
-    return '';
-  }
+  return resolveTrustedExternalUrl(rawUrl);
 };
 
 /**

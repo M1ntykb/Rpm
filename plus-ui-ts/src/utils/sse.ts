@@ -1,5 +1,4 @@
 import { EventSourcePolyfill } from 'event-source-polyfill';
-import { getToken } from '@/utils/auth';
 import { ElNotification } from 'element-plus';
 import { useNoticeStore } from '@/store/modules/notice';
 import i18n from '@/lang/index';
@@ -33,11 +32,11 @@ export const initSSE = (url: any) => {
     });
   };
 
-  // 安全：token 经请求头传递（原 URL query 方式会进入 nginx 访问日志/浏览器历史）
+  // 同源 HttpOnly Cookie 会话，凭据不暴露给 JavaScript。
   const connect = (retriesLeft: number) => {
     const es = new EventSourcePolyfill(String(url), {
+      withCredentials: true,
       headers: {
-        Authorization: 'Bearer ' + getToken(),
         clientid: import.meta.env.VITE_APP_CLIENT_ID
       },
       heartbeatTimeout: 120000

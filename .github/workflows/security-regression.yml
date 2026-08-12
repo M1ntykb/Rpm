@@ -1,0 +1,92 @@
+# 安全回归测试（2026-08-12 按审计报告 P2「将安全测试纳入发布流程」补齐）
+# - 后端：认证（BE-01/04/07）、工作流越权（BE-02）、CSRF、上传/XSS（BE-09/10/11）安全单测，失败即阻断
+# - 前端：URL/redirect 安全 Vitest（FE-06/07/08）
+# - 秘密扫描：Gitleaks 工作树扫描，阻断新增秘密泄漏（BE-06 验收项）
+#   说明：历史凭据轮换完成前不对 Git 全量历史扫描（历史泄漏已由 BE-05/BE-06 跟踪）；
+#   轮换完成后可改为 gitleaks git --log-opts 对增量提交扫描。
+#
+# 注意：根 POM 默认 skipTests=true，且 surefire 按 ${profiles.active} 过滤 @Tag，
+# 因此必须显式 -DskipTests=false -Pdev，并用 -Dtest 白名单避免拉起 @SpringBootTest 示例测试。
+
+name: Security Regression
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+  push:
+    branches: [main, master, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-security-tests:
+    name: Backend security unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Run security regression tests
+        working-directory: backend
+        run: |
+          mvn -B -ntp test -Pdev -DskipTests=false \
+            -pl ruoyi-admin,ruoyi-modules/ruoyi-workflow,ruoyi-modules/ruoyi-system,ruoyi-common/ruoyi-common-security \
+            -am \
+            -Dtest='VerificationCodeServiceTest,SysRegisterServiceTest,FlwInstanceServiceAuthTest,FlwTaskServiceAuthTest,FlowParticipantCheckerTest,SecurityEventLoggerTest,CsrfOriginValidatorTest,NoticeContentSanitizerTest,SecureUploadServiceTest,SysUserOssPathBuilderTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/**/target/surefire-reports/*.txt
+          retention-days: 14
+          if-no-files-found: ignore
+
+  frontend-security-tests:
+    name: Frontend URL security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # 本仓库按约定不提交 package-lock.json（plus-ui-ts/.gitignore），故用 npm install 而非 npm ci
+      - name: Install dependencies
+        working-directory: plus-ui-ts
+        run: npm install --no-audit --no-fund
+
+      - name: Run vitest (URL security)
+        working-directory: plus-ui-ts
+        run: npm run test:unit
+
+  secret-scan:
+    name: Gitleaks secret scan (working tree)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # 固定版本避免供应链漂移；扫描工作树即可阻断任何新增进入跟踪文件的秘密
+      - name: Run Gitleaks
+        run: |
+          GITLEAKS_VERSION=8.18.4
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks dir --redact --exit-code 1 .

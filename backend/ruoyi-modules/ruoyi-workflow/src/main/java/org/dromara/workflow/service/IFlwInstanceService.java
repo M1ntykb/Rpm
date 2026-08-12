@@ -180,4 +180,17 @@ public interface IFlwInstanceService {
      * @return 是否调用成功
      */
     boolean terminateByInstanceId(Long instanceId, String comment);
+
+    /**
+     * 按实例终止（内部通道，无归属校验）。
+     *
+     * <p>仅供<b>已自行完成业务授权校验</b>的模块内部调用（例如审批管理驳回时，
+     * 调用方已通过角色校验确认操作者有权终止该业务对应的流程）；
+     * 面向普通用户的控制器入口必须使用 {@link #terminateByInstanceId}。</p>
+     *
+     * @param instanceId Warm-Flow 流程实例 ID
+     * @param comment    终止说明（写入流程历史）
+     * @return 是否调用成功
+     */
+    boolean terminateInstanceInternal(Long instanceId, String comment);
 }

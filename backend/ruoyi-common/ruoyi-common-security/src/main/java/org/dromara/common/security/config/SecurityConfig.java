@@ -18,6 +18,9 @@ import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.security.config.properties.SecurityProperties;
+import org.dromara.common.security.csrf.CsrfOriginInterceptor;
+import org.dromara.common.security.csrf.CsrfOriginValidator;
+import org.dromara.common.security.event.SecurityEventLogger;
 import org.dromara.common.security.handler.AllUrlHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -39,6 +42,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class SecurityConfig implements WebMvcConfigurer {
 
     private final SecurityProperties securityProperties;
+    private final SecurityEventLogger securityEventLogger;
     @Value("${sse.path}")
     private String ssePath;
 
@@ -47,6 +51,10 @@ public class SecurityConfig implements WebMvcConfigurer {
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Cookie 会话的状态变更请求必须先通过同源校验，登录入口也包含在内。
+        registry.addInterceptor(new CsrfOriginInterceptor(securityProperties, securityEventLogger))
+            .addPathPatterns("/**");
+
         // 注册路由拦截器，自定义验证规则
         registry.addInterceptor(new SaInterceptor(handler -> {
                 AllUrlHandler allUrlHandler = SpringUtils.getBean(AllUrlHandler.class);
@@ -62,11 +70,19 @@ public class SecurityConfig implements WebMvcConfigurer {
                         // 检查是否登录 是否有token
                         StpUtil.checkLogin();
 
-                        // 检查 header 与 param 里的 clientid 与 token 里的是否一致
+                        // Header Token 客户端继续严格校验 clientid；Cookie 会话允许浏览器无法附加头的 iframe/WebSocket，
+                        // 但若请求显式携带 clientid，仍必须与 Token 中的客户端身份一致。
                         String headerCid = request.getHeader(LoginHelper.CLIENT_KEY);
                         String paramCid = ServletUtils.getParameter(LoginHelper.CLIENT_KEY);
-                        String clientId = StpUtil.getExtra(LoginHelper.CLIENT_KEY).toString();
-                        if (!StringUtils.equalsAny(clientId, headerCid, paramCid)) {
+                        Object clientIdExtra = StpUtil.getExtra(LoginHelper.CLIENT_KEY);
+                        String clientId = clientIdExtra == null ? null : clientIdExtra.toString();
+                        String authorization = request.getHeader(StpUtil.getTokenName());
+                        boolean cookieAuthenticated = StringUtils.isBlank(authorization)
+                            && CsrfOriginValidator.hasCookieToken(request, StpUtil.getTokenName());
+                        boolean requestClientMissing = StringUtils.isBlank(headerCid) && StringUtils.isBlank(paramCid);
+                        if (StringUtils.isBlank(clientId)
+                            || (!(cookieAuthenticated && requestClientMissing)
+                            && !StringUtils.equalsAny(clientId, headerCid, paramCid))) {
                             // token 无效
                             throw NotLoginException.newInstance(StpUtil.getLoginType(),
                                 "-100", "客户端ID与Token不匹配",
