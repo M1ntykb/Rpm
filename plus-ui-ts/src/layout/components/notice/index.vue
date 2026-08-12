@@ -57,7 +57,7 @@ const onNewsClick = (item: any) => {
 };
 
 const onGoToWorkbenchClick = () => {
-  window.open('/rpm/message', '_self');
+  window.open('/rpm/archive/message', '_self');
 };
 
 onMounted(() => {

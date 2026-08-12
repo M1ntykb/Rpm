@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container rpm-budget-manage">
     <div class="hero mb-4">
       <div>
@@ -31,14 +31,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmBudgetManage.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!projectId" storage-key="rpm-budgetManage-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
 
       <div ref="execTrendChartRef" class="exec-trend-chart" v-loading="dashboardLoading"></div>
     </el-card>
@@ -117,7 +110,7 @@
             <el-button v-hasPermi="['rpm:budgetExec:list']" type="primary" plain @click="router.push({ path: '/rpm/funding/budgetExecution' })">{{
               t('rpmBudgetManage.goBudgetExecution')
             }}</el-button>
-            <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="router.push({ path: '/rpm/projectManage' })">{{
+            <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="router.push({ path: '/rpm/execution/projectManage' })">{{
               t('rpmBudgetManage.goProjectManage')
             }}</el-button>
           </template>
@@ -187,6 +180,7 @@ import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { BudgetManageDashboardVO, getBudgetManageDashboard, getBudgetManagePortfolioDashboard } from '@/api/rpm/project/budgetManage';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { getCssVar } from '@/utils/theme';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
@@ -271,7 +265,7 @@ const renderExecTrendChart = () => {
           name: executedLabel,
           type: 'bar',
           data: executedAmounts,
-          itemStyle: { color: '#409eff' }
+          itemStyle: { color: getCssVar('--el-color-primary', '#4361ee') }
         },
         {
           name: cumulativeLabel,
@@ -279,7 +273,7 @@ const renderExecTrendChart = () => {
           smooth: true,
           yAxisIndex: 1,
           data: cumulativeAmounts,
-          itemStyle: { color: '#67c23a' }
+          itemStyle: { color: getCssVar('--semantic-success', '#10b981') }
         }
       ]
     },

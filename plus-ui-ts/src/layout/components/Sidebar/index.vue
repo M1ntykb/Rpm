@@ -54,6 +54,7 @@ import { usePermissionStore } from '@/store/modules/permission';
 import { usePortalStore } from '@/store/modules/portal';
 import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
+import { openTrustedExternalUrl } from '@/utils/securityUrl';
 import { RouteRecordRaw } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
@@ -109,7 +110,7 @@ const isRootActive = (path: string) => portalStore.activeRootPath === path;
 
 const onSelectRoot = (path: string) => {
   if (isHttp(path)) {
-    window.open(path, '_blank');
+    openTrustedExternalUrl(path);
     return;
   }
   portalStore.setActiveRoot(path, { forceOpen: true });

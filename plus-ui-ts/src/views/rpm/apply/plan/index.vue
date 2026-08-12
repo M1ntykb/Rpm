@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
       <div v-show="showSearch" class="mb-[10px]">
@@ -29,23 +29,20 @@
       </div>
     </transition>
 
-    <el-alert type="info" show-icon :closable="false" class="mb-[10px]">
-      <template #title>{{ t('rpmApplyPlan.navHint.title') }}</template>
-      <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
-        <p>{{ t('rpmApplyPlan.navHint.body') }}</p>
-        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/project' })">
-            {{ t('rpmApplyPlan.navHint.linkProject') }}
-          </el-link>
-          <el-link v-hasPermi="['rpm:rule:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/applyRule' })">
-            {{ t('rpmApplyPlan.navHint.linkRule') }}
-          </el-link>
-          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/projectManage' })">
-            {{ t('rpmApplyPlan.navHint.linkPortfolio') }}
-          </el-link>
-        </div>
+    <feature-hint storage-key="rpm-applyPlan-navHint" :title="t('rpmApplyPlan.navHint.title')">
+      <p>{{ t('rpmApplyPlan.navHint.body') }}</p>
+      <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/apply/project' })">
+          {{ t('rpmApplyPlan.navHint.linkProject') }}
+        </el-link>
+        <el-link v-hasPermi="['rpm:rule:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/apply/applyRule' })">
+          {{ t('rpmApplyPlan.navHint.linkRule') }}
+        </el-link>
+        <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/execution/projectManage' })">
+          {{ t('rpmApplyPlan.navHint.linkPortfolio') }}
+        </el-link>
       </div>
-    </el-alert>
+    </feature-hint>
 
     <el-card shadow="hover">
       <template #header>

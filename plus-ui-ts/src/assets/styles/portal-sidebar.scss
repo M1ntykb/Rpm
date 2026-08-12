@@ -1,0 +1,89 @@
+@use './portal-vars' as *;
+
+// ============================================================
+//  门户模式二级侧栏推挤布局
+//  默认仅轨；二级侧栏宽度动画推挤主区，不遮罩业务页
+//  使用 #app 提高优先级，覆盖 sidebar.scss 的 hideSidebar 54px 规则
+// ============================================================
+
+#app .app-wrapper.portal-nav {
+  .sidebar-container.portal-secondary {
+    left: $portal-rail-width !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    overflow: hidden;
+    transition:
+      width 0.28s $portal-ease,
+      border-color 0.28s $portal-ease;
+    will-change: width;
+
+    &.is-open {
+      width: $portal-secondary-width !important;
+      border-right: 1px solid var(--menuLightBorder, rgba(5, 5, 5, 0.06)) !important;
+    }
+
+    .sidebar-inner {
+      width: $portal-secondary-width;
+    }
+  }
+
+  .main-container {
+    margin-left: $portal-rail-width !important;
+    transition: margin-left 0.28s $portal-ease;
+  }
+
+  .fixed-header {
+    width: calc(100% - #{$portal-rail-width}) !important;
+    transition: width 0.28s $portal-ease;
+  }
+
+  &.portal-secondary-open {
+    .sidebar-container.portal-secondary {
+      width: $portal-secondary-width !important;
+    }
+
+    .main-container {
+      margin-left: calc(#{$portal-rail-width} + #{$portal-secondary-width}) !important;
+    }
+
+    .fixed-header {
+      width: calc(100% - #{$portal-rail-width} - #{$portal-secondary-width}) !important;
+    }
+  }
+
+  &.mobile {
+    .portal-rail {
+      display: none;
+    }
+
+    .sidebar-container.portal-secondary {
+      left: 0 !important;
+      transform: none !important;
+
+      &:not(.is-open) {
+        width: 0 !important;
+        pointer-events: none;
+      }
+
+      &.is-open {
+        /* 比桌面二级更宽，便于展示一级模块列表 + 子菜单 */
+        width: min(82vw, 280px) !important;
+        z-index: 1001;
+        pointer-events: auto;
+      }
+
+      .sidebar-inner {
+        width: 100% !important;
+        max-width: 300px;
+      }
+    }
+
+    .main-container,
+    .fixed-header {
+      margin-left: 0 !important;
+      width: 100% !important;
+    }
+  }
+}

@@ -77,7 +77,7 @@ h6 {
   font-weight: 700;
 }
 .el-dialog:not(.is-fullscreen) {
-  margin-top: 6vh !important;
+  margin-top: 6vh;
 }
 
 .el-dialog.scrollbar .el-dialog__body {
@@ -92,9 +92,9 @@ h6 {
   .el-table__fixed-header-wrapper {
     th {
       word-break: break-word;
-      background-color: $table-header-bg !important;
+      background-color: $table-header-bg;
       color: $table-header-text-color;
-      height: 40px !important;
+      height: 40px;
       font-size: 13px;
     }
   }
@@ -103,15 +103,6 @@ h6 {
       margin-left: 1px;
     }
   }
-}
-
-/** 表单布局 **/
-.form-header {
-  font-size: 15px;
-  color: #6379bb;
-  border-bottom: 1px solid #ddd;
-  margin: 8px 10px 25px 10px;
-  padding-bottom: 5px;
 }
 
 /** 表格布局 **/
@@ -125,18 +116,18 @@ h6 {
 /* tree border */
 .tree-border {
   margin-top: 5px;
-  border: 1px solid #e5e6e7;
-  background: #ffffff none;
+  border: 1px solid var(--border-light, #e5e6e7);
+  background: var(--bg-card, #ffffff) none;
   border-radius: 4px;
   width: 100%;
 }
 
 @media (max-width: 768px) {
   .pagination-container .el-pagination > .el-pagination__jump {
-    display: none !important;
+    display: none;
   }
   .pagination-container .el-pagination > .el-pagination__sizes {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -149,7 +140,7 @@ h6 {
 /** 表格更多操作下拉样式 */
 .el-table .el-dropdown-link {
   cursor: pointer;
-  color: #409eff;
+  color: var(--el-color-primary, #409eff);
   margin-left: 10px;
 }
 
@@ -176,8 +167,8 @@ h6 {
 }
 
 .list-group-item {
-  border-bottom: 1px solid #e7eaec;
-  border-top: 1px solid #e7eaec;
+  border-bottom: 1px solid var(--border-light, #e7eaec);
+  border-top: 1px solid var(--border-light, #e7eaec);
   margin-bottom: -1px;
   padding: 11px 0px;
   font-size: 13px;
@@ -188,66 +179,21 @@ h6 {
 }
 
 .el-card__header {
-  padding: 14px 15px 7px !important;
+  padding: 14px 15px 7px;
   min-height: 40px;
 }
 
 .el-card__body {
-  padding: 15px 20px 20px 20px !important;
+  padding: 15px 20px 20px 20px;
 }
 
 .card-box {
   margin-bottom: 10px;
 }
 
-/* button color */
-.el-button--cyan.is-active,
-.el-button--cyan:active {
-  background: #20b2aa;
-  border-color: #20b2aa;
-  color: #ffffff;
-}
-
-.el-button--cyan:focus,
-.el-button--cyan:hover {
-  background: #48d1cc;
-  border-color: #48d1cc;
-  color: #ffffff;
-}
-
-.el-button--cyan {
-  background-color: #20b2aa;
-  border-color: #20b2aa;
-  color: #ffffff;
-}
-
-/* text color */
-.text-navy {
-  color: #1ab394;
-}
-
-.text-primary {
-  color: inherit;
-}
-
-.text-success {
-  color: #1c84c6;
-}
-
-.text-info {
-  color: #23c6c8;
-}
-
-.text-warning {
-  color: #f8ac59;
-}
-
+/* text color（仅保留有引用的 .text-danger，映射到语义 token；其余遗留色类已清理） */
 .text-danger {
-  color: #ed5565;
-}
-
-.text-muted {
-  color: #888888;
+  color: var(--semantic-danger, #ef4444);
 }
 
 /* image */
@@ -267,7 +213,7 @@ h6 {
   width: 200px;
   height: 200px;
   border-radius: 50%;
-  box-shadow: 0 0 4px #ccc;
+  box-shadow: 0 0 4px var(--border-medium, #ccc);
   overflow: hidden;
 }
 

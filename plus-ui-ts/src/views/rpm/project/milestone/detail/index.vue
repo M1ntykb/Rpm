@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card v-if="!projectId" shadow="never">
       <el-alert type="info" show-icon :closable="false" class="mb-4" :title="t('rpmMilestoneDetail.missingProjectIdHint')" />
@@ -445,15 +445,15 @@ const goBack = () => {
 };
 
 const goManage = () => {
-  router.push('/rpm/projectManage');
+  router.push('/rpm/execution/projectManage');
 };
 
 const goMilestoneList = () => {
-  router.push({ path: '/rpm/milestone' });
+  router.push({ path: '/rpm/execution/milestone' });
 };
 
 const goEditMilestones = () => {
-  router.push({ path: '/rpm/milestone', query: { projectId: projectId.value ? String(projectId.value) : undefined } });
+  router.push({ path: '/rpm/execution/milestone', query: { projectId: projectId.value ? String(projectId.value) : undefined } });
 };
 
 watch(

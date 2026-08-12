@@ -267,7 +267,7 @@ onMounted(() => {
       line-height: 25px;
       background-color: var(--el-bg-color);
       border: 1px solid var(--el-border-color-light);
-      color: #495060;
+      color: var(--el-text-color-regular, #606266);
       padding: 0 8px;
       font-size: 12px;
       margin-left: 5px;
@@ -287,24 +287,13 @@ onMounted(() => {
         margin-right: 15px;
       }
       &.active {
-        background-color: var(--tags-view-active-bg, var(--el-color-primary));
-        color: #fff;
-        border-color: var(--tags-view-active-border-color, var(--el-color-primary));
-        &::before {
-          content: '';
-          background: #fff;
-          display: inline-block;
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          position: relative;
-          margin-right: 5px;
-        }
+        // 降噪：淡主色底 + 主色文字替代重彩底 + 白点，密集页签下更清爽
+        background-color: var(--el-color-primary-light-9);
+        color: var(--el-color-primary);
+        border-color: var(--el-color-primary-light-5);
+        font-weight: 500;
       }
     }
-  }
-  .tags-view-item.active.has-icon::before {
-    content: none !important;
   }
   .tags-view-item-title {
     margin-left: 4px;
@@ -326,7 +315,7 @@ onMounted(() => {
       padding: 7px 16px;
       cursor: pointer;
       &:hover {
-        background: #eee;
+        background: var(--el-fill-color-light, #f5f7fa);
       }
     }
   }
@@ -372,7 +361,7 @@ onMounted(() => {
         vertical-align: -3px;
       }
       &:hover {
-        background-color: #b4bccc;
+        background-color: var(--el-text-color-placeholder, #a8abb2);
         color: #fff;
         width: 12px !important;
         height: 12px !important;

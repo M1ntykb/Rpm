@@ -50,7 +50,7 @@ const sideTheme = computed(() => settingsStore.sideTheme);
     border-bottom: 1px solid rgba(148, 163, 184, 0.12);
 
     .sidebar-title {
-      color: #f8fafc;
+      color: var(--menuActiveText, #f8fafc);
     }
   }
 

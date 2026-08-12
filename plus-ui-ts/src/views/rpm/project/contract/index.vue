@@ -17,7 +17,7 @@
         </div>
       </template>
 
-      <el-alert v-if="!isMobile" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmContract.alert')" />
+      <feature-hint v-if="!isMobile" storage-key="rpm-contract" :title="t('rpmContract.alert')" />
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">

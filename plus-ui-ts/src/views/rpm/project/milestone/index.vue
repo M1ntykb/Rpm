@@ -20,8 +20,8 @@
         </div>
       </template>
 
-      <el-alert v-if="!queryParams.projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.portfolioOverviewHint')" />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmMilestone.alert')" />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-milestone-portfolio" :title="t('rpmMilestone.portfolioOverviewHint')" />
+      <feature-hint storage-key="rpm-milestone" :title="t('rpmMilestone.alert')" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:periodRecord:list']" type="primary" plain @click="goPeriodRecord">{{
@@ -533,11 +533,11 @@ const openProjectProgressDetail = () => {
 };
 
 const goPeriodRecord = () => {
-  router.push({ path: '/rpm/periodRecord' });
+  router.push({ path: '/rpm/execution/periodRecord' });
 };
 
 const goProjectManage = () => {
-  router.push({ path: '/rpm/projectManage' });
+  router.push({ path: '/rpm/execution/projectManage' });
 };
 
 onMounted(async () => {

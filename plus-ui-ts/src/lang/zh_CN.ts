@@ -72,6 +72,7 @@ export default {
   /** 通用文案 */
   common: {
     tip: '提示',
+    featureHintBar: '功能说明',
     confirm: '确定',
     cancel: '取消',
     search: '搜索',
@@ -135,7 +136,7 @@ export default {
     login: '登 录',
     logging: '登 录 中...',
     code: '验证码',
-    rememberPassword: '记住我',
+    rememberPassword: '记住账号',
     switchRegisterPage: '立即注册',
     rule: {
       tenantId: {
@@ -536,6 +537,10 @@ export default {
       projectFile: '项目材料',
       supplementArchive: '补全资料'
     },
+    detailPage: {
+      title: '项目详情',
+      missingId: '缺少项目 ID 参数，请从项目管理列表进入。'
+    },
     drawer: {
       title: '项目详细信息',
       actions: {
@@ -544,6 +549,7 @@ export default {
         processTrace: '过程记录',
         statusLog: '变更履历',
         exportDetail: '导出详情',
+        openInNewWindow: '新窗口打开',
         fundingMenu: '经费相关',
         budgetManage: '经费看板',
         achievementCollection: '成果归集',
@@ -750,8 +756,18 @@ export default {
     },
     form: {
       projectName: { label: '项目名称', placeholder: '项目名称' },
-      projectCategory: { label: '项目类别', placeholder: '请选择', otherOption: '其他', otherHelp: '选择「其他」时，可查看全部已发布申报计划' },
-      subjectAttribute: { label: '课题属性', placeholder: '请选择课题属性' },
+      projectCategory: {
+        label: '项目类别',
+        placeholder: '请选择',
+        otherOption: '其他',
+        otherHelp: '选择「其他」时，可查看全部已发布申报计划',
+        otherInputPlaceholder: '请填写自定义项目类别（将随备注一并保存）'
+      },
+      subjectAttribute: {
+        label: '课题属性',
+        placeholder: '请选择课题属性',
+        otherInputPlaceholder: '请填写自定义课题属性（将随备注一并保存）'
+      },
       reportingUnit: { label: '填报单位', placeholder: '如：技术创新中心（可与承担部门名称不同）' },
       applyFillDate: { label: '填报日期', placeholder: '申报表落款日期' },
       applicantName: { label: '申报人', placeholder: '默认当前登录用户，可修改' },
@@ -2002,6 +2018,9 @@ export default {
     paymentAlipay: '支付宝',
     paymentBank: '银行/网银转账',
     paymentOther: '其他',
+    paymentOtherDetail: '其他支付方式',
+    paymentOtherDetailPh: '请填写具体支付方式（如：现金、承兑汇票等）',
+    paymentOtherDetailRequired: '选择「其他」时请填写具体支付方式',
     taxAmount: '税额(元)',
     amountWithTax: '金额',
     toExecution: '确认入账',
@@ -2253,6 +2272,12 @@ export default {
     themeTitle: '主题风格设置',
     themeColor: '主题颜色',
     darkMode: '深色模式',
+    radiusLevel: '圆角风格',
+    radiusSquare: '直角',
+    radiusDefault: '默认',
+    radiusRound: '圆润',
+    compactMode: '紧凑模式',
+    gradientButton: '渐变按钮',
     layoutTitle: '系统布局配置',
     topNav: '开启 TopNav',
     portalNav: '门户混合导航',

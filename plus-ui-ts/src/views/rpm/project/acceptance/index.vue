@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,15 +17,8 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmAcceptance.portfolioOverviewHint')"
-      />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmAcceptance.alert')" />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-acceptance-portfolio" :title="t('rpmAcceptance.portfolioOverviewHint')" />
+      <feature-hint storage-key="rpm-acceptance" :title="t('rpmAcceptance.alert')" />
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">

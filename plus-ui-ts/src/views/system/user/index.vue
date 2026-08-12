@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-row :gutter="20">
       <!-- 部门树 -->
@@ -104,7 +104,9 @@
             </el-row>
           </template>
 
-          <el-table v-loading="loading" border stripe :data="userList" @selection-change="handleSelectionChange">
+          <!-- 首次加载用骨架屏保持版式，后续刷新仍走 v-loading 避免表格重挂载闪烁 -->
+          <page-skeleton v-if="loading && !userList?.length" :search="false" :rows="8" />
+          <el-table v-else v-loading="loading" border stripe :data="userList" @selection-change="handleSelectionChange">
             <template #empty>
               <empty-state :description="t('sysUser.emptyData')" />
             </template>
@@ -372,6 +374,7 @@ import { to } from 'await-to-js';
 import { optionselect } from '@/api/system/post';
 import { checkPermi } from '@/utils/permission';
 import { useUserStore } from '@/store/modules/user';
+import PageSkeleton from '@/components/Page/PageSkeleton.vue';
 
 const { t } = useI18n();
 const router = useRouter();

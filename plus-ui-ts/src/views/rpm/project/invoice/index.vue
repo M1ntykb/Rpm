@@ -27,7 +27,7 @@
         </div>
       </template>
 
-      <el-alert v-if="!isMobile" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmInvoice.usageHint')" />
+      <feature-hint v-if="!isMobile" storage-key="rpm-invoice" :title="t('rpmInvoice.usageHint')" />
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
@@ -73,7 +73,9 @@
         <el-table-column :label="t('rpmInvoice.invoiceDate')" prop="invoiceDate" width="120" />
         <el-table-column :label="t('rpmInvoice.amountWithTax')" prop="amountWithTax" width="110" />
         <el-table-column :label="t('rpmInvoice.currency')" prop="currency" width="70" />
-        <el-table-column :label="t('rpmInvoice.paymentMethod')" prop="paymentMethod" width="100" show-overflow-tooltip />
+        <el-table-column :label="t('rpmInvoice.paymentMethod')" prop="paymentMethod" width="120" show-overflow-tooltip>
+          <template #default="scope">{{ formatPaymentMethod(scope.row.paymentMethod) }}</template>
+        </el-table-column>
         <el-table-column :label="t('rpmInvoice.sellerName')" prop="sellerName" min-width="120" show-overflow-tooltip />
         <el-table-column :label="t('rpmInvoice.parseStatus')" prop="parseStatus" width="90" />
         <el-table-column :label="t('rpmInvoice.executionLinked')" width="100">
@@ -127,7 +129,7 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" :width="isMobile ? '92%' : '780px'" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :label-width="isMobile ? 'auto' : '120px'" :label-position="isMobile ? 'top' : 'right'">
-        <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmInvoice.formHint')" />
+        <feature-hint storage-key="rpm-invoice-form" :title="t('rpmInvoice.formHint')" />
 
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
           <el-select v-model="form.projectId" filterable clearable style="width: 100%" @change="onFormProjectChange">
@@ -189,6 +191,16 @@
               <el-select v-model="form.paymentMethod" filterable clearable :placeholder="t('rpmInvoice.paymentMethodPh')" style="width: 100%">
                 <el-option v-for="opt in paymentMethodOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
               </el-select>
+            </el-form-item>
+            <!-- 「其他」支付方式：附带自定义内容，提交时拼接为「其他:自定义」存储 -->
+            <el-form-item v-if="isPaymentOther" :label="t('rpmInvoice.paymentOtherDetail')" prop="paymentMethodOther" :rules="paymentOtherRules">
+              <el-input
+                v-model="paymentMethodOther"
+                maxlength="50"
+                show-word-limit
+                clearable
+                :placeholder="t('rpmInvoice.paymentOtherDetailPh')"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -363,20 +375,63 @@ const initForm: InvoiceRecordForm = {
 };
 const form = ref<InvoiceRecordForm>({ ...initForm });
 
+const PAYMENT_OTHER_PREFIX = '其他:';
+const PAYMENT_OTHER_VALUE = '其他';
+
+/** 「其他」支付方式的自定义内容（提交时拼接为「其他:自定义」存入 payment_method） */
+const paymentMethodOther = ref('');
+
 const paymentMethodOptions = computed(() => {
   const base = [
     { value: '对公转账', label: t('rpmInvoice.paymentCorporate') },
     { value: '微信', label: t('rpmInvoice.paymentWechat') },
     { value: '支付宝', label: t('rpmInvoice.paymentAlipay') },
     { value: '银行/网银转账', label: t('rpmInvoice.paymentBank') },
-    { value: '其他', label: t('rpmInvoice.paymentOther') }
+    { value: PAYMENT_OTHER_VALUE, label: t('rpmInvoice.paymentOther') }
   ];
   const cur = form.value.paymentMethod;
-  if (cur && !base.some((o) => o.value === cur)) {
-    return [...base, { value: cur, label: cur }];
+  // 拼装值（其他:xxx）回显为「其他」选项，自定义部分进补充输入框
+  const normalized = cur && cur.startsWith(PAYMENT_OTHER_PREFIX) ? PAYMENT_OTHER_VALUE : cur;
+  if (normalized && !base.some((o) => o.value === normalized)) {
+    return [...base, { value: normalized, label: normalized }];
   }
   return base;
 });
+
+const isPaymentOther = computed(() => {
+  const cur = form.value.paymentMethod;
+  return cur === PAYMENT_OTHER_VALUE || (!!cur && cur.startsWith(PAYMENT_OTHER_PREFIX));
+});
+
+/** 表格展示：「其他:现金」→「其他（现金）」 */
+const formatPaymentMethod = (value?: string) => {
+  if (!value) return '-';
+  if (value.startsWith(PAYMENT_OTHER_PREFIX)) {
+    const extra = value.slice(PAYMENT_OTHER_PREFIX.length);
+    return `${t('rpmInvoice.paymentOther')}（${extra}）`;
+  }
+  return value;
+};
+
+const paymentOtherRules = [
+  {
+    required: true,
+    message: t('rpmInvoice.paymentOtherDetailRequired'),
+    trigger: 'blur'
+  }
+];
+
+watch(
+  () => form.value.paymentMethod,
+  (val, old) => {
+    if (val !== PAYMENT_OTHER_VALUE && !(val && val.startsWith(PAYMENT_OTHER_PREFIX))) {
+      paymentMethodOther.value = '';
+    } else if (val === PAYMENT_OTHER_VALUE && old && old.startsWith(PAYMENT_OTHER_PREFIX)) {
+      // 从拼装值切回「其他」时保留已填内容
+      paymentMethodOther.value = old.slice(PAYMENT_OTHER_PREFIX.length);
+    }
+  }
+);
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
 const rpmOssUploadUrl = computed(() =>
@@ -515,6 +570,7 @@ const resetForm = () => {
   form.value = { ...initForm, projectId: queryParams.projectId };
   formOssIds.value = '';
   selectedDeptId.value = undefined;
+  paymentMethodOther.value = '';
   formRef.value?.resetFields();
 };
 
@@ -530,6 +586,12 @@ const handleUpdate = async (row?: InvoiceRecordVO) => {
   const id = row?.invoiceId ?? ids.value[0];
   const res = await getInvoice(id);
   Object.assign(form.value, res.data);
+  // 「其他:自定义」拼装值回显：下拉归位「其他」，自定义部分进补充框
+  const pm = form.value.paymentMethod;
+  if (pm && pm.startsWith(PAYMENT_OTHER_PREFIX)) {
+    paymentMethodOther.value = pm.slice(PAYMENT_OTHER_PREFIX.length);
+    form.value.paymentMethod = PAYMENT_OTHER_VALUE;
+  }
   formOssIds.value = form.value.ossId != null ? String(form.value.ossId) : '';
   syncDeptSelectFromName();
   if (!form.value.deptName) {
@@ -594,6 +656,11 @@ const submitForm = async () => {
           .map((s) => s.trim())
           .filter(Boolean)[0]
       : undefined;
+    // 「其他」支付方式附带自定义内容：拼接为「其他:自定义」存储
+    if (form.value.paymentMethod === PAYMENT_OTHER_VALUE) {
+      const extra = paymentMethodOther.value.trim();
+      form.value.paymentMethod = extra ? `${PAYMENT_OTHER_PREFIX}${extra}` : PAYMENT_OTHER_VALUE;
+    }
     if (form.value.invoiceId) {
       await updateInvoice(form.value);
       proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));

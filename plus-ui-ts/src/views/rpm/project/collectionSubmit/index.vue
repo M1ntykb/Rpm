@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,7 +17,7 @@
         </div>
       </template>
 
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmCollectionSubmit.alert')" />
+      <feature-hint storage-key="rpm-collectionSubmit" :title="t('rpmCollectionSubmit.alert')" />
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">

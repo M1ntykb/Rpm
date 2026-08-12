@@ -17,12 +17,12 @@
 
 .el-breadcrumb__inner,
 .el-breadcrumb__inner a {
-  font-weight: 400 !important;
+  font-weight: 400;
 }
 
 .el-upload {
   input[type='file'] {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -73,15 +73,15 @@
     height: 100%;
 
     .el-dialog {
-      margin: 0 auto !important;
+      margin: 0 auto;
 
       .el-dialog__body {
-        padding: 15px !important;
+        padding: 15px;
       }
       .el-dialog__header {
         padding: 16px 16px 8px 16px;
         box-sizing: border-box;
-        border-bottom: 1px solid var(--brder-color);
+        border-bottom: 1px solid var(--border-color);
         margin-right: 0;
       }
     }
@@ -89,7 +89,7 @@
 }
 
 .el-dialog__body {
-  max-height: calc(90vh - 111px) !important;
+  max-height: calc(90vh - 111px);
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -128,7 +128,7 @@
 }
 
 .el-dropdown .el-dropdown-link {
-  color: var(--el-color-primary) !important;
+  color: var(--el-color-primary);
 }
 
 /* 当 el-form 的 inline 属性为 true 时 */

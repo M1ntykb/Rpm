@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container rpm-achievement-publish">
     <el-card shadow="hover">
       <template #header>
@@ -19,7 +19,7 @@
         </div>
       </template>
 
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmAchievementPublish.hint')" />
+      <feature-hint storage-key="rpm-achievementPublish" :title="t('rpmAchievementPublish.hint')" />
 
       <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
         <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />

@@ -2,80 +2,90 @@
   <div class="dashboard page-container">
     <el-skeleton :loading="summaryLoading" animated>
       <template #template>
-        <el-skeleton-item variant="rect" style="width: 100%; height: 120px; margin-bottom: 16px" />
-        <div style="display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap">
-          <el-skeleton-item v-for="i in 4" :key="i" variant="rect" style="width: calc(25% - 12px); height: 110px; min-width: 160px" />
+        <div class="bento-grid">
+          <el-skeleton-item variant="rect" class="bento-hero" style="height: 100%; min-height: 200px" />
+          <el-skeleton-item v-for="i in 2" :key="`kpi-${i}`" variant="rect" class="bento-kpi" style="height: 100%; min-height: 96px" />
+          <el-skeleton-item v-for="i in 6" :key="`stat-${i}`" variant="rect" class="bento-stat" style="height: 100%; min-height: 110px" />
+          <el-skeleton-item variant="rect" class="bento-chart" style="height: 100%; min-height: 340px" />
+          <el-skeleton-item variant="rect" class="bento-todo" style="height: 100%; min-height: 340px" />
         </div>
-        <el-skeleton-item variant="rect" style="width: 100%; height: 340px" />
       </template>
       <template #default>
-        <el-row :gutter="16" class="header-row">
-          <el-col :span="24">
-            <el-card shadow="never" class="banner-card">
-              <div class="banner-title">{{ t('dashboard.bannerTitle') }}</div>
-              <div class="banner-desc">{{ t('dashboard.bannerDesc') }}</div>
-            </el-card>
-          </el-col>
-        </el-row>
+        <div class="bento-grid">
+          <!-- hero 欢迎卡：品牌渐变 + 玻璃高光 -->
+          <el-card shadow="never" class="banner-card bento-hero">
+            <div class="banner-title">{{ t('dashboard.bannerTitle') }}</div>
+            <div class="banner-desc">{{ t('dashboard.bannerDesc') }}</div>
+          </el-card>
 
-        <el-row :gutter="16" class="mb16">
-          <el-col v-for="item in stats" :key="item.key" :xs="24" :sm="12" :lg="6">
-            <stat-card
-              :label="t(item.labelKey)"
-              :value="item.numericValue"
-              :tip="t(item.tipKey)"
-              :icon="item.icon"
-              :gradient="item.gradient"
-              :animate="item.animate"
-              :decimals="item.decimals"
-            />
-          </el-col>
-        </el-row>
+          <!-- 核心 KPI 大卡 -->
+          <stat-card
+            v-for="item in heroStats"
+            :key="item.key"
+            class="bento-kpi"
+            size="hero"
+            :label="t(item.labelKey)"
+            :value="item.numericValue"
+            :tip="t(item.tipKey)"
+            :icon="item.icon"
+            :gradient="item.gradient"
+            :animate="item.animate"
+            :decimals="item.decimals"
+          />
 
-        <el-row :gutter="16" class="chart-row">
-          <el-col :span="24">
-            <el-card shadow="hover" class="panel-card">
-              <template #header>
-                <div class="trend-header">
-                  <span>{{ t('dashboard.trendTitle') }}</span>
-                  <el-radio-group v-model="trendMonths" size="small" @change="loadDashboardTrends">
-                    <el-radio-button :label="6">{{ t('dashboard.last6Months') }}</el-radio-button>
-                    <el-radio-button :label="12">{{ t('dashboard.last12Months') }}</el-radio-button>
-                    <el-radio-button :label="24">{{ t('dashboard.last24Months') }}</el-radio-button>
-                  </el-radio-group>
-                </div>
-              </template>
-              <div ref="trendChartRef" class="trend-chart"></div>
-            </el-card>
-          </el-col>
-        </el-row>
+          <!-- 次要指标小卡 -->
+          <stat-card
+            v-for="item in subStats"
+            :key="item.key"
+            class="bento-stat"
+            :label="t(item.labelKey)"
+            :value="item.numericValue"
+            :tip="t(item.tipKey)"
+            :icon="item.icon"
+            :gradient="item.gradient"
+            :animate="item.animate"
+            :decimals="item.decimals"
+          />
 
-        <el-row :gutter="16" class="panel-row">
-          <el-col :xs="24" :lg="12">
-            <el-card shadow="hover" class="panel-card panel-card--equal">
-              <template #header>{{ t('dashboard.recentItemsHeader') }}</template>
-              <el-timeline class="recent-timeline">
-                <el-timeline-item v-for="todo in recentTodos" :key="todo.title" :type="todo.type" :timestamp="todo.time">
-                  {{ todo.title }}
-                </el-timeline-item>
-              </el-timeline>
-            </el-card>
-          </el-col>
-          <el-col :xs="24" :lg="12">
-            <el-card shadow="hover" class="panel-card panel-card--equal">
-              <template #header>{{ t('dashboard.quickAccessHeader') }}</template>
-              <div class="quick-grid">
-                <div v-for="entry in visibleQuickEntries" :key="entry.key" class="quick-item" @click="goPage(entry.path)">
-                  <div class="quick-item__icon" :style="{ background: entry.bg }">
-                    <el-icon :size="20"><component :is="entry.icon" /></el-icon>
-                  </div>
-                  <div class="quick-item__title">{{ t(entry.titleKey) }}</div>
-                  <div class="quick-item__desc">{{ t(entry.descKey) }}</div>
-                </div>
+          <!-- 趋势图大卡 -->
+          <el-card shadow="hover" class="panel-card bento-chart">
+            <template #header>
+              <div class="trend-header">
+                <span>{{ t('dashboard.trendTitle') }}</span>
+                <el-radio-group v-model="trendMonths" size="small" @change="loadDashboardTrends">
+                  <el-radio-button :label="6">{{ t('dashboard.last6Months') }}</el-radio-button>
+                  <el-radio-button :label="12">{{ t('dashboard.last12Months') }}</el-radio-button>
+                  <el-radio-button :label="24">{{ t('dashboard.last24Months') }}</el-radio-button>
+                </el-radio-group>
               </div>
-            </el-card>
-          </el-col>
-        </el-row>
+            </template>
+            <div ref="trendChartRef" class="trend-chart"></div>
+          </el-card>
+
+          <!-- 最近待办 -->
+          <el-card shadow="hover" class="panel-card bento-todo">
+            <template #header>{{ t('dashboard.recentItemsHeader') }}</template>
+            <el-timeline class="recent-timeline">
+              <el-timeline-item v-for="todo in recentTodos" :key="todo.title" :type="todo.type" :timestamp="todo.time">
+                {{ todo.title }}
+              </el-timeline-item>
+            </el-timeline>
+          </el-card>
+
+          <!-- 快捷入口 -->
+          <el-card shadow="hover" class="panel-card bento-quick">
+            <template #header>{{ t('dashboard.quickAccessHeader') }}</template>
+            <div class="quick-grid">
+              <div v-for="entry in visibleQuickEntries" :key="entry.key" class="quick-item" @click="goPage(entry.path)">
+                <div class="quick-item__icon" :style="{ background: entry.bg }">
+                  <el-icon :size="20"><component :is="entry.icon" /></el-icon>
+                </div>
+                <div class="quick-item__title">{{ t(entry.titleKey) }}</div>
+                <div class="quick-item__desc">{{ t(entry.descKey) }}</div>
+              </div>
+            </div>
+          </el-card>
+        </div>
       </template>
     </el-skeleton>
   </div>
@@ -86,6 +96,7 @@ import { getDashboardSummary, getDashboardTodos, getDashboardTrends, type Dashbo
 import { useUserStore } from '@/store/modules/user';
 import StatCard from '@/components/Page/StatCard.vue';
 import { localizeDashboardTodo } from '@/utils/runtimeMessageI18n';
+import { getCssVar, hexToRgba } from '@/utils/theme';
 import {
   Collection,
   Coin,
@@ -196,19 +207,19 @@ const quickEntries = [
     key: 'applyProject',
     titleKey: 'dashboard.quickEntries.applyProject.title',
     descKey: 'dashboard.quickEntries.applyProject.desc',
-    path: '/rpm/project',
+    path: '/rpm/apply/project',
     perm: 'rpm:project:list',
     icon: DocumentChecked,
-    bg: 'linear-gradient(135deg, #4361ee, #7c3aed)'
+    bg: 'var(--card-gradient-total)'
   },
   {
     key: 'projectManage',
     titleKey: 'dashboard.quickEntries.projectManage.title',
     descKey: 'dashboard.quickEntries.projectManage.desc',
-    path: '/rpm/projectManage',
+    path: '/rpm/execution/projectManage',
     perm: 'rpm:project:list',
     icon: FolderOpened,
-    bg: 'linear-gradient(135deg, #10b981, #06b6d4)'
+    bg: 'var(--card-gradient-in-progress)'
   },
   {
     key: 'budgetManage',
@@ -217,7 +228,7 @@ const quickEntries = [
     path: '/rpm/funding/budgetManage',
     perm: 'rpm:budgetManage:query',
     icon: Coin,
-    bg: 'linear-gradient(135deg, #0ea5e9, #6366f1)'
+    bg: 'var(--card-gradient-budget)'
   },
   {
     key: 'budgetExecution',
@@ -226,25 +237,25 @@ const quickEntries = [
     path: '/rpm/funding/budgetExecution',
     perm: 'rpm:budgetExec:list',
     icon: Histogram,
-    bg: 'linear-gradient(135deg, #f59e0b, #f97316)'
+    bg: 'var(--card-gradient-pending)'
   },
   {
     key: 'processTrace',
     titleKey: 'dashboard.quickEntries.processTrace.title',
     descKey: 'dashboard.quickEntries.processTrace.desc',
-    path: '/rpm/processTrace',
+    path: '/rpm/execution/processTrace',
     perm: 'rpm:processRecord:list',
     icon: Timer,
-    bg: 'linear-gradient(135deg, #8b5cf6, #d946ef)'
+    bg: 'var(--card-gradient-milestone)'
   },
   {
     key: 'achievementPublish',
     titleKey: 'dashboard.quickEntries.achievementPublish.title',
     descKey: 'dashboard.quickEntries.achievementPublish.desc',
-    path: '/rpm/achievementPublish',
+    path: '/rpm/achv/achievementPublish',
     perm: 'rpm:achievementPublish:list',
     icon: Collection,
-    bg: 'linear-gradient(135deg, #ec4899, #f43f5e)'
+    bg: 'var(--card-gradient-achieved)'
   }
 ];
 
@@ -253,6 +264,10 @@ const visibleQuickEntries = computed(() => {
   const perms = userStore.permissions || [];
   return quickEntries.filter((e) => perms.includes(allPerm) || perms.includes(e.perm));
 });
+
+// Bento 布局：前两项（总项目/待审批）为核心 KPI 大卡，其余为次要小卡
+const heroStats = computed(() => stats.value.slice(0, 2));
+const subStats = computed(() => stats.value.slice(2));
 
 const recentTodos = ref<DashboardTodoVO[]>([{ title: t('dashboard.loading'), time: t('dashboard.current'), type: 'info' }]);
 const trendMonths = ref(12);
@@ -309,7 +324,7 @@ const loadDashboardTodos = async () => {
     const res = await getDashboardTodos();
     recentTodos.value = (res.data || []).map((item) => localizeDashboardTodo(item));
   } catch {
-    recentTodos.value = [{ title: t('dashboard.recentLoadFailed'), time: t('dashboard.current'), type: 'warning' }];
+    recentTodos.value = [{ title: t('dashboard.recentLoadFailed'), time: t('dashboard.current'), type: 'warning' as const }];
   }
 };
 
@@ -340,8 +355,11 @@ const renderTrendChart = () => {
   const executionAmounts = trendRows.value.map((item) => item.budgetExecutionAmount);
   const initiatedLabel = t('dashboard.chart.legendInitiated');
   const budgetExecutionLabel = t('dashboard.chart.legendBudgetExecution');
-  const isDark = document.documentElement.classList.contains('dark');
-  const axisColor = isDark ? '#94a3b8' : '#64748b';
+  // 颜色全部取自运行时 token：主题色切换 / 暗黑模式自动跟随
+  const primaryColor = getCssVar('--el-color-primary', '#4361ee');
+  const successColor = getCssVar('--semantic-success', '#10b981');
+  const axisColor = getCssVar('--text-secondary', '#64748b');
+  const splitColor = getCssVar('--border-light', '#e2e8f0');
 
   trendChart.setOption(
     {
@@ -360,7 +378,7 @@ const renderTrendChart = () => {
           name: initiatedLabel,
           nameTextStyle: { color: axisColor },
           axisLabel: { color: axisColor },
-          splitLine: { lineStyle: { type: 'dashed', color: isDark ? '#334155' : '#e2e8f0' } }
+          splitLine: { lineStyle: { type: 'dashed', color: splitColor } }
         },
         {
           type: 'value',
@@ -380,12 +398,12 @@ const renderTrendChart = () => {
           smooth: true,
           symbol: 'circle',
           symbolSize: 6,
-          lineStyle: { width: 3, color: '#4361ee' },
-          itemStyle: { color: '#4361ee' },
+          lineStyle: { width: 3, color: primaryColor },
+          itemStyle: { color: primaryColor },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(67, 97, 238, 0.35)' },
-              { offset: 1, color: 'rgba(67, 97, 238, 0.02)' }
+              { offset: 0, color: hexToRgba(primaryColor, 0.32) },
+              { offset: 1, color: hexToRgba(primaryColor, 0.02) }
             ])
           },
           data: projectCounts
@@ -397,12 +415,12 @@ const renderTrendChart = () => {
           yAxisIndex: 1,
           symbol: 'circle',
           symbolSize: 6,
-          lineStyle: { width: 3, color: '#10b981' },
-          itemStyle: { color: '#10b981' },
+          lineStyle: { width: 3, color: successColor },
+          itemStyle: { color: successColor },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
-              { offset: 1, color: 'rgba(16, 185, 129, 0.02)' }
+              { offset: 0, color: hexToRgba(successColor, 0.28) },
+              { offset: 1, color: hexToRgba(successColor, 0.02) }
             ])
           },
           data: executionAmounts
@@ -446,19 +464,75 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-.header-row {
-  margin-bottom: 16px;
+/* ============ Bento Grid：12 列混合跨度布局 ============ */
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--spacing-lg, 16px);
+  align-items: stretch;
+
+  > * {
+    min-width: 0;
+  }
 }
 
-.mb16 {
+.bento-hero {
+  grid-column: span 8;
+  grid-row: span 2;
+}
+
+.bento-kpi {
+  grid-column: span 4;
+}
+
+.bento-stat {
+  grid-column: span 2;
+}
+
+.bento-chart {
+  grid-column: span 8;
+}
+
+.bento-todo {
+  grid-column: span 4;
+}
+
+.bento-quick {
+  grid-column: span 12;
+}
+
+/* StatCard 在 bento 格内拉伸填满，去掉原底部间距（需高于组件内 .stat-card 的优先级） */
+.bento-grid > .bento-kpi,
+.bento-grid > .bento-stat {
   margin-bottom: 0;
+  height: 100%;
 }
 
+/* hero 欢迎卡：品牌渐变 + 玻璃高光 */
 .banner-card {
+  position: relative;
   border: none;
   border-radius: var(--card-radius, 12px);
   background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
   color: #fff;
+  overflow: hidden;
+
+  // 斜向玻璃高光带，营造质感
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 62%);
+    pointer-events: none;
+  }
+
+  :deep(.el-card__body) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+  }
 }
 
 .banner-title {
@@ -472,30 +546,21 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 
-.chart-row {
-  margin-bottom: 16px;
-}
-
-.panel-row {
-  margin-bottom: 8px;
-
-  .el-col {
-    display: flex;
-  }
-}
-
 .panel-card {
   border-radius: var(--card-radius, 12px);
   width: 100%;
 }
 
-.panel-card--equal {
-  flex: 1;
-  min-height: 200px;
-}
-
 .recent-timeline {
   padding-top: 4px;
+}
+
+/* 待办卡与图表卡同高，内容超出滚动 */
+.bento-todo {
+  :deep(.el-card__body) {
+    max-height: 400px;
+    overflow: auto;
+  }
 }
 
 .trend-chart {
@@ -509,31 +574,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-@media (max-width: 991px) {
-  .trend-chart {
-    height: 260px;
-  }
-
-  .banner-card {
-    :deep(.el-card__body) {
-      padding: 16px;
-    }
-  }
-
-  .banner-title {
-    font-size: 18px;
-  }
-
-  .quick-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .trend-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 .quick-grid {
@@ -551,13 +591,16 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border-light, #e2e8f0);
   border-radius: var(--card-radius, 12px);
   cursor: pointer;
-  transition: all var(--transition-base, 0.25s ease);
+  transition:
+    transform var(--transition-base, 0.25s ease),
+    border-color var(--transition-base, 0.25s ease),
+    box-shadow var(--transition-base, 0.25s ease);
   background: var(--bg-card, #fff);
 
   &:hover {
-    border-color: var(--brand-primary, #4361ee);
+    border-color: var(--el-color-primary);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(67, 97, 238, 0.12);
+    box-shadow: var(--shadow-md);
   }
 
   &__icon {
@@ -581,6 +624,49 @@ onBeforeUnmount(() => {
   &__desc {
     font-size: 12px;
     color: var(--text-muted, #94a3b8);
+  }
+}
+
+/* ============ 响应式：宽屏 → 平板 → 手机 ============ */
+@media (max-width: 1400px) {
+  .bento-stat {
+    grid-column: span 4;
+  }
+}
+
+@media (max-width: 991px) {
+  // 单列堆叠，顺序即重要性（DOM 序已按重要性排列）
+  .bento-hero,
+  .bento-kpi,
+  .bento-stat,
+  .bento-chart,
+  .bento-todo,
+  .bento-quick {
+    grid-column: span 12;
+    grid-row: auto;
+  }
+
+  .trend-chart {
+    height: 260px;
+  }
+
+  .banner-card {
+    :deep(.el-card__body) {
+      padding: 16px;
+    }
+  }
+
+  .banner-title {
+    font-size: 18px;
+  }
+
+  .quick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .trend-header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

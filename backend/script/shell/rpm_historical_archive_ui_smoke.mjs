@@ -60,7 +60,7 @@ async function main() {
   try {
     await login(page);
 
-    await page.goto(`${baseUrl}/rpm/historicalArchive`, { waitUntil: 'networkidle', timeout: 60000 });
+    await page.goto(`${baseUrl}/rpm/archive/historicalArchive`, { waitUntil: 'networkidle', timeout: 60000 });
     await page.getByText('历史项目归档说明').waitFor({ timeout: 15000 });
     pass('historical archive page loaded');
     await shot(page, '01-list-draft');
@@ -92,7 +92,7 @@ async function main() {
     await shot(page, '04-archived-readonly');
     await page.keyboard.press('Escape');
 
-    await page.goto(`${baseUrl}/rpm/projectManage`, { waitUntil: 'networkidle', timeout: 60000 });
+    await page.goto(`${baseUrl}/rpm/execution/projectManage`, { waitUntil: 'networkidle', timeout: 60000 });
     await page.getByText('项目组合管理').waitFor({ timeout: 15000 });
     pass('project manage page loaded');
 
@@ -109,7 +109,7 @@ async function main() {
         pass('supplement entry from project manage');
         await shot(page, '05-supplement-editor');
       } else {
-        await page.goto(`${baseUrl}/rpm/historicalArchive?projectId=490001&mode=supplement`, {
+        await page.goto(`${baseUrl}/rpm/archive/historicalArchive?projectId=490001&mode=supplement`, {
           waitUntil: 'networkidle',
           timeout: 60000
         });

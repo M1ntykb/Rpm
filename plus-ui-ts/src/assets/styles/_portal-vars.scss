@@ -1,0 +1,8 @@
+// ============================================================
+//  门户导航共享 SCSS 变量（零 CSS 输出，供 portal-*.scss 引用）
+//  轨宽/二级侧栏走 CSS 变量（variables.module.scss :root），支持运行时调整
+// ============================================================
+
+$portal-rail-width: var(--portal-rail-width, 108px);
+$portal-secondary-width: var(--portal-secondary-width, 200px);
+$portal-ease: cubic-bezier(0.4, 0, 0.2, 1);

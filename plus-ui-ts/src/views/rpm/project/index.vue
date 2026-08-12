@@ -60,8 +60,7 @@
       </div>
     </transition>
 
-    <el-alert type="info" :closable="false" show-icon class="mb-[10px]">
-      <template #title>{{ t('projectApply.fundingGuide.title') }}</template>
+    <feature-hint :title="t('projectApply.fundingGuide.title')" storage-key="rpm-projectApply-fundingGuide">
       <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
         {{ t('projectApply.fundingGuide.body') }}
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -85,7 +84,7 @@
           </el-link>
         </div>
       </div>
-    </el-alert>
+    </feature-hint>
 
     <el-card shadow="hover">
       <template #header>
@@ -337,6 +336,16 @@
               <div v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER" class="text-gray-400 text-xs mt-1">
                 {{ t('projectApply.form.projectCategory.otherHelp') }}
               </div>
+              <!-- 「其他」类别：附带自定义类别内容，提交时拼入备注 -->
+              <el-input
+                v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER"
+                v-model="categoryOtherText"
+                class="mt-2"
+                maxlength="50"
+                show-word-limit
+                clearable
+                :placeholder="t('projectApply.form.projectCategory.otherInputPlaceholder')"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -344,6 +353,16 @@
               <el-select v-model="form.subjectAttribute" :placeholder="t('projectApply.form.subjectAttribute.placeholder')">
                 <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
+              <!-- 「其他」课题属性：附带自定义内容，提交时拼入备注 -->
+              <el-input
+                v-if="form.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER"
+                v-model="subjectAttrOtherText"
+                class="mt-2"
+                maxlength="50"
+                show-word-limit
+                clearable
+                :placeholder="t('projectApply.form.subjectAttribute.otherInputPlaceholder')"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -949,6 +968,7 @@ import {
 import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
 import { useUserStore } from '@/store/modules/user';
 import FileUpload from '@/components/FileUpload/index.vue';
+import FeatureHint from '@/components/Page/FeatureHint.vue';
 import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
 import ApplyFormParseProgressDialog from '@/components/rpm/ApplyFormParseProgressDialog.vue';
 import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
@@ -974,18 +994,65 @@ const dialogWidth = computed(() => (isMobile.value ? '92%' : '1180px'));
 const dialogTop = computed(() => (isMobile.value ? '2vh' : '4vh'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '168px'));
 
-const goProjectPortfolio = () => router.push('/rpm/projectManage');
+const goProjectPortfolio = () => router.push('/rpm/execution/projectManage');
 const goFundingBudget = () => router.push({ path: '/rpm/funding/budget' });
 const goFundingBudgetExecution = () => router.push({ path: '/rpm/funding/budgetExecution' });
 const goFundingDashboard = () => router.push({ path: '/rpm/funding/budgetManage' });
-const goApplyPlan = () => router.push({ path: '/rpm/applyPlan' });
-const goApplyRule = () => router.push({ path: '/rpm/applyRule' });
+const goApplyPlan = () => router.push({ path: '/rpm/apply/applyPlan' });
+const goApplyRule = () => router.push({ path: '/rpm/apply/applyRule' });
 const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
 );
 
 const GENDER_MALE_VALUE = '\u7537';
 const GENDER_FEMALE_VALUE = '\u5973';
+
+/** 课题属性「其他」字典值 */
+const SUBJECT_ATTRIBUTE_OTHER = 'OTHER';
+
+/** 「其他」自定义内容的备注行前缀（提交时拼入 remark，编辑时解析回显） */
+const OTHER_REMARK_PREFIX_CATEGORY = '[其他-项目类别]';
+const OTHER_REMARK_PREFIX_SUBJECT = '[其他-课题属性]';
+
+const categoryOtherText = ref('');
+const subjectAttrOtherText = ref('');
+
+/** 提交前：把「其他」自定义内容以固定前缀行拼入备注（幂等，重复提交不重复追加） */
+const mergeOtherFieldsIntoRemark = () => {
+  const lines: string[] = [];
+  if (form.value.projectCategory === RPM_PROJECT_CATEGORY_OTHER && categoryOtherText.value.trim()) {
+    lines.push(`${OTHER_REMARK_PREFIX_CATEGORY} ${categoryOtherText.value.trim()}`);
+  }
+  if (form.value.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER && subjectAttrOtherText.value.trim()) {
+    lines.push(`${OTHER_REMARK_PREFIX_SUBJECT} ${subjectAttrOtherText.value.trim()}`);
+  }
+  // 剥离 remark 中已有的前缀行，再统一前置拼接
+  const existing = String(form.value.remark || '')
+    .split('\n')
+    .filter((line) => !line.startsWith(OTHER_REMARK_PREFIX_CATEGORY) && !line.startsWith(OTHER_REMARK_PREFIX_SUBJECT))
+    .join('\n')
+    .trim();
+  form.value.remark = [...lines, existing].filter(Boolean).join('\n');
+};
+
+/** 编辑回显：从 remark 解析「其他」前缀行，回填输入框并从备注中移除 */
+const extractOtherFieldsFromRemark = () => {
+  const remark = String(form.value.remark || '');
+  if (!remark) return;
+  const restLines: string[] = [];
+  for (const line of remark.split('\n')) {
+    if (line.startsWith(OTHER_REMARK_PREFIX_CATEGORY)) {
+      categoryOtherText.value = line.slice(OTHER_REMARK_PREFIX_CATEGORY.length).trim();
+    } else if (line.startsWith(OTHER_REMARK_PREFIX_SUBJECT)) {
+      subjectAttrOtherText.value = line.slice(OTHER_REMARK_PREFIX_SUBJECT.length).trim();
+    } else {
+      restLines.push(line);
+    }
+  }
+  if (categoryOtherText.value || subjectAttrOtherText.value) {
+    form.value.remark = restLines.join('\n').trim();
+  }
+};
 
 /** 固定选项；「其他」通过 allow-create 直接输入自定义学历 */
 const memberEducationOptions = computed(() => [
@@ -1747,6 +1814,8 @@ const reset = () => {
   leaderOptions.value = [];
   applyBudgetLines.value = [];
   applyBudgetEditable.value = true;
+  categoryOtherText.value = '';
+  subjectAttrOtherText.value = '';
   resetMajorAndFilters();
 };
 
@@ -1845,6 +1914,7 @@ const handleUpdate = async (row?: ProjectVO) => {
   const pid = row?.projectId ?? ids.value[0];
   const res = await getProject(pid);
   Object.assign(form.value, res.data);
+  extractOtherFieldsFromRemark();
   if (!form.value.memberList) {
     form.value.memberList = [];
   }
@@ -1856,6 +1926,7 @@ const handleUpdate = async (row?: ProjectVO) => {
 };
 
 const persistForm = async () => {
+  mergeOtherFieldsIntoRemark();
   syncTotalFromLines();
   const budgetPayload =
     applyBudgetEditable.value && applyBudgetLines.value.length

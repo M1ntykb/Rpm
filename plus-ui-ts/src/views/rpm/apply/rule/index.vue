@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
       <div v-show="showSearch" class="mb-[10px]">
@@ -34,23 +34,22 @@
       </div>
     </transition>
 
-    <el-alert type="info" show-icon :closable="false" class="mb-[10px]">
-      <template #title>{{ t('rpmApplyRule.navHint.title') }}</template>
+    <feature-hint storage-key="rpm-applyRule-navHint" :title="t('rpmApplyRule.navHint.title')">
       <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
         <p>{{ t('rpmApplyRule.navHint.body') }}</p>
         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/project' })">
+          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/apply/project' })">
             {{ t('rpmApplyRule.navHint.linkProject') }}
           </el-link>
-          <el-link v-hasPermi="['rpm:plan:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/applyPlan' })">
+          <el-link v-hasPermi="['rpm:plan:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/apply/applyPlan' })">
             {{ t('rpmApplyRule.navHint.linkPlan') }}
           </el-link>
-          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/projectManage' })">
+          <el-link v-hasPermi="['rpm:project:list']" type="primary" :underline="false" @click="router.push({ path: '/rpm/execution/projectManage' })">
             {{ t('rpmApplyRule.navHint.linkPortfolio') }}
           </el-link>
         </div>
       </div>
-    </el-alert>
+    </feature-hint>
 
     <el-card shadow="hover">
       <template #header>

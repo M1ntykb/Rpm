@@ -161,7 +161,7 @@ public class RpmNoticeServiceImpl implements IRpmNoticeService {
 
         String tenantId = notice.getTenantId() != null ? notice.getTenantId() : TenantHelper.getTenantId();
         String content = notice.getContent() == null ? notice.getTitle() : notice.getContent();
-        String link = "/rpm/message?bizType=" + RpmMessageBizTypes.ANNOUNCEMENT + "&bizId=" + noticeId;
+        String link = "/rpm/archive/message?bizType=" + RpmMessageBizTypes.ANNOUNCEMENT + "&bizId=" + noticeId;
         userMessageService.fanoutMessages(
             RpmMessageBizTypes.ANNOUNCEMENT,
             noticeId,

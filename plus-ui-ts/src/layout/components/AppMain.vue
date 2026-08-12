@@ -91,11 +91,11 @@ function addIframe() {
 }
 
 ::-webkit-scrollbar-track {
-  background-color: #f1f1f1;
+  background-color: var(--bg-elevated, #f1f1f1);
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #c0c0c0;
+  background-color: var(--border-medium, #c0c0c0);
   border-radius: 3px;
 }
 </style>

@@ -45,6 +45,9 @@ export const useSettingsStore = defineStore('setting', () => {
   const dynamicTitle = ref<boolean>(storageSetting.value.dynamicTitle);
   const animationEnable = ref<boolean>(defaultSettings.animationEnable);
   const dark = ref<boolean>(defaultSettings.dark);
+  const radiusLevel = ref<'square' | 'default' | 'round'>(storageSetting.value.radiusLevel ?? defaultSettings.radiusLevel);
+  const compactMode = ref<boolean>(storageSetting.value.compactMode ?? defaultSettings.compactMode);
+  const gradientButton = ref<boolean>(storageSetting.value.gradientButton ?? defaultSettings.gradientButton);
 
   const setTitle = (value: string) => {
     title.value = value;
@@ -64,6 +67,9 @@ export const useSettingsStore = defineStore('setting', () => {
     dynamicTitle,
     animationEnable,
     dark,
+    radiusLevel,
+    compactMode,
+    gradientButton,
     setTitle
   };
 });

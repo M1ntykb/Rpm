@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,14 +17,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmBudgetManage.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-budget-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
 
       <el-row v-if="!queryParams.projectId && portfolioStrip" :gutter="12" class="mb-3">
         <el-col :xs="24" :sm="8">

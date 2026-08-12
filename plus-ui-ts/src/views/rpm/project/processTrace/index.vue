@@ -66,9 +66,9 @@
         </div>
       </template>
 
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.subtitle')" />
-      <el-alert v-if="!projectId" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.portfolioAlert')" />
-      <el-alert type="warning" :closable="false" show-icon class="mb-3" :title="t('rpmProcessTrace.readOnlyHint')" />
+      <feature-hint storage-key="rpm-processTrace-subtitle" :title="t('rpmProcessTrace.subtitle')" />
+      <feature-hint v-if="!projectId" storage-key="rpm-processTrace-portfolio" :title="t('rpmProcessTrace.portfolioAlert')" />
+      <feature-hint storage-key="rpm-processTrace-readonly" :title="t('rpmProcessTrace.readOnlyHint')" />
 
       <div v-if="traceListAll.length" class="mb-2 flex flex-wrap items-center gap-2">
         <span class="text-sm text-gray-500">{{ t('rpmProcessTrace.recordCount', { count: traceListAll.length }) }}</span>
@@ -395,11 +395,11 @@ const exportTrace = () => {
 };
 
 const goProjectManage = () => {
-  router.push({ path: '/rpm/projectManage' });
+  router.push({ path: '/rpm/execution/projectManage' });
 };
 
 const goProjectFile = () => {
-  router.push({ path: '/rpm/projectFile' });
+  router.push({ path: '/rpm/execution/projectFile' });
 };
 
 onMounted(async () => {

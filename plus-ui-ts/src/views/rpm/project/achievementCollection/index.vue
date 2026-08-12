@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container rpm-achievement-collection">
     <div class="hero mb-4">
       <div>
@@ -24,14 +24,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmAchievementCollection.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-achievementCollection-portfolio" :title="t('rpmAchievementCollection.portfolioOverviewHint')" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmAchievementCollection.goProjectManage') }}</el-button>
@@ -255,7 +248,7 @@ const handleProjectChange = () => {
 };
 
 const goProjectManage = () => {
-  router.push({ path: '/rpm/projectManage' });
+  router.push({ path: '/rpm/execution/projectManage' });
 };
 
 const handleExportCollection = () => {

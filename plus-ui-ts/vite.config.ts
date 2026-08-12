@@ -56,8 +56,9 @@ export default defineConfig(({ mode, command }) => {
     css: {
       preprocessorOptions: {
         scss: {
-          // additionalData: '@use "@/assets/styles/variables.module.scss as *";'
-          // javascriptEnabled: true
+          // 全局注入纯 SCSS 变量层（零 CSS 输出），业务样式可直接使用 $brand-primary 等变量
+          // 注意：仅注入 _tokens.scss（纯变量），:root/:export 保留在 variables.module.scss 避免重复输出
+          additionalData: '@use "@/assets/styles/_tokens.scss" as *;',
           api: 'modern-compiler'
         }
       },

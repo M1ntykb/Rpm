@@ -169,7 +169,7 @@ const { t } = useI18n();
     &__headline {
       font-size: 20px;
       line-height: 24px;
-      color: #222;
+      color: var(--el-text-color-primary, #222);
       font-weight: bold;
       opacity: 0;
       margin-bottom: 10px;

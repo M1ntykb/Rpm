@@ -127,6 +127,18 @@ declare global {
      * 主题模式
      */
     theme: string;
+    /**
+     * 圆角档位 square | default | round（可选，兼容存量缓存）
+     */
+    radiusLevel?: 'square' | 'default' | 'round';
+    /**
+     * 紧凑模式（可选，兼容存量缓存）
+     */
+    compactMode?: boolean;
+    /**
+     * 主按钮品牌渐变（可选，兼容存量缓存）
+     */
+    gradientButton?: boolean;
   }
 
   declare interface DefaultSettings extends LayoutSetting {

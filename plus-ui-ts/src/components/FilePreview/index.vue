@@ -102,10 +102,10 @@ const handleFrameError = () => {
 }
 
 :deep(.oss-doc-preview-shell) {
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   padding: 24px 32px;
   min-height: 100%;
-  color: #1f2329;
+  color: var(--text-primary, #1f2329);
   font-family: 'Microsoft YaHei', '微软雅黑', SimSun, '宋体', Arial, sans-serif;
   font-size: 10.5pt;
   line-height: 1.7;
@@ -114,7 +114,7 @@ const handleFrameError = () => {
 :deep(.oss-doc-preview-shell .oss-doc-preview) {
   padding: 0;
   line-height: 1.7;
-  color: #1f2329;
+  color: var(--text-primary, #1f2329);
 }
 
 :deep(.oss-doc-preview-shell .oss-doc-preview p) {
@@ -127,12 +127,12 @@ const handleFrameError = () => {
   border-collapse: collapse;
   margin: 12px 0;
   table-layout: fixed;
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   empty-cells: show;
 }
 
 :deep(.oss-doc-preview-shell .oss-doc-table td) {
-  border: 1px solid #2c2c2c;
+  border: 1px solid var(--border-medium, #2c2c2c);
   padding: 4px 6px;
   vertical-align: middle;
   font-size: 10.5pt;

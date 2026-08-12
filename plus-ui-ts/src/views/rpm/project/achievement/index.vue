@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,14 +17,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmAchievementCollection.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-achievement-portfolio" :title="t('rpmAchievementCollection.portfolioOverviewHint')" />
 
       <div v-if="queryParams.projectId && achievementStats" class="mb-3 flex flex-wrap items-center gap-2">
         <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>

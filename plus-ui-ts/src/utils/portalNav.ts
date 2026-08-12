@@ -22,8 +22,8 @@ const routeIcon = (route: RouteRecordRaw): string => {
   return icon && icon !== '#' ? icon : 'menu';
 };
 
-/** 轨上简要名：中文默认最多 4 字；英文按更长截断 */
-export const shortPortalTitle = (title: string, emptyFallback = '菜单', max = 4): string => {
+/** 轨上简要名：中文默认最多 6 字（配合双行省略标签，避免"科研经费管理"类名称信息丢失）；英文按更长截断 */
+export const shortPortalTitle = (title: string, emptyFallback = '菜单', max = 6): string => {
   const text = (title || '').trim();
   if (!text) return emptyFallback;
   const compact = text.replace(/模块$/, '').replace(/\s+Module$/i, '');

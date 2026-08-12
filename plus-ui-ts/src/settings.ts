@@ -76,6 +76,21 @@ const setting: DefaultSettings = {
   /**
    * 默认布局
    */
-  layout: ''
+  layout: '',
+
+  /**
+   * 圆角档位：square 直角 | default 默认 | round 圆润
+   */
+  radiusLevel: 'default',
+
+  /**
+   * 紧凑模式（更小页边距与表格行高）
+   */
+  compactMode: false,
+
+  /**
+   * 主按钮使用品牌渐变背景
+   */
+  gradientButton: false
 };
 export default setting;

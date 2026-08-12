@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
@@ -28,18 +28,15 @@
       </div>
     </transition>
 
-    <el-alert type="info" show-icon :closable="false" class="mb-[10px]">
-      <template #title>{{ t('rpmApproval.pageGuide.title') }}</template>
-      <div class="text-sm leading-relaxed text-[var(--el-text-color-regular)]">
-        <p>{{ t('rpmApproval.pageGuide.line1') }}</p>
-        <p>{{ t('rpmApproval.pageGuide.line2') }}</p>
-        <div class="mt-2">
-          <el-link v-hasPermi="['workflow:task:list']" type="primary" :underline="false" @click="goFormalApprovalTodo">
-            {{ t('rpmApproval.pageGuide.linkTodo') }}
-          </el-link>
-        </div>
+    <feature-hint storage-key="rpm-approval-pageGuide" :title="t('rpmApproval.pageGuide.title')">
+      <p>{{ t('rpmApproval.pageGuide.line1') }}</p>
+      <p>{{ t('rpmApproval.pageGuide.line2') }}</p>
+      <div class="mt-2">
+        <el-link v-hasPermi="['workflow:task:list']" type="primary" :underline="false" @click="goFormalApprovalTodo">
+          {{ t('rpmApproval.pageGuide.linkTodo') }}
+        </el-link>
       </div>
-    </el-alert>
+    </feature-hint>
 
     <el-card shadow="hover">
       <template #header>

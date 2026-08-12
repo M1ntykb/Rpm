@@ -8,7 +8,7 @@
 
     <el-popover shadow="none" :visible="visible" placement="bottom-end" trigger="click" :width="450">
       <template #reference>
-        <div class="cursor-pointer text-[#999] absolute right-[10px] top-0 height-[32px] leading-[32px]" @click="visible = !visible">
+        <div class="cursor-pointer text-[var(--el-text-color-secondary)] absolute right-[10px] top-0 height-[32px] leading-[32px]" @click="visible = !visible">
           <i-ep-caret-top v-show="visible"></i-ep-caret-top>
           <i-ep-caret-bottom v-show="!visible"></i-ep-caret-bottom>
         </div>
@@ -90,12 +90,15 @@ const selectedIcon = (iconName: string) => {
     flex-direction: column;
     justify-items: center;
     align-items: center;
-    border: 1px solid #ccc;
+    border: 1px solid var(--border-medium, #ccc);
+    transition:
+      border-color var(--transition-fast, 0.2s ease),
+      color var(--transition-fast, 0.2s ease),
+      background-color var(--transition-fast, 0.2s ease);
     &:hover {
       border-color: var(--el-color-primary);
       color: var(--el-color-primary);
-      transition: all 0.2s;
-      transform: scaleX(1.1);
+      background: var(--el-color-primary-light-9);
     }
   }
   .active {

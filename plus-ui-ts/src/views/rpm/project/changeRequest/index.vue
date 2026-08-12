@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,15 +17,8 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmChangeRequest.portfolioOverviewHint')"
-      />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="pageAlert" />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-changeRequest-portfolio" :title="t('rpmChangeRequest.portfolioOverviewHint')" />
+      <feature-hint storage-key="rpm-changeRequest" :title="pageAlert" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmChangeRequest.goProjectManage') }}</el-button>
@@ -483,7 +476,7 @@ const handleProjectChange = () => {
 };
 
 const goProjectManage = () => {
-  router.push({ path: '/rpm/projectManage' });
+  router.push({ path: '/rpm/execution/projectManage' });
 };
 
 const goProcessTrace = () => {
@@ -492,7 +485,7 @@ const goProcessTrace = () => {
   if (pid !== undefined && pid !== null && pid !== '') {
     query.projectId = String(pid);
   }
-  router.push({ path: '/rpm/processTrace', query });
+  router.push({ path: '/rpm/execution/processTrace', query });
 };
 
 const openSubmit = async () => {

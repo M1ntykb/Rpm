@@ -1,9 +1,8 @@
 <template>
   <div class="page-container">
-    <el-alert type="info" :closable="false" show-icon class="mb-3">
-      <template #title>{{ t('historicalArchive.guide.title') }}</template>
-      <div class="text-sm">{{ t('historicalArchive.guide.body') }}</div>
-    </el-alert>
+    <feature-hint storage-key="rpm-historicalArchive" :title="t('historicalArchive.guide.title')">
+      <div>{{ t('historicalArchive.guide.body') }}</div>
+    </feature-hint>
 
     <el-card shadow="hover">
       <template #header>

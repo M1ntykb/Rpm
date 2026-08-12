@@ -23,6 +23,18 @@
         </button>
       </el-tooltip>
     </el-scrollbar>
+    <el-tooltip :content="`${t('portal.appCenter')} (Alt+A)`" placement="right" :show-after="400">
+      <button
+        type="button"
+        class="portal-rail__item portal-rail__app-center"
+        :class="{ 'is-active': portalStore.megaMenuVisible }"
+        :aria-label="`${t('portal.appCenter')} (Alt+A)`"
+        @click="onToggleAppCenter"
+      >
+        <svg-icon icon-class="category" class="portal-rail__icon" />
+        <span class="portal-rail__label">{{ t('portal.appCenter') }}</span>
+      </button>
+    </el-tooltip>
   </aside>
 </template>
 
@@ -34,6 +46,7 @@ import { useSettingsStore } from '@/store/modules/settings';
 import { shortPortalTitle } from '@/utils/portalNav';
 import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
+import { openTrustedExternalUrl } from '@/utils/securityUrl';
 import { RouteRecordRaw } from 'vue-router';
 
 const { t, locale } = useI18n();
@@ -57,10 +70,18 @@ const isActive = (path: string) => portalStore.activeRootPath === path;
 
 const onSelect = (path: string) => {
   if (isHttp(path)) {
-    window.open(path, '_blank');
+    openTrustedExternalUrl(path);
     return;
   }
   portalStore.setActiveRoot(path, { toggleSecondary: true });
+};
+
+const onToggleAppCenter = () => {
+  if (portalStore.megaMenuVisible) {
+    portalStore.closeMegaMenu();
+    return;
+  }
+  portalStore.openMegaMenu();
 };
 
 const goHome = () => {

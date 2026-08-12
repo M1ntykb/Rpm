@@ -1,0 +1,153 @@
+@use './portal-vars' as *;
+
+// ============================================================
+//  门户应用中心 MegaMenu（全屏覆盖层，玻璃拟态面板）
+// ============================================================
+
+.portal-mega {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+
+  &__mask {
+    position: absolute;
+    inset: 0;
+    background: var(--overlay-mask, rgba(15, 23, 42, 0.28));
+  }
+
+  &__panel {
+    position: absolute;
+    top: 0;
+    left: $portal-rail-width;
+    display: flex;
+    flex-direction: column;
+    width: min(860px, calc(100vw - #{$portal-rail-width} - 24px));
+    max-height: calc(100vh - 24px);
+    margin: 12px 0 12px 8px;
+    background: var(--glass-bg-strong, var(--bg-card, #fff));
+    backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.4);
+    border: 1px solid var(--glass-border, transparent);
+    border-radius: 12px;
+    box-shadow: var(--shadow-xl, 0 16px 48px rgba(15, 23, 42, 0.16));
+    overflow: hidden;
+    animation: portal-mega-in 0.18s ease-out;
+
+    // 不支持 backdrop-filter 时降级为实色卡片
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background: var(--bg-card, #fff);
+    }
+  }
+
+  &.is-mobile &__panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100vh - 24px);
+    margin: 12px;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-light, #e2e8f0);
+    flex-shrink: 0;
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary, #1e293b);
+    white-space: nowrap;
+  }
+
+  &__search {
+    flex: 1;
+    max-width: 280px;
+  }
+
+  &__close {
+    margin-left: auto;
+  }
+
+  &__body {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 8px 16px;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 24px;
+    padding: 8px 12px 16px;
+  }
+
+  &__section {
+    min-width: 0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-light, #e2e8f0);
+
+    &:nth-last-child(-n + 2) {
+      border-bottom: none;
+    }
+  }
+
+  &__section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary, #1e293b);
+  }
+
+  &__items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  &__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 120px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary, #64748b);
+    cursor: pointer;
+    font-size: 13px;
+    text-align: left;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      color: var(--el-color-primary, #4361ee);
+      background: var(--el-color-primary-light-9, rgba(67, 97, 238, 0.08));
+    }
+  }
+}
+
+@keyframes portal-mega-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 991px) {
+  .portal-mega__grid {
+    grid-template-columns: 1fr;
+  }
+}

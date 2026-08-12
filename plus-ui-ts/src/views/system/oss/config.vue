@@ -94,14 +94,14 @@
         <el-form-item :label="t('sysOssConfig.endpoint')" prop="endpoint">
           <el-input v-model="form.endpoint" :placeholder="t('sysOssConfig.endpointPlaceholder')">
             <template #prefix>
-              <span style="color: #999">{{ protocol }}</span>
+              <span style="color: var(--el-text-color-secondary)">{{ protocol }}</span>
             </template>
           </el-input>
         </el-form-item>
         <el-form-item :label="t('sysOssConfig.domain')" prop="domain">
           <el-input v-model="form.domain" :placeholder="t('sysOssConfig.domainPlaceholder')">
             <template #prefix>
-              <span style="color: #999">{{ protocol }}</span>
+              <span style="color: var(--el-text-color-secondary)">{{ protocol }}</span>
             </template>
           </el-input>
         </el-form-item>

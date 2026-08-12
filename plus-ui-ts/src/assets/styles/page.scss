@@ -34,13 +34,36 @@
   }
 }
 
-// 卡片统一圆角
+// 卡片统一圆角 + 细边框 + 柔和阴影（替代 Element 默认厚阴影）
 .el-card {
   border-radius: var(--card-radius, 12px);
+  border-color: var(--border-light, #e2e8f0);
+  box-shadow: var(--shadow-sm);
+
+  &.is-hover-shadow:hover,
+  &.is-always-shadow {
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .el-button {
   border-radius: var(--btn-radius, 8px);
+}
+
+// 主按钮品牌渐变（布局设置抽屉「渐变按钮」开关控制）
+body.gradient-btn {
+  .el-button--primary:not(.is-link):not(.is-text):not(.is-plain) {
+    background: var(--brand-gradient, linear-gradient(135deg, #4361ee, #3f8cff));
+    border: none;
+    transition:
+      opacity var(--transition-fast, 0.2s ease),
+      box-shadow var(--transition-fast, 0.2s ease);
+
+    &:hover {
+      opacity: 0.92;
+      box-shadow: var(--shadow-md);
+    }
+  }
 }
 
 .el-input__wrapper,
@@ -56,7 +79,7 @@
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-md, 0 8px 16px rgba(0, 0, 0, 0.08));
   }
 }
 

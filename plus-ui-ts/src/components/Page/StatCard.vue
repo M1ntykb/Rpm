@@ -1,8 +1,8 @@
 <template>
-  <el-card shadow="never" class="stat-card" :style="{ '--card-bg': gradient }">
+  <el-card shadow="never" class="stat-card" :class="{ 'stat-card--hero': size === 'hero' }" :style="{ '--card-bg': gradient }">
     <div class="stat-card__inner">
       <div v-if="icon" class="stat-card__icon">
-        <el-icon :size="22">
+        <el-icon :size="size === 'hero' ? 30 : 22">
           <component :is="icon" />
         </el-icon>
       </div>
@@ -43,11 +43,14 @@ const props = withDefaults(
     trend?: number;
     animate?: boolean;
     decimals?: number;
+    /** hero 大卡：更大数字与图标，用于 Bento 核心 KPI 位 */
+    size?: 'default' | 'hero';
   }>(),
   {
     gradient: 'var(--card-gradient-total)',
     animate: true,
-    decimals: 0
+    decimals: 0,
+    size: 'default'
   }
 );
 
@@ -116,6 +119,28 @@ const displayValue = computed(() => props.value);
   &__period {
     margin-left: 4px;
     opacity: 0.7;
+  }
+
+  // hero 大卡（Bento 核心 KPI 位）
+  &--hero {
+    .stat-card__inner {
+      gap: 20px;
+    }
+
+    .stat-card__icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+    }
+
+    .stat-card__label {
+      font-size: 14px;
+    }
+
+    .stat-card__value {
+      font-size: 40px;
+      margin: 6px 0;
+    }
   }
 }
 </style>

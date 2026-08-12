@@ -41,6 +41,31 @@
       </span>
     </div>
 
+    <div class="drawer-item">
+      <span>{{ t('settings.radiusLevel') }}</span>
+      <span class="comp-style">
+        <el-radio-group v-model="radiusLevel" size="small" @change="radiusChange">
+          <el-radio-button value="square">{{ t('settings.radiusSquare') }}</el-radio-button>
+          <el-radio-button value="default">{{ t('settings.radiusDefault') }}</el-radio-button>
+          <el-radio-button value="round">{{ t('settings.radiusRound') }}</el-radio-button>
+        </el-radio-group>
+      </span>
+    </div>
+
+    <div class="drawer-item">
+      <span>{{ t('settings.compactMode') }}</span>
+      <span class="comp-style">
+        <el-switch v-model="compactMode" class="drawer-switch" @change="compactChange" />
+      </span>
+    </div>
+
+    <div class="drawer-item">
+      <span>{{ t('settings.gradientButton') }}</span>
+      <span class="comp-style">
+        <el-switch v-model="gradientButton" class="drawer-switch" @change="gradientButtonChange" />
+      </span>
+    </div>
+
     <el-divider />
 
     <h3 class="drawer-title">{{ t('settings.layoutTitle') }}</h3>
@@ -113,7 +138,7 @@ import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
 import { usePortalStore } from '@/store/modules/portal';
-import { handleThemeStyle } from '@/utils/theme';
+import { applyAppearance, applyGradientButton, handleThemeStyle, RadiusLevel } from '@/utils/theme';
 import { SideThemeEnum } from '@/enums/SideThemeEnum';
 import defaultSettings from '@/settings';
 import { constantRoutes } from '@/router';
@@ -128,7 +153,7 @@ const showSettings = ref(false);
 const theme = ref(settingsStore.theme);
 const sideTheme = ref(settingsStore.sideTheme);
 const storeSettings = computed(() => settingsStore);
-const predefineColors = ref(['#409EFF', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585']);
+const predefineColors = ref(['#4361ee', '#409EFF', '#7c3aed', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#c71585']);
 
 const isDark = useDark({
   storageKey: 'useDarkKey',
@@ -177,6 +202,27 @@ const themeChange = (val: string) => {
   settingsStore.theme = val;
   handleThemeStyle(val);
 };
+
+const radiusLevel = ref<RadiusLevel>(settingsStore.radiusLevel);
+const compactMode = ref<boolean>(settingsStore.compactMode);
+
+const radiusChange = (val: string | number | boolean | undefined) => {
+  const level = (val as RadiusLevel) || 'default';
+  settingsStore.radiusLevel = level;
+  applyAppearance(level, compactMode.value);
+};
+const compactChange = (val: string | number | boolean) => {
+  const compact = !!val;
+  settingsStore.compactMode = compact;
+  applyAppearance(radiusLevel.value, compact);
+};
+
+const gradientButton = ref<boolean>(settingsStore.gradientButton);
+const gradientButtonChange = (val: string | number | boolean) => {
+  const enabled = !!val;
+  settingsStore.gradientButton = enabled;
+  applyGradientButton(enabled);
+};
 const handleTheme = (val: string) => {
   sideTheme.value = val;
   if (isDark.value && val === SideThemeEnum.LIGHT) {
@@ -197,6 +243,9 @@ const saveSetting = () => {
   settings.value.dynamicTitle = storeSettings.value.dynamicTitle;
   settings.value.sideTheme = storeSettings.value.sideTheme;
   settings.value.theme = storeSettings.value.theme;
+  settings.value.radiusLevel = storeSettings.value.radiusLevel;
+  settings.value.compactMode = storeSettings.value.compactMode;
+  settings.value.gradientButton = storeSettings.value.gradientButton;
   setTimeout(() => {
     proxy?.$modal.closeLoading();
   }, 1000);
@@ -204,7 +253,7 @@ const saveSetting = () => {
 const resetSetting = () => {
   proxy?.$modal.loading(t('settings.resetting'));
   useStorage<any>('layout-setting', null).value = null;
-  setTimeout('window.location.reload()', 1000);
+  setTimeout(() => window.location.reload(), 1000);
 };
 const openSetting = () => {
   showSettings.value = true;
@@ -247,7 +296,7 @@ defineExpose({
       width: 48px;
       height: 38px;
       border-radius: 5px;
-      box-shadow: 1px 1px 2px #898484;
+      box-shadow: var(--shadow-sm, 1px 1px 2px rgba(0, 0, 0, 0.12));
     }
 
     .setting-drawer-block-checbox-selectIcon {
@@ -258,7 +307,7 @@ defineExpose({
       height: 100%;
       padding-top: 15px;
       padding-left: 24px;
-      color: #1890ff;
+      color: var(--el-color-primary, #1890ff);
       font-weight: 700;
       font-size: 14px;
     }

@@ -1,58 +1,10 @@
+@use './tokens' as *;
+
 // ============================================================
-//  三阶色彩体系：品牌色 + 语义色 + 中性色
-//  保留原菜单 / 表格 / :export 变量，避免样式断裂
+//  CSS Variables 运行时主题层（:root 亮色 + html.dark 暗色）
+//  SCSS 变量已迁移至 _tokens.scss（vite additionalData 全局注入）
+//  本文件职责：CSS 变量导出 + 暗黑覆写 + :export 供 JS 读取
 // ============================================================
-
-// 品牌色
-$brand-primary: #4361ee;
-$brand-secondary: #3f8cff;
-$brand-gradient: linear-gradient(135deg, #4361ee 0%, #3f8cff 100%);
-$brand-accent: #7c3aed;
-
-// 语义色
-$semantic-success: #10b981;
-$semantic-warning: #f59e0b;
-$semantic-danger: #ef4444;
-$semantic-info: #6366f1;
-
-// 中性色
-$text-primary: #1e293b;
-$text-secondary: #64748b;
-$text-muted: #94a3b8;
-$text-placeholder: #cbd5e1;
-
-$bg-page: #f0f2f5;
-$bg-card: #ffffff;
-$bg-elevated: #f8fafc;
-$bg-tooltip: #1e293b;
-
-$border-light: #e2e8f0;
-$border-medium: #cbd5e1;
-
-// 尺寸与间距
-$sidebar-width: 200px;
-$sidebar-collapsed: 54px;
-$navbar-height: 56px;
-$tags-view-height: 34px;
-$card-radius: 12px;
-$btn-radius: 8px;
-$input-radius: 6px;
-$page-padding: 20px;
-$table-row-height: 48px;
-
-// 字体
-$font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-$font-size-xs: 12px;
-$font-size-sm: 13px;
-$font-size-base: 14px;
-$font-size-lg: 16px;
-$font-size-xl: 20px;
-$font-size-2xl: 24px;
-
-// 动画
-$transition-fast: 0.2s ease;
-$transition-base: 0.25s ease;
-$transition-slow: 0.35s ease;
 
 // 全局 CSS Variable
 :root {
@@ -88,6 +40,26 @@ $transition-slow: 0.35s ease;
   --tags-view-height: #{$tags-view-height};
   --sidebar-width: #{$sidebar-width};
   --sidebar-collapsed: #{$sidebar-collapsed};
+  // 门户导航尺寸（轨宽/二级侧栏，portal.scss 通过 var() 消费，可运行时调整）
+  --portal-rail-width: 108px;
+  --portal-secondary-width: 200px;
+
+  --spacing-xs: #{$spacing-xs};
+  --spacing-sm: #{$spacing-sm};
+  --spacing-md: #{$spacing-md};
+  --spacing-lg: #{$spacing-lg};
+  --spacing-xl: #{$spacing-xl};
+  --spacing-2xl: #{$spacing-2xl};
+
+  --shadow-sm: #{$shadow-sm};
+  --shadow-md: #{$shadow-md};
+  --shadow-lg: #{$shadow-lg};
+  --shadow-xl: #{$shadow-xl};
+
+  --glass-bg: #{$glass-bg};
+  --glass-bg-strong: #{$glass-bg-strong};
+  --glass-blur: #{$glass-blur};
+  --glass-border: #{$glass-border};
 
   --font-family: #{$font-family};
   --font-size-xs: #{$font-size-xs};
@@ -145,7 +117,11 @@ $transition-slow: 0.35s ease;
   --tableHeaderBg: #f8f8f9;
   --tableHeaderTextColor: #515a6e;
 
-  --brder-color: #e8e8e8;
+  --border-color: #e8e8e8;
+  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），下个版本移除
+
+  // 全屏遮罩（MegaMenu / 抽屉等）
+  --overlay-mask: rgba(15, 23, 42, 0.28);
 
   --tags-view-active-bg: var(--el-color-primary);
   --tags-view-active-border-color: var(--el-color-primary);
@@ -164,6 +140,15 @@ html.dark {
 
   --border-light: #334155;
   --border-medium: #475569;
+
+  --shadow-sm: #{$shadow-dark-sm};
+  --shadow-md: #{$shadow-dark-md};
+  --shadow-lg: #{$shadow-dark-lg};
+  --shadow-xl: #{$shadow-dark-xl};
+
+  --glass-bg: #{$glass-dark-bg};
+  --glass-bg-strong: #{$glass-dark-bg-strong};
+  --glass-border: #{$glass-dark-border};
 
   --menuBg: #0b1220;
   --menuColor: #94a3b8;
@@ -201,19 +186,10 @@ html.dark {
   --tags-view-active-bg: var(--el-color-primary-dark-6);
   --tags-view-active-border-color: var(--el-color-primary-light-2);
 
-  --vxe-font-color: #98989e;
-  --vxe-primary-color: #2c7ecf;
-  --vxe-icon-background-color: #98989e;
-  --vxe-table-font-color: #98989e;
-  --vxe-table-resizable-color: #95969a;
-  --vxe-table-header-background-color: #28282a;
-  --vxe-table-body-background-color: #151518;
-  --vxe-table-background-color: #4a5663;
-  --vxe-table-border-width: 1px;
-  --vxe-table-border-color: #37373a;
-  --vxe-toolbar-background-color: #37373a;
+  --border-color: #37373a;
+  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），下个版本移除
 
-  --brder-color: #37373a;
+  --overlay-mask: rgba(0, 0, 0, 0.55);
 }
 
 // base color（兼容旧引用）

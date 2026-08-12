@@ -201,7 +201,7 @@ const closeDialog = () => {
   right: 0;
   top: 0;
   bottom: 0;
-  color: #eee;
+  color: #fff;
   background: rgba(0, 0, 0, 0.5);
   font-size: 24px;
   font-style: normal;
@@ -242,7 +242,7 @@ const closeDialog = () => {
   height: 200px;
   border-radius: 50%;
   overflow: hidden;
-  background: #f5f5f5;
+  background: var(--bg-elevated, #f5f5f5);
   display: flex;
   align-items: center;
   justify-content: center;

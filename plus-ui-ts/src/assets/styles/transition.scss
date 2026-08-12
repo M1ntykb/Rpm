@@ -1,4 +1,4 @@
-// global transition css
+// global transition css（时长收敛至 200-300ms 区间）
 
 /* fade */
 .fade-enter-active,
@@ -15,23 +15,23 @@
 .fade-transform--move,
 .fade-transform-leave-active,
 .fade-transform-enter-active {
-  transition: all 0.5s;
+  transition: all 0.25s ease;
 }
 
 .fade-transform-enter-from {
   opacity: 0;
-  transform: translateX(-30px);
+  transform: translateX(-16px);
 }
 
 .fade-transform-leave-to {
   opacity: 0;
-  transform: translateX(30px);
+  transform: translateX(16px);
 }
 
 /* breadcrumb transition */
 .breadcrumb-enter-active,
 .breadcrumb-leave-active {
-  transition: all 0.5s;
+  transition: all 0.25s ease;
 }
 
 .breadcrumb-enter-from,
@@ -41,9 +41,23 @@
 }
 
 .breadcrumb-move {
-  transition: all 0.5s;
+  transition: all 0.25s ease;
 }
 
 .breadcrumb-leave-active {
   position: absolute;
+}
+
+/* 尊重系统减弱动画偏好：关闭路由过渡与装饰动画 */
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .fade-transform--move,
+  .fade-transform-leave-active,
+  .fade-transform-enter-active,
+  .breadcrumb-enter-active,
+  .breadcrumb-leave-active,
+  .breadcrumb-move {
+    transition: none;
+  }
 }

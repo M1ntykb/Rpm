@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,15 +17,8 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmPeriodRecord.portfolioOverviewHint')"
-      />
-      <el-alert type="info" :closable="false" show-icon class="mb-3" :title="t('rpmPeriodRecord.alert')" />
+      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-periodRecord-portfolio" :title="t('rpmPeriodRecord.portfolioOverviewHint')" />
+      <feature-hint storage-key="rpm-periodRecord" :title="t('rpmPeriodRecord.alert')" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:milestone:list']" type="primary" plain @click="goMilestone">{{ t('rpmPeriodRecord.goMilestone') }}</el-button>
@@ -582,11 +575,11 @@ const submitGenerateStage = () => {
 };
 
 const goMilestone = () => {
-  router.push({ path: '/rpm/milestone' });
+  router.push({ path: '/rpm/execution/milestone' });
 };
 
 const goProjectManage = () => {
-  router.push({ path: '/rpm/projectManage' });
+  router.push({ path: '/rpm/execution/projectManage' });
 };
 
 const applyRouteProjectFilter = async () => {

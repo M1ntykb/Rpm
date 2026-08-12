@@ -89,6 +89,7 @@ import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { getNormalPath } from '@/utils/ruoyi';
 import { isHttp } from '@/utils/validate';
+import { openTrustedExternalUrl } from '@/utils/securityUrl';
 import { usePermissionStore } from '@/store/modules/permission';
 import { translateRouteTitle } from '@/utils/i18n';
 import type { RouteRecordRaw } from 'vue-router';
@@ -274,8 +275,7 @@ const selectItem = (item: SearchRouteItem) => {
   query.value = '';
   closePanel();
   if (isHttp(item.path)) {
-    const pindex = item.path.indexOf('http');
-    window.open(item.path.substring(pindex), '_blank');
+    openTrustedExternalUrl(item.path);
     return;
   }
   router.push(item.path);
@@ -368,7 +368,7 @@ defineExpose({ openSearch });
   height: 36px;
   padding: 0 12px 0 10px;
   border-radius: 8px;
-  background: #f3f5f8;
+  background: var(--bg-elevated, #f8fafc);
   border: 1px solid transparent;
   transition:
     background 0.2s ease,
@@ -379,7 +379,7 @@ defineExpose({ openSearch });
 
 .top-search.is-focused .top-search__bar,
 .top-search.is-open .top-search__bar {
-  background: #ffffff;
+  background: var(--bg-card, #ffffff);
   border-color: var(--el-color-primary-light-5);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
 }
@@ -407,7 +407,7 @@ defineExpose({ openSearch });
   width: 1px;
   height: 16px;
   margin: 0 10px 0 6px;
-  background: #d8dee8;
+  background: var(--border-medium, #cbd5e1);
   flex-shrink: 0;
 }
 
@@ -458,10 +458,8 @@ defineExpose({ openSearch });
   max-height: min(420px, 60vh);
   padding: 12px 0 8px;
   border-radius: 10px;
-  background: #ffffff;
-  box-shadow:
-    0 8px 28px rgba(15, 23, 42, 0.12),
-    0 0 0 1px rgba(15, 23, 42, 0.04);
+  background: var(--bg-card, #ffffff);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-light);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -516,7 +514,7 @@ defineExpose({ openSearch });
 
   &.is-active,
   &:hover {
-    background: #f3f5f8;
+    background: var(--bg-elevated, #f8fafc);
   }
 }
 

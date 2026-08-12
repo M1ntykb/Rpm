@@ -107,9 +107,7 @@ import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePortalStore } from '@/store/modules/portal';
 import { useNoticeStore } from '@/store/modules/notice';
-import { getTenantList } from '@/api/login';
-import { dynamicClear, dynamicTenant } from '@/api/system/tenant';
-import { TenantVO } from '@/api/types';
+import { useTenant } from '@/composables/useTenant';
 import notice from './notice/index.vue';
 import router from '@/router';
 import { ElMessageBoxOptions } from 'element-plus/es/components/message-box/src/message-box.type';
@@ -124,12 +122,9 @@ const sidebarActive = computed(() => (settingsStore.portalNav ? portalStore.seco
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
-const currentTenantId = ref<string>('');
-const tenantList = ref<TenantVO[]>([]);
-// 是否切换了租户
-const dynamic = ref(false);
-// 租户开关
-const tenantEnabled = ref(true);
+// 租户切换逻辑已抽离至 useTenant composable
+const { currentTenantId, tenantList, dynamic, tenantEnabled, dynamicTenantEvent, dynamicClearEvent, initTenantList } = useTenant();
+
 // 搜索菜单
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();
 const avatarUrlRetried = ref(false);
@@ -150,43 +145,6 @@ const handleAvatarLoadError = async () => {
 
 const openSearchMenu = () => {
   searchMenuRef.value?.openSearch();
-};
-
-// 动态切换
-const dynamicTenantEvent = async (tenantId: string) => {
-  if (currentTenantId.value != null && currentTenantId.value !== '') {
-    await dynamicTenant(tenantId);
-    dynamic.value = true;
-    currentTenantId.value = tenantId;
-    await proxy?.$router.push('/');
-    await proxy?.$tab.closeAllPage();
-    await proxy?.$tab.refreshPage();
-  }
-};
-
-/** 清除动态租户，回到登录租户上下文 */
-const dynamicClearEvent = async () => {
-  await dynamicClear();
-  dynamic.value = false;
-  currentTenantId.value = userStore.tenantId;
-  await proxy?.$router.push('/');
-  await proxy?.$tab.closeAllPage();
-  await proxy?.$tab.refreshPage();
-};
-
-/** 租户列表 */
-const initTenantList = async () => {
-  const { data } = await getTenantList(true);
-  tenantEnabled.value = data.tenantEnabled === undefined ? true : data.tenantEnabled;
-  if (tenantEnabled.value) {
-    tenantList.value = data.voList;
-    const hasCurrent = tenantList.value.some((t) => t.tenantId === userStore.tenantId);
-    if (hasCurrent) {
-      currentTenantId.value = userStore.tenantId;
-    } else if (tenantList.value.length > 0) {
-      currentTenantId.value = tenantList.value[0].tenantId;
-    }
-  }
 };
 
 defineExpose({
@@ -259,10 +217,19 @@ const handleCommand = (command: string) => {
   height: var(--navbar-height, 56px);
   overflow: visible;
   position: relative;
-  background: var(--fixedHeaderBg, #ffffff);
-  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  // 玻璃拟态顶栏：半透明 + 背景模糊，内容滚动穿透时呈现层次
+  background: var(--glass-bg, var(--fixedHeaderBg, #ffffff));
+  backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 12px)) saturate(1.4);
+  border-bottom: 1px solid var(--border-light, rgba(0, 21, 41, 0.06));
   display: flex;
   align-items: center;
+
+  // 不支持 backdrop-filter 时降级为实色 + 轻阴影
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--fixedHeaderBg, #ffffff);
+    box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  }
 
   .hamburger-container {
     line-height: 46px;
@@ -326,7 +293,7 @@ const handleCommand = (command: string) => {
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
-      color: #5a5e66;
+      color: var(--el-text-color-regular, #5a5e66);
       vertical-align: text-bottom;
 
       &.hover-effect {
@@ -334,7 +301,7 @@ const handleCommand = (command: string) => {
         transition: background 0.3s;
 
         &:hover {
-          background: rgba(0, 0, 0, 0.025);
+          background: var(--el-fill-color-light, rgba(0, 0, 0, 0.025));
         }
       }
     }

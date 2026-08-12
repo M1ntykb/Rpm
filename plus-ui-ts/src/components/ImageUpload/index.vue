@@ -26,10 +26,10 @@
     <div v-if="showTip" class="el-upload__tip">
       {{ t('upload.tipStart') }}
       <template v-if="fileSize">
-        {{ t('upload.tipSizeLead') }} <b style="color: #f56c6c">{{ fileSize }}MB</b>
+        {{ t('upload.tipSizeLead') }} <b style="color: var(--el-color-danger)">{{ fileSize }}MB</b>
       </template>
       <template v-if="fileType">
-        {{ t('upload.tipTypeLead') }} <b style="color: #f56c6c">{{ fileType.join('/') }}</b>
+        {{ t('upload.tipTypeLead') }} <b style="color: var(--el-color-danger)">{{ fileType.join('/') }}</b>
       </template>
       {{ t('upload.tipEnd') }}
     </div>

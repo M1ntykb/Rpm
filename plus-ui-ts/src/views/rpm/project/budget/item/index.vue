@@ -38,14 +38,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!projectId"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmBudgetManage.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!projectId" storage-key="rpm-budgetItem-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
       <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
         <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>

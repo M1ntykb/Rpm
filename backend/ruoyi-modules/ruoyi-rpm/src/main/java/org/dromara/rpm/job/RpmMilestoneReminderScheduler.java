@@ -142,7 +142,7 @@ public class RpmMilestoneReminderScheduler {
 
             String message = buildMessage(project, ms, daysBefore);
             String title = "里程碑临期提醒（" + daysBefore + "天）";
-            String link = "/rpm/project/milestone?projectId=" + ms.getProjectId();
+            String link = "/rpm/execution/milestone?projectId=" + ms.getProjectId();
             String tenantId = project.getTenantId() == null ? "000000" : project.getTenantId();
 
             try {

@@ -54,8 +54,8 @@ const realHeight = computed(() => (typeof props.height == 'string' ? props.heigh
 <style lang="scss" scoped>
 .el-image {
   border-radius: 5px;
-  background-color: #ebeef5;
-  box-shadow: 0 0 5px 1px #ccc;
+  background-color: var(--el-fill-color-light, #ebeef5);
+  box-shadow: 0 0 5px 1px var(--border-medium, #ccc);
 
   :deep(.el-image__inner) {
     transition: all 0.3s;
@@ -72,7 +72,7 @@ const realHeight = computed(() => (typeof props.height == 'string' ? props.heigh
     align-items: center;
     width: 100%;
     height: 100%;
-    color: #909399;
+    color: var(--el-text-color-secondary, #909399);
     font-size: 30px;
   }
 }

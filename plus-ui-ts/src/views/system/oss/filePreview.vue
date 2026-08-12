@@ -145,7 +145,7 @@ watch(
 <style scoped lang="scss">
 .oss-file-preview-page {
   min-height: 100vh;
-  background: #e8e8e8;
+  background: var(--bg-page, #e8e8e8);
 }
 
 .oss-file-preview-header {
@@ -156,20 +156,20 @@ watch(
   align-items: baseline;
   gap: 12px;
   padding: 12px 20px;
-  background: #fff;
-  border-bottom: 1px solid #dcdfe6;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  background: var(--bg-card, #fff);
+  border-bottom: 1px solid var(--border-light, #dcdfe6);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
 }
 
 .oss-file-preview-title {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--el-text-color-primary, #303133);
 }
 
 .oss-file-preview-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-secondary, #909399);
 }
 
 .oss-file-preview-error {
@@ -177,9 +177,9 @@ watch(
   max-width: 480px;
   padding: 24px;
   text-align: center;
-  background: #fff;
+  background: var(--bg-card, #fff);
   border-radius: 8px;
-  color: #606266;
+  color: var(--el-text-color-regular, #606266);
 }
 
 .oss-file-preview-docx {

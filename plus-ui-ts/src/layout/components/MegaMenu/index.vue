@@ -50,11 +50,13 @@
 <script setup lang="ts">
 import { Close, Search } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
+import { refDebounced } from '@vueuse/core';
 import { useAppStore } from '@/store/modules/app';
 import { usePortalStore } from '@/store/modules/portal';
 import { PortalMegaItem } from '@/utils/portalNav';
 import { translateRouteTitle } from '@/utils/i18n';
 import { isHttp } from '@/utils/validate';
+import { openTrustedExternalUrl } from '@/utils/securityUrl';
 
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -66,6 +68,8 @@ const menuTitle = (title: unknown): string => {
 };
 
 const keyword = ref('');
+// 关键词防抖，避免长 computed 链在每个按键时全量重算
+const debouncedKeyword = refDebounced(keyword, 150);
 const visible = computed(() => portalStore.megaMenuVisible);
 const isMobile = computed(() => appStore.device === 'mobile');
 const panelTitle = computed(() => menuTitle(portalStore.activeRoot?.meta?.title) || t('portal.appCenter'));
@@ -75,7 +79,7 @@ const rootIcon = computed(() => {
 });
 
 const filteredSections = computed(() => {
-  const q = keyword.value.trim().toLowerCase();
+  const q = (debouncedKeyword.value ?? '').trim().toLowerCase();
   const sections = portalStore.megaSections;
   if (!q) return sections;
   return sections
@@ -94,7 +98,7 @@ const close = () => portalStore.closeMegaMenu();
 const goItem = (item: PortalMegaItem) => {
   close();
   if (isHttp(item.path)) {
-    window.open(item.path, '_blank');
+    openTrustedExternalUrl(item.path);
     return;
   }
   if (item.query) {

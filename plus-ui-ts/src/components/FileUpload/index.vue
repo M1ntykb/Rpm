@@ -24,10 +24,10 @@
     <div v-if="showTip && !disabled" class="el-upload__tip">
       {{ t('upload.tipStart') }}
       <template v-if="fileSize">
-        {{ t('upload.tipSizeLead') }} <b style="color: #f56c6c">{{ fileSize }}MB</b>
+        {{ t('upload.tipSizeLead') }} <b style="color: var(--el-color-danger)">{{ fileSize }}MB</b>
       </template>
       <template v-if="fileType">
-        {{ t('upload.tipTypeLead') }} <b style="color: #f56c6c">{{ fileType.join('/') }}</b>
+        {{ t('upload.tipTypeLead') }} <b style="color: var(--el-color-danger)">{{ fileType.join('/') }}</b>
       </template>
       {{ t('upload.tipEnd') }}
     </div>
@@ -282,7 +282,7 @@ const listToString = (list: UploadFileItem[], separator?: string) => {
 }
 
 .upload-file-list .el-upload-list__item {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--el-border-color, #e4e7ed);
   line-height: 2;
   margin-bottom: 10px;
   position: relative;

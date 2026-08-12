@@ -72,6 +72,7 @@ export default {
   /** Common UI strings */
   common: {
     tip: 'Notice',
+    featureHintBar: 'Feature Guide',
     confirm: 'OK',
     cancel: 'Cancel',
     search: 'Search',
@@ -135,7 +136,7 @@ export default {
     login: 'Login',
     logging: 'Logging...',
     code: 'Verification Code',
-    rememberPassword: 'Remember me',
+    rememberPassword: 'Remember account',
     switchRegisterPage: 'Sign up now',
     rule: {
       tenantId: {
@@ -532,6 +533,10 @@ export default {
       projectFile: 'Project Materials',
       supplementArchive: 'Supplement Archive'
     },
+    detailPage: {
+      title: 'Project Detail',
+      missingId: 'Missing project ID. Please open from the project management list.'
+    },
     drawer: {
       title: 'Project Details',
       actions: {
@@ -540,6 +545,7 @@ export default {
         processRecord: 'Process Records',
         statusLog: 'Status Change Log',
         exportDetail: 'Export Details',
+        openInNewWindow: 'Open in New Window',
         fundingMenu: 'Funding',
         budgetManage: 'Budget dashboard',
         achievementCollection: 'Achievement collection',
@@ -735,9 +741,14 @@ export default {
         label: 'Project Category',
         placeholder: 'Please select',
         otherOption: 'Other',
-        otherHelp: 'When "Other" is selected, all published application plans are listed'
+        otherHelp: 'When "Other" is selected, all published application plans are listed',
+        otherInputPlaceholder: 'Enter a custom project category (saved with remarks)'
       },
-      subjectAttribute: { label: 'Subject Attribute', placeholder: 'Please select subject attribute' },
+      subjectAttribute: {
+        label: 'Subject Attribute',
+        placeholder: 'Please select subject attribute',
+        otherInputPlaceholder: 'Enter a custom subject attribute (saved with remarks)'
+      },
       reportingUnit: { label: 'Reporting Unit', placeholder: 'e.g., Technology Innovation Center (may differ from Undertaking Dept.)' },
       applyFillDate: { label: 'Reporting Date', placeholder: 'Application form closing date' },
       applicantName: { label: 'Applicant', placeholder: 'Default current login user, can be edited' },
@@ -1847,6 +1858,9 @@ export default {
     paymentAlipay: 'Alipay',
     paymentBank: 'Bank / online transfer',
     paymentOther: 'Other',
+    paymentOtherDetail: 'Other Payment Method',
+    paymentOtherDetailPh: 'Specify the payment method (e.g. cash, acceptance bill)',
+    paymentOtherDetailRequired: 'Please specify the payment method when "Other" is selected',
     taxAmount: 'Tax',
     amountWithTax: 'Amount',
     toExecution: 'Post to execution',
@@ -2277,6 +2291,12 @@ export default {
     themeTitle: 'Theme',
     themeColor: 'Theme Color',
     darkMode: 'Dark Mode',
+    radiusLevel: 'Corner Radius',
+    radiusSquare: 'Square',
+    radiusDefault: 'Default',
+    radiusRound: 'Round',
+    compactMode: 'Compact Mode',
+    gradientButton: 'Gradient Button',
     layoutTitle: 'Layout',
     topNav: 'Enable TopNav',
     portalNav: 'Portal Hybrid Nav',

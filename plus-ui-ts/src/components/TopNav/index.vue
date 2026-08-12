@@ -23,6 +23,7 @@
 import { useI18n } from 'vue-i18n';
 import { constantRoutes } from '@/router';
 import { isHttp } from '@/utils/validate';
+import { openTrustedExternalUrl } from '@/utils/securityUrl';
 import { useAppStore } from '@/store/modules/app';
 import { useSettingsStore } from '@/store/modules/settings';
 import { usePermissionStore } from '@/store/modules/permission';
@@ -120,7 +121,7 @@ const handleSelect = (key: string) => {
   const route = routers.value.find((item) => item.path === key);
   if (isHttp(key)) {
     // http(s):// 路径新窗口打开
-    window.open(key, '_blank');
+    openTrustedExternalUrl(key);
   } else if (!route || !route.children) {
     // 没有子路由路径内部打开
     const routeMenu = childrenMenus.value.find((item) => item.path === key);
@@ -168,36 +169,54 @@ onMounted(() => {
 </script>
 
 <style lang="scss">
+/* TopNav 水平菜单：对齐门户导航现代风格 —— 圆角激活块 + 主色文字，替代陈旧的下划线灰字 */
+.topmenu-container.el-menu--horizontal {
+  border-bottom: none;
+}
+
 .topmenu-container.el-menu--horizontal > .el-menu-item {
   float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  margin: 0 4px !important;
+  padding: 0 12px !important;
+  border-radius: var(--btn-radius, 8px);
+  color: var(--el-text-color-regular, #606266) !important;
+  border-bottom: none !important;
+  transition:
+    color var(--transition-fast, 0.2s ease),
+    background-color var(--transition-fast, 0.2s ease);
 }
 
 .topmenu-container.el-menu--horizontal > .el-menu-item.is-active,
-.el-menu--horizontal > .el-sub-menu.is-active .el-submenu__title {
-  border-bottom: 2px solid #{'var(--theme)'} !important;
-  color: #303133;
+.el-menu--horizontal > .el-sub-menu.is-active .el-sub-menu__title {
+  border-bottom: none !important;
+  color: var(--el-color-primary) !important;
+  background-color: var(--el-color-primary-light-9) !important;
+  font-weight: 500;
 }
 
 /* sub-menu item */
 .topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
   float: left;
-  height: 50px !important;
-  line-height: 50px !important;
-  color: #999093 !important;
-  padding: 0 5px !important;
-  margin: 0 10px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  margin: 0 4px !important;
+  padding: 0 12px !important;
+  border-radius: var(--btn-radius, 8px);
+  color: var(--el-text-color-regular, #606266) !important;
+  border-bottom: none !important;
+  transition:
+    color var(--transition-fast, 0.2s ease),
+    background-color var(--transition-fast, 0.2s ease);
 }
 
-/* 背景色隐藏 */
+/* hover / focus：浅主色底 */
 .topmenu-container.el-menu--horizontal > .el-menu-item:not(.is-disabled):focus,
 .topmenu-container.el-menu--horizontal > .el-menu-item:not(.is-disabled):hover,
-.topmenu-container.el-menu--horizontal > .el-submenu .el-submenu__title:hover {
-  background-color: #ffffff !important;
+.topmenu-container.el-menu--horizontal > .el-sub-menu .el-sub-menu__title:hover {
+  background-color: var(--el-color-primary-light-9) !important;
+  color: var(--el-color-primary) !important;
 }
 
 /* 图标右间距 */

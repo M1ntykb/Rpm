@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
@@ -17,14 +17,7 @@
         </div>
       </template>
 
-      <el-alert
-        v-if="!queryParams.projectId && !isMobile"
-        type="info"
-        :closable="false"
-        show-icon
-        class="mb-3"
-        :title="t('rpmBudgetManage.portfolioOverviewHint')"
-      />
+      <feature-hint v-if="!queryParams.projectId && !isMobile" storage-key="rpm-budgetExecution-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain size="small" @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
         <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain size="small" @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
