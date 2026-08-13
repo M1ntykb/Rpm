@@ -145,23 +145,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog.visible" :title="t('rpmStatusRequest.approveDialogTitle')" width="480px" append-to-body destroy-on-close>
-      <el-form label-width="100px">
-        <el-form-item :label="t('rpmStatusRequest.conclusion')">
-          <el-radio-group v-model="approveForm.approved">
-            <el-radio :label="true">{{ t('rpmStatusRequest.pass') }}</el-radio>
-            <el-radio :label="false">{{ t('rpmStatusRequest.reject') }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="t('rpmStatusRequest.approveRemark')">
-          <el-input v-model="approveForm.approveRemark" type="textarea" :rows="3" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :loading="approveLoading" type="primary" @click="doApprove">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
-        <el-button @click="approveDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
-      </template>
-    </el-dialog>
+    <rpm-approve-dialog
+      v-model="approveDialog.visible"
+      :title="t('rpmStatusRequest.approveDialogTitle')"
+      v-model:approved="approveForm.approved"
+      v-model:remark="approveForm.approveRemark"
+      :loading="approveLoading"
+      @confirm="doApprove"
+    />
   </div>
 </template>
 
@@ -175,6 +166,7 @@ import {
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { approveStatusRequest, listStatusRequest, StatusRequestForm, StatusRequestVO, submitStatusRequest } from '@/api/rpm/project/statusRequest';
 import ProjectTerminatePanel from '@/views/rpm/project/components/ProjectTerminatePanel.vue';
+import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 

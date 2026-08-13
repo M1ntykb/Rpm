@@ -126,7 +126,16 @@
         <el-form-item :label="t('rpmChangeRequest.applyReason')" prop="changeContent">
           <el-input v-model="submitForm.changeContent" type="textarea" :rows="3" maxlength="2000" show-word-limit />
         </el-form-item>
-        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetLeaderUserId')">
+        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.changeScope')" prop="changeScopes">
+          <el-checkbox-group v-model="changeScopes">
+            <el-checkbox value="leader">{{ t('rpmChangeRequest.scopeLeader') }}</el-checkbox>
+            <el-checkbox value="dept">{{ t('rpmChangeRequest.scopeDept') }}</el-checkbox>
+            <el-checkbox value="planEnd">{{ t('rpmChangeRequest.scopePlanEnd') }}</el-checkbox>
+            <el-checkbox value="progress">{{ t('rpmChangeRequest.scopeProgress') }}</el-checkbox>
+            <el-checkbox value="members">{{ t('rpmChangeRequest.scopeMembers') }}</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item v-if="!memberFocus && changeScopes.includes('leader')" :label="t('rpmChangeRequest.targetLeaderUserId')">
           <div class="w-full">
             <el-select
               v-model="submitForm.targetLeaderUserId"
@@ -144,7 +153,7 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetUndertakingDeptId')">
+        <el-form-item v-if="!memberFocus && changeScopes.includes('dept')" :label="t('rpmChangeRequest.targetUndertakingDeptId')">
           <div class="w-full">
             <el-select
               v-model="submitForm.targetUndertakingDeptId"
@@ -169,16 +178,16 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetPlanEndDate')">
+        <el-form-item v-if="!memberFocus && changeScopes.includes('planEnd')" :label="t('rpmChangeRequest.targetPlanEndDate')">
           <el-date-picker v-model="submitForm.targetPlanEndDate" type="date" value-format="YYYY-MM-DD" style="width: 220px" />
         </el-form-item>
         <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetTotalBudgetAmount')">
           <el-alert type="info" :closable="false" show-icon :title="t('rpmChangeRequest.budgetUseVersionFlowHint')" />
         </el-form-item>
-        <el-form-item v-if="!memberFocus" :label="t('rpmChangeRequest.targetProgressPlan')">
+        <el-form-item v-if="!memberFocus && changeScopes.includes('progress')" :label="t('rpmChangeRequest.targetProgressPlan')">
           <el-input v-model="submitForm.targetProgressPlan" type="textarea" :rows="3" maxlength="4000" show-word-limit />
         </el-form-item>
-        <el-form-item :label="t('rpmChangeRequest.targetMemberList')">
+        <el-form-item v-if="memberFocus || changeScopes.includes('members')" :label="t('rpmChangeRequest.targetMemberList')">
           <ApplyFormMembersSection v-model:member-list="submitMemberList" />
           <div class="text-xs text-gray-500 mt-1">{{ t('rpmChangeRequest.targetMemberListHint') }}</div>
         </el-form-item>
@@ -195,23 +204,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog.visible" :title="t('rpmChangeRequest.approveDialogTitle')" width="480px" append-to-body destroy-on-close>
-      <el-form label-width="100px">
-        <el-form-item :label="t('rpmStatusRequest.conclusion')">
-          <el-radio-group v-model="approveForm.approved">
-            <el-radio :label="true">{{ t('rpmStatusRequest.pass') }}</el-radio>
-            <el-radio :label="false">{{ t('rpmStatusRequest.reject') }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="t('rpmStatusRequest.approveRemark')">
-          <el-input v-model="approveForm.approveRemark" type="textarea" :rows="3" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :loading="approveLoading" type="primary" @click="doApprove">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
-        <el-button @click="approveDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
-      </template>
-    </el-dialog>
+    <rpm-approve-dialog
+      v-model="approveDialog.visible"
+      :title="t('rpmChangeRequest.approveDialogTitle')"
+      v-model:approved="approveForm.approved"
+      v-model:remark="approveForm.approveRemark"
+      :loading="approveLoading"
+      @confirm="doApprove"
+    />
 
     <el-dialog v-model="detailDialog.visible" :title="t('rpmChangeRequest.detailDialogTitle')" width="760px" append-to-body destroy-on-close>
       <el-descriptions v-if="detailRow" :column="1" border size="small">
@@ -266,6 +266,7 @@ import {
   submitProjectChangeRequest
 } from '@/api/rpm/project/changeRequest';
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
+import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import { getProject } from '@/api/rpm/project';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
@@ -351,6 +352,9 @@ const detailDiffRows = computed(() => {
 
 const submitMemberList = ref<ProjectMemberRow[]>([]);
 const currentPlanEndDate = ref<string | undefined>();
+
+type ChangeScopeKey = 'leader' | 'dept' | 'planEnd' | 'progress' | 'members';
+const changeScopes = ref<ChangeScopeKey[]>([]);
 
 const submitForm = reactive<ProjectChangeRequestForm>({
   projectId: undefined,
@@ -498,6 +502,7 @@ const openSubmit = async () => {
   submitForm.targetProgressPlan = undefined;
   submitForm.isOverdueExtension = false;
   submitForm.overdueReason = undefined;
+  changeScopes.value = memberFocus.value ? ['members'] : [];
   submitMemberList.value = [];
   currentPlanEndDate.value = undefined;
   leaderOptions.value = [];
@@ -557,12 +562,47 @@ const doSubmit = () => {
   submitRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     const pid = queryParams.projectId ?? submitForm.projectId;
-    if (pid === undefined || pid === null || pid === '') return;
+    if (pid === undefined || pid === null || pid === '') {
+      proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+      return;
+    }
+    const scopes: ChangeScopeKey[] = memberFocus.value ? ['members'] : changeScopes.value;
+    if (!scopes.length) {
+      proxy?.$modal.msgWarning(t('rpmChangeRequest.validationScopeRequired'));
+      return;
+    }
+    if (scopes.includes('members')) {
+      const rowsWithContent = submitMemberList.value.filter(
+        (m) =>
+          String(m.name || '').trim() ||
+          m.gender ||
+          m.age ||
+          m.education ||
+          m.major ||
+          m.title ||
+          m.position ||
+          m.projectRole
+      );
+      if (rowsWithContent.some((m) => !String(m.name || '').trim())) {
+        proxy?.$modal.msgWarning(t('rpmChangeRequest.validationMemberNameRequired'));
+        return;
+      }
+    }
     submitLoading.value = true;
     try {
       submitForm.projectId = pid;
-      if (submitMemberList.value.length) {
-        submitForm.targetMemberList = submitMemberList.value;
+      submitForm.targetLeaderUserId = scopes.includes('leader') ? submitForm.targetLeaderUserId : undefined;
+      submitForm.targetUndertakingDeptId = scopes.includes('dept') ? submitForm.targetUndertakingDeptId : undefined;
+      submitForm.targetPlanEndDate = scopes.includes('planEnd') ? submitForm.targetPlanEndDate : undefined;
+      if (!scopes.includes('planEnd')) {
+        submitForm.isOverdueExtension = false;
+        submitForm.overdueReason = undefined;
+      }
+      submitForm.targetProgressPlan = scopes.includes('progress') ? submitForm.targetProgressPlan : undefined;
+      if (scopes.includes('members')) {
+        submitForm.targetMemberList = submitMemberList.value.filter((m) => String(m.name || '').trim());
+      } else {
+        submitForm.targetMemberList = undefined;
       }
       await submitProjectChangeRequest(submitForm);
       proxy?.$modal.msgSuccess(t('rpmStatusRequest.submitSuccess'));

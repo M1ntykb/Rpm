@@ -322,7 +322,9 @@
       destroy-on-close
     >
       <el-form ref="formRef" :model="form" :rules="formRules" :label-width="formLabelWidth">
-        <el-row :gutter="16">
+        <el-tabs v-model="applyFormTab">
+          <el-tab-pane :label="t('projectApply.form.tabs.basic')" name="basic">
+            <el-row :gutter="16">
           <el-col :xs="24" :span="12">
             <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
               <el-input v-model="form.projectName" :placeholder="t('projectApply.form.projectName.placeholder')" maxlength="200" show-word-limit />
@@ -394,51 +396,6 @@
                 maxlength="100"
                 show-word-limit
               />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
-              <FileUpload
-                v-model="form.applyAttachmentOssIds"
-                :upload-url="rpmOssUploadUrl"
-                :data="rpmOssData"
-                :limit="10"
-                :file-size="20"
-                class="w-full"
-              />
-              <div v-if="isDraftApplyForm" class="mt-2 flex flex-wrap items-center gap-2 w-full">
-                <el-select
-                  v-if="parseAttachmentOptions.length > 0"
-                  v-model="parseAttachmentOssId"
-                  :placeholder="t('projectApply.parse.attachmentSelectPh')"
-                  filterable
-                  class="min-w-[260px] flex-1"
-                  style="max-width: 420px"
-                >
-                  <el-option v-for="opt in parseAttachmentOptions" :key="opt.ossId" :label="opt.label" :value="opt.ossId">
-                    <span class="flex items-center justify-between gap-2 w-full">
-                      <span class="truncate">{{ opt.fileName }}</span>
-                      <el-tag size="small" :type="opt.fileType === 'pdf' ? 'warning' : opt.fileType === 'doc' ? 'info' : 'success'" effect="plain">
-                        {{ opt.fileType.toUpperCase() }}
-                      </el-tag>
-                    </span>
-                  </el-option>
-                </el-select>
-                <el-button
-                  type="primary"
-                  plain
-                  :loading="parseLoading"
-                  :disabled="!form.applyAttachmentOssIds || !form.projectId"
-                  @click="handleParseApplyAttachment"
-                >
-                  {{ t('projectApply.form.parseFromAttachment') }}
-                </el-button>
-              </div>
-              <div class="text-gray-400 text-xs mt-1">{{ t('projectApply.form.applyAttachment.help') }}</div>
-              <div v-if="isDraftApplyForm" class="text-gray-400 text-xs mt-1">{{ t('projectApply.parse.attachmentHint') }}</div>
-              <div v-if="isDraftApplyForm && !form.projectId" class="text-amber-600 text-xs mt-1">
-                {{ t('projectApply.parse.saveFirst') }}
-              </div>
             </el-form-item>
           </el-col>
           <el-col :span="24">
@@ -531,6 +488,11 @@
               <el-input v-model="form.keywords" maxlength="300" show-word-limit :placeholder="t('projectApply.form.keywords.placeholder')" />
             </el-form-item>
           </el-col>
+        </el-row>
+          </el-tab-pane>
+
+          <el-tab-pane :label="t('projectApply.form.tabs.body')" name="body">
+            <el-row :gutter="16">
           <el-col :span="24">
             <el-form-item :label="t('projectApply.form.backgroundNecessity.label')" prop="backgroundNecessity">
               <el-input
@@ -639,210 +601,71 @@
               />
             </el-form-item>
           </el-col>
-          <el-col :span="24">
-            <el-divider content-position="left">{{ t('projectApply.form.members.divider') }}</el-divider>
-            <div class="mb10">
-              <el-button type="primary" plain icon="Plus" @click="handleAddMember">{{ t('projectApply.form.members.addButton') }}</el-button>
-            </div>
-            <el-table :data="form.memberList ?? []" border size="small" max-height="280">
-              <el-table-column :label="t('projectApply.form.members.columns.name')" min-width="120">
-                <template #default="scope">
-                  <el-input v-model="scope.row.name" :placeholder="t('projectApply.form.members.placeholders.name')" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.gender')" width="90">
-                <template #default="scope">
-                  <el-select v-model="scope.row.gender" :placeholder="t('projectApply.form.members.placeholders.gender')">
-                    <el-option :label="t('projectApply.form.members.gender.male')" :value="GENDER_MALE_VALUE" />
-                    <el-option :label="t('projectApply.form.members.gender.female')" :value="GENDER_FEMALE_VALUE" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.age')" width="90">
-                <template #default="scope">
-                  <el-input-number v-model="scope.row.age" :min="0" :max="99" controls-position="right" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.education')" min-width="140">
-                <template #default="scope">
-                  <el-select
-                    v-model="scope.row.education"
-                    filterable
-                    allow-create
-                    default-first-option
-                    :placeholder="t('projectApply.form.members.placeholders.education')"
-                    style="width: 100%"
-                  >
-                    <el-option v-for="opt in memberEducationOptions" :key="opt" :label="opt" :value="opt" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.major')" min-width="150">
-                <template #default="scope">
-                  <el-input v-model="scope.row.major" :placeholder="t('projectApply.form.members.placeholders.major')" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.title')" min-width="120">
-                <template #default="scope">
-                  <el-input v-model="scope.row.title" :placeholder="t('projectApply.form.members.placeholders.title')" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.position')" min-width="120">
-                <template #default="scope">
-                  <el-input v-model="scope.row.position" :placeholder="t('projectApply.form.members.placeholders.position')" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.projectRole')" min-width="180">
-                <template #default="scope">
-                  <el-input v-model="scope.row.projectRole" :placeholder="t('projectApply.form.members.placeholders.projectRole')" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('projectApply.form.members.columns.actions')" width="90" fixed="right">
-                <template #default="scope">
-                  <el-button link type="danger" icon="Delete" @click="handleRemoveMember(scope.$index)">{{
-                    t('projectApply.actions.delete')
-                  }}</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-col>
-          <el-col :span="24">
-            <el-divider content-position="left">{{ t('projectApply.budget.divider') }}</el-divider>
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <p class="text-gray-500 text-xs mb-0 flex-1 min-w-[200px]">
-                <span class="text-gray-500 text-xs">{{ t('projectApply.budget.descriptionHtml') }}</span>
-              </p>
-              <el-button
-                v-if="form.projectId"
-                v-hasPermi="['rpm:project:export']"
-                type="primary"
-                plain
-                size="small"
-                icon="Download"
-                @click="handleExportApplyBudget"
-              >
-                {{ t('projectApply.budget.exportButton') }}
-              </el-button>
-            </div>
-            <div v-for="block in APPLY_BUDGET_MAJOR_BLOCKS" :key="block.key" class="mb-4 rounded border border-[var(--el-border-color-lighter)] p-3">
-              <div class="flex flex-wrap items-center gap-3 mb-2">
-                <el-switch
-                  v-model="majorEnabled[block.key]"
-                  :disabled="!applyBudgetEditable"
-                  inline-prompt
-                  :active-text="t('projectApply.budget.switch.activeText')"
-                  :inactive-text="t('projectApply.budget.switch.inactiveText')"
-                  @change="(v: string | number | boolean) => onMajorEnabledChange(block, !!v)"
-                />
-                <span class="font-medium text-sm">{{ majorBlockTitle(block) }}</span>
+            </el-row>
+          </el-tab-pane>
+
+          <el-tab-pane :label="t('projectApply.form.tabs.members')" name="members">
+            <apply-form-members-section v-model:member-list="form.memberList" />
+          </el-tab-pane>
+
+          <el-tab-pane :label="t('projectApply.form.tabs.budget')" name="budget">
+            <apply-form-budget-section
+              ref="applyBudgetSectionRef"
+              v-model:lines="applyBudgetLines"
+              v-model:total-budget-amount="form.totalBudgetAmount"
+              v-model:applied-budget-amount="form.appliedBudgetAmount"
+              :editable="applyBudgetEditable"
+              :show-export="!!form.projectId"
+              :project-id="form.projectId"
+            />
+          </el-tab-pane>
+
+          <el-tab-pane :label="t('projectApply.form.tabs.attachment')" name="attachment">
+            <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
+              <FileUpload
+                v-model="form.applyAttachmentOssIds"
+                :upload-url="rpmOssUploadUrl"
+                :data="rpmOssData"
+                :limit="10"
+                :file-size="20"
+                class="w-full"
+              />
+              <div v-if="isDraftApplyForm" class="mt-2 flex flex-wrap items-center gap-2 w-full">
                 <el-select
-                  v-if="getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines).length >= 2"
-                  v-model="blockChildFilterMulti[block.key]"
-                  multiple
-                  collapse-tags
-                  collapse-tags-tooltip
-                  clearable
+                  v-if="parseAttachmentOptions.length > 0"
+                  v-model="parseAttachmentOssId"
+                  :placeholder="t('projectApply.parse.attachmentSelectPh')"
                   filterable
-                  :placeholder="t('projectApply.budget.childSelect.placeholder')"
-                  style="width: min(100%, 420px)"
-                  size="small"
+                  class="min-w-[260px] flex-1"
+                  style="max-width: 420px"
                 >
-                  <el-option
-                    v-for="c in getApplyBudgetBlockFilterOptionCodes(block, applyBudgetLines)"
-                    :key="c"
-                    :label="applyLineLabel(c)"
-                    :value="c"
-                  />
+                  <el-option v-for="opt in parseAttachmentOptions" :key="opt.ossId" :label="opt.label" :value="opt.ossId">
+                    <span class="flex items-center justify-between gap-2 w-full">
+                      <span class="truncate">{{ opt.fileName }}</span>
+                      <el-tag size="small" :type="opt.fileType === 'pdf' ? 'warning' : opt.fileType === 'doc' ? 'info' : 'success'" effect="plain">
+                        {{ opt.fileType.toUpperCase() }}
+                      </el-tag>
+                    </span>
+                  </el-option>
                 </el-select>
-              </div>
-              <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
-                <el-table-column :label="t('projectApply.budget.tableColumns.index')" type="index" width="50" align="center" />
-                <el-table-column :label="t('projectApply.budget.tableColumns.subject')" min-width="260">
-                  <template #default="scope">
-                    <el-input
-                      v-if="applyBudgetEditable && isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
-                      v-model="scope.row.subjectName"
-                      :placeholder="t('projectApply.budget.customSubjectPlaceholder')"
-                      maxlength="200"
-                      size="small"
-                      show-word-limit
-                    />
-                    <span
-                      v-else
-                      :class="{
-                        'text-primary font-medium': scope.row.subjectCode?.startsWith('I'),
-                        'font-medium': isApplyBudgetExpenseParentRow(scope.row.subjectCode)
-                      }"
-                      >{{ scope.row.subjectName }}</span
-                    >
-                  </template>
-                </el-table-column>
-                <el-table-column :label="t('projectApply.budget.tableColumns.amountWan')" width="130" align="right">
-                  <template #default="scope">
-                    <el-input-number
-                      v-model="scope.row.amountWan"
-                      :min="0"
-                      :precision="4"
-                      :step="0.1"
-                      :disabled="!applyBudgetEditable || isApplyBudgetExpenseParentRow(scope.row.subjectCode)"
-                      controls-position="right"
-                      style="width: 118px"
-                      @change="syncTotalFromLines"
-                    />
-                  </template>
-                </el-table-column>
-                <el-table-column :label="t('projectApply.budget.tableColumns.remark')" min-width="140">
-                  <template #default="scope">
-                    <el-input
-                      v-model="scope.row.remark"
-                      :placeholder="t('projectApply.budget.placeholders.optional')"
-                      maxlength="500"
-                      :disabled="!applyBudgetEditable"
-                    />
-                  </template>
-                </el-table-column>
-                <el-table-column
-                  v-if="applyBudgetEditable"
-                  :label="t('projectApply.budget.tableColumns.actions')"
-                  width="90"
-                  align="center"
+                <el-button
+                  type="primary"
+                  plain
+                  :loading="parseLoading"
+                  :disabled="!form.applyAttachmentOssIds || !form.projectId"
+                  @click="handleParseApplyAttachment"
                 >
-                  <template #default="scope">
-                    <el-button
-                      v-if="isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"
-                      link
-                      type="danger"
-                      icon="Delete"
-                      @click="removeCustomOtherRow(scope.row.subjectCode!)"
-                    >
-                      {{ t('projectApply.budget.removeCustomLine') }}
-                    </el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-              <div v-if="applyBudgetEditable && majorEnabled[block.key]" class="mt-2">
-                <el-button type="primary" link icon="Plus" size="small" @click="addCustomOtherRow(block)">
-                  {{ t('projectApply.budget.addCustomLine') }}
+                  {{ t('projectApply.form.parseFromAttachment') }}
                 </el-button>
               </div>
-            </div>
-            <div class="flex flex-wrap gap-6 text-sm mb-2">
-              <span>
-                {{ t('projectApply.budget.summary.expenseTotalPrefix') }}<b>{{ formatBudgetWan(totalBudgetWanFromExpense) }}</b>
-                {{ t('projectApply.budget.summary.correspondsTo') }} <b>{{ formatAmount(form.totalBudgetAmount ?? 0) }}</b
-                >{{ t('projectApply.budget.summary.yuanSuffix') }}
-              </span>
-              <span>
-                {{ t('projectApply.budget.summary.specialGrantTotalPrefix') }}<b>{{ formatBudgetWan(incomeGrantWan) }}</b>
-              </span>
-              <span>
-                {{ t('projectApply.budget.summary.appliedBudgetTotalPrefix') }}<b>{{ formatBudgetWan(appliedBudgetWan) }}</b>
-                {{ t('projectApply.budget.summary.correspondsTo') }} <b>{{ formatAmount(form.appliedBudgetAmount ?? 0) }}</b
-                >{{ t('projectApply.budget.summary.yuanSuffix') }}
-              </span>
-            </div>
-          </el-col>
-        </el-row>
+              <div class="text-gray-400 text-xs mt-1">{{ t('projectApply.form.applyAttachment.help') }}</div>
+              <div v-if="isDraftApplyForm" class="text-gray-400 text-xs mt-1">{{ t('projectApply.parse.attachmentHint') }}</div>
+              <div v-if="isDraftApplyForm && !form.projectId" class="text-amber-600 text-xs mt-1">
+                {{ t('projectApply.parse.saveFirst') }}
+              </div>
+            </el-form-item>
+          </el-tab-pane>
+        </el-tabs>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
@@ -958,25 +781,24 @@ import {
   BUDGET_YUAN_PER_WAN,
   DEFAULT_APPLY_BUDGET_TEMPLATE,
   RPM_PROJECT_CATEGORY_OTHER,
-  getApplyBudgetBlockFilterOptionCodes,
-  isApplyBudgetCustomSubjectRow,
   isApplyBudgetOtherFamilyCode,
   recomputeApplyBudgetParentAmountsWan,
   shouldDisplayOtherFamilyRow,
   type ApplyBudgetLine
 } from '@/api/rpm/project/applyBudget/types';
-import { useApplyBudgetMajorBlocks } from '@/composables/rpm/useApplyBudgetMajorBlocks';
 import { useUserStore } from '@/store/modules/user';
 import FileUpload from '@/components/FileUpload/index.vue';
 import FeatureHint from '@/components/Page/FeatureHint.vue';
 import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewDialog.vue';
 import ApplyFormParseProgressDialog from '@/components/rpm/ApplyFormParseProgressDialog.vue';
 import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
+import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
+import ApplyFormBudgetSection from '@/views/rpm/project/components/ApplyFormBudgetSection.vue';
 import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
 import { listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
-import { ProjectForm, ProjectMemberRow, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { ProjectForm, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
@@ -1003,9 +825,6 @@ const goApplyRule = () => router.push({ path: '/rpm/apply/applyRule' });
 const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute } = toRefs<any>(
   proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute')
 );
-
-const GENDER_MALE_VALUE = '\u7537';
-const GENDER_FEMALE_VALUE = '\u5973';
 
 /** 课题属性「其他」字典值 */
 const SUBJECT_ATTRIBUTE_OTHER = 'OTHER';
@@ -1054,14 +873,6 @@ const extractOtherFieldsFromRemark = () => {
   }
 };
 
-/** 固定选项；「其他」通过 allow-create 直接输入自定义学历 */
-const memberEducationOptions = computed(() => [
-  t('projectApply.form.members.educationOptions.associate'),
-  t('projectApply.form.members.educationOptions.bachelor'),
-  t('projectApply.form.members.educationOptions.master'),
-  t('projectApply.form.members.educationOptions.doctor')
-]);
-
 const projectCategorySelectOptions = computed(() => {
   const base = (rpm_project_category.value || []) as { label: string; value: string }[];
   if (base.some((x) => String(x.value) === RPM_PROJECT_CATEGORY_OTHER)) {
@@ -1084,6 +895,8 @@ const leaderOptions = ref<UserVO[]>([]);
 const planOptions = ref<ApplyPlanOption[]>([]);
 const applyBudgetLines = ref<ApplyBudgetLine[]>([]);
 const applyBudgetEditable = ref(true);
+const applyFormTab = ref('basic');
+const applyBudgetSectionRef = ref<InstanceType<typeof ApplyFormBudgetSection>>();
 const parseLoading = ref(false);
 const parseAttachmentOssId = ref<string | number | undefined>();
 const parseAttachmentOptions = ref<Array<{ ossId: string | number; label: string; fileName: string; fileType: string }>>([]);
@@ -1448,7 +1261,7 @@ const onParsePreviewApply = async (payload: { selectedFields: string[]; overwrit
       }
     }
     syncTotalFromLines();
-    syncMajorEnabledFromLines();
+    nextTick(() => applyBudgetSectionRef.value?.syncMajorEnabledFromLines());
   }
   syncTotalFromLines();
   proxy?.$modal.msgSuccess(t('projectApply.parse.success'));
@@ -1539,8 +1352,6 @@ watch(
   }
 );
 
-const isApplyBudgetExpenseParentRow = (code?: string) => (code ? APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code) : false);
-
 const totalBudgetWanFromExpense = computed(() => {
   let s = 0;
   for (const r of applyBudgetLines.value) {
@@ -1564,11 +1375,6 @@ const incomeGrantWan = computed(() => {
 /** 申报表「申请经费」= 项目总经费（支出）+ 专项拨款 */
 const appliedBudgetWan = computed(() => totalBudgetWanFromExpense.value + incomeGrantWan.value);
 
-const formatBudgetWan = (v: number) => {
-  if (v == null || Number.isNaN(Number(v))) return '0.00';
-  return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(Number(v));
-};
-
 const syncTotalFromLines = () => {
   recomputeApplyBudgetParentAmountsWan(applyBudgetLines.value);
   // 支出费用合计（不含 I 行、不含大类汇总行）=> 项目总经费（元）
@@ -1578,20 +1384,6 @@ const syncTotalFromLines = () => {
   const grantYuan = Math.round(incomeGrantWan.value * BUDGET_YUAN_PER_WAN * 100) / 100;
   form.value.appliedBudgetAmount = Math.round((expenseYuan + grantYuan) * 100) / 100;
 };
-
-const {
-  APPLY_BUDGET_MAJOR_BLOCKS,
-  majorEnabled,
-  blockChildFilterMulti,
-  resetMajorAndFilters,
-  syncMajorEnabledFromLines,
-  majorBlockTitle,
-  applyLineLabel,
-  budgetRowsForBlock,
-  onMajorEnabledChange,
-  addCustomOtherRow,
-  removeCustomOtherRow
-} = useApplyBudgetMajorBlocks(applyBudgetLines, { onBlockCleared: syncTotalFromLines });
 
 const mergeParsedBudgetLines = (parsed: NonNullable<ApplyFormParseVO['budgetLines']>): ApplyBudgetLine[] => {
   const byCode = new Map(parsed.map((r) => [String(r.subjectCode), r]));
@@ -1705,7 +1497,7 @@ const loadApplyBudgetForForm = async (projectId: string | number) => {
     applyBudgetEditable.value = true;
   }
   syncTotalFromLines();
-  syncMajorEnabledFromLines();
+  nextTick(() => applyBudgetSectionRef.value?.syncMajorEnabledFromLines());
 };
 
 const filteredPlanOptions = computed(() => {
@@ -1816,26 +1608,7 @@ const reset = () => {
   applyBudgetEditable.value = true;
   categoryOtherText.value = '';
   subjectAttrOtherText.value = '';
-  resetMajorAndFilters();
-};
-
-const handleAddMember = () => {
-  if (!form.value.memberList) {
-    form.value.memberList = [];
-  }
-  form.value.memberList.push({
-    name: '',
-    gender: GENDER_MALE_VALUE,
-    education: '',
-    major: '',
-    title: '',
-    position: '',
-    projectRole: ''
-  } as ProjectMemberRow);
-};
-
-const handleRemoveMember = (index: number) => {
-  form.value.memberList?.splice(index, 1);
+  applyFormTab.value = 'basic';
 };
 
 const handleQuery = () => {
@@ -1877,16 +1650,6 @@ const applyCurrentUserToForm = async () => {
 
 const handleExport = () => {
   proxy?.download('rpm/project/export', { ...queryParams.value }, `rpm_project_apply_${new Date().getTime()}.xlsx`);
-};
-
-/** 申报弹窗内：按当前项目导出「申报经费预算表」Excel（与接口口径一致，权限同列表导出） */
-const handleExportApplyBudget = () => {
-  const pid = form.value.projectId;
-  if (pid == null || pid === '') {
-    proxy?.$modal.msgWarning(t('projectApply.modal.exportBudgetWarning'));
-    return;
-  }
-  proxy?.download('rpm/project/applyBudget/export/' + pid, {}, `rpm_apply_budget_${pid}_${new Date().getTime()}.xlsx`);
 };
 
 /** 新建草稿时默认填报日期为当天（YYYY-MM-DD，与 el-date-picker value-format 一致） */

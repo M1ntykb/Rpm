@@ -39,6 +39,7 @@
       </template>
 
       <feature-hint v-if="!projectId" storage-key="rpm-budgetItem-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
+      <feature-hint v-if="projectId" storage-key="rpm-budgetItem-inherit" :title="t('rpmBudget.inheritApplyHint')" />
       <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
         <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
@@ -181,6 +182,9 @@
                     style="width: 118px"
                     @change="onLineAmountChange"
                   />
+                  <div v-if="Number(scope.row.amountWan ?? 0) > 0" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
+                    {{ t('rpmBudgetItem.amountWanYuanHint', { yuan: formatAmountYuan(Number(scope.row.amountWan) * 10000) }) }}
+                  </div>
                 </template>
               </el-table-column>
               <el-table-column :label="t('rpmBudgetItem.budgetBasis')" min-width="140">

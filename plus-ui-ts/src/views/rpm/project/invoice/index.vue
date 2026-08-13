@@ -137,84 +137,6 @@
           </el-select>
         </el-form-item>
 
-        <el-divider content-position="left">{{ t('rpmInvoice.sectionBasic') }}</el-divider>
-        <el-form-item :label="t('rpmInvoice.subjectName')" prop="subjectCode">
-          <el-select v-model="form.subjectCode" filterable clearable style="width: 100%" @change="onSubjectChange">
-            <el-option v-for="opt in subjectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-          <div class="mt-1 text-xs text-[var(--el-text-color-secondary)]">{{ t('rpmInvoice.subjectHint') }}</div>
-        </el-form-item>
-        <el-row :gutter="12">
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.deptName')" prop="deptName">
-              <el-tree-select
-                v-model="selectedDeptId"
-                :data="deptOptions"
-                :props="{ value: 'id', label: 'label', children: 'children' } as any"
-                value-key="id"
-                filterable
-                check-strictly
-                clearable
-                :placeholder="t('rpmInvoice.deptNamePh')"
-                style="width: 100%"
-                @change="onDeptSelect"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.summary')" prop="summary">
-              <el-input v-model="form.summary" maxlength="500" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.amountWithTax')" prop="amountWithTax">
-              <el-input-number v-model="form.amountWithTax" :min="0" :precision="2" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.currency')" prop="currency">
-              <el-select v-model="form.currency" clearable style="width: 100%">
-                <el-option label="CNY" value="CNY" />
-                <el-option label="USD" value="USD" />
-                <el-option label="EUR" value="EUR" />
-                <el-option label="HKD" value="HKD" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.invoiceDate')" prop="invoiceDate">
-              <el-date-picker v-model="form.invoiceDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.paymentMethod')" prop="paymentMethod">
-              <el-select v-model="form.paymentMethod" filterable clearable :placeholder="t('rpmInvoice.paymentMethodPh')" style="width: 100%">
-                <el-option v-for="opt in paymentMethodOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-              </el-select>
-            </el-form-item>
-            <!-- 「其他」支付方式：附带自定义内容，提交时拼接为「其他:自定义」存储 -->
-            <el-form-item v-if="isPaymentOther" :label="t('rpmInvoice.paymentOtherDetail')" prop="paymentMethodOther" :rules="paymentOtherRules">
-              <el-input
-                v-model="paymentMethodOther"
-                maxlength="50"
-                show-word-limit
-                clearable
-                :placeholder="t('rpmInvoice.paymentOtherDetailPh')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.invoiceNumber')" prop="invoiceNumber">
-              <el-input v-model="form.invoiceNumber" maxlength="64" :placeholder="t('rpmInvoice.invoiceNumberPh')" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.sellerName')" prop="sellerName">
-              <el-input v-model="form.sellerName" maxlength="200" :placeholder="t('rpmInvoice.sellerNamePh')" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
         <el-form-item :label="t('rpmInvoice.attachment')" prop="ossId">
           <div v-if="!effectiveProjectId" class="mb-2 text-xs text-[var(--el-color-warning)]">
             {{ t('rpmInvoice.needProjectForUpload') }}
@@ -243,34 +165,120 @@
           </div>
         </el-form-item>
 
-        <el-divider content-position="left">{{ t('rpmInvoice.sectionVat') }}</el-divider>
+        <el-divider content-position="left">{{ t('rpmInvoice.sectionBasic') }}</el-divider>
+        <el-form-item :label="t('rpmInvoice.subjectName')" prop="subjectCode">
+          <el-select v-model="form.subjectCode" filterable clearable style="width: 100%" @change="onSubjectChange">
+            <el-option v-for="opt in subjectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+          <div class="mt-1 text-xs text-[var(--el-text-color-secondary)]">{{ t('rpmInvoice.subjectHint') }}</div>
+        </el-form-item>
         <el-row :gutter="12">
           <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.invoiceType')" prop="invoiceType">
-              <el-input v-model="form.invoiceType" maxlength="64" />
+            <el-form-item :label="t('rpmInvoice.amountYuan')" prop="amountWithTax">
+              <el-input-number v-model="form.amountWithTax" :min="0" :precision="2" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.invoiceCode')" prop="invoiceCode">
-              <el-input v-model="form.invoiceCode" maxlength="32" />
+            <el-form-item :label="t('rpmInvoice.invoiceDate')" prop="invoiceDate">
+              <el-date-picker v-model="form.invoiceDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.checkCode')" prop="checkCode">
-              <el-input v-model="form.checkCode" maxlength="64" />
+            <el-form-item :label="t('rpmInvoice.summary')" prop="summary">
+              <el-input v-model="form.summary" maxlength="500" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item :label="t('rpmInvoice.taxAmount')" prop="taxAmount">
-              <el-input-number v-model="form.taxAmount" :min="0" :precision="2" style="width: 100%" />
+            <el-form-item :label="t('rpmInvoice.sellerName')" prop="sellerName">
+              <el-input v-model="form.sellerName" maxlength="200" :placeholder="t('rpmInvoice.sellerNamePh')" />
             </el-form-item>
           </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('rpmInvoice.buyerName')" prop="buyerName">
-              <el-input v-model="form.buyerName" maxlength="200" />
+          <el-col :span="12">
+            <el-form-item :label="t('rpmInvoice.deptName')" prop="deptName">
+              <el-tree-select
+                v-model="selectedDeptId"
+                :data="deptOptions"
+                :props="{ value: 'id', label: 'label', children: 'children' } as any"
+                value-key="id"
+                filterable
+                check-strictly
+                clearable
+                :placeholder="t('rpmInvoice.deptNamePh')"
+                style="width: 100%"
+                @change="onDeptSelect"
+              />
             </el-form-item>
           </el-col>
         </el-row>
+
+        <div class="mb-2">
+          <el-button link type="primary" @click="extraExpanded = !extraExpanded">
+            {{ extraExpanded ? t('rpmInvoice.vatExpanded') : t('rpmInvoice.vatCollapsed') }}
+          </el-button>
+        </div>
+        <template v-if="extraExpanded">
+          <el-row :gutter="12">
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.currency')" prop="currency">
+                <el-select v-model="form.currency" clearable style="width: 100%">
+                  <el-option label="CNY" value="CNY" />
+                  <el-option label="USD" value="USD" />
+                  <el-option label="EUR" value="EUR" />
+                  <el-option label="HKD" value="HKD" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.paymentMethod')" prop="paymentMethod">
+                <el-select v-model="form.paymentMethod" filterable clearable :placeholder="t('rpmInvoice.paymentMethodPh')" style="width: 100%">
+                  <el-option v-for="opt in paymentMethodOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item v-if="isPaymentOther" :label="t('rpmInvoice.paymentOtherDetail')" prop="paymentMethodOther" :rules="paymentOtherRules">
+                <el-input
+                  v-model="paymentMethodOther"
+                  maxlength="50"
+                  show-word-limit
+                  clearable
+                  :placeholder="t('rpmInvoice.paymentOtherDetailPh')"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.invoiceNumber')" prop="invoiceNumber">
+                <el-input v-model="form.invoiceNumber" maxlength="64" :placeholder="t('rpmInvoice.invoiceNumberPh')" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-divider content-position="left">{{ t('rpmInvoice.sectionVat') }}</el-divider>
+          <el-row :gutter="12">
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.invoiceType')" prop="invoiceType">
+                <el-input v-model="form.invoiceType" maxlength="64" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.invoiceCode')" prop="invoiceCode">
+                <el-input v-model="form.invoiceCode" maxlength="32" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.checkCode')" prop="checkCode">
+                <el-input v-model="form.checkCode" maxlength="64" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item :label="t('rpmInvoice.taxAmount')" prop="taxAmount">
+                <el-input-number v-model="form.taxAmount" :min="0" :precision="2" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item :label="t('rpmInvoice.buyerName')" prop="buyerName">
+                <el-input v-model="form.buyerName" maxlength="200" />
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </template>
 
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit />
@@ -279,6 +287,38 @@
       <template #footer>
         <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
         <el-button @click="dialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="postDialog.visible" :title="t('rpmInvoice.toExecution')" width="520px" append-to-body destroy-on-close>
+      <el-alert type="warning" :closable="false" show-icon class="mb-3" :title="t('rpmInvoice.toExecutionOverBudgetHint')" />
+      <el-form label-width="120px">
+        <el-form-item :label="t('rpmInvoice.selectBudgetItemForPost')">
+          <el-select
+            v-model="postBudgetId"
+            filterable
+            clearable
+            :placeholder="t('rpmBudgetExecution.linkedBudgetPlaceholder')"
+            class="w-full mb-2"
+            @change="onPostBudgetChange"
+          >
+            <el-option v-for="b in postBudgetOptions" :key="b.budgetId" :label="postBudgetLabel(b)" :value="b.budgetId!" />
+          </el-select>
+          <el-select
+            v-model="postBudgetItemId"
+            filterable
+            clearable
+            :placeholder="t('rpmBudgetExecution.budgetItemPlaceholder')"
+            class="w-full"
+            :disabled="!postBudgetId"
+          >
+            <el-option v-for="it in postBudgetItemOptions" :key="it.itemId" :label="postItemLabel(it)" :value="it.itemId!" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button :loading="execLoading" type="primary" @click="confirmToExecution">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button @click="postDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -291,8 +331,11 @@ import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projec
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import {
   APPLY_BUDGET_MAJOR_BLOCKS,
-  DEFAULT_APPLY_BUDGET_TEMPLATE
+  DEFAULT_APPLY_BUDGET_TEMPLATE,
+  isExecutableBudgetItemSubjectCode
 } from '@/api/rpm/project/applyBudget/types';
+import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
+import { listProjectBudgetItem, ProjectBudgetItemVO } from '@/api/rpm/project/budgetItem';
 import {
   addInvoice,
   delInvoice,
@@ -342,6 +385,25 @@ const multiple = ref(true);
 const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const formOssIds = ref('');
+const extraExpanded = ref(false);
+
+const shouldExpandExtra = (row: InvoiceRecordForm) =>
+  !!(
+    row.invoiceCode ||
+    row.checkCode ||
+    row.taxAmount ||
+    row.invoiceType ||
+    row.buyerName ||
+    row.invoiceNumber ||
+    row.paymentMethod ||
+    (row.currency && row.currency !== 'CNY')
+  );
+
+const postDialog = reactive({ visible: false });
+const postBudgetItemId = ref<string | number | undefined>(undefined);
+const postBudgetOptions = ref<ProjectBudgetVO[]>([]);
+const postBudgetId = ref<string | number | undefined>(undefined);
+const postBudgetItemOptions = ref<ProjectBudgetItemVO[]>([]);
 
 const queryParams = reactive({
   pageNum: 1,
@@ -571,6 +633,7 @@ const resetForm = () => {
   formOssIds.value = '';
   selectedDeptId.value = undefined;
   paymentMethodOther.value = '';
+  extraExpanded.value = false;
   formRef.value?.resetFields();
 };
 
@@ -597,6 +660,7 @@ const handleUpdate = async (row?: InvoiceRecordVO) => {
   if (!form.value.deptName) {
     applyDeptFromProject(form.value.projectId, true);
   }
+  extraExpanded.value = shouldExpandExtra(form.value);
   dialog.visible = true;
   dialog.title = t('rpmInvoice.dialogEdit');
 };
@@ -629,6 +693,7 @@ const handleParseFill = async () => {
     form.value.parseStatus = row.parseStatus ?? form.value.parseStatus;
     form.value.parseMessage = row.parseMessage;
     form.value.rawText = row.rawText;
+    extraExpanded.value = shouldExpandExtra(form.value);
     proxy?.$modal.msgSuccess(t('rpmInvoice.parseDone'));
   } finally {
     parseLoading.value = false;
@@ -683,16 +748,72 @@ const handleDelete = async (row?: InvoiceRecordVO) => {
   await getList();
 };
 
+const postBudgetLabel = (b: ProjectBudgetVO) =>
+  `V${b.versionNo ?? '-'} ${b.budgetName || ''}`.trim() + (b.totalAmount != null ? ` (${b.totalAmount} ${t('rpmBudgetItem.yuan')})` : '');
+
+const postItemLabel = (it: ProjectBudgetItemVO) => {
+  const name = it.subjectName || it.subjectCode || t('rpmBudgetExecution.detailFallback');
+  return `${name}${it.amount != null ? ` · ${it.amount} ${t('rpmBudgetItem.yuan')}` : ''}`;
+};
+
+const onPostBudgetChange = async (budgetId: string | number | undefined | null) => {
+  postBudgetItemId.value = undefined;
+  postBudgetItemOptions.value = [];
+  if (budgetId === undefined || budgetId === null || budgetId === '') {
+    postBudgetId.value = undefined;
+    return;
+  }
+  postBudgetId.value = budgetId;
+  const res = await listProjectBudgetItem({ budgetId, pageNum: 1, pageSize: 500 });
+  postBudgetItemOptions.value = (res.rows || []).filter((it) => isExecutableBudgetItemSubjectCode(it.subjectCode));
+};
+
 const handleToExecution = async () => {
   if (!ids.value.length) return;
+  const selected = dataList.value.filter((r) => ids.value.some((id) => String(id) === String(r.invoiceId)));
+  const missingAmount = selected.some((r) => r.amountWithTax == null || Number(r.amountWithTax) <= 0);
+  if (missingAmount) {
+    proxy?.$modal.msgWarning(t('rpmInvoice.amountRequiredForPost'));
+    return;
+  }
+  postBudgetItemId.value = undefined;
+  postBudgetId.value = undefined;
+  postBudgetItemOptions.value = [];
+  postBudgetOptions.value = [];
+  const pid = queryParams.projectId ?? selected[0]?.projectId;
+  if (pid != null && pid !== '') {
+    const res = await listProjectBudget({ projectId: pid, pageNum: 1, pageSize: 100 });
+    postBudgetOptions.value = res.rows || [];
+    const locked = postBudgetOptions.value.find((b) => String(b.budgetStatus) === '2');
+    const pick = locked || postBudgetOptions.value[0];
+    if (pick?.budgetId != null) {
+      await onPostBudgetChange(pick.budgetId);
+      const codes = [...new Set(selected.map((r) => r.subjectCode).filter((c): c is string => !!c))];
+      if (codes.length === 1) {
+        const major = codes[0];
+        const matches = postBudgetItemOptions.value.filter(
+          (it) => it.subjectCode === major || String(it.subjectCode || '').startsWith(major)
+        );
+        if (matches.length === 1) {
+          postBudgetItemId.value = matches[0].itemId;
+        }
+      }
+    }
+  }
+  postDialog.visible = true;
+};
+
+const confirmToExecution = async () => {
   await proxy?.$modal.confirm(t('rpmInvoice.toExecutionConfirm'));
   execLoading.value = true;
   try {
     const res = await invoiceToExecution({
       invoiceIds: ids.value,
-      executionType: 'DAILY'
+      executionType: 'DAILY',
+      budgetItemId: postBudgetItemId.value
     });
     proxy?.$modal.msgSuccess(t('rpmInvoice.toExecutionDone', { n: res.data ?? 0 }));
+    postDialog.visible = false;
     await getList();
   } finally {
     execLoading.value = false;

@@ -64,6 +64,9 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
                 lqw.in(RpmBudgetExecution::getProjectId, scopeIds);
             }
         }
+        if (bo.getBudgetItemId() != null) {
+            lqw.eq(RpmBudgetExecution::getBudgetItemId, bo.getBudgetItemId());
+        }
         lqw.orderByDesc(RpmBudgetExecution::getOccurDate).orderByDesc(RpmBudgetExecution::getExecutionId);
         Page<RpmBudgetExecutionVo> page = executionMapper.selectVoPage(pageQuery.build(), lqw);
         fillProjectInfo(page.getRecords());

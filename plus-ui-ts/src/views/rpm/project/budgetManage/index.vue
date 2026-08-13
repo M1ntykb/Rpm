@@ -113,6 +113,7 @@
             <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="router.push({ path: '/rpm/execution/projectManage' })">{{
               t('rpmBudgetManage.goProjectManage')
             }}</el-button>
+            <span class="ml-2 text-xs text-gray-500">{{ t('rpmBudgetManage.exportNeedProject') }}</span>
           </template>
         </div>
 

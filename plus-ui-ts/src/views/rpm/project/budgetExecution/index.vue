@@ -147,12 +147,20 @@
             :placeholder="t('rpmBudgetExecution.budgetItemPlaceholder')"
             style="width: 100%"
             :disabled="!dialogBudgetId"
+            @change="refreshItemBalance"
           >
             <el-option v-for="it in dialogBudgetItemOptions" :key="it.itemId" :label="budgetItemOptionLabel(it)" :value="it.itemId!" />
           </el-select>
           <div v-if="dialogBudgetId && dialogBudgetItemOptions.length === 0" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
             {{ t('rpmBudgetExecution.budgetItemExecutableHint') }}
           </div>
+          <div v-else-if="selectedItemBalance" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
+            {{ t('rpmBudgetExecution.itemBudgetYuan') }} {{ selectedItemBalance.budget }} ·
+            {{ t('rpmBudgetExecution.itemExecutedYuan') }} {{ selectedItemBalance.executed }} ·
+            {{ t('rpmBudgetExecution.itemRemainingYuan') }} {{ selectedItemBalance.remaining }}
+          </div>
+          <div v-if="itemOverBudget" class="text-xs text-[var(--el-color-warning)] mt-1">{{ t('rpmBudgetExecution.itemOverBudgetWarn') }}</div>
+          <div v-if="!form.budgetItemId" class="text-xs text-[var(--el-text-color-secondary)] mt-1">{{ t('rpmBudgetExecution.noItemHint') }}</div>
         </el-form-item>
         <el-form-item :label="t('rpmBudgetExecution.executionType')" prop="executionType">
           <el-select v-model="form.executionType" :placeholder="t('workflowProcessComponents.selectPh')" style="width: 100%">
@@ -165,9 +173,13 @@
         <el-form-item :label="t('rpmBudgetExecution.summary')" prop="summary">
           <el-input v-model="form.summary" type="textarea" :rows="2" maxlength="500" show-word-limit />
         </el-form-item>
-        <el-form-item :label="t('workflowSpel.remark')" prop="remark">
-          <el-input v-model="form.remark" maxlength="500" show-word-limit />
-        </el-form-item>
+        <el-collapse class="mb-2">
+          <el-collapse-item :title="t('rpmBudgetExecution.remarkMore')" name="remark">
+            <el-form-item :label="t('workflowSpel.remark')" prop="remark">
+              <el-input v-model="form.remark" maxlength="500" show-word-limit />
+            </el-form-item>
+          </el-collapse-item>
+        </el-collapse>
       </el-form>
       <template #footer>
         <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
@@ -246,6 +258,38 @@ const initForm: BudgetExecutionForm = {
 };
 
 const form = ref<BudgetExecutionForm>({ ...initForm });
+const itemExecutedAmount = ref(0);
+
+const selectedItemBalance = computed(() => {
+  const itemId = form.value.budgetItemId;
+  if (itemId === undefined || itemId === null || itemId === '') return null;
+  const item = dialogBudgetItemOptions.value.find((it) => String(it.itemId) === String(itemId));
+  if (!item) return null;
+  const budget = Number(item.amount ?? 0);
+  let executed = itemExecutedAmount.value;
+  if (form.value.executionId) {
+    const self = Number(form.value.amount ?? 0);
+    executed = Math.max(0, executed - self);
+  }
+  return {
+    budget,
+    executed,
+    remaining: Math.round((budget - executed) * 100) / 100
+  };
+});
+
+const itemOverBudget = computed(() => {
+  if (!selectedItemBalance.value) return false;
+  const amt = Number(form.value.amount ?? 0);
+  return amt > 0 && amt > selectedItemBalance.value.remaining;
+});
+
+const todayYmd = () => {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+};
 
 const rules = computed(() => ({
   projectId: [
@@ -346,11 +390,26 @@ const onDialogBudgetChange = async (budgetId: string | number | undefined | null
     dialogBudgetId.value = undefined;
     dialogBudgetItemOptions.value = [];
     form.value.budgetItemId = undefined;
+    itemExecutedAmount.value = 0;
     return;
   }
   dialogBudgetId.value = budgetId;
   form.value.budgetItemId = undefined;
+  itemExecutedAmount.value = 0;
   await loadDialogBudgetItems(budgetId);
+};
+
+const refreshItemBalance = async () => {
+  itemExecutedAmount.value = 0;
+  const itemId = form.value.budgetItemId;
+  const pid = queryParams.projectId ?? form.value.projectId;
+  if (itemId === undefined || itemId === null || itemId === '' || pid === undefined || pid === null || pid === '') return;
+  try {
+    const res = await listBudgetExecution({ projectId: pid, budgetItemId: itemId, pageNum: 1, pageSize: 500 });
+    itemExecutedAmount.value = (res.rows || []).reduce((s, r) => s + Number(r.amount ?? 0), 0);
+  } catch {
+    itemExecutedAmount.value = 0;
+  }
 };
 
 const loadProjectOptions = async () => {
@@ -426,6 +485,7 @@ const resetForm = () => {
 
 const handleAdd = async () => {
   resetForm();
+  form.value.occurDate = todayYmd();
   await loadDialogBudgetOptions();
   dialog.visible = true;
   dialog.title = t('rpmBudgetExecution.dialogAdd');
@@ -453,13 +513,24 @@ const handleUpdate = async (row?: BudgetExecutionVO) => {
   }
   dialog.visible = true;
   dialog.title = t('rpmBudgetExecution.dialogEdit');
+  await refreshItemBalance();
 };
 
 const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     const effectivePid = queryParams.projectId ?? form.value.projectId;
-    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') {
+      proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+      return;
+    }
+    if (itemOverBudget.value) {
+      try {
+        await proxy?.$modal.confirm(t('rpmBudgetExecution.itemOverBudgetWarn'));
+      } catch {
+        return;
+      }
+    }
     buttonLoading.value = true;
     try {
       form.value.projectId = effectivePid;

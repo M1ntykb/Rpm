@@ -83,6 +83,9 @@
               style="width: 118px"
               @change="syncTotalFromLines"
             />
+            <div v-if="editable && Number(scope.row.amountWan ?? 0) > 0" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
+              {{ t('rpmBudgetItem.amountWanYuanHint', { yuan: formatAmount(Number(scope.row.amountWan) * BUDGET_YUAN_PER_WAN) }) }}
+            </div>
             <span v-else>{{ formatBudgetWan(Number(scope.row.amountWan ?? 0)) }}</span>
           </template>
         </el-table-column>
@@ -231,6 +234,11 @@ const handleExportApplyBudget = () => {
   if (!props.projectId) return;
   proxy?.download('rpm/project/applyBudget/export/' + props.projectId, {}, `rpm_apply_budget_${props.projectId}_${new Date().getTime()}.xlsx`);
 };
+
+onMounted(() => {
+  syncMajorEnabledFromLines();
+  syncTotalFromLines();
+});
 
 defineExpose({ resetMajorAndFilters, syncMajorEnabledFromLines, syncTotalFromLines });
 </script>

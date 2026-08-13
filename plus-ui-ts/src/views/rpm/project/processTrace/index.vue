@@ -2,51 +2,82 @@
   <div class="page-container">
     <el-card shadow="hover">
       <template #header>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-col gap-3">
           <span>{{ t('rpmProcessTrace.title') }}</span>
-          <el-select
-            v-model="projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 420px"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-          <el-select
-            v-model="traceType"
-            clearable
-            :placeholder="t('rpmProcessTrace.traceTypeFilter')"
-            style="width: 200px"
-            @change="handleTraceTypeChange"
-          >
-            <el-option :label="t('rpmProcessTrace.traceTypeAll')" value="" />
-            <el-option v-for="opt in traceTypeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-          <el-date-picker
-            v-model="operateTimeRange"
-            type="datetimerange"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            :start-placeholder="t('rpmProcessTrace.operateTimeStart')"
-            :end-placeholder="t('rpmProcessTrace.operateTimeEnd')"
-            range-separator="-"
-            style="width: 360px"
-            clearable
-            @change="loadTrace"
-          />
-          <el-button icon="Refresh" @click="loadTrace">{{ t('rpmProcessTrace.refresh') }}</el-button>
-          <el-button
-            v-hasPermi="['rpm:processRecord:edit']"
-            type="primary"
-            plain
-            icon="Download"
-            :disabled="!projectId"
-            @click="exportTrace"
-          >
-            {{ t('rpmProcessTrace.exportExcel') }}
-          </el-button>
-          <template v-if="projectId && flowInstanceOptions.length">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.filterGroup') }}</span>
+            <el-select
+              v-model="projectId"
+              filterable
+              clearable
+              :placeholder="t('rpmCommon.filterProjectOptional')"
+              style="width: 320px"
+              @change="handleProjectChange"
+            >
+              <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </el-select>
+            <el-select
+              v-model="traceType"
+              clearable
+              :placeholder="t('rpmProcessTrace.traceTypeFilter')"
+              style="width: 180px"
+              @change="handleTraceTypeChange"
+            >
+              <el-option :label="t('rpmProcessTrace.traceTypeAll')" value="" />
+              <el-option v-for="opt in traceTypeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </el-select>
+            <el-date-picker
+              v-model="operateTimeRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              :start-placeholder="t('rpmProcessTrace.operateTimeStart')"
+              :end-placeholder="t('rpmProcessTrace.operateTimeEnd')"
+              range-separator="-"
+              style="width: 260px"
+              clearable
+              @change="handleDateRangeChange"
+            />
+            <el-select
+              v-model="operatorUserId"
+              filterable
+              remote
+              clearable
+              :remote-method="searchOperators"
+              :placeholder="t('rpmProcessTrace.operatorFilterPh')"
+              style="width: 200px"
+              @change="handleOperatorChange"
+            >
+              <el-option v-for="opt in operatorOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+            </el-select>
+            <el-button-group>
+              <el-button size="small" @click="applyDateShortcut(7)">{{ t('rpmProcessTrace.dateShortcut7') }}</el-button>
+              <el-button size="small" @click="applyDateShortcut(30)">{{ t('rpmProcessTrace.dateShortcut30') }}</el-button>
+              <el-button size="small" @click="applyDateShortcut(90)">{{ t('rpmProcessTrace.dateShortcut90') }}</el-button>
+            </el-button-group>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.actionGroup') }}</span>
+            <el-button icon="Refresh" @click="loadTrace">{{ t('rpmProcessTrace.refresh') }}</el-button>
+            <el-tooltip v-if="!projectId" :content="t('rpmProcessTrace.exportNeedProject')" placement="top">
+              <span class="inline-flex">
+                <el-button v-hasPermi="['rpm:processRecord:edit']" type="primary" plain icon="Download" disabled>
+                  {{ t('rpmProcessTrace.exportExcel') }}
+                </el-button>
+              </span>
+            </el-tooltip>
+            <el-button
+              v-else
+              v-hasPermi="['rpm:processRecord:edit']"
+              type="primary"
+              plain
+              icon="Download"
+              @click="exportTrace"
+            >
+              {{ t('rpmProcessTrace.exportExcel') }}
+            </el-button>
+          </div>
+          <div v-if="projectId && flowInstanceOptions.length" class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.flowGroup') }}</span>
             <el-select
               v-model="selectedFlowInstanceId"
               :placeholder="t('rpmProcessTrace.flowInstancePlaceholder')"
@@ -62,7 +93,7 @@
             <el-button type="primary" plain :disabled="!selectedFlowInstanceId" @click="openFlowChart(selectedFlowInstanceId!)">
               {{ t('rpmProcessTrace.viewFlowChart') }}
             </el-button>
-          </template>
+          </div>
         </div>
       </template>
 
@@ -72,6 +103,7 @@
 
       <div v-if="traceListAll.length" class="mb-2 flex flex-wrap items-center gap-2">
         <span class="text-sm text-gray-500">{{ t('rpmProcessTrace.recordCount', { count: traceListAll.length }) }}</span>
+        <span v-if="!projectId" class="text-sm text-gray-400">{{ t('rpmProcessTrace.portfolioCapHint', { count: 300 }) }}</span>
         <span v-if="traceType" class="text-sm text-gray-400">{{ t('rpmProcessTrace.filteredHint') }}</span>
         <template v-if="traceTypeDistribution.length > 1">
           <span class="text-sm text-gray-400">|</span>
@@ -122,13 +154,18 @@
               <div v-if="row.operatorNickName" class="text-xs text-gray-500 mt-2">
                 {{ row.workflowWaiting ? t('rpmProcessTrace.pendingAssignee') : t('rpmProcessTrace.operator') }}{{ row.operatorNickName }}
               </div>
-              <div v-if="row.flowInstanceId" class="mt-2">
-                <el-button link type="primary" @click="openFlowChart(row.flowInstanceId!)">{{ t('rpmProcessTrace.viewFlowChart') }}</el-button>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <el-button v-if="canJumpTrace(row.traceType)" link type="primary" @click="goSource(row)">{{
+                  t('rpmProcessTrace.goSource')
+                }}</el-button>
+                <el-button v-if="row.flowInstanceId" link type="primary" @click="openFlowChart(row.flowInstanceId!)">{{
+                  t('rpmProcessTrace.viewFlowChart')
+                }}</el-button>
               </div>
             </el-card>
           </el-timeline-item>
         </el-timeline>
-        <el-empty v-else :description="t('rpmProcessTrace.emptyData')" />
+        <el-empty v-else :description="emptyDescription" />
       </div>
     </el-card>
 
@@ -148,6 +185,8 @@ import { listTerminate } from '@/api/rpm/project/terminate';
 import { listAcceptance } from '@/api/rpm/project/acceptance';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { listUser, optionSelect } from '@/api/system/user';
+import { UserQuery, UserVO } from '@/api/system/user/types';
 import { download } from '@/utils/request';
 
 const route = useRoute();
@@ -159,6 +198,8 @@ const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const projectId = ref<string | number | undefined>(undefined);
 const traceType = ref('');
 const operateTimeRange = ref<[string, string] | undefined>(undefined);
+const operatorUserId = ref<string | number | undefined>(undefined);
+const operatorOptions = ref<{ label: string; value: string | number }[]>([]);
 const traceListAll = ref<ProjectProcessTraceVO[]>([]);
 const traceDistributionSource = ref<ProjectProcessTraceVO[]>([]);
 const loading = ref(false);
@@ -190,11 +231,14 @@ const traceTypeOptions = computed(() => [
 const traceQueryParams = () => {
   const params: Record<string, unknown> = {};
   if (operateTimeRange.value && operateTimeRange.value.length === 2) {
-    params.operateTimeBegin = operateTimeRange.value[0];
-    params.operateTimeEnd = operateTimeRange.value[1];
+    params.operateTimeBegin = `${operateTimeRange.value[0]} 00:00:00`;
+    params.operateTimeEnd = `${operateTimeRange.value[1]} 23:59:59`;
   }
   if (traceType.value) {
     params.traceType = traceType.value;
+  }
+  if (operatorUserId.value !== undefined && operatorUserId.value !== null && operatorUserId.value !== '') {
+    params.operatorUserId = operatorUserId.value;
   }
   return params;
 };
@@ -248,6 +292,79 @@ const traceTypeDistribution = computed(() => {
     .sort((a, b) => b.count - a.count);
 });
 
+const emptyDescription = computed(() => {
+  const hasFilter =
+    !!traceType.value ||
+    !!(operateTimeRange.value && operateTimeRange.value.length === 2) ||
+    (operatorUserId.value !== undefined && operatorUserId.value !== null && operatorUserId.value !== '');
+  if (!projectId.value && !hasFilter) {
+    return t('rpmProcessTrace.emptyNoProject');
+  }
+  if (hasFilter) {
+    return t('rpmProcessTrace.emptyFiltered');
+  }
+  if (projectId.value) {
+    return t('rpmProcessTrace.emptyProject');
+  }
+  return t('rpmProcessTrace.emptyNoProject');
+});
+
+type JumpableTraceType = 'ACHIEVEMENT' | 'PROJECT_FILE' | 'PERIOD_RECORD' | 'BUDGET_EXEC' | 'MILESTONE';
+
+const isJumpableTraceType = (type?: string): type is JumpableTraceType =>
+  type === 'ACHIEVEMENT' || type === 'PROJECT_FILE' || type === 'PERIOD_RECORD' || type === 'BUDGET_EXEC' || type === 'MILESTONE';
+
+const canJumpTrace = (type?: string) => isJumpableTraceType(type);
+
+const goSource = (row: ProjectProcessTraceVO) => {
+  const type = row.traceType;
+  if (!isJumpableTraceType(type)) return;
+  const pid = row.projectId ?? projectId.value;
+  const query: Record<string, string> = {};
+  if (pid !== undefined && pid !== null && pid !== '') {
+    query.projectId = String(pid);
+  }
+  switch (type) {
+    case 'ACHIEVEMENT':
+      router.push({ path: '/rpm/achv/achievement', query });
+      return;
+    case 'PROJECT_FILE':
+      router.push({ path: '/rpm/execution/projectFile', query });
+      return;
+    case 'PERIOD_RECORD':
+      router.push({ path: '/rpm/execution/periodRecord', query });
+      return;
+    case 'BUDGET_EXEC':
+      router.push({ path: '/rpm/funding/budgetExecution', query });
+      return;
+    case 'MILESTONE':
+      router.push({ path: pid ? '/rpm/milestoneDetail' : '/rpm/execution/milestone', query });
+      return;
+    default: {
+      const _never: never = type;
+      return _never;
+    }
+  }
+};
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+const formatYmd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+const applyDateShortcut = (days: number) => {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(end.getDate() - (days - 1));
+  operateTimeRange.value = [formatYmd(start), formatYmd(end)];
+  loadTrace();
+  syncRouteQuery();
+};
+
+const handleDateRangeChange = () => {
+  loadTrace();
+  syncRouteQuery();
+};
+
 const syncRouteQuery = () => {
   const query: Record<string, string> = {};
   if (projectId.value !== undefined && projectId.value !== null && projectId.value !== '') {
@@ -255,6 +372,13 @@ const syncRouteQuery = () => {
   }
   if (traceType.value) {
     query.traceType = traceType.value;
+  }
+  if (operateTimeRange.value && operateTimeRange.value.length === 2) {
+    query.operateTimeBegin = operateTimeRange.value[0];
+    query.operateTimeEnd = operateTimeRange.value[1];
+  }
+  if (operatorUserId.value !== undefined && operatorUserId.value !== null && operatorUserId.value !== '') {
+    query.operatorUserId = String(operatorUserId.value);
   }
   router.replace({ path: route.path, query });
 };
@@ -268,6 +392,56 @@ const filterByTraceType = (type: string) => {
 const handleTraceTypeChange = () => {
   loadTrace();
   syncRouteQuery();
+};
+
+const handleOperatorChange = () => {
+  loadTrace();
+  syncRouteQuery();
+};
+
+const mergeOperatorOptions = (rows: ProjectProcessTraceVO[]) => {
+  const map = new Map(operatorOptions.value.map((o) => [String(o.value), o]));
+  for (const row of rows) {
+    if (row.operatorUserId === undefined || row.operatorUserId === null || row.operatorUserId === '') {
+      continue;
+    }
+    const label = row.operatorNickName || String(row.operatorUserId);
+    map.set(String(row.operatorUserId), { value: row.operatorUserId, label });
+  }
+  operatorOptions.value = Array.from(map.values());
+};
+
+const searchOperators = async (query: string) => {
+  const keyword = query.trim();
+  if (!keyword) return;
+  try {
+    const res = await listUser({ pageNum: 1, pageSize: 30, nickName: keyword } as UserQuery);
+    const rows = (res.rows || []) as UserVO[];
+    const map = new Map(operatorOptions.value.map((o) => [String(o.value), o]));
+    for (const u of rows) {
+      if (u.userId == null) continue;
+      map.set(String(u.userId), { value: u.userId, label: u.nickName || u.userName || String(u.userId) });
+    }
+    operatorOptions.value = Array.from(map.values());
+  } catch {
+    // 无用户列表权限时仍可用时间线里已出现的操作人
+  }
+};
+
+const ensureOperatorOption = async (userId: string | number) => {
+  if (operatorOptions.value.some((o) => String(o.value) === String(userId))) {
+    return;
+  }
+  try {
+    const res = await optionSelect([userId]);
+    const u = (res.data || [])[0] as UserVO | undefined;
+    operatorOptions.value = [
+      ...operatorOptions.value,
+      { value: userId, label: u?.nickName || u?.userName || String(userId) }
+    ];
+  } catch {
+    operatorOptions.value = [...operatorOptions.value, { value: userId, label: String(userId) }];
+  }
 };
 
 const selectProjectFromTrace = (pid: string | number) => {
@@ -345,7 +519,7 @@ const loadProjectOptions = async () => {
     pageNum: 1,
     pageSize: 400,
     applyStatusEq: '2',
-    projectStatusIn: RPM_PROJECT_STATUS_IN_RESEARCH_MODULES
+    projectStatusIn: `${RPM_PROJECT_STATUS_IN_RESEARCH_MODULES},TERMINATED`
   } as ProjectQuery);
   projectOptions.value = (res.rows || []).map((p: ProjectVO) => ({
     label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || ''),
@@ -368,6 +542,7 @@ const loadTrace = async () => {
       traceListAll.value = res.data || [];
       await loadFlowInstanceOptions(projectId.value);
     }
+    mergeOperatorOptions(traceListAll.value);
     if (!traceType.value) {
       traceDistributionSource.value = traceListAll.value;
     }
@@ -399,7 +574,10 @@ const goProjectManage = () => {
 };
 
 const goProjectFile = () => {
-  router.push({ path: '/rpm/execution/projectFile' });
+  router.push({
+    path: '/rpm/execution/projectFile',
+    query: projectId.value ? { projectId: String(projectId.value) } : {}
+  });
 };
 
 onMounted(async () => {
@@ -412,6 +590,19 @@ onMounted(async () => {
   const tt = route.query.traceType;
   if (tt) {
     traceType.value = (Array.isArray(tt) ? tt[0] : tt) as string;
+  }
+  const begin = route.query.operateTimeBegin;
+  const end = route.query.operateTimeEnd;
+  const beginStr = Array.isArray(begin) ? begin[0] : begin;
+  const endStr = Array.isArray(end) ? end[0] : end;
+  if (beginStr && endStr) {
+    operateTimeRange.value = [String(beginStr).slice(0, 10), String(endStr).slice(0, 10)];
+  }
+  const op = route.query.operatorUserId;
+  const opId = Array.isArray(op) ? op[0] : op;
+  if (opId != null && String(opId) !== '') {
+    operatorUserId.value = opId as string | number;
+    await ensureOperatorOption(operatorUserId.value);
   }
   await loadTrace();
 });

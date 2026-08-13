@@ -146,7 +146,14 @@
           <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
           <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
           <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
-          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="120" />
+          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="160">
+            <template #default="scope">
+              <span>{{ scope.row.totalAmount ?? 0 }}</span>
+              <el-tag v-if="!Number(scope.row.totalAmount)" type="info" size="small" class="ml-1">{{
+                t('rpmBudget.emptyItemsHint')
+              }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
             <template #default="scope">
               <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
@@ -208,7 +215,8 @@
           :fields="[
             { label: t('rpmBudget.budgetName'), value: row.budgetName },
             { label: t('rpmBudget.versionNo'), value: row.versionNo != null ? `V${row.versionNo}` : '—' },
-            { label: t('rpmBudget.totalAmountYuanShort'), value: row.totalAmount }
+            { label: t('rpmBudget.totalAmountYuanShort'), value: row.totalAmount },
+            ...(!Number(row.totalAmount) ? [{ label: t('rpmBudget.emptyItemsHint'), value: t('rpmBudget.emptyItemsHint') }] : [])
           ]"
         >
           <template #status>

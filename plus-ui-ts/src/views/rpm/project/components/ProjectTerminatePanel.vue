@@ -115,23 +115,14 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog.visible" :title="t('rpmTerminate.approveDialogTitle')" width="480px" append-to-body destroy-on-close>
-      <el-form label-width="100px">
-        <el-form-item :label="t('rpmTerminate.conclusion')">
-          <el-radio-group v-model="approveForm.approved">
-            <el-radio :label="true">{{ t('rpmTerminate.pass') }}</el-radio>
-            <el-radio :label="false">{{ t('rpmTerminate.reject') }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="t('rpmTerminate.approveRemark')">
-          <el-input v-model="approveForm.approveRemark" type="textarea" :rows="3" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :loading="approveLoading" type="primary" @click="doApprove">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
-        <el-button @click="approveDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
-      </template>
-    </el-dialog>
+    <rpm-approve-dialog
+      v-model="approveDialog.visible"
+      :title="t('rpmTerminate.approveDialogTitle')"
+      v-model:approved="approveForm.approved"
+      v-model:remark="approveForm.approveRemark"
+      :loading="approveLoading"
+      @confirm="doApprove"
+    />
 
     <el-dialog v-model="restoreDialog.visible" :title="t('rpmTerminate.restoreDialogTitle')" width="480px" append-to-body destroy-on-close>
       <el-form label-width="100px">
@@ -167,6 +158,7 @@ import {
   TerminateVO
 } from '@/api/rpm/project/terminate';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 
 const props = defineProps<{

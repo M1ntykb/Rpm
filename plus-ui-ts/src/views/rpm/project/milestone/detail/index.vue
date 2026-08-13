@@ -138,6 +138,39 @@
             <li>{{ t('rpmMilestoneDetail.closureRule4') }}</li>
           </ul>
         </el-alert>
+        <el-descriptions :title="t('rpmMilestoneDetail.checklistTitle')" :column="1" border size="small" class="mb-3">
+          <el-descriptions-item :label="t('rpmMilestoneDetail.checklistMilestone')">
+            <el-tag :type="checklistMilestoneOk ? 'success' : 'warning'" size="small">{{
+              checklistMilestoneOk ? t('rpmMilestoneDetail.checklistOk') : t('rpmMilestoneDetail.checklistMissing')
+            }}</el-tag>
+            <el-button class="ml-2" link type="primary" @click="goEditMilestones">{{ t('rpmMilestoneDetail.editMilestones') }}</el-button>
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('rpmMilestoneDetail.checklistMaterials')">
+            <el-tag :type="closureMaterialsOk ? 'success' : 'warning'" size="small">{{
+              closureMaterialsOk ? t('rpmMilestoneDetail.checklistOk') : t('rpmMilestoneDetail.checklistMissing')
+            }}</el-tag>
+            <span v-if="closureMaterialsHint" class="ml-2 text-xs text-gray-500">{{ closureMaterialsHint }}</span>
+            <el-button class="ml-2" link type="primary" @click="goProjectFile">{{ t('rpmMilestoneDetail.goProjectFile') }}</el-button>
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('rpmMilestoneDetail.checklistAchievements')">
+            <el-tag :type="checklistAchievementOk ? 'success' : 'warning'" size="small">{{
+              checklistAchievementOk ? t('rpmMilestoneDetail.checklistOk') : t('rpmMilestoneDetail.checklistMissing')
+            }}</el-tag>
+            <span class="ml-2 text-xs text-gray-500">{{
+              checklistAchievementOk
+                ? t('rpmMilestoneDetail.achievementCount', { count: checklistAchievementCount })
+                : t('rpmMilestoneDetail.achievementEmpty')
+            }}</span>
+            <el-button class="ml-2" link type="primary" @click="goAchievement">{{ t('rpmMilestoneDetail.goAchievement') }}</el-button>
+          </el-descriptions-item>
+          <el-descriptions-item :label="t('rpmMilestoneDetail.checklistBudget')">
+            <el-tag :type="checklistBudgetOk ? 'success' : 'warning'" size="small">{{
+              checklistBudgetOk ? t('rpmMilestoneDetail.checklistOk') : t('rpmMilestoneDetail.checklistMissing')
+            }}</el-tag>
+            <span class="ml-2 text-xs text-gray-500">{{ checklistBudgetText }}</span>
+            <el-button class="ml-2" link type="primary" @click="goBudgetExecution">{{ t('rpmMilestoneDetail.goBudgetExecution') }}</el-button>
+          </el-descriptions-item>
+        </el-descriptions>
         <el-button v-hasPermi="['rpm:project:submitClosure']" type="danger" :disabled="!closurePreOk" @click="handleSubmitClosure">
           {{ t('rpmMilestoneDetail.applyClosure') }}
         </el-button>
@@ -223,6 +256,8 @@ import { getProject, submitProjectComplete, submitProjectTerminate } from '@/api
 import { ProjectVO } from '@/api/rpm/project/types';
 import { getProjectMilestone, listProjectMilestone, ProjectMilestoneVO } from '@/api/rpm/project/milestone';
 import { listProjectDocTypes, listProjectFile, ProjectDocTypeVO, ProjectFileVO } from '@/api/rpm/project/projectFile';
+import { getAchievementStats } from '@/api/rpm/project/achievement';
+import { getBudgetOverview } from '@/api/rpm/project/budget';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import { safeExternalHttpUrl } from '@/utils/validate';
@@ -261,6 +296,11 @@ const closurePreHint = ref(t('rpmMilestoneDetail.hintNeedFinalClosureMilestone')
 const closureMaterialsOk = ref(false);
 const closureMaterialsHint = ref('');
 const closureMaterialsChecked = ref(false);
+const checklistMilestoneOk = ref(false);
+const checklistAchievementOk = ref(false);
+const checklistAchievementCount = ref(0);
+const checklistBudgetOk = ref(false);
+const checklistBudgetText = ref('');
 
 const queryParams = reactive({
   pageNum: 1,
@@ -301,8 +341,8 @@ const refreshClosureFlag = async (checkMaterials = false) => {
   });
 
   const milestoneOk = (res.total ?? 0) > 0;
+  checklistMilestoneOk.value = milestoneOk;
 
-  // “前种”交互口径：只在页面进入/点击刷新时重新校验材料；翻页分页只刷新里程碑表。
   if (checkMaterials || !closureMaterialsChecked.value) {
     const materials = await refreshClosureRequiredMaterialsOk();
     closureMaterialsOk.value = materials.ok;
@@ -310,13 +350,52 @@ const refreshClosureFlag = async (checkMaterials = false) => {
     closureMaterialsChecked.value = true;
   }
 
-  closurePreOk.value = milestoneOk && closureMaterialsOk.value;
+  checklistAchievementOk.value = false;
+  checklistAchievementCount.value = 0;
+  try {
+    const achvRes = await getAchievementStats(projectId.value);
+    checklistAchievementCount.value = achvRes.data?.totalCount ?? 0;
+    checklistAchievementOk.value = checklistAchievementCount.value > 0;
+  } catch {
+    checklistAchievementOk.value = false;
+  }
+
+  checklistBudgetOk.value = false;
+  checklistBudgetText.value = t('rpmMilestoneDetail.budgetUnknown');
+  try {
+    const budRes = await getBudgetOverview(projectId.value);
+    const ov = budRes.data;
+    const total = Number(ov?.budgetTotalAmount ?? 0);
+    const executed = Number(ov?.executedAmount ?? 0);
+    const rate = ov?.executionRatePercent != null ? String(ov.executionRatePercent) : '0';
+    if (ov == null) {
+      checklistBudgetText.value = t('rpmMilestoneDetail.budgetUnknown');
+    } else if (executed > total) {
+      checklistBudgetText.value = t('rpmMilestoneDetail.budgetExceeded');
+      checklistBudgetOk.value = false;
+    } else {
+      checklistBudgetText.value = t('rpmMilestoneDetail.budgetRate', {
+        rate,
+        executed,
+        total
+      });
+      checklistBudgetOk.value = true;
+    }
+  } catch {
+    checklistBudgetOk.value = false;
+  }
+
+  closurePreOk.value = milestoneOk && closureMaterialsOk.value && checklistAchievementOk.value && checklistBudgetOk.value;
   if (!milestoneOk && !closureMaterialsOk.value) {
     closurePreHint.value = t('rpmMilestoneDetail.hintNeedMilestoneAndMaterials');
   } else if (!milestoneOk) {
     closurePreHint.value = t('rpmMilestoneDetail.hintNeedFinalClosureMilestone');
   } else if (!closureMaterialsOk.value) {
     closurePreHint.value = closureMaterialsHint.value;
+  } else if (!checklistAchievementOk.value) {
+    closurePreHint.value = t('rpmMilestoneDetail.achievementEmpty');
+  } else if (!checklistBudgetOk.value) {
+    closurePreHint.value = checklistBudgetText.value;
   } else {
     closurePreHint.value = '';
   }
@@ -454,6 +533,27 @@ const goMilestoneList = () => {
 
 const goEditMilestones = () => {
   router.push({ path: '/rpm/execution/milestone', query: { projectId: projectId.value ? String(projectId.value) : undefined } });
+};
+
+const goAchievement = () => {
+  router.push({
+    path: '/rpm/achv/achievement',
+    query: projectId.value ? { projectId: String(projectId.value) } : {}
+  });
+};
+
+const goBudgetExecution = () => {
+  router.push({
+    path: '/rpm/funding/budgetExecution',
+    query: projectId.value ? { projectId: String(projectId.value) } : {}
+  });
+};
+
+const goProjectFile = () => {
+  router.push({
+    path: '/rpm/execution/projectFile',
+    query: projectId.value ? { projectId: String(projectId.value) } : {}
+  });
 };
 
 watch(

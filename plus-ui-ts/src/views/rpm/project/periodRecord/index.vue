@@ -141,7 +141,12 @@
           />
         </el-form-item>
         <el-form-item v-if="form.recordMode === 'PHASE'" :label="t('rpmPeriodRecord.phaseName')" prop="phaseName">
-          <el-input v-model="form.phaseName" maxlength="200" show-word-limit :placeholder="t('rpmPeriodRecord.phaseNamePlaceholder')" />
+          <div class="w-full">
+            <el-input v-model="form.phaseName" maxlength="200" show-word-limit :placeholder="t('rpmPeriodRecord.phaseNamePlaceholder')" />
+            <el-button class="mt-1" link type="primary" @click="fillPhaseFromMilestone">{{
+              t('rpmPeriodRecord.fillPhaseFromMilestone')
+            }}</el-button>
+          </div>
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.reportDate')" prop="reportDate">
           <el-date-picker
@@ -153,14 +158,19 @@
           />
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.progressAndIssues')" prop="progressSummary">
-          <el-input
-            v-model="form.progressSummary"
-            type="textarea"
-            :rows="4"
-            maxlength="4000"
-            show-word-limit
-            :placeholder="t('rpmPeriodRecord.progressPlaceholder')"
-          />
+          <div class="w-full">
+            <el-input
+              v-model="form.progressSummary"
+              type="textarea"
+              :rows="4"
+              maxlength="4000"
+              show-word-limit
+              :placeholder="t('rpmPeriodRecord.progressPlaceholder')"
+            />
+            <el-button class="mt-1" link type="primary" @click="goAchievementRegister">{{
+              t('rpmPeriodRecord.goAchievementRegister')
+            }}</el-button>
+          </div>
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.detailTabPersonnel')">
           <div class="w-full">
@@ -221,11 +231,11 @@
             </el-table>
           </div>
         </el-form-item>
-        <el-form-item :label="t('rpmPeriodRecord.equipmentUsage')" prop="equipmentUsage">
-          <el-input v-model="form.equipmentUsage" type="textarea" :rows="2" maxlength="2000" show-word-limit />
-        </el-form-item>
-        <el-form-item :label="t('rpmPeriodRecord.personnelNote')" prop="personnelNote">
+        <el-form-item v-if="!hasPersonnelDetail" :label="t('rpmPeriodRecord.personnelNote')" prop="personnelNote">
           <el-input v-model="form.personnelNote" type="textarea" :rows="2" maxlength="2000" show-word-limit />
+        </el-form-item>
+        <el-form-item v-if="!hasEquipmentDetail" :label="t('rpmPeriodRecord.equipmentUsage')" prop="equipmentUsage">
+          <el-input v-model="form.equipmentUsage" type="textarea" :rows="2" maxlength="2000" show-word-limit />
         </el-form-item>
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
@@ -265,6 +275,7 @@ import { useI18n } from 'vue-i18n';
 import { getProject, listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { listProjectMilestone } from '@/api/rpm/project/milestone';
 import {
   addPeriodRecord,
   delPeriodRecord,
@@ -335,6 +346,21 @@ const initForm: PeriodRecordForm = {
 const form = ref<PeriodRecordForm>({ ...initForm });
 const personnelLines = ref<PeriodRecordPersonnelLine[]>([]);
 const equipmentLines = ref<PeriodRecordEquipmentLine[]>([]);
+
+const hasPersonnelDetail = computed(() => personnelLines.value.some((line) => !!line.personName?.trim()));
+const hasEquipmentDetail = computed(() => equipmentLines.value.some((line) => !!line.equipmentName?.trim()));
+
+const summarizePersonnelNote = () =>
+  personnelLines.value
+    .filter((line) => line.personName?.trim())
+    .map((line) => `${line.personName?.trim()}${line.workHours != null ? ` ${line.workHours}h` : ''}${line.workContent?.trim() ? ` ${line.workContent.trim()}` : ''}`)
+    .join('；');
+
+const summarizeEquipmentUsage = () =>
+  equipmentLines.value
+    .filter((line) => line.equipmentName?.trim())
+    .map((line) => `${line.equipmentName?.trim()}${line.usageHours != null ? ` ${line.usageHours}h` : ''}${line.usageDesc?.trim() ? ` ${line.usageDesc.trim()}` : ''}`)
+    .join('；');
 
 const rules = computed(() => ({
   projectId: [
@@ -507,7 +533,10 @@ const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     const effectivePid = queryParams.projectId ?? form.value.projectId;
-    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') {
+      proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+      return;
+    }
     buttonLoading.value = true;
     try {
       form.value.projectId = effectivePid;
@@ -516,6 +545,12 @@ const submitForm = () => {
       }
       if (form.value.recordMode === 'MONTHLY') {
         form.value.phaseName = undefined;
+      }
+      if (hasPersonnelDetail.value) {
+        form.value.personnelNote = summarizePersonnelNote();
+      }
+      if (hasEquipmentDetail.value) {
+        form.value.equipmentUsage = summarizeEquipmentUsage();
       }
       if (form.value.recordId) {
         await updatePeriodRecord(form.value);
@@ -575,11 +610,43 @@ const submitGenerateStage = () => {
 };
 
 const goMilestone = () => {
-  router.push({ path: '/rpm/execution/milestone' });
+  router.push({
+    path: '/rpm/execution/milestone',
+    query: queryParams.projectId ? { projectId: String(queryParams.projectId) } : {}
+  });
 };
 
 const goProjectManage = () => {
   router.push({ path: '/rpm/execution/projectManage' });
+};
+
+const effectiveDialogProjectId = () => queryParams.projectId ?? form.value.projectId;
+
+const goAchievementRegister = () => {
+  const pid = effectiveDialogProjectId();
+  router.push({
+    path: '/rpm/achv/achievement',
+    query: pid !== undefined && pid !== null && pid !== '' ? { projectId: String(pid) } : {}
+  });
+};
+
+const fillPhaseFromMilestone = async () => {
+  const pid = effectiveDialogProjectId();
+  if (pid === undefined || pid === null || pid === '') {
+    proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+    return;
+  }
+  const res = await listProjectMilestone({ projectId: pid, pageNum: 1, pageSize: 100 });
+  const named = (res.rows || []).filter((row) => row.milestoneName?.trim());
+  named.sort((a, b) =>
+    String(b.actualDate || b.planDate || '').localeCompare(String(a.actualDate || a.planDate || ''))
+  );
+  const name = named[0]?.milestoneName?.trim();
+  if (!name) {
+    proxy?.$modal.msgWarning(t('rpmPeriodRecord.fillPhaseFromMilestoneEmpty'));
+    return;
+  }
+  form.value.phaseName = name;
 };
 
 const applyRouteProjectFilter = async () => {

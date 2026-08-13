@@ -166,12 +166,12 @@
           </el-col>
           <el-col :span="8">
             <el-form-item :label="t('rpmContract.amountInclTax')" prop="amountInclTax">
-              <el-input-number v-model="form.amountInclTax" :min="0" :precision="2" style="width: 100%" @change="recalcCny" />
+              <el-input-number v-model="form.amountInclTax" :min="0" :precision="2" disabled style="width: 100%" />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="t('rpmContract.currency')" prop="currency">
-              <el-select v-model="form.currency" style="width: 100%">
+              <el-select v-model="form.currency" style="width: 100%" @change="onCurrencyChange">
                 <el-option label="CNY" value="CNY" />
                 <el-option label="USD" value="USD" />
                 <el-option label="EUR" value="EUR" />
@@ -180,13 +180,23 @@
           </el-col>
           <el-col :span="8">
             <el-form-item :label="t('rpmContract.exchangeRate')" prop="exchangeRate">
-              <el-input-number v-model="form.exchangeRate" :min="0" :precision="6" style="width: 100%" @change="recalcCny" />
+              <el-input-number
+                v-model="form.exchangeRate"
+                :min="0"
+                :precision="6"
+                :disabled="form.currency === 'CNY'"
+                style="width: 100%"
+                @change="recalcCny"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item :label="t('rpmContract.amountCny')" prop="amountCny">
-              <el-input-number v-model="form.amountCny" :min="0" :precision="2" style="width: 100%" />
+              <el-input-number v-model="form.amountCny" :min="0" :precision="2" disabled style="width: 100%" />
             </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <div class="text-xs text-[var(--el-text-color-secondary)] mb-3">{{ t('rpmContract.amountAutoHint') }}</div>
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('rpmContract.contractType')" prop="contractType">
@@ -218,16 +228,6 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item :label="t('rpmContract.partyAContact')" prop="partyAContact">
-              <el-input v-model="form.partyAContact" maxlength="64" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('rpmContract.partyAPhone')" prop="partyAPhone">
-              <el-input v-model="form.partyAPhone" maxlength="64" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
             <el-form-item :label="t('rpmContract.copies')" prop="copies">
               <el-input-number v-model="form.copies" :min="1" :max="99" style="width: 100%" />
             </el-form-item>
@@ -244,12 +244,33 @@
         <el-form-item :label="t('rpmContract.mainClauses')" prop="mainClauses">
           <el-input v-model="form.mainClauses" type="textarea" :rows="3" maxlength="2000" show-word-limit :placeholder="t('rpmContract.mainClausesPh')" />
         </el-form-item>
-        <el-form-item :label="t('rpmContract.riskAssessment')" prop="riskAssessment">
-          <el-input v-model="form.riskAssessment" type="textarea" :rows="2" maxlength="2000" show-word-limit />
-        </el-form-item>
-        <el-form-item :label="t('rpmContract.reviewOpinionFollowup')" prop="reviewOpinionFollowup">
-          <el-input v-model="form.reviewOpinionFollowup" type="textarea" :rows="2" maxlength="2000" show-word-limit />
-        </el-form-item>
+        <el-collapse v-model="extraSections" class="mb-3">
+          <el-collapse-item :title="t('rpmContract.sectionContacts')" name="contacts">
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item :label="t('rpmContract.partyAContact')" prop="partyAContact">
+                  <el-input v-model="form.partyAContact" maxlength="64" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('rpmContract.partyAPhone')" prop="partyAPhone">
+                  <el-input v-model="form.partyAPhone" maxlength="64" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </el-collapse-item>
+          <el-collapse-item :title="t('rpmContract.sectionRisk')" name="risk">
+            <el-form-item :label="t('rpmContract.riskAssessment')" prop="riskAssessment">
+              <el-input v-model="form.riskAssessment" type="textarea" :rows="2" maxlength="2000" show-word-limit />
+            </el-form-item>
+          </el-collapse-item>
+          <el-collapse-item :title="t('rpmContract.sectionReview')" name="review">
+            <el-form-item :label="t('rpmContract.reviewOpinionFollowup')" prop="reviewOpinionFollowup">
+              <el-input v-model="form.reviewOpinionFollowup" type="textarea" :rows="2" maxlength="2000" show-word-limit />
+            </el-form-item>
+          </el-collapse-item>
+        </el-collapse>
+        <div class="text-xs text-[var(--el-text-color-secondary)] mb-3">{{ t('rpmContract.extraCollapsedHint') }}</div>
         <el-form-item :label="t('workflowProcessComponents.attachment')" prop="attachmentOssIds">
           <div v-if="!effectiveProjectId" class="mb-2 text-xs text-[var(--el-color-warning)]">
             {{ t('rpmContract.needProjectForUpload') }}
@@ -324,6 +345,7 @@ const single = ref(true);
 const multiple = ref(true);
 const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
+const extraSections = ref<string[]>([]);
 
 const queryParams = reactive({
   pageNum: 1,
@@ -391,9 +413,11 @@ const rpmOssData = computed(() =>
 
 const recalcAmount = () => {
   const excl = Number(form.value.amountExclTax);
-  const rate = Number(form.value.taxRate);
-  if (!Number.isFinite(excl) || !Number.isFinite(rate)) return;
-  form.value.amountInclTax = Number((excl * (1 + rate / 100)).toFixed(2));
+  if (Number.isFinite(excl)) {
+    const rate = Number(form.value.taxRate);
+    const tax = Number.isFinite(rate) ? rate : 0;
+    form.value.amountInclTax = Number((excl * (1 + tax / 100)).toFixed(2));
+  }
   recalcCny();
 };
 
@@ -402,6 +426,27 @@ const recalcCny = () => {
   const fx = Number(form.value.exchangeRate ?? 1);
   if (!Number.isFinite(incl)) return;
   form.value.amountCny = Number((incl * (Number.isFinite(fx) ? fx : 1)).toFixed(2));
+};
+
+const onCurrencyChange = (val: string | number | boolean) => {
+  if (val === 'CNY') {
+    form.value.exchangeRate = 1;
+  }
+  recalcCny();
+};
+
+const syncExtraSections = () => {
+  const open: string[] = [];
+  if (form.value.partyAContact || form.value.partyAPhone) {
+    open.push('contacts');
+  }
+  if (form.value.riskAssessment) {
+    open.push('risk');
+  }
+  if (form.value.reviewOpinionFollowup) {
+    open.push('review');
+  }
+  extraSections.value = open;
 };
 
 const loadProjectOptions = async () => {
@@ -488,11 +533,12 @@ const handleParseFill = async () => {
     form.value.contractId = keepId;
     form.value.contractStatus = keepStatus;
     form.value.contractType = keepType;
-    if (form.value.amountExclTax != null && form.value.taxRate != null) {
+    if (form.value.amountExclTax != null) {
       recalcAmount();
     } else {
       recalcCny();
     }
+    syncExtraSections();
     proxy?.$modal.msgSuccess(row.remark || t('rpmContract.parseDone'));
   } finally {
     parseLoading.value = false;
@@ -512,6 +558,7 @@ const resetForm = () => {
 
 const handleAdd = () => {
   resetForm();
+  extraSections.value = [];
   dialog.visible = true;
   dialog.title = t('rpmContract.dialogAdd');
 };
@@ -521,6 +568,15 @@ const handleUpdate = async (row?: ProjectContractVO) => {
   const id = row?.contractId ?? ids.value[0];
   const res = await getContract(id);
   Object.assign(form.value, res.data);
+  if (form.value.currency === 'CNY' && form.value.exchangeRate == null) {
+    form.value.exchangeRate = 1;
+  }
+  if (form.value.amountExclTax != null) {
+    recalcAmount();
+  } else {
+    recalcCny();
+  }
+  syncExtraSections();
   dialog.visible = true;
   dialog.title = t('rpmContract.dialogEdit');
 };

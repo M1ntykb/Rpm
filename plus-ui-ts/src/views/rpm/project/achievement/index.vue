@@ -28,15 +28,6 @@
         </template>
       </div>
 
-      <div v-else-if="portfolioSummary?.stats" class="mb-3 flex flex-wrap items-center gap-2">
-        <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>
-        <el-tag type="primary" effect="plain">{{ t('rpmAchievement.totalCount') }} {{ portfolioSummary.stats.totalCount ?? 0 }}</el-tag>
-        <template v-for="tc in portfolioSummary.stats.byType || []" :key="tc.achvType || ''">
-          <dict-tag :options="rpm_achv_type" :value="tc.achvType" />
-          <span class="text-gray-500">× {{ tc.count ?? 0 }}</span>
-        </template>
-      </div>
-
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:achievement:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
@@ -54,12 +45,19 @@
           }}</el-button>
         </el-col>
         <el-col :span="1.5">
+          <el-tooltip v-if="!queryParams.projectId" :content="t('rpmAchievement.exportNeedProject')" placement="top">
+            <span class="inline-flex">
+              <el-button v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" disabled>{{
+                t('rpmAchievement.exportCollection')
+              }}</el-button>
+            </span>
+          </el-tooltip>
           <el-button
+            v-else
             v-hasPermi="['rpm:achievement:export']"
             type="warning"
             plain
             icon="Download"
-            :disabled="!queryParams.projectId"
             @click="handleExportCollection"
             >{{ t('rpmAchievement.exportCollection') }}</el-button
           >
@@ -152,7 +150,16 @@
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="640px" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+      <el-alert
+        v-if="expectedTargetHint"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-3"
+        :title="t('rpmAchievement.expectedTargetHint')"
+        :description="expectedTargetHint"
+      />
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="130px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
           <el-select
             v-model="form.projectId"
@@ -160,6 +167,7 @@
             clearable
             :placeholder="t('rpmCommon.validationProjectRequired')"
             style="width: 100%"
+            @change="loadExpectedTargetHint"
           >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
@@ -170,22 +178,29 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmAchievement.achvTitle')" prop="achvTitle">
-          <el-input v-model="form.achvTitle" maxlength="500" show-word-limit />
+          <el-input v-model="form.achvTitle" maxlength="500" show-word-limit :placeholder="t('rpmAchievement.achvTitlePh')" />
         </el-form-item>
-        <el-form-item :label="t('rpmAchievement.achvNoShort')" prop="achvNo">
-          <el-input v-model="form.achvNo" maxlength="128" />
+        <el-form-item :label="t(achievementTypeFieldI18nKey(form.achvType, 'achvNo'))" prop="achvNo">
+          <el-input v-model="form.achvNo" maxlength="128" :placeholder="t(achievementTypeFieldI18nKey(form.achvType, 'achvNoPh'))" />
         </el-form-item>
-        <el-form-item :label="t('rpmAchievement.achvLevel')" prop="achvLevel">
-          <el-input v-model="form.achvLevel" maxlength="64" />
+        <el-form-item :label="t(achievementTypeFieldI18nKey(form.achvType, 'achvLevel'))" prop="achvLevel">
+          <el-input v-model="form.achvLevel" maxlength="64" :placeholder="t(achievementTypeFieldI18nKey(form.achvType, 'achvLevelPh'))" />
         </el-form-item>
-        <el-form-item :label="t('rpmAchievement.publishOrg')" prop="publishOrg">
-          <el-input v-model="form.publishOrg" maxlength="200" />
+        <el-form-item :label="t(achievementTypeFieldI18nKey(form.achvType, 'publishOrg'))" prop="publishOrg">
+          <el-input v-model="form.publishOrg" maxlength="200" :placeholder="t(achievementTypeFieldI18nKey(form.achvType, 'publishOrgPh'))" />
         </el-form-item>
-        <el-form-item :label="t('rpmAchievement.publishDate')" prop="publishDate">
+        <el-form-item :label="t(achievementTypeFieldI18nKey(form.achvType, 'publishDate'))" prop="publishDate">
           <el-date-picker v-model="form.publishDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
         </el-form-item>
-        <el-form-item :label="t('rpmAchievement.authors')" prop="authors">
-          <el-input v-model="form.authors" type="textarea" :rows="2" maxlength="1000" show-word-limit />
+        <el-form-item :label="t(achievementTypeFieldI18nKey(form.achvType, 'authors'))" prop="authors">
+          <el-input
+            v-model="form.authors"
+            type="textarea"
+            :rows="2"
+            maxlength="1000"
+            show-word-limit
+            :placeholder="t(achievementTypeFieldI18nKey(form.achvType, 'authorsPh'))"
+          />
         </el-form-item>
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
@@ -201,9 +216,10 @@
 
 <script setup name="RpmProjectAchievement" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { listProject } from '@/api/rpm/project';
+import { getProject, listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
+import { achievementTypeFieldI18nKey, achievementTypeFieldSpec } from '@/utils/rpm/achievementFormFields';
 import {
   AchievementForm,
   AchievementStatsVO,
@@ -216,7 +232,6 @@ import {
   publishAchievement,
   updateAchievement
 } from '@/api/rpm/project/achievement';
-import { AchievementCollectionSummaryVO, getAchievementCollectionPortfolioSummary } from '@/api/rpm/project/achievementCollection';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 
@@ -236,8 +251,7 @@ const dictLabel = (options: Array<{ label: string; value: string | number }> | u
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
 const achievementStats = ref<AchievementStatsVO | null>(null);
-/** 未选项目时与成果归集同一套跨项目汇总（需具备 achievementCollection:query 时由接口返回；无权限则静默为空） */
-const portfolioSummary = ref<AchievementCollectionSummaryVO | null>(null);
+const expectedTargetHint = ref('');
 const dataList = ref<AchievementVO[]>([]);
 const loading = ref(false);
 const buttonLoading = ref(false);
@@ -269,6 +283,15 @@ const initForm: AchievementForm = {
 
 const form = ref<AchievementForm>({ ...initForm });
 
+const typeFieldSpec = computed(() => achievementTypeFieldSpec(form.value.achvType));
+
+const todayYmd = () => {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+};
+
 const rules = computed(() => ({
   projectId: [
     {
@@ -283,7 +306,43 @@ const rules = computed(() => ({
     }
   ],
   achvType: [{ required: true, message: t('rpmAchievement.validationTypeRequired'), trigger: 'change' }],
-  achvTitle: [{ required: true, message: t('rpmAchievement.validationTitleRequired'), trigger: 'blur' }]
+  achvTitle: [{ required: true, message: t('rpmAchievement.validationTitleRequired'), trigger: 'blur' }],
+  achvNo: [
+    {
+      validator: (_r: unknown, v: unknown, cb: (e?: Error) => void) => {
+        if (typeFieldSpec.value.noRequired && (v === undefined || v === null || String(v).trim() === '')) {
+          cb(new Error(t('rpmAchievement.validationNoRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'blur'
+    }
+  ],
+  achvLevel: [
+    {
+      validator: (_r: unknown, v: unknown, cb: (e?: Error) => void) => {
+        if (typeFieldSpec.value.levelRequired && (v === undefined || v === null || String(v).trim() === '')) {
+          cb(new Error(t('rpmAchievement.validationLevelRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'blur'
+    }
+  ],
+  publishDate: [
+    {
+      validator: (_r: unknown, v: unknown, cb: (e?: Error) => void) => {
+        if (v && String(v) > todayYmd()) {
+          cb(new Error(t('rpmAchievement.validationPublishDateFuture')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ]
 }));
 
 const loadProjectOptions = async () => {
@@ -300,26 +359,36 @@ const loadProjectOptions = async () => {
 };
 
 const loadStats = async () => {
-  if (queryParams.projectId) {
-    portfolioSummary.value = null;
-    try {
-      const res = await getAchievementStats(queryParams.projectId);
-      achievementStats.value = res.data || null;
-    } catch {
-      achievementStats.value = null;
-    }
+  if (!queryParams.projectId) {
+    achievementStats.value = null;
     return;
   }
-  achievementStats.value = null;
   try {
-    const res = await getAchievementCollectionPortfolioSummary();
-    portfolioSummary.value = res.data || null;
+    const res = await getAchievementStats(queryParams.projectId);
+    achievementStats.value = res.data || null;
   } catch {
-    portfolioSummary.value = null;
+    achievementStats.value = null;
+  }
+};
+
+const loadExpectedTargetHint = async () => {
+  expectedTargetHint.value = '';
+  const pid = queryParams.projectId ?? form.value.projectId;
+  if (pid === undefined || pid === null || pid === '') return;
+  try {
+    const res = await getProject(pid);
+    const text = String(res.data?.expectedTarget || '').trim();
+    expectedTargetHint.value = text.length > 240 ? `${text.slice(0, 240)}…` : text;
+  } catch {
+    expectedTargetHint.value = '';
   }
 };
 
 const goAchievementCollection = () => {
+  if (queryParams.projectId) {
+    router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(queryParams.projectId) } });
+    return;
+  }
   router.push({ path: '/rpm/achv/achievementCollection' });
 };
 
@@ -362,6 +431,7 @@ const handleAdd = () => {
   resetForm();
   dialog.visible = true;
   dialog.title = t('rpmAchievement.dialogAdd');
+  void loadExpectedTargetHint();
 };
 
 const handleUpdate = async (row?: AchievementVO) => {
@@ -371,13 +441,17 @@ const handleUpdate = async (row?: AchievementVO) => {
   Object.assign(form.value, res.data);
   dialog.visible = true;
   dialog.title = t('rpmAchievement.dialogEdit');
+  void loadExpectedTargetHint();
 };
 
 const submitForm = () => {
   formRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     const effectivePid = queryParams.projectId ?? form.value.projectId;
-    if (effectivePid === undefined || effectivePid === null || effectivePid === '') return;
+    if (effectivePid === undefined || effectivePid === null || effectivePid === '') {
+      proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+      return;
+    }
     buttonLoading.value = true;
     try {
       form.value.projectId = effectivePid;

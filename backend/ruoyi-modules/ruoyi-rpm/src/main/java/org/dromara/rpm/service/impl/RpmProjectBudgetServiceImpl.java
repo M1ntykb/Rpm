@@ -171,6 +171,7 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmProjectBudgetBo bo) {
         projectService.ensureInProgress(bo.getProjectId());
         ensureNoDraftExists(bo.getProjectId());
@@ -186,7 +187,62 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
         if (add.getTotalAmount() == null) {
             add.setTotalAmount(BigDecimal.ZERO);
         }
-        return budgetMapper.insert(add) > 0;
+        boolean ok = budgetMapper.insert(add) > 0;
+        if (ok) {
+            copyApplyBudgetItemsIfFirstExecutionVersion(project, add);
+        }
+        return ok;
+    }
+
+    /**
+     * 立项后首次创建执行预算版本时，从申报阶段经费预算复制明细，避免空白重填。
+     */
+    private void copyApplyBudgetItemsIfFirstExecutionVersion(RpmProject project, RpmProjectBudget target) {
+        if (project == null || target == null || target.getProjectId() == null || target.getBudgetId() == null) {
+            return;
+        }
+        if (RpmProjectApplyBudgetServiceImpl.APPLY_BUDGET_NAME.equals(target.getBudgetName())) {
+            return;
+        }
+        List<RpmProjectBudget> existing = budgetMapper.selectList(
+            Wrappers.<RpmProjectBudget>lambdaQuery().eq(RpmProjectBudget::getProjectId, target.getProjectId()));
+        boolean hasOtherExecutionVersion = existing.stream().anyMatch(b ->
+            b.getBudgetId() != null
+                && !b.getBudgetId().equals(target.getBudgetId())
+                && !RpmProjectApplyBudgetServiceImpl.APPLY_BUDGET_NAME.equals(b.getBudgetName()));
+        if (hasOtherExecutionVersion) {
+            return;
+        }
+        RpmProjectBudget applyBudget = existing.stream()
+            .filter(b -> RpmProjectApplyBudgetServiceImpl.APPLY_BUDGET_NAME.equals(b.getBudgetName()))
+            .findFirst()
+            .orElse(null);
+        if (applyBudget == null || applyBudget.getBudgetId() == null) {
+            return;
+        }
+        List<RpmProjectBudgetItem> sourceItems = itemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery()
+                .eq(RpmProjectBudgetItem::getBudgetId, applyBudget.getBudgetId())
+                .orderByAsc(RpmProjectBudgetItem::getSortOrder)
+                .orderByDesc(RpmProjectBudgetItem::getItemId));
+        if (sourceItems == null || sourceItems.isEmpty()) {
+            return;
+        }
+        for (RpmProjectBudgetItem src : sourceItems) {
+            RpmProjectBudgetItem copy = new RpmProjectBudgetItem();
+            copy.setBudgetId(target.getBudgetId());
+            copy.setSubjectCode(src.getSubjectCode());
+            copy.setSubjectName(src.getSubjectName());
+            copy.setAmount(src.getAmount());
+            copy.setRatioPercent(src.getRatioPercent());
+            copy.setSortOrder(src.getSortOrder());
+            copy.setRemark(src.getRemark());
+            RpmProjectDataScopeSync.fromProject(project, copy);
+            itemMapper.insert(copy);
+        }
+        BigDecimal itemSum = RpmApplyBudgetSubjectRules.sumExpenseTotalYuan(sourceItems);
+        target.setTotalAmount(itemSum == null ? BigDecimal.ZERO : itemSum);
+        budgetMapper.updateById(target);
     }
 
     @Override

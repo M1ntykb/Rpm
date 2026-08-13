@@ -15,7 +15,7 @@
             v-model="queryParams.projectId"
             filterable
             clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
+            :placeholder="t('rpmAchievementCollection.projectPlaceholder')"
             style="width: 420px"
             @change="handleProjectChange"
           >
@@ -82,12 +82,19 @@
 
         <el-row :gutter="10" class="mb8 action-panel">
           <el-col :span="1.5">
+            <el-tooltip v-if="!queryParams.projectId" :content="t('rpmAchievementCollection.exportNeedProject')" placement="top">
+              <span class="inline-flex">
+                <el-button v-hasPermi="['rpm:achievementCollection:export']" type="warning" plain icon="Download" disabled>{{
+                  t('rpmAchievementCollection.exportCollection')
+                }}</el-button>
+              </span>
+            </el-tooltip>
             <el-button
+              v-else
               v-hasPermi="['rpm:achievementCollection:export']"
               type="warning"
               plain
               icon="Download"
-              :disabled="!queryParams.projectId"
               @click="handleExportCollection"
               >{{ t('rpmAchievementCollection.exportCollection') }}</el-button
             >
@@ -121,7 +128,15 @@
             </template>
           </el-table-column>
           <el-table-column :label="t('rpmAchievement.achvNo')" prop="achvNo" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.achvLevel')" prop="achvLevel" min-width="100" show-overflow-tooltip />
+          <el-table-column :label="t('rpmAchievement.authors')" prop="authors" min-width="140" show-overflow-tooltip />
           <el-table-column :label="t('rpmAchievement.publishDate')" prop="publishDate" width="120" />
+          <el-table-column :label="t('rpmAchievement.portalStatus')" width="100">
+            <template #default="scope">
+              <el-tag v-if="scope.row.isPublished === '1'" type="success" size="small">{{ t('rpmAchievement.published') }}</el-tag>
+              <el-tag v-else type="info" size="small">{{ t('rpmAchievement.unpublished') }}</el-tag>
+            </template>
+          </el-table-column>
         </el-table>
 
         <div v-else v-loading="loading" class="mobile-card-list">
@@ -138,16 +153,18 @@
                     { label: t('projectManage.tableColumns.projectName'), value: row.projectName }
                   ]),
               { label: t('rpmAchievement.achvType'), value: dictLabel(rpm_achv_type, row.achvType) },
+              { label: t('rpmAchievement.achvLevel'), value: row.achvLevel },
+              { label: t('rpmAchievement.authors'), value: row.authors },
               { label: t('rpmAchievement.publishDate'), value: row.publishDate }
             ]"
           />
-          <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
+          <el-empty v-if="!loading && !dataList.length" :description="t('rpmAchievementCollection.emptyData')" />
         </div>
 
         <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </template>
       <div v-else-if="summaryLoading" class="min-h-[160px]" v-loading="true" />
-      <el-empty v-else :description="t('rpmCommon.filterProjectOptional')" />
+      <el-empty v-else :description="t('rpmAchievementCollection.emptyData')" />
     </el-card>
   </div>
 </template>

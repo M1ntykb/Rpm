@@ -90,47 +90,72 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="submitDialog.visible" :title="t('rpmCollectionSubmit.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
+    <el-dialog v-model="submitDialog.visible" :title="t('rpmCollectionSubmit.submitDialogTitle')" width="640px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select v-model="submitForm.projectId" filterable clearable style="width: 100%">
+          <el-select v-model="submitForm.projectId" filterable clearable style="width: 100%" @change="loadSnapshotPreview">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmCollectionSubmit.collectionType')" prop="collectionType">
-          <el-select v-model="submitForm.collectionType" style="width: 100%">
+          <el-select v-model="submitForm.collectionType" style="width: 100%" @change="loadSnapshotPreview">
             <el-option :label="t('rpmCollectionSubmit.typeBudget')" value="BUDGET" />
             <el-option :label="t('rpmCollectionSubmit.typeAchievement')" value="ACHIEVEMENT" />
             <el-option :label="t('rpmCollectionSubmit.typeBoth')" value="BOTH" />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmCollectionSubmit.applyReason')" prop="applyReason">
-          <el-input v-model="submitForm.applyReason" type="textarea" :rows="3" maxlength="2000" show-word-limit />
+          <el-input
+            v-model="submitForm.applyReason"
+            type="textarea"
+            :rows="3"
+            maxlength="2000"
+            show-word-limit
+            :placeholder="t('rpmCollectionSubmit.applyReasonPh')"
+          />
         </el-form-item>
       </el-form>
+      <el-alert v-if="!effectiveSubmitProjectId" type="warning" :closable="false" show-icon class="mb-2" :title="t('rpmCollectionSubmit.previewNeedProject')" />
+      <div v-else v-loading="previewLoading" class="mb-2">
+        <div class="text-sm text-gray-600 mb-2">{{ t('rpmCollectionSubmit.previewTitle') }}</div>
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item v-if="showAchievementPreview" :label="t('rpmCollectionSubmit.previewAchievementTotal')">
+            {{ previewAchievementTotal }}
+            <template v-if="previewAchievementByType.length">
+              <span v-for="tc in previewAchievementByType" :key="tc.achvType || ''" class="ml-2 inline-flex items-center gap-1 text-gray-500">
+                <dict-tag :options="rpm_achv_type" :value="tc.achvType" />
+                × {{ tc.count ?? 0 }}
+              </span>
+            </template>
+          </el-descriptions-item>
+          <el-descriptions-item v-if="showBudgetPreview" :label="t('rpmCollectionSubmit.previewBudgetVersion')">
+            {{ previewBudgetName || t('rpmWorkflowHandle.empty') }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="showBudgetPreview" :label="t('rpmCollectionSubmit.previewBudgetTotal')">
+            {{ previewBudgetTotal }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="showBudgetPreview" :label="t('rpmCollectionSubmit.previewExecuted')">
+            {{ previewExecuted }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="showBudgetPreview" :label="t('rpmCollectionSubmit.previewRate')">
+            {{ previewRate }}
+          </el-descriptions-item>
+        </el-descriptions>
+      </div>
       <template #footer>
         <el-button :loading="submitLoading" type="primary" @click="doSubmit">{{ t('workflowTaskWait.submit') }}</el-button>
         <el-button @click="submitDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="approveDialog.visible" :title="t('rpmCollectionSubmit.approveDialogTitle')" width="480px" append-to-body destroy-on-close>
-      <el-form label-width="100px">
-        <el-form-item :label="t('rpmStatusRequest.conclusion')">
-          <el-radio-group v-model="approveForm.approved">
-            <el-radio :label="true">{{ t('rpmStatusRequest.pass') }}</el-radio>
-            <el-radio :label="false">{{ t('rpmStatusRequest.reject') }}</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="t('rpmStatusRequest.approveRemark')">
-          <el-input v-model="approveForm.approveRemark" type="textarea" :rows="3" maxlength="500" show-word-limit />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :loading="approveLoading" type="primary" @click="doApprove">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
-        <el-button @click="approveDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
-      </template>
-    </el-dialog>
+    <rpm-approve-dialog
+      v-model="approveDialog.visible"
+      :title="t('rpmCollectionSubmit.approveDialogTitle')"
+      v-model:approved="approveForm.approved"
+      v-model:remark="approveForm.approveRemark"
+      :loading="approveLoading"
+      @confirm="doApprove"
+    />
   </div>
 </template>
 
@@ -144,11 +169,15 @@ import {
   ProjectChangeRequestVO
 } from '@/api/rpm/project/changeRequest';
 import { CollectionSubmitForm, submitCollectionSubmit } from '@/api/rpm/project/collectionSubmit';
+import { getAchievementStats } from '@/api/rpm/project/achievement';
+import { getBudgetOverview } from '@/api/rpm/project/budget';
+import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { rpm_achv_type } = toRefs<any>(proxy?.useDict('rpm_achv_type'));
 const route = useRoute();
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
@@ -177,8 +206,71 @@ const submitForm = reactive<CollectionSubmitForm>({
 });
 
 const submitRules = computed(() => ({
+  projectId: [
+    {
+      validator: (_r: unknown, _v: unknown, cb: (e?: Error) => void) => {
+        if (!queryParams.projectId && (submitForm.projectId === undefined || submitForm.projectId === null || submitForm.projectId === '')) {
+          cb(new Error(t('rpmCommon.validationProjectRequired')));
+          return;
+        }
+        cb();
+      },
+      trigger: 'change'
+    }
+  ],
   collectionType: [{ required: true, message: t('rpmCollectionSubmit.validationType'), trigger: 'change' }]
 }));
+
+const previewLoading = ref(false);
+const previewAchievementTotal = ref(0);
+const previewAchievementByType = ref<{ achvType?: string; count?: number }[]>([]);
+const previewBudgetName = ref('');
+const previewBudgetTotal = ref('-');
+const previewExecuted = ref('-');
+const previewRate = ref('-');
+
+const effectiveSubmitProjectId = computed(() => queryParams.projectId ?? submitForm.projectId);
+const showAchievementPreview = computed(() => submitForm.collectionType === 'ACHIEVEMENT' || submitForm.collectionType === 'BOTH');
+const showBudgetPreview = computed(() => submitForm.collectionType === 'BUDGET' || submitForm.collectionType === 'BOTH');
+
+const loadSnapshotPreview = async () => {
+  previewAchievementTotal.value = 0;
+  previewAchievementByType.value = [];
+  previewBudgetName.value = '';
+  previewBudgetTotal.value = '-';
+  previewExecuted.value = '-';
+  previewRate.value = '-';
+  const pid = effectiveSubmitProjectId.value;
+  if (pid === undefined || pid === null || pid === '') return;
+  previewLoading.value = true;
+  try {
+    if (showAchievementPreview.value) {
+      try {
+        const res = await getAchievementStats(pid);
+        previewAchievementTotal.value = res.data?.totalCount ?? 0;
+        previewAchievementByType.value = res.data?.byType || [];
+      } catch {
+        previewAchievementTotal.value = 0;
+      }
+    }
+    if (showBudgetPreview.value) {
+      try {
+        const res = await getBudgetOverview(pid);
+        const ov = res.data;
+        previewBudgetName.value = ov?.budgetName
+          ? `${ov.versionNo != null ? 'v' + ov.versionNo + ' ' : ''}${ov.budgetName}`
+          : '';
+        previewBudgetTotal.value = ov?.budgetTotalAmount != null ? String(ov.budgetTotalAmount) : '-';
+        previewExecuted.value = ov?.executedAmount != null ? String(ov.executedAmount) : '-';
+        previewRate.value = ov?.executionRatePercent != null ? `${ov.executionRatePercent}%` : '-';
+      } catch {
+        previewBudgetName.value = '';
+      }
+    }
+  } finally {
+    previewLoading.value = false;
+  }
+};
 
 const approveForm = reactive({
   changeId: undefined as string | number | undefined,
@@ -228,13 +320,17 @@ const openSubmit = () => {
   submitForm.collectionType = 'BOTH';
   submitForm.applyReason = undefined;
   submitDialog.visible = true;
+  void loadSnapshotPreview();
 };
 
 const doSubmit = () => {
   submitRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
     const pid = queryParams.projectId ?? submitForm.projectId;
-    if (pid === undefined || pid === null || pid === '') return;
+    if (pid === undefined || pid === null || pid === '') {
+      proxy?.$modal.msgWarning(t('rpmCommon.validationProjectRequired'));
+      return;
+    }
     submitLoading.value = true;
     try {
       await submitCollectionSubmit({ ...submitForm, projectId: pid });
