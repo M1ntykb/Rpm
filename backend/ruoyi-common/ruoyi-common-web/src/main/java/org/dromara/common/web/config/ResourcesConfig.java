@@ -3,7 +3,6 @@ package org.dromara.common.web.config;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
 import org.dromara.common.core.utils.ObjectUtils;
-import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.web.handler.GlobalExceptionHandler;
 import org.dromara.common.web.interceptor.PlusWebInvokeTimeInterceptor;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +16,6 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
@@ -62,11 +60,8 @@ public class ResourcesConfig implements WebMvcConfigurer {
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        Arrays.stream(StringUtils.split(allowedOriginPatterns, ","))
-            .map(String::trim)
-            .filter(StringUtils::isNotBlank)
-            .filter(origin -> !"*".equals(origin))
-            .forEach(config::addAllowedOriginPattern);
+        CorsOriginPolicy.parseExactOrigins(allowedOriginPatterns)
+            .forEach(config::addAllowedOrigin);
         config.setAllowedHeaders(List.of(
             "Authorization", "Content-Type", "Accept", "X-Requested-With",
             "clientid", "encrypt-key", "tenant-id", "X-Session-Mode"));

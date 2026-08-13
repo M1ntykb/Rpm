@@ -1,0 +1,7 @@
+# OSV Scanner exemptions. Every entry MUST have ignoreUntil and a ledger row
+# in backend/docs/security_exemption_ledger.md. Expired rows fail CI.
+
+[[IgnoredVulns]]
+id = "GHSA-8f39-v287-78jf"
+ignoreUntil = 2026-11-13
+reason = "SnailJob 1.9.0/1.10.0 still ships fory-core 0.13.0 for internal RPC; bumping Fory independently can break client/server serialization. Fory is not used for Redis/HTTP payloads. Tracked as EXM-001."

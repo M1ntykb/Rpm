@@ -40,8 +40,8 @@ public class WebSocketConfig {
             .map(String::trim)
             .filter(StringUtils::isNotBlank)
             .peek(origin -> {
-                if ("*".equals(origin)) {
-                    throw new IllegalArgumentException("websocket.allowedOrigins 禁止配置为 *");
+                if (origin.contains("*")) {
+                    throw new IllegalArgumentException("websocket.allowedOrigins 禁止配置为 * 或通配来源");
                 }
             })
             .toArray(String[]::new);

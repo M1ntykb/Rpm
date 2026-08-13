@@ -1,7 +1,10 @@
-# 安全依赖扫描（2026-08-04 安全整改；2026-08-05 按审计报告加固）
-# - 后端：OWASP dependency-check（CVSS>=9 阻断）
+# 安全依赖扫描（2026-08-04 安全整改；2026-08-13 按审计报告 11.3 补齐 SCA）
+# - Maven Enforcer：Java 21 / Maven 3.8+ / 禁止 fastjson 1.x
+# - 后端：OWASP dependency-check（CVSS>=9 阻断；NVD_API_KEY 可选但强烈建议）
+# - 后端：OSV Scanner + Trivy 扫描 CycloneDX SBOM（未豁免 Critical/High 阻断）
 # - 前端：npm audit（high 及以上，生产依赖）+ 全量审计报告产物
 # 触发：每周日定时 + 手动；报告上传为 artifact 供审阅
+# 豁免：osv-scanner.toml / .trivyignore.yaml，必须带到期日，见 backend/docs/security_exemption_ledger.md
 
 name: Security Dependency Scan
 
@@ -17,7 +20,7 @@ jobs:
   backend-dependency-check:
     name: Backend OWASP dependency-check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: backend
@@ -30,11 +33,10 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
-      - name: Assert Spring Boot floor (GHSA-wwpq-f5c3-7hvx)
+      - name: Assert Spring Boot floor (3.5.16)
         run: |
           ver=$(grep -oP '(?<=<spring-boot.version>)[^<]+' pom.xml | head -n1)
           echo "spring-boot.version=$ver"
-          # 要求 >= 3.5.14（简单字符串比较：主版本锁定 3.5.x）
           python3 - <<'PY'
           import re, sys
           from pathlib import Path
@@ -46,8 +48,8 @@ jobs:
           parts = [int(x) for x in ver.split(".")[:3]]
           while len(parts) < 3:
               parts.append(0)
-          if parts < [3, 5, 14]:
-              sys.exit(f"Spring Boot {ver} < 3.5.14 — refuse (GHSA-wwpq-f5c3-7hvx)")
+          if parts < [3, 5, 16]:
+              sys.exit(f"Spring Boot {ver} < 3.5.16 — refuse (3.5.x final OSS patch + GHSA-wwpq-f5c3-7hvx)")
           print(f"OK: Spring Boot {ver}")
           PY
 
@@ -64,10 +66,25 @@ jobs:
           fi
           echo 'OK: production dependency graph excludes ruoyi-demo'
 
+      - name: Assert production sources exclude /demo mappings
+        run: python3 script/shell/assert_no_demo_mappings.py
+
+      - name: Maven Enforcer (Java/Maven floor + ban fastjson)
+        run: mvn -B -ntp -Pprod -pl ruoyi-admin,ruoyi-extend/ruoyi-monitor-admin,ruoyi-extend/ruoyi-snailjob-server -am enforcer:enforce
+
       - name: Run OWASP dependency-check
-        run: mvn -B -ntp org.owasp:dependency-check-maven:12.1.0:aggregate -DfailBuildOnCVSS=9 -Dformats=HTML,JSON
+        run: |
+          extra=()
+          if [ -n "${NVD_API_KEY:-}" ]; then
+            extra+=(-DnvdApiKey="$NVD_API_KEY")
+          else
+            echo "::warning::Repository secret NVD_API_KEY is not set. OWASP NVD updates will be rate-limited. Request a free NIST key at https://nvd.nist.gov/developers/request-an-api-key and add it as GitHub Actions secret NVD_API_KEY. Do not commit the key."
+          fi
+          mvn -B -ntp org.owasp:dependency-check-maven:12.1.0:aggregate \
+            -DfailBuildOnCVSS=9 -Dformats=HTML,JSON "${extra[@]}"
         env:
           MAVEN_OPTS: '-Xmx2g'
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
       - name: Upload report
         if: always()
@@ -164,3 +181,53 @@ jobs:
           path: plus-ui-ts/sbom-frontend.json
           retention-days: 90
           if-no-files-found: ignore
+
+  backend-osv-trivy:
+    name: Backend OSV + Trivy SBOM SCA
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Generate production CycloneDX SBOM
+        working-directory: backend
+        run: |
+          mvn -B -ntp -Pprod \
+            -pl ruoyi-admin,ruoyi-extend/ruoyi-monitor-admin,ruoyi-extend/ruoyi-snailjob-server -am \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom -DskipTests
+
+      - name: OSV Scanner (SBOM Critical/High gate)
+        run: |
+          set -euo pipefail
+          OSV_VERSION=2.3.3
+          curl -sSfL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" -o osv-scanner
+          chmod +x osv-scanner
+          ./osv-scanner scan source -L backend/target/bom.json --config osv-scanner.toml \
+            --format json --output osv-bom.json || true
+          python3 backend/script/shell/sca_high_gate.py osv-bom.json --config osv-scanner.toml
+
+      - name: Upload OSV report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: osv-sbom-report
+          path: osv-bom.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Trivy SBOM (CRITICAL,HIGH)
+        run: |
+          set -euo pipefail
+          TRIVY_VERSION=0.73.0
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" -o trivy.tar.gz
+          tar -xzf trivy.tar.gz trivy
+          ./trivy sbom --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+            --exit-code 1 --format table --ignorefile .trivyignore.yaml \
+            backend/target/bom.json
+

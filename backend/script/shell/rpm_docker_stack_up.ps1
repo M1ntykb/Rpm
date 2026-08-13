@@ -45,7 +45,7 @@ if ($DownFirst) {
 if (-not $SkipBuild) {
     Write-Host '=== Maven package ruoyi-admin ==='
     Push-Location $backendRoot
-    mvn -pl ruoyi-admin -am -DskipTests package
+    mvn -pl ruoyi-admin -am -Pprod -DskipTests package
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'mvn package failed' }
     Pop-Location
     $jar = Join-Path $backendRoot 'ruoyi-admin\target\ruoyi-admin.jar'

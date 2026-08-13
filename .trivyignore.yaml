@@ -1,0 +1,10 @@
+# Trivy exemptions. Every row MUST have expired_at and a matching ledger
+# entry in backend/docs/security_exemption_ledger.md.
+
+vulnerabilities:
+  - id: CVE-2026-50076
+    statement: "SnailJob bundles fory-core 0.13.0 for internal RPC; tracked as EXM-001"
+    expired_at: 2026-11-13
+  - id: GHSA-8f39-v287-78jf
+    statement: "Alias of CVE-2026-50076; tracked as EXM-001"
+    expired_at: 2026-11-13

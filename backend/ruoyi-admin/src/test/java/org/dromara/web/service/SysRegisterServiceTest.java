@@ -132,7 +132,7 @@ class SysRegisterServiceTest {
 
         assertThrows(UserException.class, () -> service.resetPassword(body("13800000000", "sms", "000000")));
         verify(userMapper, never()).updateById(any(SysUser.class));
-        stpUtil.verify(() -> StpUtil.kickout(anyLong()), never());
+        stpUtil.verify(() -> StpUtil.kickout(any()), never());
     }
 
     @Test
@@ -161,7 +161,8 @@ class SysRegisterServiceTest {
         assertNotNull(hashed);
         assertTrue(hashed.startsWith("$2"), "密码必须经 BCrypt 哈希");
         assertNotEquals("NewPass@2026", hashed);
-        // 重置成功后现有会话全部失效
-        stpUtil.verify(() -> StpUtil.kickout(1001L));
+        // 重置成功后现有会话全部失效（登录 ID 为 userType:userId）
+        stpUtil.verify(() -> StpUtil.kickout("sys_user:1001"));
+        stpUtil.verify(() -> StpUtil.kickout("app_user:1001"));
     }
 }

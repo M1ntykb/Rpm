@@ -15,10 +15,10 @@
 | 审计日期 | 2026-08-05 |
 | 审计类型 | 静态代码审计、配置审计、前端依赖 SCA、后端显式依赖核查 |
 | 审计范围 | Java/Spring Boot 后端、Vue/TypeScript 前端、Nginx/Docker 配置、认证授权、文件处理、凭据管理及第三方依赖 |
-| 未覆盖内容 | 生产环境渗透测试、DAST、云资源/IAM、数据库权限、WAF/CDN、真实网络拓扑和完整 Maven 传递依赖扫描 |
+| 未覆盖内容 | 生产环境渗透测试、DAST、云资源/IAM、数据库权限、WAF/CDN、真实网络拓扑 |
 | 风险状态 | 后端 BE-01～BE-12 与前端 FE-01～FE-08 已完成代码整改；BE-05/BE-06 历史凭据轮换及生产 TLS、Cookie、CORS/Origin 白名单仍需运维闭环 |
-| 文档版本 | v1.6（2026-08-12：BE-02 参与者只读规则经业务确认落地，含任务级 IDOR 与 rpm 驳回次生修复；此前完成统一安全事件日志、回归测试、CI 门禁与 SBOM） |
-| 最新整改复测 | 2026-08-12 |
+| 文档版本 | v1.8（2026-08-13：后端剩余验收——生产启动失败检查、CORS 精确来源与响应头测试、停用/改密踢会话、`/demo` 源码门禁；此前 v1.7 完成依赖验收） |
+| 最新整改复测 | 2026-08-13 |
 | 文档用途 | 安全评审 / 整改立项 / 研发排期 / 复测验收 |
 
 ### 1.1 风险等级定义
@@ -159,7 +159,7 @@
 - 忘记密码请求新增并强制校验 `clientId`、`verificationTarget`、`verificationType`、`verificationCode`。
 - 重置目标必须与账号实际绑定的手机号或邮箱一致，验证码用途必须为 `reset-password`。
 - 验证码绑定租户、客户端、用途、渠道和目标摘要，并通过 Redis CAS 原子消费。
-- 密码修改成功后调用 `StpUtil.kickout(userId)` 使现有会话失效。
+- 密码修改成功后调用 `LoginHelper.kickoutSysUser(userId)`，按 `userType:userId` 踢出全部存量会话（不再误踢数字 userId）。
 - 账号不存在、绑定目标不匹配或验证码错误时统一返回通用失败信息，降低账号枚举风险。
 
 **验证结果**
@@ -383,6 +383,8 @@
 - [x] 默认生产构建不再依赖 `ruoyi-demo`
 - [x] 默认构建不注册 `/demo/**` Controller
 - [x] CI 增加检查，禁止生产依赖重新引入 Demo 模块
+- [x] CI/单测扫描非 demo 模块源码，禁止出现 `/demo` 映射或 `org.dromara.demo` 包（2026-08-13）
+- [ ] 生产部署对 `/demo/**` 完成 404 冒烟（待运维在真实入口验证）
 
 ---
 
@@ -502,6 +504,7 @@
 - [x] 当前受跟踪配置中已移除硬编码监控凭据
 - [ ] 使用旧凭据无法登录（待运维轮换后验证）
 - [x] 缺少生产密码时不再回退到固定默认密码
+- [x] 生产 profile 下监控密码、SnailJob Token、主库/Redis 密码为空，或使用开发 JWT 默认值时启动失败（2026-08-13）
 - [ ] 监控入口不能从不可信网络直接访问（待部署环境验证）
 
 ---
@@ -820,6 +823,7 @@
 - 允许方法收敛为 GET、POST、PUT、DELETE、OPTIONS。
 - 请求头收敛为 Authorization、Content-Type、Accept、X-Requested-With、clientid、encrypt-key、tenant-id。
 - 生产环境通过 `CORS_ALLOWED_ORIGINS` 配置真实前端来源。
+- 2026-08-13：CORS 仅接受精确 http(s) Origin（`addAllowedOrigin`）；配置 `*` 或通配模式时启动失败；增加 CORS 响应头单测。
 
 **部署要求**
 
@@ -847,6 +851,8 @@
 
 - [x] CORS 不允许未授权来源携带凭据访问
 - [x] 缺少生产白名单时默认拒绝跨域，不回退到 `*`
+- [x] 配置 `*` 或通配来源时启动失败（空列表仍允许同源 `/prod-api` 部署）
+- [x] 自动化测试验证未授权 Origin 不会得到 `Access-Control-Allow-Origin`
 
 ---
 
@@ -1182,7 +1188,7 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 
 ## 8. 第三方依赖安全风险
 
-> **整改状态（2026-08-05）：** 关键依赖已升级；生产依赖 `npm audit --omit=dev --audit-level=high`（官方 registry）= **0**；Spring Boot → **3.5.14**；CI 增加版本地板断言。
+> **整改状态（2026-08-13）：** 关键依赖已升级；生产依赖 `npm audit --omit=dev --audit-level=high`（官方 registry）= **0**；Spring Boot → **3.5.16**；Maven 传递树已用 OSV 扫描 CycloneDX SBOM，未豁免 Critical/High = 0。
 
 ### 8.1 前端依赖审计结果
 
@@ -1225,34 +1231,48 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 |---|---|
 | 公告 | `GHSA-wwpq-f5c3-7hvx` / CVE-2026-40973 |
 | 原版本 | 3.5.9 |
-| 现版本 | **3.5.14** ✅ |
-| Spring Boot Admin | 3.5.5 → **3.5.10**（与 Boot 3.5.14 对齐） |
-| 依赖解析 | `mvn dependency:resolve` BUILD SUCCESS |
+| 现版本 | **3.5.16**（3.5.x 最终 OSS 补丁）✅ |
+| Spring Boot Admin | 3.5.5 → **3.5.10**（与 Boot 3.5 同代） |
+| 依赖解析 | `mvn -Pprod -pl ruoyi-admin -am validate` BUILD SUCCESS；Enforcer 通过 |
+
+3.5.x 已于 2026-06-30 OSS EOL，升级到 4.x 不在本轮范围，见豁免 EXM-005。
 
 #### Fastjson 1.2.83
 
-当前未发现明确的不安全 AutoType 或通用 Fastjson 反序列化入口，不能只凭版本断言存在可利用 RCE。**本轮未迁移**（需单独评估业务兼容）。
+已从 `dependencyManagement` 删除。生产依赖树（`ruoyi-admin -Pprod`）中 **不存在** `com.alibaba:fastjson`。`maven-enforcer-plugin` 以 `bannedDependencies` 禁止传递再引入。JSON 统一走 Jackson（`ruoyi-common-json`）。
 
-建议（后续）：
+#### 本轮后端传递依赖升级（2026-08-13）
 
-- 删除未使用依赖
-- 迁移至 Jackson 或 fastjson2
-- 禁止启用 AutoType
-- 对完整传递依赖树实施 SCA
+| 组件 | 原版本 | 现版本 |
+|---|---|---|
+| Netty BOM | 4.1.132.Final（Boot 3.5.14） | **4.1.136.Final** |
+| Jackson BOM | 2.21.2 | **2.21.5** |
+| BouncyCastle | 1.80 | **1.84** |
+| warm-flow | 1.8.4 | **1.8.5** |
+| commons-lang3 | 3.17.0 | **3.18.0** |
+| POI | 5.3.0 | **5.4.1** |
+| httpcore5 | 5.3.6 | **5.4.3** |
+| postgresql JDBC | 42.7.10/42.7.11 | **42.7.12** |
+| fory-core（Redis 直依，未使用） | 0.13.1 | **已删除** |
+
+SnailJob 传递的 `fory-core` 0.13.0 见豁免 EXM-001。
 
 ### 8.3 CI 与工具
 
 **已增强：** `.github/workflows/security-dependency-scan.yml`
 
-- 后端 OWASP dependency-check（CVSS≥9 阻断）
-- Spring Boot ≥3.5.14 地板断言
+- 后端 OWASP dependency-check（CVSS≥9 阻断；GitHub secret `NVD_API_KEY` 可选）
+- Spring Boot ≥3.5.16 地板断言
+- Maven Enforcer：Java 21、Maven ≥3.8、禁止 `com.alibaba:fastjson`
 - 前端 Vite/Vitest/Axios/ECharts/DOMPurify 地板断言 + 禁止重新引入 `js-cookie`
 - `npm audit --omit=dev --audit-level=high` 阻断
 - 全量 audit JSON 作为 artifact 留存
 
 **已补充（2026-08-12）：** CycloneDX SBOM（后端 `cyclonedx-maven-plugin:makeAggregateBom` + 前端 `cdxgen`，artifact 保留 90 天）、Gitleaks 工作树秘密扫描（`security-regression.yml`，命中即阻断）
 
-**仍建议补充：** OSV Scanner、Trivy、Maven Enforcer
+**已补充（2026-08-13）：** OSV Scanner 扫描后端 SBOM + `sca_high_gate.py` 对未豁免 Critical/High 阻断；Trivy SBOM 扫描（CRITICAL,HIGH）；豁免到期见 `osv-scanner.toml` / `.trivyignore.yaml` / `backend/docs/security_exemption_ledger.md`
+
+**仍建议补充：** SAST、DAST、授权渗透测试（超出依赖验收）
 
 **建议阻断规则**
 
@@ -1335,10 +1355,10 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 | 整改项 | 状态 |
 |---|---|
 | 建立 SBOM | ✅ 2026-08-12（CI 每周生成后端 `cyclonedx-maven-plugin` 与前端 `cdxgen` CycloneDX SBOM 并保存 90 天产物） |
-| 定期执行 SCA、SAST 和 DAST | 🔶 SCA 已由 dependency-check + npm audit 周扫覆盖；SAST/DAST 待建设 |
+| 定期执行 SCA、SAST 和 DAST | 🔶 SCA 已由 Enforcer + OSV/Trivy SBOM 门禁 + dependency-check + npm audit 覆盖；SAST/DAST 待建设 |
 | 定期开展授权渗透测试 | ⬜ |
 | 建立秘密轮换和泄漏响应流程 | 🔶 CI 已阻断新增泄漏（Gitleaks）；轮换与响应流程待运维建立 |
-| 建立安全豁免到期机制 | ⬜ |
+| 建立安全豁免到期机制 | ✅ 2026-08-13（台账 + `osv-scanner.toml` `ignoreUntil` + `.trivyignore.yaml` `expired_at`；到期后门禁重新失败） |
 | 对认证、工作流和文件上传增加持续安全回归测试 | ✅ 2026-08-12（上传/XSS + 认证 + 工作流越权 + CSRF + 安全事件告警，累计 51 项并纳入 CI） |
 
 ---
@@ -1353,8 +1373,9 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 - [x] 密码重置成功后旧 Token/Session 全部失效
 - [x] 工作流实例查询和写操作均执行发起人或管理员归属校验
 - [x] 修改流程 ID、业务 ID 不能绕过当前归属策略访问其他用户数据
-- [ ] 任务参与者访问非本人发起流程的授权边界已由业务确认
+- [x] 任务参与者访问非本人发起流程的授权边界已由业务确认
 - [x] 默认生产构建不再引入 `ruoyi-demo`
+- [x] 非 demo 模块源码与 CI 门禁确认不暴露 `/demo/**`（`assert_no_demo_mappings.py` + `ProdDemoMappingExclusionTest`）
 - [ ] 生产部署对 `/demo/**` 完成 404 冒烟验证
 - [ ] 旧监控凭据和旧基础设施凭据全部失效
 - [x] 验证码成功使用后不能重复使用，并发消费只有一次成功
@@ -1364,6 +1385,9 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 - [x] 超大图片、超高分辨率图片和恶意 SVG 被拒绝
 - [x] 公告富文本通过明确 HTML 白名单清洗
 - [x] CORS 默认拒绝未授权来源携带凭据访问
+- [x] 生产 profile 对空秘密、开发 JWT 默认值、CORS/Origin `*`、`AUTH_COOKIE_SECURE=false` 启动失败
+- [x] 停用用户、管理员改密与忘记密码重置会使存量会话失效（按 `userType:userId` 踢出）
+- [x] 不同客户端 ID 之间的 Token 交叉使用被拒绝
 - [ ] 生产环境已配置并验证 `OSS_CONTENT_SIGN_SECRET`、`CORS_ALLOWED_ORIGINS` 等环境变量
 - [x] Controller 高风险流程操作已统一接入操作日志，流程变量修改不保存请求数据（2026-08-12 起变量前后值由 `workflow_variable_updated` 安全事件补充记录）
 - [ ] 生产环境日志保留、检索和告警验证（代码侧 `security_event`/`security_alert` 已就绪，待日志平台配置）
@@ -1385,12 +1409,12 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 
 ### 11.3 依赖验收
 
-- [x] Spring Boot 升级至不低于 3.5.14 的兼容安全版本（3.5.14）
+- [x] Spring Boot 升级至不低于 3.5.14 的兼容安全版本（**3.5.16**，3.5.x 最终 OSS 补丁）
 - [x] Vitest 升级至不低于 3.2.6（3.2.7）
 - [x] Vite、Axios、ECharts、DOMPurify 完成升级；js-cookie 已删除
-- [x] 生产依赖 `npm audit --omit=dev --audit-level=high` 无 High+
-- [ ] 完整 Maven 传递依赖树 SCA 无未豁免 Critical（需 CI/本地 OWASP 全量跑通）
-- [ ] 所有历史 High 风险均完成修复或具有正式风险接受记录
+- [x] 生产依赖 `npm audit --omit=dev --audit-level=high` 无 High+（2026-08-13 官方 registry 复测 = 0）
+- [x] 完整 Maven 传递依赖树 SCA 无未豁免 Critical（2026-08-13：CycloneDX 聚合 SBOM + OSV Scanner，未豁免 Critical/High = 0；唯一 Critical 为 SnailJob 传递 Fory，见 EXM-001）
+- [x] 所有历史 High 风险均完成修复或具有正式风险接受记录（见 `backend/docs/security_exemption_ledger.md`）
 - [x] 生成 CycloneDX SBOM 并随发布产物保存（2026-08-12：CI 生成后端聚合 SBOM 与前端 SBOM，artifact 保留 90 天）
 
 ---
@@ -1495,6 +1519,39 @@ WebSocket URL 通常会被代理、网关、服务端、APM 和网络诊断组�
 | 敏感模式扫描 | 未发现 URL Token、密码浏览器存储、SSE Bearer Header 或 Nginx `unsafe-eval` 匹配 |
 
 本轮复测属于代码与本地构建验证，不替代生产环境冒烟、DAST 或历史日志清理。上线前仍需验证 TLS 终止、Secure Cookie、CORS/Origin 白名单和跨域 WebSocket 行为。
+
+---
+
+### 12.8 第三阶段后端剩余验收（2026-08-13）
+
+**代码收口（不涉及真实凭证写入）**
+
+- 生产 profile 启动前置检查：`ProductionSecretChecks` / `ProductionSecurityAutoConfiguration`
+- CORS 精确 Origin：`CorsOriginPolicy` + 响应头单测
+- 停用用户 / 管理员改密 / 忘记密码：`LoginHelper.kickoutSysUser` 按 `userType:userId` 踢会话
+- Token 客户端绑定：`TokenClientBinding`
+- `/demo` 源码门禁：`assert_no_demo_mappings.py`、`ProdDemoMappingExclusionTest`
+- OSS 签名密钥与 HMAC 校验单测：`OssContentAccessServiceTest`
+
+**新增测试文件**
+
+- `ProductionSecretChecksTest`
+- `TokenClientBindingTest`
+- `CorsOriginPolicyTest`
+- `ProdDemoMappingExclusionTest`
+- `OssContentAccessServiceTest`
+- `UserSessionGuardTest`
+
+**执行结果（2026-08-13）**
+
+安全回归白名单：96 项通过、0 失败（含本轮新增 28 项：`ProductionSecretChecksTest` 12、`CorsOriginPolicyTest` 5、`UserSessionGuardTest` 5、`TokenClientBindingTest` 2、`OssContentAccessServiceTest` 2、`ProdDemoMappingExclusionTest` 2）。Maven `BUILD SUCCESS`。
+
+仍须运维闭环（本轮不代填、不轮换）：
+
+- 轮换 MONITOR / MinIO / MySQL / Redis / JWT / OSS / SnailJob 等历史凭据
+- 在生产注入并验证 `OSS_CONTENT_SIGN_SECRET`、`CORS_ALLOWED_ORIGINS` 等
+- 生产入口对 `/demo/**` 做 404 冒烟
+- 日志平台按 `security_event` / `security_alert` 配置保留、检索和告警
 
 ---
 

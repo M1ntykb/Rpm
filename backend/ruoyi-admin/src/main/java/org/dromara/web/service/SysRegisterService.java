@@ -1,6 +1,5 @@
 package org.dromara.web.service;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.crypto.digest.BCrypt;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -21,6 +20,7 @@ import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.log.event.LogininforEvent;
 import org.dromara.common.redis.utils.RedisUtils;
+import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.security.event.SecurityEventLogger;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.common.web.config.properties.CaptchaProperties;
@@ -126,7 +126,7 @@ public class SysRegisterService {
             recordLogininfor(tenantId, username, Constants.LOGIN_FAIL, "密码重置身份验证失败");
             throw new UserException("账号信息或身份验证码错误");
         }
-        StpUtil.kickout(userId);
+        LoginHelper.kickoutSysUser(userId);
         recordLogininfor(tenantId, username, Constants.LOGIN_SUCCESS, "密码重置成功，已注销现有会话");
     }
 

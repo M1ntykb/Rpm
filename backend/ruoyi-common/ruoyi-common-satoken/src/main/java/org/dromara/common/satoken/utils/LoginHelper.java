@@ -1,5 +1,6 @@
 package org.dromara.common.satoken.utils;
 
+import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.session.SaSession;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
@@ -228,6 +229,22 @@ public class LoginHelper {
             return true;
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /**
+     * 使指定系统用户的全部存量会话失效。登录 ID 为 {@code userType:userId}，不能只踢数字 userId。
+     */
+    public static void kickoutSysUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        for (UserType userType : UserType.values()) {
+            try {
+                StpUtil.kickout(userType.getUserType() + ":" + userId);
+            } catch (NotLoginException ignored) {
+                // 该用户类型下没有会话时 kickout 可能抛未登录，忽略后继续踢其他类型
+            }
         }
     }
 

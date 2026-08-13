@@ -38,13 +38,16 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
+      - name: Assert production sources exclude /demo mappings
+        run: python3 backend/script/shell/assert_no_demo_mappings.py
+
       - name: Run security regression tests
         working-directory: backend
         run: |
           mvn -B -ntp test -Pdev -DskipTests=false \
-            -pl ruoyi-admin,ruoyi-modules/ruoyi-workflow,ruoyi-modules/ruoyi-system,ruoyi-common/ruoyi-common-security \
+            -pl ruoyi-admin,ruoyi-modules/ruoyi-workflow,ruoyi-modules/ruoyi-system,ruoyi-common/ruoyi-common-security,ruoyi-common/ruoyi-common-web \
             -am \
-            -Dtest='VerificationCodeServiceTest,SysRegisterServiceTest,FlwInstanceServiceAuthTest,FlwTaskServiceAuthTest,FlowParticipantCheckerTest,SecurityEventLoggerTest,CsrfOriginValidatorTest,NoticeContentSanitizerTest,SecureUploadServiceTest,SysUserOssPathBuilderTest' \
+            -Dtest='VerificationCodeServiceTest,SysRegisterServiceTest,FlwInstanceServiceAuthTest,FlwTaskServiceAuthTest,FlowParticipantCheckerTest,SecurityEventLoggerTest,CsrfOriginValidatorTest,NoticeContentSanitizerTest,SecureUploadServiceTest,SysUserOssPathBuilderTest,ProductionSecretChecksTest,TokenClientBindingTest,CorsOriginPolicyTest,ProdDemoMappingExclusionTest,OssContentAccessServiceTest,UserSessionGuardTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Upload surefire reports

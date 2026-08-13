@@ -4045,3 +4045,157 @@ REJECT: dept_leader / admin_approve → submit
 
 **建议下一窗口第一动作：**发布前端 + 重启后端 → 抽验本节"五、未决-2"清单与审批记录弹窗 → 回归门户轨分组与详情页新窗口。
 
+---
+
+## 续接工作记录（2026-08-13，依赖验收剩余项）
+
+> 对应审计报告 v1.7 §11.3 / §8.2 / §8.3 / §10.4。凭证相关项未擅自处理。
+
+### 一、已落地
+
+| 项 | 内容 | 状态 |
+|----|------|------|
+| Fastjson | 确认未进入生产传递树；从 BOM 删除；Enforcer 禁止 `com.alibaba:fastjson` | ✅ |
+| Spring Boot | 3.5.14 → **3.5.16**（3.5.x 最终 OSS 补丁） | ✅ |
+| 传递依赖补丁 | Netty 4.1.136、Jackson 2.21.5、BC 1.84、warm-flow 1.8.5、lang3 3.18.0、POI 5.4.1、httpcore5 5.4.3、PG JDBC 42.7.12；删除未使用的 Redis 侧 Fory 直依 | ✅ |
+| Maven 传递树 SCA | CycloneDX 聚合 SBOM（405 组件）+ OSV Scanner：**未豁免 Critical/High = 0** | ✅ |
+| 前端 audit | `npm audit --omit=dev --audit-level=high --registry https://registry.npmjs.org` = 0（npmmirror 无 audit API，本地须走官方源） | ✅ |
+| Enforcer / OSV / Trivy CI | `security-dependency-scan.yml` 增加 Enforcer、OSV SBOM 门禁、Trivy CRITICAL/HIGH | ✅ |
+| 豁免到期 | `backend/docs/security_exemption_ledger.md` + `osv-scanner.toml` `ignoreUntil` + `.trivyignore.yaml` `expired_at` | ✅ |
+| 安全回归 | Boot 升级后 53 项相关单测通过（workflow 30 + admin 14 + security 9） | ✅ |
+
+### 二、正式风险接受（未过期）
+
+- **EXM-001** SnailJob 传递 `fory-core` 0.13.0（Critical，GHSA-8f39）：内部 RPC 序列化，独立升级会破坏协议；到期 **2026-11-13**
+- EXM-002/003/004：无上游修复的 Medium（dynamic-datasource、commons-lang 2.4、undertow），扫描保持可见、不阻断
+- EXM-005：Spring Boot 3.5 OSS 已 EOL，4.x 迁移单独立项
+
+### 三、凭证（需你提供，未写入仓库）
+
+OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申请：https://nvd.nist.gov/developers/request-an-api-key）。请把密钥加到 GitHub Actions **repository secret**，名称必须是 `NVD_API_KEY`。CI 已按该名称读取；没有密钥时 OWASP 任务会告警并可能因 NVD 限速失败。OSV/Trivy 不需要该密钥。
+
+**不要**把 NVD Key、OSS Index Token 或任何业务凭据提交进仓库。
+
+### 四、未决（非本轮依赖验收）
+
+1. [ ] 配置 GitHub secret `NVD_API_KEY` 后手动跑一次 `Security Dependency Scan`，确认 OWASP aggregate 也通过
+2. [ ] BE-05/BE-06 凭据轮换、生产 TLS/Cookie/CORS、OSS_CONTENT_SIGN_SECRET
+3. [ ] 2026-11-13 前复审 EXM-001（SnailJob/Fory）与 Boot 4.x（EXM-005）
+
+---
+
+## 续接工作记录（2026-08-13，后端剩余验收）
+
+> 对应审计报告 v1.8 §11.1。NVD Key 按你的要求跳过。涉及凭证的项**没有**轮换、没有写入仓库、没有代填生产值。
+
+### 一、凭证（需你/运维执行，我未操作）
+
+请尽快轮换并在生产注入（不要把真实值发到聊天或提交进 Git）：
+
+| 变量 | 用途 |
+|------|------|
+| `MONITOR_USERNAME` / `MONITOR_PASSWORD` | Spring Boot Admin；旧值已进过 Git 历史，必须轮换后验证旧密码无法登录 |
+| `RPM_MYSQL_USER` / `RPM_MYSQL_PASSWORD` | 主库/业务库 |
+| `RPM_REDIS_PASSWORD` | Redis |
+| `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` / `MINIO_KMS_SECRET_KEY` | 对象存储 |
+| `JWT_SECRET_KEY` | Sa-Token JWT；禁止使用 `application-dev.yml` 里的公开开发默认串 |
+| `OSS_CONTENT_SIGN_SECRET` | 浏览器代理内容签名，≥32 字节 |
+| `SNAIL_JOB_TOKEN` | SnailJob 接入令牌 |
+| `CORS_ALLOWED_ORIGINS` | 精确前端 Origin，逗号分隔，禁止 `*`；同源 `/prod-api` 可留空 |
+| `AUTH_COOKIE_SECURE` | 生产 HTTPS 必须 `true` |
+| `SECURITY_TRUSTED_ORIGINS` / `WEBSOCKET_ALLOWED_ORIGINS` | 仅跨域场景，禁止 `*` |
+
+生产 `prod` profile 现在会在启动时检查上述项是否为空、是否为开发 JWT 默认值、是否含 `*`；**不会**替你生成或写入密钥。
+
+### 二、已落地的代码验收
+
+| 项 | 内容 |
+|----|------|
+| 生产启动失败 | `ProductionSecretChecks`：空监控密码/SnailJob Token/MySQL/Redis 密码、短 JWT、开发 JWT 默认值、`AUTH_COOKIE_SECURE=false`、CORS/CSRF/WebSocket 通配来源、短 OSS 签名密钥 |
+| CORS | 仅精确 Origin；`*` 启动失败；单测覆盖未授权来源不回显 ACAO |
+| `/demo` | CI + `ProdDemoMappingExclusionTest` 扫描非 demo 模块；生产 404 冒烟仍待部署环境 |
+| 会话 | 停用用户、管理员改密、忘记密码按 `sys_user:{id}` / `app_user:{id}` 踢会话（修复原先只踢数字 userId） |
+| Token clientid | `TokenClientBinding` 单测：Header Token 交叉 client 拒绝；Cookie 会话可缺省 |
+| OSS 签名 | 短密钥启动失败；合法签名通过、篡改/过期拒绝 |
+
+### 三、仍待运维
+
+1. [ ] 轮换历史监控/基础设施凭据，并验证旧值失效
+2. [ ] 生产注入并验证上表环境变量（真实值不要回传到本仓库）
+3. [ ] 生产入口对 `/demo/**` 做 404 冒烟
+4. [ ] 日志平台按 `security_event` / `security_alert` 配保留、检索、告警
+5. [ ] （可选）配置 GitHub secret `NVD_API_KEY` 后跑 OWASP 全量 NVD
+
+---
+
+## 续接工作记录（2026-08-13，Docker 容器当生产更新 JAR）
+
+> 按你的要求：暂时沿用旧凭证，不轮换；把 `rpm-ruoyi-admin` 的 jar 换成刚打包的安全整改产物。Docker 视为临时生产入口。
+
+### 已执行
+
+- 启动 Docker Desktop；`mvn -Pprod` 打包 `ruoyi-admin.jar`（约 178MB，Boot **3.5.16**，jar 内无 `org/dromara/demo`）
+- `docker cp` 替换 `rpm-ruoyi-admin:/ruoyi/server/app.jar` 并 recreate（`.env` 注入 JWT/OSS/API 加解密等，真实值未入库）
+- 下午较早时 `172.16.17.102` 不通，曾短暂改连本机 MySQL + 栈内 Redis；复测后远端 3306/6379/8080/9000 均通，**已改回统一走远端** `base_hk_project_v2` / Redis db11，并移除 `rpm-redis` 旁路
+- HTTP 入口 `AUTH_COOKIE_SECURE=false`（否则 Secure Cookie 无法登录）
+
+### 冒烟（切回远端后）
+
+| 项 | 结果 |
+|----|------|
+| 容器环境 | `RPM_MYSQL_HOST=172.16.17.102`，`RPM_MYSQL_MASTER_DB=base_hk_project_v2`，Redis 同主机 |
+| `GET /auth/code` | HTTP 200，返回验证码图 |
+| `GET /demo/**` | 业务码 404（`No endpoint GET /demo/...`） |
+| Nginx `http://127.0.0.1/prod-api/auth/code` | 200 |
+| `GET /actuator/health` | 401（需监控 Basic） |
+| 容器 | `rpm-ruoyi-admin` healthy；`rpm-ruoyi-web` Up |
+
+入口：http://localhost （前端仍是约 3 周前的 web 镜像，本次只更新了后端 jar）
+
+---
+
+## 续接工作记录（2026-08-13，全日工作量总览）
+
+> 审计报告 **v1.7（依赖）→ v1.8（后端剩余验收）**。NVD Key 按要求跳过；历史凭据按要求暂不轮换。
+
+### 一、依赖验收（§11.3）
+
+| 项 | 结果 |
+|----|------|
+| Spring Boot | 3.5.14 → **3.5.16**（3.5.x 最终 OSS 补丁）；Netty 4.1.136、Jackson 2.21.5 等补丁 BOM 覆盖 |
+| Fastjson | 确认未进生产传递树；BOM 删除；Enforcer 禁止 `com.alibaba:fastjson` |
+| 前端 audit | `npm audit --omit=dev --audit-level=high`（官方 registry）= 0 |
+| SCA | CycloneDX 生产 SBOM + OSV Scanner：**未豁免 Critical/High = 0**；Trivy CRITICAL/HIGH（`--ignore-unfixed`）= 0 |
+| 豁免 | `backend/docs/security_exemption_ledger.md`；EXM-001 Fory（SnailJob 传递）到期 **2026-11-13** |
+| CI | `security-dependency-scan.yml`：Enforcer、OSV 门禁脚本 `sca_high_gate.py`、Trivy、可选 `NVD_API_KEY` |
+
+### 二、后端剩余验收（§11.1 代码侧）
+
+| 项 | 结果 |
+|----|------|
+| 生产启动失败 | `ProductionSecretChecks`（仅 `prod` profile）：空秘密、开发 JWT 默认值、CORS/Origin `*`、`AUTH_COOKIE_SECURE=false` |
+| CORS | 仅精确 Origin；单测确认未授权来源不回显 ACAO |
+| `/demo` | CI `assert_no_demo_mappings.py` + `ProdDemoMappingExclusionTest`；Docker 入口业务码 404 |
+| 会话 | 停用/改密/忘记密码按 `userType:userId` 踢会话（`UserSessionGuard` / `LoginHelper.kickoutSysUser`） |
+| Token clientid | `TokenClientBinding`：Header Token 交叉客户端拒绝 |
+| OSS 签名 | 短密钥拒绝；合法签名通过、篡改/过期失败 |
+| 回归 | 安全白名单 **96** 项通过、0 失败 |
+
+**代码侧仍待运维（未代填密钥）：** 凭据轮换、生产 HTTPS Cookie、日志平台告警、`NVD_API_KEY`。
+
+### 三、Docker 临时生产
+
+- 新 jar 已打入 `rpm-ruoyi-admin`；栈当前 **统一连远端 172.16.17.102**
+- 验证码、`/demo` 404、Nginx `/prod-api` 已冒烟
+- 前端容器镜像未重建
+
+### 四、同期业务改动（一并提交）
+
+工作区另有 RPM 业务改动（安全整改前已在工作树）：统一 `RpmApproveDialog`、成果分类型字段、立项后首次执行预算从申报经费复制明细、发票/合同/过程跟踪等页审批交互。
+
+### 五、建议下一窗口
+
+1. 重建 `rpm-ruoyi-web` 前端镜像（当前仍是约 3 周前 dist）
+2. 凭据轮换后验证旧值失效（BE-05/BE-06）
+3. 配置 `NVD_API_KEY` 后补跑 OWASP 全量 NVD
+4. 2026-11-13 前复审 EXM-001 / Boot 4.x（EXM-005）

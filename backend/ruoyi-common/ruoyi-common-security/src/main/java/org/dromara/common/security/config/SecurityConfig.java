@@ -17,6 +17,7 @@ import org.dromara.common.core.utils.ServletUtils;
 import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.security.auth.TokenClientBinding;
 import org.dromara.common.security.config.properties.SecurityProperties;
 import org.dromara.common.security.csrf.CsrfOriginInterceptor;
 import org.dromara.common.security.csrf.CsrfOriginValidator;
@@ -79,11 +80,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         String authorization = request.getHeader(StpUtil.getTokenName());
                         boolean cookieAuthenticated = StringUtils.isBlank(authorization)
                             && CsrfOriginValidator.hasCookieToken(request, StpUtil.getTokenName());
-                        boolean requestClientMissing = StringUtils.isBlank(headerCid) && StringUtils.isBlank(paramCid);
-                        if (StringUtils.isBlank(clientId)
-                            || (!(cookieAuthenticated && requestClientMissing)
-                            && !StringUtils.equalsAny(clientId, headerCid, paramCid))) {
-                            // token 无效
+                        if (!TokenClientBinding.matchesRequest(clientId, headerCid, paramCid, cookieAuthenticated)) {
                             throw NotLoginException.newInstance(StpUtil.getLoginType(),
                                 "-100", "客户端ID与Token不匹配",
                                 StpUtil.getTokenValue());

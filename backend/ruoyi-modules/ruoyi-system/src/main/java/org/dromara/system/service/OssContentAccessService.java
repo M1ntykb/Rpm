@@ -48,14 +48,24 @@ public class OssContentAccessService {
     }
 
     public void verify(Long ossId, Long exp, String sign) {
+        verifySignature(ossId, exp, sign, Instant.now().getEpochSecond(), resolveSecret());
+    }
+
+    static String hmacSign(Long ossId, long exp, String secret) {
+        requireQualifiedSecret(secret);
+        String payload = ossId + ":" + exp;
+        HMac hmac = new HMac(HmacAlgorithm.HmacSHA256, secret.getBytes(StandardCharsets.UTF_8));
+        return hmac.digestHex(payload);
+    }
+
+    static void verifySignature(Long ossId, Long exp, String sign, long now, String secret) {
         if (ossId == null || exp == null || StringUtils.isBlank(sign)) {
             throw new ServiceException("附件访问签名无效");
         }
-        long now = Instant.now().getEpochSecond();
         if (exp < now || exp > now + MAX_TTL_SECONDS) {
             throw new ServiceException("附件访问签名已过期或有效期非法");
         }
-        byte[] expected = HexUtil.decodeHex(sign(ossId, exp));
+        byte[] expected = HexUtil.decodeHex(hmacSign(ossId, exp, secret));
         byte[] actual;
         try {
             actual = HexUtil.decodeHex(sign);
@@ -68,17 +78,19 @@ public class OssContentAccessService {
     }
 
     private String sign(Long ossId, long exp) {
-        String payload = ossId + ":" + exp;
-        HMac hmac = new HMac(HmacAlgorithm.HmacSHA256, resolveSecret().getBytes(StandardCharsets.UTF_8));
-        return hmac.digestHex(payload);
+        return hmacSign(ossId, exp, resolveSecret());
     }
 
     private String resolveSecret() {
         String secret = SpringUtils.getProperty(SIGN_SECRET_KEY);
+        requireQualifiedSecret(secret);
+        return secret;
+    }
+
+    static void requireQualifiedSecret(String secret) {
         if (StringUtils.isBlank(secret) || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
             throw new IllegalStateException("oss.content-sign-secret 必须配置为至少 32 字节的独立随机密钥");
         }
-        return secret;
     }
 
     private long resolveTtlSeconds() {
