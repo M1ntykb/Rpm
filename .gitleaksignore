@@ -1,0 +1,6 @@
+# 指纹放行（与 .gitleaks.toml path allowlist 双保险；dir 扫描格式 path:rule:line）
+# 均为上游/本地公开演示串，禁止用于生产。
+
+backend/ruoyi-admin/src/main/resources/application-dev.yml:generic-api-key:200
+backend/ruoyi-admin/src/main/resources/application-dev.yml:generic-api-key:220
+plus-ui-ts/.env.development:generic-api-key:28

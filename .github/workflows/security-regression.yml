@@ -93,10 +93,13 @@ jobs:
 
       # 固定版本避免供应链漂移；扫描工作树即可阻断任何新增进入跟踪文件的秘密
       # 8.19+ 才提供 `gitleaks dir`（替代旧版 detect --no-git）；勿再钉 8.18.x
+      # 必须显式 --config：避免漏载仓库根 .gitleaks.toml（本地演示凭据 allowlist）
       - name: Run Gitleaks
         run: |
+          set -euo pipefail
           GITLEAKS_VERSION=8.30.1
+          test -f .gitleaks.toml
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
           tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks version
-          ./gitleaks dir --redact --exit-code 1 .
+          ./gitleaks dir --config .gitleaks.toml --redact --exit-code 1 .
