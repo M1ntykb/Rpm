@@ -27,37 +27,28 @@ concurrency:
 jobs:
   backend-security-tests:
     name: Backend security unit tests
-    runs-on: ubuntu-latest
+    # 使用预装 JDK21+Maven 的镜像，避免 setup-java 再从 github.com/adoptium 拉包（内网易超时）
+    runs-on: java-maven
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-          cache: 'maven'
-
       - name: Assert production sources exclude /demo mappings
-        run: python3 backend/script/shell/assert_no_demo_mappings.py
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            apt-get update -qq && apt-get install -y -qq python3
+          fi
+          python3 backend/script/shell/assert_no_demo_mappings.py
 
       - name: Run security regression tests
         working-directory: backend
         run: |
+          java -version
           mvn -B -ntp test -Pdev -DskipTests=false \
             -pl ruoyi-admin,ruoyi-modules/ruoyi-workflow,ruoyi-modules/ruoyi-system,ruoyi-common/ruoyi-common-security,ruoyi-common/ruoyi-common-web \
             -am \
             -Dtest='VerificationCodeServiceTest,SysRegisterServiceTest,FlwInstanceServiceAuthTest,FlwTaskServiceAuthTest,FlowParticipantCheckerTest,SecurityEventLoggerTest,CsrfOriginValidatorTest,NoticeContentSanitizerTest,SecureUploadServiceTest,SysUserOssPathBuilderTest,ProductionSecretChecksTest,TokenClientBindingTest,CorsOriginPolicyTest,ProdDemoMappingExclusionTest,OssContentAccessServiceTest,UserSessionGuardTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
-
-      - name: Upload surefire reports
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: surefire-reports
-          path: backend/**/target/surefire-reports/*.txt
-          retention-days: 14
-          if-no-files-found: ignore
 
   frontend-security-tests:
     name: Frontend URL security tests
