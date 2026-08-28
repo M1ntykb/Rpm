@@ -34,11 +34,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Assert production sources exclude /demo mappings
+        # 不用 python3，避免 CI 镜像依赖 apt；逻辑与 assert_no_demo_mappings.py 对齐
         run: |
-          if ! command -v python3 >/dev/null 2>&1; then
-            apt-get update -qq && apt-get install -y -qq python3
+          set -euo pipefail
+          hits="$(grep -RInE --include='*.java' \
+            '@(RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping)[[:space:]]*\([[:space:]]*(value[[:space:]]*=[[:space:]]*)?"/demo' \
+            backend \
+            | grep -v '/ruoyi-demo/' \
+            | grep -v '/target/' \
+            || true)"
+          pkg="$(grep -RInE --include='*.java' '^package[[:space:]]+org\.dromara\.demo\b' backend \
+            | grep -v '/ruoyi-demo/' \
+            | grep -v '/target/' \
+            || true)"
+          if [ -n "${hits}${pkg}" ]; then
+            echo "Production modules must not expose /demo or org.dromara.demo:"
+            printf '%s\n%s\n' "$hits" "$pkg"
+            exit 1
           fi
-          python3 backend/script/shell/assert_no_demo_mappings.py
+          echo "OK: no demo mappings outside ruoyi-demo"
 
       - name: Run security regression tests
         working-directory: backend

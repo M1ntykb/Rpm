@@ -1,0 +1,13 @@
+# Gitleaks 配置：沿用默认规则，仅放行「本地/上游公开演示」文件。
+# 生产密钥不得写入这些文件；prod/docker 配置仍走环境变量注入。
+title = "RuoYi-Vue-Plus RPM"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local/dev-only upstream demo credentials (not for production)"
+paths = [
+  '''(^|/)plus-ui-ts/\.env\.development$''',
+  '''(^|/)backend/ruoyi-admin/src/main/resources/application-dev\.yml$''',
+]
