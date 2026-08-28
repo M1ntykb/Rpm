@@ -1,12 +1,6 @@
 <template>
   <div class="task-card-list">
-    <div
-      v-for="item in items"
-      :key="item.key"
-      class="task-card"
-      :class="{ 'is-urgent': item.urgent }"
-      @click="emit('select', item)"
-    >
+    <div v-for="item in items" :key="item.key" class="task-card" :class="{ 'is-urgent': item.urgent }" @click="emit('select', item)">
       <div class="task-card__badge" :class="item.urgent ? 'is-urgent' : 'is-normal'">
         {{ item.urgent ? t('common.urgent') : t('common.normal') }}
       </div>
@@ -19,7 +13,7 @@
         </div>
         <div v-if="item.flowName" class="task-card__flow">{{ item.flowName }} · {{ item.nodeName }}</div>
       </div>
-      <el-button type="primary" size="small" @click.stop="emit('handle', item)">{{ t('common.handle') }}</el-button>
+      <el-button type="primary" size="small" @click.stop="emit('handle', item)">{{ actionText }}</el-button>
     </div>
     <empty-state v-if="!items.length" :description="t('profile.noTodo')" />
   </div>
@@ -42,9 +36,17 @@ export interface TaskCardItem {
 
 const { t } = useI18n();
 
-defineProps<{
-  items: TaskCardItem[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    items: TaskCardItem[];
+    actionLabel?: string;
+  }>(),
+  {
+    actionLabel: ''
+  }
+);
+
+const actionText = computed(() => props.actionLabel || t('common.handle'));
 
 const emit = defineEmits<{
   select: [item: TaskCardItem];
@@ -79,6 +81,23 @@ const emit = defineEmits<{
     box-shadow: 0 4px 12px rgba(67, 97, 238, 0.12);
   }
 
+  @media (hover: none) {
+    &:hover {
+      transform: none;
+    }
+  }
+
+  @media (max-width: 991px) {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+
+    .el-button {
+      width: 100%;
+    }
+  }
+
   &__badge {
     flex-shrink: 0;
     padding: 2px 10px;
@@ -109,6 +128,13 @@ const emit = defineEmits<{
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  @media (max-width: 991px) {
+    &__title {
+      white-space: normal;
+      word-break: break-word;
+    }
   }
 
   &__meta,

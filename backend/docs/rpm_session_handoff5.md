@@ -4199,3 +4199,94 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 2. 凭据轮换后验证旧值失效（BE-05/BE-06）
 3. 配置 `NVD_API_KEY` 后补跑 OWASP 全量 NVD
 4. 2026-11-13 前复审 EXM-001 / Boot 4.x（EXM-005）
+
+---
+
+## 续接工作记录（2026-08-25，现有前端移动端适配优化）
+
+> 追加时间：2026-08-25 晚间。范围：**只做现有 plus-ui-ts 窄屏体验**，不新建 H5/小程序、不改业务接口。  
+> 承接 2026-07-17「侧栏/发票合同执行/办理页」与 07-16 头像弹窗；本轮补 **壳层 + 未卡片化的高频列表**。  
+> 已随本批改动提交推送；Docker `rpm-ruoyi-web` 镜像仍未重建。断点仍与 `layout/index.vue` `WIDTH=992` 对齐（CSS `max-width: 991px`）。
+
+### 一、相对历史会话的位置
+
+| 既有（07-16 / 07-17） | 本晚增量 |
+|----------------------|----------|
+| 侧栏路由后收起、门户抽屉 `min(82vw, 280px)` | 窄屏**隐藏 TagsView**，主区不再预留 34px 页签高度（`--tags-view-height: 0`） |
+| 发票/合同/预算执行/多数 RPM 列表已 `MobileDataCard` | 补 **公告、站内信、过程追踪筛选、项目详情嵌套表、申报成员表** |
+| 办理页审批底栏换行 | 补 **待办/已办/抄送/全部待办/我发起的** 卡片 |
+| 顶栏移动端仅搜索+语言（消息铃铛被桌面 `v-if` 藏掉） | **窄屏恢复消息铃铛**（popover `90vw`） |
+| `mobile.scss` 弹窗/筛选/审批条 | 防横向溢出、输入 16px（减 iOS 聚焦放大）、确认框/日期范围近全宽、Tab 横滑、分页精简、刘海 `viewport-fit=cover` |
+
+### 二、壳层与全局组件
+
+| 项 | 改动 | 路径 |
+|----|------|------|
+| 页签 | 移动端不渲染 TagsView；`hasTagsView` 同步，避免 AppMain 多留 padding | `layout/index.vue` |
+| 顶栏 | 消息入口桌面/手机共用；窄屏压缩图标间距 | `layout/components/Navbar.vue` |
+| 分页 | `device==='mobile'` 时 layout=`prev, pager, next, total`，pagerCount=5 | `components/Pagination/index.vue` |
+| 查询折叠 | RightToolbar 挂载时若已是 mobile 则 `showSearch=false` | `components/RightToolbar/index.vue` |
+| 卡片/待办卡 | 极窄屏字段单列；待办卡可换行、按钮全宽、无 hover 位移 | `MobileDataCard.vue`、`TaskCardList.vue` |
+| 全局样式 | 见上表「本晚增量」 | `assets/styles/mobile.scss` |
+| Viewport | 增加 `viewport-fit=cover` | `plus-ui-ts/index.html` |
+| 登录/注册 | 主按钮 `min-height: 44px` | `views/login.vue`、`views/register.vue` |
+| 首页 | 快捷入口窄屏 2 列（不再 1 列），去掉触控 hover 上移 | `views/index.vue` |
+
+### 三、业务页（表格 → 卡片 / 筛选折叠）
+
+**科研 RPM**
+
+| 页 | 说明 |
+|----|------|
+| 公告 `rpm/notice` | `MobileDataCard`；窄屏藏批量改删；弹窗 `label-position=top` |
+| 站内信 `rpm/message` | 卡片：已读状态 + 标记已读/打开 |
+| 过程追踪 `processTrace` | 筛选项改 `page-filter-select`；日期/操作人/快捷区间可折叠；流程图弹窗 96% |
+| 项目详情 `ProjectDetailContent` | 指标 `xs=24`；描述列 1；成员/里程碑/执行/成果改卡片；变更履历弹窗 96% |
+| 详情整页 `manage/detail` | 标题行允许换行 |
+| 申报成员 `ApplyFormMembersSection` | 窄屏可编辑为逐条表单卡（不再横滑 8 列表格）；只读走 `MobileDataCard` |
+
+**工作流**
+
+| 页 | 说明 |
+|----|------|
+| 我的待办 `taskWaiting` | 窄屏强制卡片，隐藏表/卡切换 |
+| 我的已办 / 抄送 | `TaskCardList`，按钮文案为「查看」 |
+| 全部待办 `allTaskWaiting` | 卡片含查看 + 待办态「流程干预」 |
+| 我发起的 `myDocument` | 分类树默认收起；列表卡片（查看/编辑/删除/撤销） |
+
+**系统**
+
+| 页 | 说明 |
+|----|------|
+| 用户管理 | 部门树默认收起；列表卡片（状态开关 + 编辑/删除/重置/授权）；窄屏藏批量改删 |
+
+角色/字典/监控/OSS 等仍走「表格横滑 + 全局 `mobile.scss`」，**未逐页卡片化**。
+
+### 四、验证（本会话）
+
+| 项 | 结果 |
+|----|------|
+| 改动 .vue ESLint | 已跑 `npx eslint`，**0 error**（含 prettier --fix） |
+| `vue-tsc --noEmit` | 仓库内仍有一批**既有**报错（UserSelect 目录导入、用户页 daterange、notice rules `type:'array'` 等）；本轮引入的 `useI18n` 未导入、`categoryName` 类型、`handleUpdate(UserVO)` 已当场修掉 |
+| 真机 / Chrome 设备模式 | **未做**：本会话无浏览器自动化；不能声称「手机已点通」 |
+| 桌面 >992px | 代码路径用 `isMobile` / 媒体查询隔离，逻辑上表格+页签保留；**未做并排截图对比** |
+
+### 五、未决 / 续接注意
+
+1. [ ] Chrome 设备模式 375×812 抽验：顶栏消息、侧栏点菜单后收起、待办/用户/公告为卡片、项目详情单列、桌面页签仍在。
+2. [ ] 角色、字典、部门、监控、OSS、流程定义等后台宽表如需卡片，按 `MobileDataCard` + `useMobileListView` 同模式继续。
+3. [ ] 发版前重建 `rpm-ruoyi-web`（handoff 08-13 已记前端镜像偏旧；本轮 dist 也尚未打进容器）。
+4. [x] 本轮改动已提交推送；后续勿混入 `.env`、含真实密码的脚本、`rtk/history.db`。
+
+### 六、关键路径速查
+
+| 类型 | 路径 |
+|------|------|
+| 全局窄屏 | `plus-ui-ts/src/assets/styles/mobile.scss` |
+| 列表辅助 | `plus-ui-ts/src/composables/useMobileListView.ts` |
+| 卡片 | `plus-ui-ts/src/components/Page/MobileDataCard.vue` |
+| 壳层 | `plus-ui-ts/src/layout/index.vue`、`layout/components/Navbar.vue` |
+
+### 七、建议下一窗口第一动作
+
+用本机 Vite（或已热更新的前端）打开登录页 → 切 375 宽 → 登录后点顶栏铃铛、待办、用户管理、一条项目详情。通过后再考虑 commit（仅 `plus-ui-ts` 前端文件）。

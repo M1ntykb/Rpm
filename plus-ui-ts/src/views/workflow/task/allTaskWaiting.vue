@@ -1,9 +1,6 @@
 <template>
   <div class="page-container">
-    <transition
-      :enter-active-class="proxy?.animate?.searchAnimate?.enter"
-      :leave-active-class="proxy?.animate?.searchAnimate?.leave"
-    >
+    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
@@ -46,7 +43,7 @@
       <el-tabs v-model="tab" @tab-click="changeTab">
         <el-tab-pane name="waiting" :label="t('workflowTaskWait.tabWaiting')"> </el-tab-pane>
         <el-tab-pane name="finish" :label="t('workflowTaskWait.tabFinished')"> </el-tab-pane>
-        <el-table v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
+        <el-table v-if="!isMobile" v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
           <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
           <el-table-column
@@ -123,6 +120,27 @@
             </template>
           </el-table-column>
         </el-table>
+        <div v-else v-loading="loading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in taskList"
+            :key="row.id"
+            :title="row.businessTitle || row.flowName || row.nodeName || '-'"
+            :subtitle="row.createTime"
+            :fields="[
+              { label: t('workflowTaskWait.flowName'), value: row.flowName },
+              { label: t('workflowTaskWait.taskName'), value: row.nodeName },
+              { label: t('workflowTaskWait.applicant'), value: row.createByName }
+            ]"
+          >
+            <template #actions>
+              <el-button type="primary" size="small" icon="View" @click="handleView(row)">{{ t('workflowTaskWait.view') }}</el-button>
+              <el-button v-if="tab === 'waiting'" type="primary" size="small" icon="Setting" @click="handleMeddle(row)">{{
+                t('workflowTaskWait.processMeddle')
+              }}</el-button>
+            </template>
+          </MobileDataCard>
+          <el-empty v-if="!loading && !taskList.length" :description="t('common.empty')" />
+        </div>
         <pagination
           v-show="total > 0"
           v-model:page="queryParams.pageNum"
@@ -151,6 +169,8 @@ import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
 import processMeddle from '@/components/Process/processMeddle';
 import messageType from '@/components/Process/MessageType';
 import { UserVO } from '@/api/system/user/types';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const userSelectRef = ref<InstanceType<typeof UserSelect>>();
 const processMeddleRef = ref<InstanceType<typeof processMeddle>>();
@@ -168,6 +188,7 @@ const single = ref(true);
 const multiple = ref(true);
 const userMultiple = ref(false);
 const showSearch = ref(true);
+const { isMobile } = useMobileListView();
 const total = ref(0);
 const taskList = ref([]);
 const buttonType = ref('');

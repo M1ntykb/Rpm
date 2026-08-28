@@ -10,14 +10,7 @@
       </div>
     </el-card>
 
-    <el-alert
-      v-if="!projectId"
-      type="warning"
-      :closable="false"
-      show-icon
-      :title="t('projectManage.detailPage.missingId')"
-      class="mb-4"
-    />
+    <el-alert v-if="!projectId" type="warning" :closable="false" show-icon :title="t('projectManage.detailPage.missingId')" class="mb-4" />
 
     <project-detail-content v-if="projectId" :project-id="projectId" active-tab="inProgress" />
   </div>
@@ -55,11 +48,14 @@ const goBack = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 
   &__left {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
   }
 
   &__title {

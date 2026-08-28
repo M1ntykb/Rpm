@@ -186,7 +186,6 @@ const handleRegister = () => {
       if (!err) {
         const username = registerForm.value.username;
         await ElMessageBox.alert(t('register.registerSuccess', { username }), t('register.systemPrompt'), {
-          app: undefined,
           type: 'success'
         });
         await router.push('/login');
@@ -452,8 +451,7 @@ html.dark {
 
 @media (max-width: 991px) {
   .register {
-    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
-      env(safe-area-inset-left, 0);
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   }
 
   .register-layout {
@@ -465,6 +463,10 @@ html.dark {
 
   .register-form {
     padding: 22px 18px 8px 18px;
+  }
+
+  .register-btn {
+    min-height: 44px;
   }
 
   .title-box {

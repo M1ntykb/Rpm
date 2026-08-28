@@ -33,21 +33,6 @@
             <svg-icon icon-class="component" />
           </div>
         </el-tooltip>
-        <!-- 消息 -->
-        <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
-          <div>
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
-              <template #reference>
-                <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
-                  <div class="right-menu-item hover-effect" style="display: block"><svg-icon icon-class="message" /></div>
-                </el-badge>
-              </template>
-              <template #default>
-                <notice></notice>
-              </template>
-            </el-popover>
-          </div>
-        </el-tooltip>
         <el-tooltip :content="proxy.$t('navbar.full')" effect="dark" placement="bottom">
           <screenfull id="screenfull" class="right-menu-item hover-effect" />
         </el-tooltip>
@@ -70,7 +55,26 @@
           <lang-select id="lang-select-mobile" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
-      <el-tooltip v-if="settingsStore.portalNav && appStore.device === 'mobile'" :content="proxy.$t('navbar.appCenter')" effect="dark" placement="bottom">
+      <el-tooltip :content="proxy.$t('navbar.message')" effect="dark" placement="bottom">
+        <div>
+          <el-popover placement="bottom-end" trigger="click" transition="el-zoom-in-top" :width="noticePopoverWidth" :persistent="false">
+            <template #reference>
+              <el-badge :value="newNotice > 0 ? newNotice : ''" :max="99">
+                <div class="right-menu-item hover-effect" style="display: block"><svg-icon icon-class="message" /></div>
+              </el-badge>
+            </template>
+            <template #default>
+              <notice></notice>
+            </template>
+          </el-popover>
+        </div>
+      </el-tooltip>
+      <el-tooltip
+        v-if="settingsStore.portalNav && appStore.device === 'mobile'"
+        :content="proxy.$t('navbar.appCenter')"
+        effect="dark"
+        placement="bottom"
+      >
         <div class="right-menu-item hover-effect" @click="openAppCenter">
           <svg-icon icon-class="component" />
         </div>
@@ -118,6 +122,7 @@ const settingsStore = useSettingsStore();
 const portalStore = usePortalStore();
 const noticeStore = storeToRefs(useNoticeStore());
 const newNotice = computed(() => Number(noticeStore.unreadCount.value || 0));
+const noticePopoverWidth = computed(() => (appStore.device === 'mobile' ? '90vw' : 300));
 const sidebarActive = computed(() => (settingsStore.portalNav ? portalStore.secondaryOpen : appStore.sidebar.opened));
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
@@ -160,11 +165,15 @@ const toggleSideBar = () => {
 };
 
 const logout = async () => {
-  await ElMessageBox.confirm(proxy?.$t('navbar.logoutConfirm') as string, proxy?.$t('common.tip') as string, {
-    confirmButtonText: proxy?.$t('common.confirm') as string,
-    cancelButtonText: proxy?.$t('common.cancel') as string,
-    type: 'warning'
-  } as ElMessageBoxOptions);
+  await ElMessageBox.confirm(
+    proxy?.$t('navbar.logoutConfirm') as string,
+    proxy?.$t('common.tip') as string,
+    {
+      confirmButtonText: proxy?.$t('common.confirm') as string,
+      cancelButtonText: proxy?.$t('common.cancel') as string,
+      type: 'warning'
+    } as ElMessageBoxOptions
+  );
   userStore.logout().then(() => {
     router.replace({
       path: '/login',
@@ -345,8 +354,13 @@ const handleCommand = (command: string) => {
     }
 
     .right-menu {
+      .right-menu-item {
+        min-width: 36px;
+        padding: 0 4px;
+      }
+
       .avatar-container {
-        margin-right: 12px;
+        margin-right: 8px;
       }
     }
 

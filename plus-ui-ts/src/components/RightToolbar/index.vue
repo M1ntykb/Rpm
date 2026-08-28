@@ -38,8 +38,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
+import { useAppStore } from '@/store/modules/app';
 
 const { t } = useI18n();
+const appStore = useAppStore();
 
 const props = defineProps({
   showSearch: propTypes.bool.def(true),
@@ -76,8 +78,10 @@ function columnChange(...args: any[]) {
   });
 }
 
-// 显隐列初始默认隐藏列
 onMounted(() => {
+  if (appStore.device === 'mobile' && props.search && props.showSearch) {
+    emits('update:showSearch', false);
+  }
   props.columns?.forEach((item) => {
     if (item.visible) {
       columnRef.value?.setChecked(item.key, true, false);

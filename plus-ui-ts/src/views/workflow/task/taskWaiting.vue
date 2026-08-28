@@ -1,9 +1,6 @@
 <template>
   <div class="page-container">
-    <transition
-      :enter-active-class="proxy?.animate?.searchAnimate?.enter"
-      :leave-active-class="proxy?.animate?.searchAnimate?.leave"
-    >
+    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
@@ -38,7 +35,7 @@
     <el-card shadow="hover">
       <template #header>
         <action-bar>
-          <el-radio-group v-model="viewMode" size="small">
+          <el-radio-group v-if="!isMobile" v-model="viewMode" size="small">
             <el-radio-button label="table">{{ t('common.table') }}</el-radio-button>
             <el-radio-button label="card">{{ t('common.card') }}</el-radio-button>
           </el-radio-group>
@@ -47,14 +44,7 @@
           </template>
         </action-bar>
       </template>
-      <el-alert
-        v-if="isRpmApprovalFlow"
-        class="mb-3"
-        type="info"
-        show-icon
-        :closable="false"
-        :title="t('workflowTaskWait.rpmApprovalFlowHint')"
-      >
+      <el-alert v-if="isRpmApprovalFlow" class="mb-3" type="info" show-icon :closable="false" :title="t('workflowTaskWait.rpmApprovalFlowHint')">
         <div class="text-sm mt-1">
           <el-link v-hasPermi="['rpm:approval:list']" type="primary" :underline="false" @click="goApprovalManage">
             {{ t('workflowTaskWait.goApprovalManage') }}
@@ -70,7 +60,7 @@
       />
 
       <task-card-list
-        v-if="viewMode === 'card'"
+        v-if="effectiveViewMode === 'card'"
         v-loading="loading"
         :items="taskCardItems"
         @handle="(item) => handleOpen(item.raw)"
@@ -83,8 +73,18 @@
         </template>
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
-        <el-table-column :show-overflow-tooltip="true" prop="businessCode" align="center" :label="t('workflowTaskWait.businessCode')"></el-table-column>
-        <el-table-column :show-overflow-tooltip="true" prop="businessTitle" align="center" :label="t('workflowTaskWait.businessTitle')"></el-table-column>
+        <el-table-column
+          :show-overflow-tooltip="true"
+          prop="businessCode"
+          align="center"
+          :label="t('workflowTaskWait.businessCode')"
+        ></el-table-column>
+        <el-table-column
+          :show-overflow-tooltip="true"
+          prop="businessTitle"
+          align="center"
+          :label="t('workflowTaskWait.businessTitle')"
+        ></el-table-column>
         <el-table-column :show-overflow-tooltip="true" prop="flowName" align="center" :label="t('workflowTaskWait.flowName')"></el-table-column>
         <el-table-column align="center" prop="flowCode" :label="t('workflowTaskWait.flowCode')"></el-table-column>
         <el-table-column align="center" prop="categoryName" :label="t('workflowTaskWait.categoryName')"></el-table-column>
@@ -138,6 +138,7 @@ import UserSelect from '@/components/UserSelect';
 import { UserVO } from '@/api/system/user/types';
 import { useUserStore } from '@/store/modules/user';
 import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -152,13 +153,14 @@ const loading = ref(true);
 const ids = ref<Array<any>>([]);
 const single = ref(true);
 const multiple = ref(true);
-const showSearch = ref(true);
+const { isMobile, showSearch } = useMobileListView();
 const total = ref(0);
 const taskList = ref<FlowTaskVO[]>([]);
 const selectUserIds = ref<Array<number | string>>([]);
 const userSelectCount = ref(0);
 const taskScope = ref<'mine' | 'all'>('mine');
 const viewMode = ref<'table' | 'card'>('card');
+const effectiveViewMode = computed(() => (isMobile.value ? 'card' : viewMode.value));
 const taskCardItems = computed<TaskCardItem[]>(() =>
   (taskList.value || []).map((row: any) => ({
     key: row.id,

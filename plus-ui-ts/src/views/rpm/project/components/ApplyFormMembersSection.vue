@@ -4,7 +4,63 @@
     <div v-if="!disabled" class="mb10">
       <el-button type="primary" plain icon="Plus" @click="handleAddMember">{{ t('projectApply.form.members.addButton') }}</el-button>
     </div>
-    <el-table v-if="!disabled" :data="memberList" border size="small" max-height="280">
+    <div v-if="isMobile" class="member-mobile-list">
+      <div v-for="(row, index) in memberList" :key="index" class="member-mobile-card">
+        <template v-if="!disabled">
+          <el-form label-position="top" @submit.prevent>
+            <el-form-item :label="t('projectApply.form.members.columns.name')">
+              <el-input v-model="row.name" :placeholder="t('projectApply.form.members.placeholders.name')" />
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.gender')">
+              <el-select v-model="row.gender" :placeholder="t('projectApply.form.members.placeholders.gender')" style="width: 100%">
+                <el-option :label="t('projectApply.form.members.gender.male')" :value="GENDER_MALE_VALUE" />
+                <el-option :label="t('projectApply.form.members.gender.female')" :value="GENDER_FEMALE_VALUE" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.age')">
+              <el-input-number v-model="row.age" :min="0" :max="99" controls-position="right" style="width: 100%" />
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.education')">
+              <el-select
+                v-model="row.education"
+                filterable
+                allow-create
+                default-first-option
+                :placeholder="t('projectApply.form.members.placeholders.education')"
+                style="width: 100%"
+              >
+                <el-option v-for="opt in memberEducationOptions" :key="opt" :label="opt" :value="opt" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.major')">
+              <el-input v-model="row.major" :placeholder="t('projectApply.form.members.placeholders.major')" />
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.title')">
+              <el-input v-model="row.title" :placeholder="t('projectApply.form.members.placeholders.title')" />
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.position')">
+              <el-input v-model="row.position" :placeholder="t('projectApply.form.members.placeholders.position')" />
+            </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.projectRole')">
+              <el-input v-model="row.projectRole" :placeholder="t('projectApply.form.members.placeholders.projectRole')" />
+            </el-form-item>
+            <el-button link type="danger" icon="Delete" @click="handleRemoveMember(index)">{{ t('projectApply.actions.delete') }}</el-button>
+          </el-form>
+        </template>
+        <MobileDataCard
+          v-else
+          :title="row.name"
+          :fields="[
+            { label: t('projectApply.form.members.columns.gender'), value: row.gender },
+            { label: t('projectApply.form.members.columns.age'), value: row.age },
+            { label: t('projectApply.form.members.columns.education'), value: row.education },
+            { label: t('projectApply.form.members.columns.projectRole'), value: row.projectRole }
+          ]"
+        />
+      </div>
+      <el-empty v-if="!memberList?.length" :description="t('common.empty')" />
+    </div>
+    <el-table v-else-if="!disabled" :data="memberList" border size="small" max-height="280">
       <el-table-column :label="t('projectApply.form.members.columns.name')" min-width="120">
         <template #default="scope">
           <el-input v-model="scope.row.name" :placeholder="t('projectApply.form.members.placeholders.name')" />
@@ -59,9 +115,7 @@
       </el-table-column>
       <el-table-column :label="t('projectApply.form.members.columns.actions')" width="90" fixed="right">
         <template #default="scope">
-          <el-button link type="danger" icon="Delete" @click="handleRemoveMember(scope.$index)">{{
-            t('projectApply.actions.delete')
-          }}</el-button>
+          <el-button link type="danger" icon="Delete" @click="handleRemoveMember(scope.$index)">{{ t('projectApply.actions.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -81,6 +135,8 @@
 <script setup lang="ts">
 import type { ProjectMemberRow } from '@/api/rpm/project/types';
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const GENDER_MALE_VALUE = '\u7537';
 const GENDER_FEMALE_VALUE = '\u5973';
@@ -95,6 +151,7 @@ const props = withDefaults(
 const memberList = defineModel<ProjectMemberRow[]>('memberList', { default: () => [] });
 
 const disabled = computed(() => props.disabled);
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const { t } = useI18n();
 
@@ -125,3 +182,17 @@ const handleRemoveMember = (index: number) => {
   memberList.value?.splice(index, 1);
 };
 </script>
+
+<style scoped lang="scss">
+.member-mobile-card {
+  background: var(--bg-card, #fff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+
+  :deep(.el-form-item) {
+    margin-bottom: 10px;
+  }
+}
+</style>

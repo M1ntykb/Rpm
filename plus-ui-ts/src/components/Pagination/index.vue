@@ -4,9 +4,9 @@
       v-model:current-page="currentPage"
       v-model:page-size="pageSize"
       :background="background"
-      :layout="layout"
+      :layout="resolvedLayout"
       :page-sizes="pageSizes"
-      :pager-count="pagerCount"
+      :pager-count="resolvedPagerCount"
       :total="total"
       @size-change="handleSizeChange"
       @current-change="handleCurrentChange"
@@ -17,7 +17,9 @@
 <script setup name="Pagination" lang="ts">
 import { scrollTo } from '@/utils/scroll-to';
 import { propTypes } from '@/utils/propTypes';
+import { useAppStore } from '@/store/modules/app';
 
+const appStore = useAppStore();
 const props = defineProps({
   total: propTypes.number,
   page: propTypes.number.def(1),
@@ -33,6 +35,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:page', 'update:limit', 'pagination']);
+const resolvedLayout = computed(() => (appStore.device === 'mobile' ? 'prev, pager, next, total' : props.layout));
+const resolvedPagerCount = computed(() => (appStore.device === 'mobile' ? 5 : props.pagerCount));
 const currentPage = computed({
   get() {
     return props.page;

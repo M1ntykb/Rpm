@@ -526,6 +526,11 @@ onBeforeUnmount(() => {
     pointer-events: none;
   }
 
+  .banner-card{
+    border-image-repeat: round;
+
+  }
+
   :deep(.el-card__body) {
     position: relative;
     display: flex;
@@ -661,12 +666,22 @@ onBeforeUnmount(() => {
   }
 
   .quick-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .trend-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .quick-item:hover {
+    transform: none;
+  }
+
+  .banner-card {
+    :deep(.el-card__body) {
+      padding: 16px;
+    }
   }
 }
 </style>

@@ -11,7 +11,7 @@
               filterable
               clearable
               :placeholder="t('rpmCommon.filterProjectOptional')"
-              style="width: 320px"
+              class="page-filter-select"
               @change="handleProjectChange"
             >
               <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -20,40 +20,45 @@
               v-model="traceType"
               clearable
               :placeholder="t('rpmProcessTrace.traceTypeFilter')"
-              style="width: 180px"
+              class="page-filter-select"
               @change="handleTraceTypeChange"
             >
               <el-option :label="t('rpmProcessTrace.traceTypeAll')" value="" />
               <el-option v-for="opt in traceTypeOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
             </el-select>
-            <el-date-picker
-              v-model="operateTimeRange"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              :start-placeholder="t('rpmProcessTrace.operateTimeStart')"
-              :end-placeholder="t('rpmProcessTrace.operateTimeEnd')"
-              range-separator="-"
-              style="width: 260px"
-              clearable
-              @change="handleDateRangeChange"
-            />
-            <el-select
-              v-model="operatorUserId"
-              filterable
-              remote
-              clearable
-              :remote-method="searchOperators"
-              :placeholder="t('rpmProcessTrace.operatorFilterPh')"
-              style="width: 200px"
-              @change="handleOperatorChange"
-            >
-              <el-option v-for="opt in operatorOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-            </el-select>
-            <el-button-group>
-              <el-button size="small" @click="applyDateShortcut(7)">{{ t('rpmProcessTrace.dateShortcut7') }}</el-button>
-              <el-button size="small" @click="applyDateShortcut(30)">{{ t('rpmProcessTrace.dateShortcut30') }}</el-button>
-              <el-button size="small" @click="applyDateShortcut(90)">{{ t('rpmProcessTrace.dateShortcut90') }}</el-button>
-            </el-button-group>
+            <el-button v-if="isMobile" text type="primary" @click="filterCollapsed = !filterCollapsed">
+              {{ filterCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+            <template v-if="!isMobile || !filterCollapsed">
+              <el-date-picker
+                v-model="operateTimeRange"
+                type="daterange"
+                value-format="YYYY-MM-DD"
+                :start-placeholder="t('rpmProcessTrace.operateTimeStart')"
+                :end-placeholder="t('rpmProcessTrace.operateTimeEnd')"
+                range-separator="-"
+                class="page-filter-select"
+                clearable
+                @change="handleDateRangeChange"
+              />
+              <el-select
+                v-model="operatorUserId"
+                filterable
+                remote
+                clearable
+                :remote-method="searchOperators"
+                :placeholder="t('rpmProcessTrace.operatorFilterPh')"
+                class="page-filter-select"
+                @change="handleOperatorChange"
+              >
+                <el-option v-for="opt in operatorOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+              </el-select>
+              <el-button-group>
+                <el-button size="small" @click="applyDateShortcut(7)">{{ t('rpmProcessTrace.dateShortcut7') }}</el-button>
+                <el-button size="small" @click="applyDateShortcut(30)">{{ t('rpmProcessTrace.dateShortcut30') }}</el-button>
+                <el-button size="small" @click="applyDateShortcut(90)">{{ t('rpmProcessTrace.dateShortcut90') }}</el-button>
+              </el-button-group>
+            </template>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.actionGroup') }}</span>
@@ -65,30 +70,14 @@
                 </el-button>
               </span>
             </el-tooltip>
-            <el-button
-              v-else
-              v-hasPermi="['rpm:processRecord:edit']"
-              type="primary"
-              plain
-              icon="Download"
-              @click="exportTrace"
-            >
+            <el-button v-else v-hasPermi="['rpm:processRecord:edit']" type="primary" plain icon="Download" @click="exportTrace">
               {{ t('rpmProcessTrace.exportExcel') }}
             </el-button>
           </div>
           <div v-if="projectId && flowInstanceOptions.length" class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.flowGroup') }}</span>
-            <el-select
-              v-model="selectedFlowInstanceId"
-              :placeholder="t('rpmProcessTrace.flowInstancePlaceholder')"
-              style="width: 280px"
-            >
-              <el-option
-                v-for="opt in flowInstanceOptions"
-                :key="opt.value"
-                :label="opt.label"
-                :value="opt.value"
-              />
+            <el-select v-model="selectedFlowInstanceId" :placeholder="t('rpmProcessTrace.flowInstancePlaceholder')" class="page-filter-select">
+              <el-option v-for="opt in flowInstanceOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
             </el-select>
             <el-button type="primary" plain :disabled="!selectedFlowInstanceId" @click="openFlowChart(selectedFlowInstanceId!)">
               {{ t('rpmProcessTrace.viewFlowChart') }}
@@ -125,18 +114,17 @@
       </div>
 
       <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProcessTrace.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile">{{ t('rpmProcessTrace.goProjectFile') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+          t('rpmProcessTrace.goProjectManage')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:projectFile:list']" type="primary" plain @click="goProjectFile">{{
+          t('rpmProcessTrace.goProjectFile')
+        }}</el-button>
       </div>
 
       <div v-loading="loading">
         <el-timeline v-if="traceListAll.length">
-          <el-timeline-item
-            v-for="row in traceListAll"
-            :key="traceRowKey(row)"
-            :timestamp="row.occurTime || '-'"
-            placement="top"
-          >
+          <el-timeline-item v-for="row in traceListAll" :key="traceRowKey(row)" :timestamp="row.occurTime || '-'" placement="top">
             <el-card shadow="never" class="trace-card">
               <div v-if="!projectId && row.projectId" class="text-xs text-gray-500 mb-1">
                 {{ t('rpmProcessTrace.projectLabel') }}：
@@ -169,7 +157,13 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="flowChartVisible" :title="t('rpmProcessTrace.flowChartTitle')" width="85%" destroy-on-close append-to-body>
+    <el-dialog
+      v-model="flowChartVisible"
+      :title="t('rpmProcessTrace.flowChartTitle')"
+      :width="isMobile ? '96%' : '85%'"
+      destroy-on-close
+      append-to-body
+    >
       <flow-chart v-if="flowChartInsId" :ins-id="flowChartInsId" />
     </el-dialog>
   </div>
@@ -177,6 +171,7 @@
 
 <script setup name="RpmProjectProcessTrace" lang="ts">
 import { useI18n } from 'vue-i18n';
+import { useMobileListView } from '@/composables/useMobileListView';
 import FlowChart from '@/components/Process/flowChart.vue';
 import { listProject, getProject, listProjectProcessTrace, listProjectProcessTraceQuery } from '@/api/rpm/project';
 import { listProjectChangeRequest } from '@/api/rpm/project/changeRequest';
@@ -192,6 +187,8 @@ import { download } from '@/utils/request';
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+const filterCollapsed = ref(true);
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -275,9 +272,7 @@ const traceTagType = (type?: string) => traceTagTypeMap[type || ''] ?? '';
 const traceRowKey = (row: ProjectProcessTraceVO) =>
   `${row.traceType ?? ''}-${row.refId ?? ''}-${row.projectId ?? ''}-${row.occurTime ?? ''}-${row.title ?? ''}`;
 
-const traceTypeLabelMap = computed(() =>
-  Object.fromEntries(traceTypeOptions.value.map((opt) => [opt.value, opt.label]))
-);
+const traceTypeLabelMap = computed(() => Object.fromEntries(traceTypeOptions.value.map((opt) => [opt.value, opt.label])));
 
 const traceTypeLabel = (type: string) => traceTypeLabelMap.value[type] || type;
 
@@ -435,10 +430,7 @@ const ensureOperatorOption = async (userId: string | number) => {
   try {
     const res = await optionSelect([userId]);
     const u = (res.data || [])[0] as UserVO | undefined;
-    operatorOptions.value = [
-      ...operatorOptions.value,
-      { value: userId, label: u?.nickName || u?.userName || String(userId) }
-    ];
+    operatorOptions.value = [...operatorOptions.value, { value: userId, label: u?.nickName || u?.userName || String(userId) }];
   } catch {
     operatorOptions.value = [...operatorOptions.value, { value: userId, label: String(userId) }];
   }
@@ -562,11 +554,7 @@ const exportTrace = () => {
     return;
   }
   const params = traceExportParams();
-  download(
-    '/rpm/project/' + projectId.value + '/processTrace/export',
-    params,
-    `rpm_process_record_${projectId.value}_${Date.now()}.xlsx`
-  );
+  download('/rpm/project/' + projectId.value + '/processTrace/export', params, `rpm_process_record_${projectId.value}_${Date.now()}.xlsx`);
 };
 
 const goProjectManage = () => {

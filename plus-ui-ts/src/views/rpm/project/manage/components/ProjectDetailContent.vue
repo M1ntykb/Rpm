@@ -5,9 +5,7 @@
         <el-button v-if="showOpenWindow" type="primary" plain size="small" icon="TopRight" @click="openInNewWindow">
           {{ t('projectManage.drawer.actions.openInNewWindow') }}
         </el-button>
-        <el-button type="primary" plain size="small" @click="openMilestoneDetail">{{
-          t('projectManage.drawer.actions.milestoneDetail')
-        }}</el-button>
+        <el-button type="primary" plain size="small" @click="openMilestoneDetail">{{ t('projectManage.drawer.actions.milestoneDetail') }}</el-button>
         <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain size="small" @click="goProcessRecord">
           {{ t('projectManage.drawer.actions.processRecord') }}
         </el-button>
@@ -57,9 +55,7 @@
           size="small"
         />
 
-        <el-button type="primary" plain size="small" icon="Memo" @click="openStatusLog">{{
-          t('projectManage.drawer.actions.statusLog')
-        }}</el-button>
+        <el-button type="primary" plain size="small" icon="Memo" @click="openStatusLog">{{ t('projectManage.drawer.actions.statusLog') }}</el-button>
         <el-button type="primary" plain size="small" icon="Download" @click="exportDetail">{{
           t('projectManage.drawer.actions.exportDetail')
         }}</el-button>
@@ -76,19 +72,19 @@
       </div>
 
       <el-row :gutter="12" class="mb-3" v-if="overview">
-        <el-col :span="8">
+        <el-col :xs="24" :span="8">
           <el-card shadow="never" class="drawer-metric-card">
             <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.milestones.title') }}</div>
             <div class="drawer-metric-value">{{ overview.milestoneCompletedCount ?? 0 }} / {{ overview.milestoneCount ?? 0 }}</div>
           </el-card>
         </el-col>
-        <el-col :span="8">
+        <el-col :xs="24" :span="8">
           <el-card shadow="never" class="drawer-metric-card">
             <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.budgetExecution.title') }}</div>
             <div class="drawer-metric-value">{{ overview.budgetExecutionCount ?? 0 }} / {{ formatAmount(overview.budgetExecutionTotalAmount) }}</div>
           </el-card>
         </el-col>
-        <el-col :span="8">
+        <el-col :xs="24" :span="8">
           <el-card shadow="never" class="drawer-metric-card">
             <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.achievements.title') }}</div>
             <div class="drawer-metric-value">{{ overview.achievementCount ?? 0 }}</div>
@@ -98,7 +94,7 @@
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.baseInfo') }}</div>
-        <el-descriptions :column="2" border>
+        <el-descriptions :column="descColumns" border>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectNo')">{{ detail.projectNo || '-' }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectName')">{{ detail.projectName || '-' }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectCategory')">
@@ -117,39 +113,41 @@
             formatAmount(detail.totalBudgetAmount)
           }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.approvePassTime')">{{ detail.approvePassTime || '-' }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.researchSummary')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.researchSummary')">{{
             detail.researchSummary || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.backgroundNecessity')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.backgroundNecessity')">{{
             detail.backgroundNecessity || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.researchFoundation')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.researchFoundation')">{{
             detail.researchFoundation || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.progressPlan')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.progressPlan')">{{
             detail.progressPlan || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.expectedTarget')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.expectedTarget')">{{
             detail.expectedTarget || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.technicalRoute')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.technicalRoute')">{{
             detail.technicalRoute || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.innovationPoints')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.innovationPoints')">{{
             detail.innovationPoints || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.expectedBenefits')">{{
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.expectedBenefits')">{{
             detail.expectedBenefits || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.keywords')">{{ detail.keywords || '-' }}</el-descriptions-item>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.remark')">{{ detail.remark || '-' }}</el-descriptions-item>
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.keywords')">{{
+            detail.keywords || '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.remark')">{{ detail.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.closureInfo') }}</div>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item :span="2" :label="t('projectManage.drawer.labels.closureSummary')">{{
+        <el-descriptions :column="descColumns" border>
+          <el-descriptions-item :span="descSpan" :label="t('projectManage.drawer.labels.closureSummary')">{{
             formatDisplay(closureInfo?.closureSummary)
           }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.acceptanceResult')">{{
@@ -169,7 +167,7 @@
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.members') }}</div>
-        <el-table :data="detail?.memberList || []" border stripe size="small">
+        <el-table v-if="!isMobile" :data="detail?.memberList || []" border stripe size="small">
           <el-table-column :label="t('projectManage.drawer.memberColumns.name')" prop="name" min-width="100" />
           <el-table-column :label="t('projectManage.drawer.memberColumns.gender')" prop="gender" width="70" />
           <el-table-column :label="t('projectManage.drawer.memberColumns.age')" prop="age" width="70" />
@@ -179,11 +177,25 @@
           <el-table-column :label="t('projectManage.drawer.memberColumns.position')" prop="position" min-width="100" />
           <el-table-column :label="t('projectManage.drawer.memberColumns.projectRole')" prop="projectRole" min-width="150" show-overflow-tooltip />
         </el-table>
+        <div v-else class="mobile-card-list">
+          <MobileDataCard
+            v-for="(row, idx) in detail?.memberList || []"
+            :key="idx"
+            :title="row.name"
+            :fields="[
+              { label: t('projectManage.drawer.memberColumns.gender'), value: row.gender },
+              { label: t('projectManage.drawer.memberColumns.age'), value: row.age },
+              { label: t('projectManage.drawer.memberColumns.education'), value: row.education },
+              { label: t('projectManage.drawer.memberColumns.projectRole'), value: row.projectRole }
+            ]"
+          />
+          <el-empty v-if="!(detail?.memberList || []).length" :description="t('common.empty')" />
+        </div>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestMilestones') }}</div>
-        <el-table :data="milestoneRows" border stripe size="small">
+        <el-table v-if="!isMobile" :data="milestoneRows" border stripe size="small">
           <el-table-column
             :label="t('projectManage.drawer.latestMilestones.columns.name')"
             prop="milestoneName"
@@ -194,11 +206,24 @@
           <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.planDate')" prop="planDate" width="130" />
           <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.actualDate')" prop="actualDate" width="130" />
         </el-table>
+        <div v-else class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in milestoneRows"
+            :key="row.milestoneId"
+            :title="row.milestoneName"
+            :subtitle="row.milestoneStatus"
+            :fields="[
+              { label: t('projectManage.drawer.latestMilestones.columns.planDate'), value: row.planDate },
+              { label: t('projectManage.drawer.latestMilestones.columns.actualDate'), value: row.actualDate }
+            ]"
+          />
+          <el-empty v-if="!milestoneRows.length" :description="t('common.empty')" />
+        </div>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestBudgetExecutions') }}</div>
-        <el-table :data="budgetExecRows" border stripe size="small">
+        <el-table v-if="!isMobile" :data="budgetExecRows" border stripe size="small">
           <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.occurDate')" prop="occurDate" width="130" />
           <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.amount')" prop="amount" width="120">
             <template #default="scope">
@@ -218,11 +243,24 @@
             show-overflow-tooltip
           />
         </el-table>
+        <div v-else class="mobile-card-list">
+          <MobileDataCard
+            v-for="(row, idx) in budgetExecRows"
+            :key="row.executionId || idx"
+            :title="row.summary || row.voucherNo || '—'"
+            :subtitle="row.occurDate"
+            :fields="[
+              { label: t('projectManage.drawer.latestBudgetExecutions.columns.amount'), value: formatAmount(row.amount) },
+              { label: t('projectManage.drawer.latestBudgetExecutions.columns.voucherNo'), value: row.voucherNo }
+            ]"
+          />
+          <el-empty v-if="!budgetExecRows.length" :description="t('common.empty')" />
+        </div>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestAchievements') }}</div>
-        <el-table :data="achievementRows" border stripe size="small">
+        <el-table v-if="!isMobile" :data="achievementRows" border stripe size="small">
           <el-table-column
             :label="t('projectManage.drawer.latestAchievements.columns.title')"
             prop="achvTitle"
@@ -238,13 +276,26 @@
             show-overflow-tooltip
           />
         </el-table>
+        <div v-else class="mobile-card-list">
+          <MobileDataCard
+            v-for="(row, idx) in achievementRows"
+            :key="row.achievementId || idx"
+            :title="row.achvTitle"
+            :subtitle="row.achvType"
+            :fields="[
+              { label: t('projectManage.drawer.latestAchievements.columns.publishDate'), value: row.publishDate },
+              { label: t('projectManage.drawer.latestAchievements.columns.publishOrg'), value: row.publishOrg }
+            ]"
+          />
+          <el-empty v-if="!achievementRows.length" :description="t('common.empty')" />
+        </div>
       </div>
     </template>
 
     <el-dialog
       v-model="statusLogVisible"
       :title="t('projectManage.statusLogDialog.title')"
-      width="920px"
+      :width="isMobile ? '96%' : '920px'"
       destroy-on-close
       append-to-body
       @opened="loadStatusLogs"
@@ -257,9 +308,8 @@
           icon="Download"
           :disabled="!detail?.projectId"
           @click="exportStatusLog"
-        >{{
-          t('projectManage.statusLogDialog.actions.exportExcel')
-        }}</el-button>
+          >{{ t('projectManage.statusLogDialog.actions.exportExcel') }}</el-button
+        >
       </div>
       <el-table v-loading="statusLogLoading" :data="statusLogRows" border size="small" max-height="440">
         <el-table-column :label="t('projectManage.statusLogDialog.tableColumns.operateTime')" prop="operateTime" width="165" />
@@ -305,6 +355,8 @@ import { getProjectClosure, ProjectClosureVO } from '@/api/rpm/project/closure';
 import { restoreFromTerminate } from '@/api/rpm/project/terminate';
 import ProjectStatusTag from '../../components/ProjectStatusTag.vue';
 import ProjectChangeQuickMenu from '../../components/ProjectChangeQuickMenu.vue';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { ArrowDown } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import auth from '@/plugins/auth';
@@ -331,6 +383,9 @@ const emit = defineEmits<{
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+const descColumns = computed(() => (isMobile.value ? 1 : 2));
+const descSpan = computed(() => (isMobile.value ? 1 : 2));
 const router = useRouter();
 const { rpm_project_category, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_category', 'rpm_project_status'));
 
@@ -601,6 +656,15 @@ watch(
 
   .drawer-action-bar :deep(.el-button) {
     margin-left: 0;
+    flex: 1 1 calc(50% - 6px);
+  }
+
+  .drawer-metric-card {
+    margin-bottom: 8px;
+  }
+
+  .drawer-metric-card:hover {
+    transform: none;
   }
 }
 </style>

@@ -1,9 +1,6 @@
 <template>
   <div class="page-container">
-    <transition
-      :enter-active-class="proxy?.animate?.searchAnimate?.enter"
-      :leave-active-class="proxy?.animate?.searchAnimate?.leave"
-    >
+    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
       <div v-show="showSearch" class="mb-[10px]">
         <el-card shadow="hover">
           <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
@@ -36,7 +33,15 @@
         </el-row>
       </template>
 
-      <el-table v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
+      <task-card-list
+        v-if="isMobile"
+        v-loading="loading"
+        :items="taskCardItems"
+        :action-label="t('workflowTaskWait.view')"
+        @handle="(item) => handleView(item.raw)"
+        @select="(item) => handleView(item.raw)"
+      />
+      <el-table v-else v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
         <el-table-column
@@ -106,6 +111,8 @@ import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { pageByTaskFinish } from '@/api/workflow/task';
 import { TaskQuery, FlowTaskVO } from '@/api/workflow/task/types';
+import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
 import UserSelect from '@/components/UserSelect';
@@ -123,8 +130,21 @@ const ids = ref<Array<any>>([]);
 const single = ref(true);
 const multiple = ref(true);
 const showSearch = ref(true);
+const { isMobile } = useMobileListView();
 const total = ref(0);
 const taskList = ref([]);
+const taskCardItems = computed<TaskCardItem[]>(() =>
+  (taskList.value || []).map((row: any) => ({
+    key: row.id,
+    title: row.businessTitle || row.flowName || row.nodeName || '-',
+    applicant: row.createByName,
+    time: row.createTime,
+    flowName: row.flowName,
+    nodeName: row.nodeName,
+    urgent: false,
+    raw: row
+  }))
+);
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,

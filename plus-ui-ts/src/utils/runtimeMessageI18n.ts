@@ -33,8 +33,30 @@ const PLAN_DEADLINE_TIME_RE = /^截止日期：(.+)$/;
 const PROJECT_APPROVAL_RE = /^项目「(.+)」待立项审批$/;
 const PROJECT_APPROVAL_TIME_RE = /^提交时间：(.+)$/;
 
+/** Element Plus timeline item type; matches DashboardTodoVO.type. */
+type DashboardTodoType = 'primary' | 'success' | 'warning' | 'danger' | 'info';
+
+const toDashboardTodoType = (value?: string): DashboardTodoType => {
+  switch (value) {
+    case 'primary':
+    case 'success':
+    case 'warning':
+    case 'danger':
+    case 'info':
+      return value;
+    default:
+      return 'info';
+  }
+};
+
+export type LocalizedDashboardTodo = {
+  title: string;
+  time: string;
+  type: DashboardTodoType;
+};
+
 /** Localize homepage dashboard todo title/time from backend Chinese templates. */
-export const localizeDashboardTodo = (item: { title?: string; time?: string; type?: string }) => {
+export const localizeDashboardTodo = (item: { title?: string; time?: string; type?: string }): LocalizedDashboardTodo => {
   const titleRaw = item.title ?? '';
   const timeRaw = item.time ?? '';
 
@@ -72,7 +94,7 @@ export const localizeDashboardTodo = (item: { title?: string; time?: string; typ
   return {
     title,
     time,
-    type: item.type || 'info'
+    type: toDashboardTodoType(item.type)
   };
 };
 

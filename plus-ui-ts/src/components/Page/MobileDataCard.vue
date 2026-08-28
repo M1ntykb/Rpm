@@ -98,6 +98,12 @@ withDefaults(
     margin-bottom: 10px;
   }
 
+  @media (max-width: 480px) {
+    &__fields {
+      grid-template-columns: 1fr;
+    }
+  }
+
   &__field {
     font-size: 12px;
     min-width: 0;

@@ -23,19 +23,19 @@
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:notice:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
         </el-col>
-        <el-col :span="1.5">
+        <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:notice:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
             t('common.edit')
           }}</el-button>
         </el-col>
-        <el-col :span="1.5">
+        <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:notice:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
             t('common.delete')
           }}</el-button>
         </el-col>
       </el-row>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="50" align="center" />
         <el-table-column :label="t('rpmNotice.titleCol')" prop="title" min-width="180" show-overflow-tooltip />
         <el-table-column :label="t('rpmNotice.type')" prop="noticeType" width="100">
@@ -51,9 +51,14 @@
         <el-table-column :label="t('rpmNotice.publishTime')" prop="publishTime" width="170" />
         <el-table-column :label="t('workflowTaskWait.actions')" width="220" fixed="right">
           <template #default="scope">
-            <el-button v-hasPermi="['rpm:notice:edit']" link type="primary" :disabled="scope.row.status === 'PUBLISHED'" @click="handleUpdate(scope.row)">{{
-              t('common.edit')
-            }}</el-button>
+            <el-button
+              v-hasPermi="['rpm:notice:edit']"
+              link
+              type="primary"
+              :disabled="scope.row.status === 'PUBLISHED'"
+              @click="handleUpdate(scope.row)"
+              >{{ t('common.edit') }}</el-button
+            >
             <el-button
               v-if="scope.row.status !== 'PUBLISHED'"
               v-hasPermi="['rpm:notice:publish']"
@@ -75,11 +80,58 @@
         </el-table-column>
       </el-table>
 
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.noticeId"
+          :title="row.title"
+          :subtitle="row.publishTime"
+          :fields="[{ label: t('rpmNotice.type'), value: dictLabel(rpm_notice_type, row.noticeType) }]"
+        >
+          <template #status>
+            <dict-tag :options="rpm_notice_status" :value="row.status" />
+          </template>
+          <template #actions>
+            <el-button
+              v-hasPermi="['rpm:notice:edit']"
+              link
+              type="primary"
+              size="small"
+              :disabled="row.status === 'PUBLISHED'"
+              @click="handleUpdate(row)"
+              >{{ t('common.edit') }}</el-button
+            >
+            <el-button
+              v-if="row.status !== 'PUBLISHED'"
+              v-hasPermi="['rpm:notice:publish']"
+              link
+              type="success"
+              size="small"
+              @click="handlePublish(row)"
+              >{{ t('rpmNotice.publish') }}</el-button
+            >
+            <el-button
+              v-if="row.status === 'PUBLISHED'"
+              v-hasPermi="['rpm:notice:publish']"
+              link
+              type="warning"
+              size="small"
+              @click="handleClose(row)"
+              >{{ t('rpmNotice.close') }}</el-button
+            >
+            <el-button v-hasPermi="['rpm:notice:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" :description="t('common.empty')" />
+      </div>
+
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
+    <el-dialog v-model="dialog.visible" :title="dialog.title" :width="isMobile ? '92%' : '720px'" append-to-body destroy-on-close>
+      <el-form ref="formRef" :model="form" :rules="rules" :label-width="isMobile ? 'auto' : '100px'" :label-position="isMobile ? 'top' : 'right'">
         <el-form-item :label="t('rpmNotice.titleCol')" prop="title">
           <el-input v-model="form.title" maxlength="200" />
         </el-form-item>
@@ -119,6 +171,9 @@
 
 <script setup lang="ts" name="RpmNotice">
 import { deptTreeSelect } from '@/api/system/user';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
+import { useI18n } from 'vue-i18n';
 import {
   addRpmNotice,
   closeRpmNotice,
@@ -132,8 +187,13 @@ import {
 } from '@/api/rpm/notice';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { rpm_notice_type, rpm_notice_status } = toRefs<any>(proxy?.useDict('rpm_notice_type', 'rpm_notice_status'));
+
+const dictLabel = (options: Array<{ label: string; value: string }> | undefined, value?: string) => {
+  return options?.find((item) => item.value === value)?.label || value || '—';
+};
 
 const loading = ref(false);
 const dataList = ref<RpmNoticeVO[]>([]);

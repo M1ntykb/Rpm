@@ -105,7 +105,7 @@
       </el-form>
       <template #footer>
         <el-button :loading="forgotLoading" type="primary" @click="submitForgotPassword">{{ proxy.$t('login.resetPassword') }}</el-button>
-        <el-button @click="forgotDialog.visible = false">{{ proxy.$t('login.cancel') }}</el-button>
+        <el-button @click="closeForgotDialog">{{ proxy.$t('login.cancel') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -159,7 +159,10 @@ const loginRef = ref<ElFormInstance>();
 const forgotRef = ref<ElFormInstance>();
 // 租户列表
 const tenantList = ref<TenantVO[]>([]);
-const forgotDialog = reactive({ visible: false });
+const forgotDialog = reactive<{ visible: boolean }>({ visible: false });
+const closeForgotDialog = () => {
+  forgotDialog.visible = false;
+};
 const forgotForm = ref<ForgotPasswordForm>({
   tenantId: '000000',
   username: '',
@@ -619,6 +622,11 @@ html.dark {
 
   .login-form {
     padding: 22px 18px 8px 18px;
+  }
+
+  .login-btn,
+  .secondary-action-btn {
+    min-height: 44px;
   }
 
   .title-box {

@@ -4,26 +4,31 @@
       <!-- 流程分类树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
-          <el-tree
-            ref="categoryTreeRef"
-            class="mt-2"
-            node-key="id"
-            :data="categoryOptions"
-            :props="{ label: 'label', children: 'children' } as any"
-            :expand-on-click-node="false"
-            :filter-node-method="filterNode"
-            highlight-current
-            default-expand-all
-            @node-click="handleNodeClick"
-          ></el-tree>
+          <div v-if="isMobile" class="mobile-tree-toggle">
+            <span>{{ t('workflowMyDocument.categoryFilterPh') }}</span>
+            <el-button text type="primary" @click="treeCollapsed = !treeCollapsed">
+              {{ treeCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+          </div>
+          <template v-if="!isMobile || !treeCollapsed">
+            <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
+            <el-tree
+              ref="categoryTreeRef"
+              class="mt-2"
+              node-key="id"
+              :data="categoryOptions"
+              :props="{ label: 'label', children: 'children' } as any"
+              :expand-on-click-node="false"
+              :filter-node-method="filterNode"
+              highlight-current
+              default-expand-all
+              @node-click="handleNodeClick"
+            ></el-tree>
+          </template>
         </el-card>
       </el-col>
       <el-col :lg="20" :xs="24">
-        <transition
-          :enter-active-class="proxy?.animate?.searchAnimate?.enter"
-          :leave-active-class="proxy?.animate?.searchAnimate?.leave"
-        >
+        <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
           <div v-show="showSearch" class="mb-[10px]">
             <el-card shadow="hover">
               <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true" label-width="120px">
@@ -45,7 +50,7 @@
             </el-row>
           </template>
 
-          <el-table v-loading="loading" border :data="processInstanceList" @selection-change="handleSelectionChange">
+          <el-table v-if="!isMobile" v-loading="loading" border :data="processInstanceList" @selection-change="handleSelectionChange">
             <el-table-column type="selection" width="55" align="center" />
             <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
             <el-table-column v-if="false" align="center" prop="id" label="id"></el-table-column>
@@ -96,6 +101,50 @@
               </template>
             </el-table-column>
           </el-table>
+          <div v-else v-loading="loading" class="mobile-card-list">
+            <MobileDataCard
+              v-for="row in processInstanceList"
+              :key="row.id"
+              :title="row.flowName"
+              :subtitle="row.createTime"
+              :fields="[
+                { label: t('workflowTaskWait.flowCode'), value: row.flowCode },
+                { label: t('workflowTaskWait.businessTitle'), value: row.businessTitle }
+              ]"
+            >
+              <template #status>
+                <dict-tag :options="wf_business_status" :value="row.flowStatus"></dict-tag>
+              </template>
+              <template #actions>
+                <el-button type="primary" size="small" icon="View" @click="handleOpen(row, 'view')">{{ t('workflowTaskWait.view') }}</el-button>
+                <el-button
+                  v-if="row.flowStatus === 'draft' || row.flowStatus === 'cancel' || row.flowStatus === 'back'"
+                  type="primary"
+                  size="small"
+                  icon="Edit"
+                  @click="handleOpen(row, 'update')"
+                  >{{ t('workflowMyDocument.edit') }}</el-button
+                >
+                <el-button
+                  v-if="row.flowStatus === 'draft' || row.flowStatus === 'cancel' || row.flowStatus === 'back'"
+                  type="danger"
+                  size="small"
+                  icon="Delete"
+                  @click="handleDelete(row)"
+                  >{{ t('workflowMyDocument.delete') }}</el-button
+                >
+                <el-button
+                  v-if="row.flowStatus === 'waiting'"
+                  type="warning"
+                  size="small"
+                  icon="Notification"
+                  @click="handleCancelProcessApply(row.businessId)"
+                  >{{ t('workflowMyDocument.revoke') }}</el-button
+                >
+              </template>
+            </MobileDataCard>
+            <el-empty v-if="!loading && !processInstanceList.length" :description="t('common.empty')" />
+          </div>
           <pagination
             v-show="total > 0"
             v-model:page="queryParams.pageNum"
@@ -119,10 +168,14 @@ import { CategoryTreeVO } from '@/api/workflow/category/types';
 import { FlowInstanceQuery, FlowInstanceVO } from '@/api/workflow/instance/types';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
+const { isMobile } = useMobileListView();
+const treeCollapsed = ref(true);
 const queryFormRef = ref<ElFormInstance>();
 const categoryTreeRef = ref<ElTreeInstance>();
 

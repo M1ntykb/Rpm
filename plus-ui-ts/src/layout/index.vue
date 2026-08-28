@@ -2,15 +2,11 @@
   <div :class="classObj" class="app-wrapper" :style="{ '--current-color': theme }">
     <div v-if="showDrawerBg" class="drawer-bg" @click="handleClickOutside" />
     <portal-rail v-if="portalNav && device !== 'mobile'" />
-    <side-bar
-      v-if="showSidebar"
-      class="sidebar-container"
-      :class="{ 'portal-secondary': portalNav, 'is-open': portalNav && secondaryOpen }"
-    />
-    <div :class="{ hasTagsView: needTagsView, sidebarHide: classicSidebarHide }" class="main-container">
+    <side-bar v-if="showSidebar" class="sidebar-container" :class="{ 'portal-secondary': portalNav, 'is-open': portalNav && secondaryOpen }" />
+    <div :class="{ hasTagsView: showTagsView, sidebarHide: classicSidebarHide }" class="main-container">
       <div :class="{ 'fixed-header': fixedHeader }">
         <navbar ref="navbarRef" @set-layout="setLayout" @open-app-center="openAppCenter" />
-        <tags-view v-if="needTagsView" />
+        <tags-view v-if="showTagsView" />
       </div>
       <app-main />
       <settings ref="settingRef" />
@@ -70,6 +66,8 @@ onBeforeUnmount(() => {
 });
 
 const needTagsView = computed(() => settingsStore.tagsView);
+/** 窄屏隐藏页签，给业务区多留一行高度；路由仍由侧栏切换 */
+const showTagsView = computed(() => needTagsView.value && device.value !== 'mobile');
 const fixedHeader = computed(() => settingsStore.fixedHeader);
 
 const classObj = computed(() => {

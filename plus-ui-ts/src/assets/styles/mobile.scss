@@ -7,6 +7,10 @@ $mobile-max: 991px;
 }
 
 @media (max-width: $mobile-max) {
+  :root {
+    --tags-view-height: 0px;
+  }
+
   // 抽屉打开时锁住页面滚动（配合 layout 加在 body 上的 class）
   body.mobile-sidebar-open {
     overflow: hidden;
@@ -342,6 +346,11 @@ $mobile-max: 991px;
       flex-wrap: wrap;
       gap: 4px 8px;
     }
+
+    .mobile-data-card__actions .el-button {
+      min-height: 36px;
+      padding: 6px 10px;
+    }
   }
 
   // 监控图表双列改单列
@@ -353,5 +362,120 @@ $mobile-max: 991px;
   // 树+表格左右分栏（用户/部门）：窄屏上下堆叠间距
   .page-container > .el-row > .el-col {
     margin-bottom: 12px;
+  }
+
+  // —— 触控与防横向溢出 ——
+  html,
+  body,
+  #app {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  .app-main {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  // iOS 聚焦输入框时避免自动放大
+  .el-input__inner,
+  .el-textarea__inner,
+  .el-select__wrapper,
+  .el-date-editor .el-input__inner {
+    font-size: 16px !important;
+  }
+
+  .el-button:not(.is-link):not(.is-text) {
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+
+  .el-radio-group {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .el-radio-button__inner {
+    padding: 8px 12px;
+  }
+
+  // 操作列在无 hover 的触控设备上始终可见
+  .table-row-actions {
+    opacity: 1;
+  }
+
+  .el-table__body tr .table-row-actions {
+    opacity: 1;
+  }
+
+  // Tabs 过长可横滑，避免挤出屏幕
+  .el-tabs__nav-wrap {
+    overflow-x: auto;
+  }
+
+  .el-tabs__nav-scroll {
+    overflow: auto hidden;
+  }
+
+  // 确认框 / 选择器弹出层适配窄屏
+  .el-message-box {
+    width: 92% !important;
+    max-width: 92vw !important;
+  }
+
+  .el-overlay-message-box {
+    padding: 8px;
+  }
+
+  .el-picker__popper,
+  .el-popover.el-popper {
+    max-width: calc(100vw - 16px);
+  }
+
+  .el-date-range-picker {
+    width: calc(100vw - 16px);
+    max-width: 100%;
+  }
+
+  .el-date-range-picker .el-picker-panel__body {
+    min-width: 0;
+  }
+
+  .el-input-number {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .el-button-group {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  // 指标卡三列改单列（未写 xs 的页面兜底）
+  .page-container .el-col-8 {
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+  }
+
+  // 分页去掉 float，避免挤到右侧看不见
+  .pagination-container .el-pagination {
+    float: none !important;
+    justify-content: center;
+    padding: 8px 0 4px;
+  }
+
+  .el-pagination__jump,
+  .el-pagination__sizes {
+    display: none;
+  }
+
+  // 树筛选面板标题行
+  .mobile-tree-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
   }
 }

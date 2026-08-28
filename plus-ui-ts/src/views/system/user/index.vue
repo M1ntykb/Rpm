@@ -4,19 +4,27 @@
       <!-- 部门树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="deptName" :placeholder="t('sysUser.deptNamePlaceholder')" prefix-icon="Search" clearable />
-          <el-tree
-            ref="deptTreeRef"
-            class="mt-2"
-            node-key="id"
-            :data="deptOptions"
-            :props="{ label: 'label', children: 'children' } as any"
-            :expand-on-click-node="false"
-            :filter-node-method="filterNode"
-            highlight-current
-            default-expand-all
-            @node-click="handleNodeClick"
-          />
+          <div v-if="isMobile" class="mobile-tree-toggle">
+            <span>{{ t('sysUser.deptNamePlaceholder') }}</span>
+            <el-button text type="primary" @click="treeCollapsed = !treeCollapsed">
+              {{ treeCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+          </div>
+          <template v-if="!isMobile || !treeCollapsed">
+            <el-input v-model="deptName" :placeholder="t('sysUser.deptNamePlaceholder')" prefix-icon="Search" clearable />
+            <el-tree
+              ref="deptTreeRef"
+              class="mt-2"
+              node-key="id"
+              :data="deptOptions"
+              :props="{ label: 'label', children: 'children' } as any"
+              :expand-on-click-node="false"
+              :filter-node-method="filterNode"
+              highlight-current
+              default-expand-all
+              @node-click="handleNodeClick"
+            />
+          </template>
         </el-card>
       </el-col>
       <el-col :lg="20" :xs="24">
@@ -70,12 +78,12 @@
               <el-col :span="1.5">
                 <el-button v-has-permi="['system:user:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-if="!isMobile" :span="1.5">
                 <el-button v-has-permi="['system:user:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">
                   {{ t('common.edit') }}
                 </el-button>
               </el-col>
-              <el-col :span="1.5">
+              <el-col v-if="!isMobile" :span="1.5">
                 <el-button v-has-permi="['system:user:remove']" type="danger" plain :disabled="multiple" icon="Delete" @click="handleDelete()">
                   {{ t('common.delete') }}
                 </el-button>
@@ -106,7 +114,7 @@
 
           <!-- 首次加载用骨架屏保持版式，后续刷新仍走 v-loading 避免表格重挂载闪烁 -->
           <page-skeleton v-if="loading && !userList?.length" :search="false" :rows="8" />
-          <el-table v-else v-loading="loading" border stripe :data="userList" @selection-change="handleSelectionChange">
+          <el-table v-else-if="!isMobile" v-loading="loading" border stripe :data="userList" @selection-change="handleSelectionChange">
             <template #empty>
               <empty-state :description="t('sysUser.emptyData')" />
             </template>
@@ -182,6 +190,40 @@
               </template>
             </el-table-column>
           </el-table>
+          <div v-else v-loading="loading" class="mobile-card-list">
+            <MobileDataCard
+              v-for="row in userList"
+              :key="row.userId"
+              :title="row.nickName || row.userName"
+              :subtitle="row.userName"
+              :fields="[
+                { label: t('sysUser.dept'), value: row.deptName },
+                { label: t('sysUser.phonenumber'), value: row.phonenumber },
+                { label: t('sysUser.createTime'), value: row.createTime }
+              ]"
+            >
+              <template #status>
+                <el-switch v-if="row.userId !== 1" v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
+              </template>
+              <template #actions>
+                <template v-if="row.userId !== 1">
+                  <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleUpdate(row as any)">{{
+                    t('common.edit')
+                  }}</el-button>
+                  <el-button v-hasPermi="['system:user:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+                    t('common.delete')
+                  }}</el-button>
+                  <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" size="small" @click="handleResetPwd(row)">{{
+                    t('sysUser.resetPwd')
+                  }}</el-button>
+                  <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleAuthRole(row)">{{
+                    t('sysUser.authRole')
+                  }}</el-button>
+                </template>
+              </template>
+            </MobileDataCard>
+            <el-empty v-if="!loading && !userList?.length" :description="t('sysUser.emptyData')" />
+          </div>
 
           <pagination
             v-show="total > 0"
@@ -375,6 +417,8 @@ import { optionselect } from '@/api/system/post';
 import { checkPermi } from '@/utils/permission';
 import { useUserStore } from '@/store/modules/user';
 import PageSkeleton from '@/components/Page/PageSkeleton.vue';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -382,7 +426,8 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable, sys_user_sex } = toRefs<any>(proxy?.useDict('sys_normal_disable', 'sys_user_sex'));
 const userList = ref<UserVO[]>();
 const loading = ref(true);
-const showSearch = ref(true);
+const { isMobile, showSearch } = useMobileListView();
+const treeCollapsed = ref(true);
 const ids = ref<Array<number | string>>([]);
 const single = ref(true);
 const multiple = ref(true);

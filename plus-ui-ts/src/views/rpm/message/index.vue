@@ -4,7 +4,13 @@
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmMessage.title') }}</span>
-          <el-select v-model="queryParams.readFlag" clearable :placeholder="t('rpmMessage.readFilter')" class="page-filter-select" @change="handleQuery">
+          <el-select
+            v-model="queryParams.readFlag"
+            clearable
+            :placeholder="t('rpmMessage.readFilter')"
+            class="page-filter-select"
+            @change="handleQuery"
+          >
             <el-option :label="t('rpmMessage.unread')" value="0" />
             <el-option :label="t('rpmMessage.read')" value="1" />
           </el-select>
@@ -18,7 +24,7 @@
         </div>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
         <el-table-column :label="t('rpmMessage.msgTitle')" prop="title" min-width="160" show-overflow-tooltip />
         <el-table-column :label="t('rpmMessage.bizType')" prop="bizType" width="140">
           <template #default="scope">
@@ -43,6 +49,31 @@
         </el-table-column>
       </el-table>
 
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.messageId"
+          :title="row.title"
+          :subtitle="row.createTime"
+          :fields="[
+            { label: t('rpmMessage.bizType'), value: bizTypeLabel(row.bizType) },
+            { label: t('rpmMessage.content'), value: row.content }
+          ]"
+        >
+          <template #status>
+            <el-tag v-if="row.readFlag === '1'" type="success" size="small">{{ t('rpmMessage.read') }}</el-tag>
+            <el-tag v-else type="danger" size="small">{{ t('rpmMessage.unread') }}</el-tag>
+          </template>
+          <template #actions>
+            <el-button v-if="row.readFlag !== '1'" v-hasPermi="['rpm:message:read']" link type="primary" size="small" @click="handleRead(row)">{{
+              t('rpmMessage.markRead')
+            }}</el-button>
+            <el-button v-if="row.linkUrl" link type="primary" size="small" @click="handleOpen(row)">{{ t('rpmMessage.open') }}</el-button>
+          </template>
+        </MobileDataCard>
+        <el-empty v-if="!loading && !dataList.length" :description="t('common.empty')" />
+      </div>
+
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
   </div>
@@ -50,10 +81,14 @@
 
 <script setup lang="ts" name="RpmMessageInbox">
 import { listMyMessages, markAllMessagesRead, markMessageRead, type RpmUserMessageVO } from '@/api/rpm/message';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { useNoticeStore } from '@/store/modules/notice';
+import { useI18n } from 'vue-i18n';
 import router from '@/router';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const noticeStore = useNoticeStore();
 
