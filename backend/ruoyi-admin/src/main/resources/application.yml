@@ -70,6 +70,10 @@ spring:
     basename: i18n/messages
   profiles:
     active: @profiles.active@
+    # IDEA 勾选 Maven local 时仍加载 application-dev.yml，避免缺 env 无法启动
+    group:
+      local:
+        - dev
   # 文件上传
   servlet:
     multipart:
@@ -104,7 +108,7 @@ sa-token:
   is-share: false
   # JWT 签名密钥：仓库不再提供默认值，必须通过环境变量 JWT_SECRET_KEY 注入高强度随机串（建议 ≥32 字符），缺失将启动失败
   # 本地/联调环境的开发默认值见 application-dev.yml（公开已知串，仅限本地）
-  jwt-secret-key: ${JWT_SECRET_KEY}
+  jwt-secret-key: ${JWT_SECRET_KEY:}
   # Web 使用 HttpOnly 会话 Cookie；生产默认要求 HTTPS
   is-read-body: false
   is-read-header: true
@@ -191,9 +195,9 @@ api-decrypt:
   # 响应加密公钥 非对称算法的公私钥 如：SM2，RSA 使用者请自行更换
   # 安全：仓库不再提供默认值（旧 512 位演示密钥对属上游公开值，视为已泄露）；生产须注入重新生成的 2048 位密钥对
   # 本地开发默认值见 application-dev.yml；新密钥对生成产物见 backend/script/keys/（该目录已被 gitignore）
-  publicKey: ${API_DECRYPT_PUBLIC_KEY}
+  publicKey: ${API_DECRYPT_PUBLIC_KEY:}
   # 请求解密私钥 非对称算法的公私钥 如：SM2，RSA 使用者请自行更换
-  privateKey: ${API_DECRYPT_PRIVATE_KEY}
+  privateKey: ${API_DECRYPT_PRIVATE_KEY:}
 
 springdoc:
   api-docs:

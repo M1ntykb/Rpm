@@ -63,13 +63,15 @@ public class ResourcesConfig implements WebMvcConfigurer {
         CorsOriginPolicy.parseExactOrigins(allowedOriginPatterns)
             .forEach(config::addAllowedOrigin);
         config.setAllowedHeaders(List.of(
-            "Authorization", "Content-Type", "Accept", "X-Requested-With",
+            "Authorization", "Content-Type", "Accept", "X-Requested-With", "Content-Language",
             "clientid", "encrypt-key", "tenant-id", "X-Session-Mode"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setMaxAge(1800L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
-        return new CorsFilter(source);
+        CorsFilter corsFilter = new CorsFilter(source);
+        corsFilter.setCorsProcessor(new SameOriginAwareCorsProcessor());
+        return corsFilter;
     }
 
     /**

@@ -1,7 +1,9 @@
 package org.dromara.common.web.config;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.dromara.common.core.utils.HttpOriginUtils;
 import org.dromara.common.core.utils.StringUtils;
 
 import java.util.ArrayList;
@@ -34,5 +36,19 @@ public final class CorsOriginPolicy {
             origins.add(origin);
         }
         return List.copyOf(origins);
+    }
+
+    /**
+     * 浏览器 Origin 与反代后的对外地址一致时视为同源（非跨域）。
+     * Vite {@code /dev-api} 代理会改写 Host 为 {@code localhost:8080}，须读 {@code X-Forwarded-Host}。
+     */
+    public static boolean isSameOrigin(HttpServletRequest request) {
+        String origin = request.getHeader("Origin");
+        if (StringUtils.isBlank(origin)) {
+            return true;
+        }
+        String normalizedSource = HttpOriginUtils.normalizeOrigin(origin);
+        String normalizedRequest = HttpOriginUtils.resolveRequestOrigin(request);
+        return normalizedSource != null && normalizedSource.equals(normalizedRequest);
     }
 }

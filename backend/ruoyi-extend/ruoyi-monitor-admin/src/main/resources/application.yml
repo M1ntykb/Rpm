@@ -5,6 +5,9 @@ spring:
     name: ruoyi-monitor-admin
   profiles:
     active: @profiles.active@
+    group:
+      local:
+        - dev
 
 logging:
   config: classpath:logback-plus.xml
@@ -14,7 +17,7 @@ spring:
   security:
     user:
       name: ${MONITOR_USERNAME:ruoyi}
-      password: ${MONITOR_PASSWORD}
+      password: ${MONITOR_PASSWORD:123456}
   boot:
     admin:
       ui:
@@ -47,4 +50,4 @@ spring.boot.admin.client:
       username: ${spring.boot.admin.client.username}
       userpassword: ${spring.boot.admin.client.password}
   username: ${MONITOR_USERNAME:ruoyi}
-  password: ${MONITOR_PASSWORD}
+  password: ${MONITOR_PASSWORD:123456}

@@ -9,7 +9,7 @@ spring.boot.admin.client:
       username: ${spring.boot.admin.client.username}
       userpassword: ${spring.boot.admin.client.password}
   username: "${MONITOR_USERNAME:ruoyi}"
-  password: ${MONITOR_PASSWORD}
+  password: ${MONITOR_PASSWORD:123456}
 
 --- # snail-job 配置
 snail-job:
@@ -280,7 +280,7 @@ captcha:
 
 --- # OSS 上传超时（秒）：网络异常时快速失败，避免接口长时间阻塞
 oss:
-  content-sign-secret: ${OSS_CONTENT_SIGN_SECRET}
+  content-sign-secret: ${OSS_CONTENT_SIGN_SECRET:RuoyiDevOnlyOssContentSignSecret32}
   upload-subscribe-timeout-seconds: 20
   # MinIO/私有桶预签名 URL 有效期（秒）；浏览器代理签名复用此时长
   presign-duration-seconds: ${OSS_CONTENT_URL_TTL_SECONDS:600}
@@ -378,6 +378,12 @@ rpm:
       app-secret: ''
       connect-timeout-ms: 5000
       read-timeout-ms: 30000
+
+--- # 本机 Vite（默认 :80）经 /dev-api 反代到 :8080；生产仍走 CORS_ALLOWED_ORIGINS 无默认
+security:
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80}
+  trusted-origins: ${SECURITY_TRUSTED_ORIGINS:http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80}
 
 --- # Sa-Token 开发默认值（公开已知串，仅限本地/联调；application.yml 已无默认值，生产必须注入 JWT_SECRET_KEY）
 sa-token:

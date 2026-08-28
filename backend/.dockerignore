@@ -2,7 +2,10 @@
 **/.env.*
 **/cert/*
 .git
+# 构建上下文排除各模块 target，但必须放行 admin 可执行包（Dockerfile.admin COPY）
 **/target
+!ruoyi-admin/target/
+!ruoyi-admin/target/ruoyi-admin.jar
 logs
 *.log
 node_modules
