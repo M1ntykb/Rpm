@@ -4343,21 +4343,31 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 **单测（提交时入库）**：`RpmProjectUpgradeServiceImplTest`（含驳回回退类别）、`RpmProjectUpgradeRulesTest`、`RpmProjectCategoryPolicyTest`、`PartnerDeptHitsSqlTest`、`RpmProjectPartnerDeptIdsTest`、`RpmProjectSpecialExtSupportTest` 等。会话中 rpm 相关单测曾报 **20/20**；之后本机 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install` 曾因 `DromaraApplication` 锁住 `~/.m2/.../ruoyi-common-mybatis-5.5.2.jar` 失败，下午已停本机 Java，**未再复跑 install**。
 
-### 三、前端 UI 方案 B（部分落地，样式改动尚未提交）
+### 三、前端 UI 方案 B（已落地并提交 `c061e45`，真实页面已验收）
 
 | 项 | 状态 |
 |----|------|
 | 方向 | 用户选定方案 B「令牌升级 + 组件模式规范」· 现代轻盈 · 亮/暗双主题；范围 = 全局样式层 + 样板页（用户管理、工作台）+ 登录页 |
-| 静态预览 | `docs/ui-preview/UI优化预览.html`、`docs/ui-preview/direction-approved.md`（已随 `5c6a49e` 入库） |
-| 代码落地 | **工作区未提交**：门户轨 92px 浅底胶囊、侧栏/页签激活浅底、去边框弱化表头、中性 plain 按钮、用户管理顶标签搜索、工作台浅色统计卡、`fixedHeader` 默认开 |
+| 静态预览 | `docs/ui-preview/UI优化预览.html`、`docs/ui-preview/direction-approved.md`（已随 `5c6a49e` 入库；direction 已追加「已落地」标记与令牌终值） |
+| 代码落地 | **已提交 `c061e45`**：门户轨 92px 浅底胶囊、侧栏/页签激活浅底（TagsView 内联实心覆盖已删）、去边框弱化表头、中性 plain 按钮、用户管理顶标签搜索、工作台浅色统计卡（`tone` 体系）、`fixedHeader` 默认开（含存量迁移 `layout-fixed-header-on-v1`） |
 | 主要路径 | `_tokens.scss`、`variables.module.scss`、`portal-rail.scss`、`sidebar.scss`、`page.scss`、`TagsView/index.vue`、`StatCard.vue`、`settings.ts`、`store/modules/settings.ts`、`views/index.vue`、`views/login.vue`、`views/system/user/index.vue` |
-| 验证 | 静态 HTML 亮/暗预览已出图；真实 Vite 登录后全页抽验受本机后端午后停掉影响，**不能声称业务页已点通** |
+| 验证 | 真实页面亮/暗截图验收通过（Playwright + 系统 Edge，脚本 `docs/ui-preview/capture-ui.mjs`、`shot-sidebar.mjs`；截图在 `docs/ui-preview/shots/`，已 gitignore 不入库）；`vue-tsc` 无新增报错（存量类型债务见 workflow 模块） |
+
+### 三·补、侧栏图标体系与菜单更名（已提交 `adddc31`）
+
+- **图标库定调 Lucide**（依据 `docs/vibecoding-icon-tools-handoff.md`，抖音第 10 集主推五件套之一、ISC 协议）：从 unpkg 拉取 10 个官方 svg（`approval/user-cog/book-open/presentation/wallet/tickets/bar-chart-3/medal/power/trending-up`，存为语义原名），描边统一 1.8
+- `src/utils/menuIcon.ts` 改为**本地 svg 文件优先、别名兜底**——新增图标丢进 `assets/icons/svg/` 即生效
+- 修复坏图标：审批管理 `approval`、成果归集 `histogram`、项目终止 `switch-button`（原均空白）
+- 菜单更名：**「升级申报」→「升类申报」**（菜单/按钮权限/i18n 14 处/后端错误提示与 @Log/审批默认意见/字典名/流程定义名全链路）；**「开放与合作」→「其他科研项目」**（icon category）
+- 系统管理域精修：参数设置 tool、租户 company、套餐 shopping、客户端 phone、操作日志 list；同目录重复图标全部去重
+- SQL：`rpm_sidebar_menu_icon_patch.sql` 重写为全站最终态幂等补丁（远程同步序列末位）；`rpm_upgrade_special_dict_menu_master_patch.sql` 创建处同步 + `ON DUPLICATE` 补 menu_name/icon
 
 ### 四、GitHub 镜像与 CI（已提交 `ed1dceb`）
 
 - 公司内网 `origin`（`172.16.17.101:8418/...`）当时不可达；另增 GitHub 远程 **`https://github.com/M1ntykb/Rpm`**（私有），`master` 已推送。**未改内网 origin URL。**
 - `security-regression.yml` 后端单测 job 原 `runs-on: java-maven`（自托管标签在新仓库不存在，永久排队）→ 改为 **`ubuntu-latest` + `actions/setup-java@v4` temurin 21**。
 - 同工作流前端 URL 安全测试、Gitleaks 在改 runner 前已跑过；改后需看 GitHub 上新 run，本机未持续盯到绿勾。
+- **当日晚些确认：两轮 push 全绿**（P0 Guard 15~20s；Security Regression 首轮 6m31s、Maven 缓存后 1m37s），Gitleaks 对新增截图脚本/图标无误报。
 
 ### 五、本机进程释放 + 远程库增量同步（未整库覆盖）
 
@@ -4390,19 +4400,18 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 |------|------|
 | `5c6a49e` | `feat(rpm): 新增项目升级流程与专项扩展，打通共建部门数据权限`（105 files，含预览 HTML） |
 | `ed1dceb` | `fix(ci): 后端安全单测改用 GitHub 托管 runner…` |
+| `c061e45` | `feat(ui): 方案B「现代轻盈」全站落地，侧栏图标体系统一为 Lucide` |
+| `adddc31` | `feat(rpm): 「升级申报」更名「升类申报」，侧栏菜单图标全站精修`（含 `rpm_remote_db_sync.ps1` 登记） |
+| `404d07d` | `docs: 更新 rpm_session_handoff5，新增 vibecoding 图标工具交接` |
 
-**未提交（续接勿丢）**
-
-- 方案 B 样式落地（`plus-ui-ts` 上列 scss/vue/ts）
-- `backend/script/shell/rpm_remote_db_sync.ps1`
-- `.vscode/*` 若仍 untracked，按仓库既有 ignore 规则处理，勿混入密钥
+**未提交（续接勿丢）**：无——当日工作区已清空；`.vscode/*` 已按既有 ignore 白名单入库（settings/tasks/extensions 三件）
 
 ### 七、未决 / 验收注意
 
-1. [ ] 本机 IDEA Rebuild 或 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install`（8080 已空闲，jar 锁应已解除）后启动 `dev`，重登抽验：C 新报锁定、升级驳回回类、草稿仅本人、协作部门成员、开放/合作不进标准列表。
-2. [ ] 方案 B 真实页（登录 / 工作台 / 用户管理，亮+暗）浏览器验收后，再单独 commit 前端样式（勿与业务 SQL 混提）。
-3. [ ] 远程应用发版：新 jar + 前端 dist；发版后重登，侧栏应出现「升级申报」「开放与合作」。
-4. [ ] GitHub Actions `security-regression` 改 runner 后的完整绿勾；内网 `origin` 仍是主协作远程，GitHub 仅为镜像/云构建。
+1. [ ] ~~本机 IDEA Rebuild / jar 锁~~ 已解除：`mvn -Pdev package` 产物 `ruoyi-admin.jar`（170MB）已本地启动验证登录与 UI 验收；**A 线五条业务抽验（C 新报锁定、升类驳回回类、草稿仅本人、协作部门成员、开放/合作不进标准列表）仍待人工手测**。
+2. [x] 方案 B 真实页验收（登录/工作台/用户管理 × 亮/暗 + 侧栏双域图标），已单独提交 `c061e45`（与业务 SQL 分离）。
+3. [ ] 远程应用发版：新 jar + 前端 dist；发版后重登，侧栏应出现「**升类申报**」（原升级申报）「**其他科研项目**」（原开放与合作）；远程库需重跑 `rpm_remote_db_sync.ps1` 对齐更名/图标（末位图标补丁已幂等）。
+4. [x] GitHub Actions 两轮全绿（P0 Guard + Security Regression，缓存后 1m37s）；内网 `origin` 仍是主协作远程，GitHub 仅为镜像/云构建。
 5. [ ] 远程业务数据（项目/成员）与本机不一致是刻意的，不要用 `rpm_remote_db_full_sync.ps1` 覆盖。
 
 ### 八、关键路径速查
@@ -4414,7 +4423,8 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | 升级流程 SQL | `backend/script/sql/rpm_warm_flow_upgrade_seed.sql` |
 | 远程增量同步 | `backend/script/shell/rpm_remote_db_sync.ps1` |
 | UI 预览 | `docs/ui-preview/UI优化预览.html`、`direction-approved.md` |
-| UI 落地（未提交） | `plus-ui-ts/src/assets/styles/*`、`TagsView`、`StatCard`、`settings.ts` |
+| UI 落地（已提交 `c061e45`） | `plus-ui-ts/src/assets/styles/*`、`TagsView`、`StatCard`、`settings.ts` |
+| 图标/更名（`adddc31`） | `src/assets/icons/svg/`（10 个 Lucide）、`src/utils/menuIcon.ts`、`rpm_sidebar_menu_icon_patch.sql` |
 
 ---
 
@@ -4424,9 +4434,10 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 | 线 | 主题 | 状态 |
 |----|------|------|
-| A | C 类新报锁定 + 升级申报工作流 + 开放/合作子模块 + 草稿仅申报人 + 协作部门数据权限 | 代码已提交 `5c6a49e`；本机 SQL 已执行；**待本机重启后端手测** |
-| B | 前端方案 B（令牌 + 浅底胶囊导航/页签 + 样板页） | 预览稿已入库；**样式落地在工作区未提交**；待亮/暗真页验收后单独 commit |
-| C | GitHub 私有镜像 `M1ntykb/Rpm` + 安全回归 job 改托管 runner | 已提交推送 `ed1dceb`；Actions 完整绿勾待确认 |
+| A | C 类新报锁定 + 升类申报工作流 + 开放/合作子模块 + 草稿仅申报人 + 协作部门数据权限 | 代码已提交 `5c6a49e`；本机 SQL 已执行；新 jar 已构建启动、登录与 UI 验证通过；**五条业务抽验待人工** |
+| B | 前端方案 B（令牌 + 浅底胶囊导航/页签 + 样板页） | **已提交 `c061e45`，亮/暗真页截图验收通过** |
+| C | GitHub 私有镜像 `M1ntykb/Rpm` + 安全回归 job 改托管 runner | 已推送；**两轮 Actions 全绿**（缓存后 1m37s） |
 | D | 释放本机 8080 + 远程库增量补结构/菜单/流程（不覆盖业务行） | **已执行并复核**表列/字典/升级流；远程应用未发版 |
+| E | 侧栏图标 Lucide 化 + 「升类申报」「其他科研项目」更名 | **已提交 `adddc31`**，本机库已执行，侧栏双域截图验收通过；远程库待重跑同步脚本 |
 
-**建议下一窗口第一动作：**本机 `dev` 启动后端并重登，按 A 的五条抽验；通过后再决定是否提交方案 B 前端样式。
+**建议下一窗口第一动作：**按 A 线五条做业务手测；通过后安排远程发版（新 jar + 前端 dist），并重跑 `rpm_remote_db_sync.ps1` 让远程菜单出现「升类申报 / 其他科研项目」。
