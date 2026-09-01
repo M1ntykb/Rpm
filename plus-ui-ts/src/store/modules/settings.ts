@@ -7,6 +7,8 @@ import { SideThemeEnum } from '@/enums/SideThemeEnum';
 
 /** 一次性将历史「暗侧栏 + 亮主区」迁移为亮色侧栏 */
 const SIDE_THEME_LIGHT_MIGRATION = 'layout-side-theme-pure-light-v1';
+/** 一次性将存量布局的 fixedHeader 迁移为默认开启（方案 B 落地） */
+const FIXED_HEADER_ON_MIGRATION = 'layout-fixed-header-on-v1';
 
 export const useSettingsStore = defineStore('setting', () => {
   const storageSetting = useStorage<LayoutSetting>('layout-setting', {
@@ -30,6 +32,12 @@ export const useSettingsStore = defineStore('setting', () => {
   if (typeof localStorage !== 'undefined' && !localStorage.getItem(SIDE_THEME_LIGHT_MIGRATION)) {
     storageSetting.value.sideTheme = SideThemeEnum.LIGHT;
     localStorage.setItem(SIDE_THEME_LIGHT_MIGRATION, '1');
+  }
+
+  // 方案 B：固定顶栏默认开启，存量用户一次性迁移（设置抽屉仍可手动关闭）
+  if (typeof localStorage !== 'undefined' && !localStorage.getItem(FIXED_HEADER_ON_MIGRATION)) {
+    storageSetting.value.fixedHeader = true;
+    localStorage.setItem(FIXED_HEADER_ON_MIGRATION, '1');
   }
 
   const title = ref<string>(defaultSettings.title);

@@ -49,6 +49,8 @@ IDEA.md
 # UI 预览工具的本地缓存与浏览器产物
 docs/ui-preview/.npm-cache/
 docs/ui-preview/.pw-browsers/
+docs/ui-preview/shots/
+docs/ui-preview/.captcha-code.txt
 # 本地一次性脚本与工具状态库
 /fix_encoding.py
 /rtk/

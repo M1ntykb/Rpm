@@ -92,10 +92,11 @@ h6 {
   .el-table__fixed-header-wrapper {
     th {
       word-break: break-word;
-      background-color: $table-header-bg;
-      color: $table-header-text-color;
+      background-color: transparent;
+      color: var(--text-secondary, #64748b);
       height: 40px;
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 500;
     }
   }
   .el-table__body-wrapper {

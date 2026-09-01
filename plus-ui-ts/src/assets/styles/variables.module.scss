@@ -17,6 +17,11 @@
   --semantic-warning: #{$semantic-warning};
   --semantic-danger: #{$semantic-danger};
   --semantic-info: #{$semantic-info};
+  // 语义色浅底（方案 B 浅色统计卡/状态标签）
+  --semantic-success-light: rgba(16, 185, 129, 0.1);
+  --semantic-warning-light: rgba(245, 158, 11, 0.1);
+  --semantic-danger-light: rgba(239, 68, 68, 0.1);
+  --semantic-info-light: rgba(99, 102, 241, 0.1);
 
   --text-primary: #{$text-primary};
   --text-secondary: #{$text-secondary};
@@ -41,7 +46,7 @@
   --sidebar-width: #{$sidebar-width};
   --sidebar-collapsed: #{$sidebar-collapsed};
   // 门户导航尺寸（轨宽/二级侧栏，portal.scss 通过 var() 消费，可运行时调整）
-  --portal-rail-width: 108px;
+  --portal-rail-width: 92px;
   --portal-secondary-width: 200px;
 
   --spacing-xs: #{$spacing-xs};
@@ -88,9 +93,9 @@
   --menuColor: #94a3b8;
   --menuActiveText: #ffffff;
   --menuHover: rgba(67, 97, 238, 0.12);
-  --menuActiveBg: var(--el-color-primary);
-  --menuItemRadius: 3px;
-  --menuItemHeight: 50px;
+  --menuActiveBg: var(--el-color-primary-light-9);
+  --menuItemRadius: 8px;
+  --menuItemHeight: 44px;
   --menuIconSize: 18px;
   --menuPaddingX: 8px;
 
@@ -103,8 +108,8 @@
   --menuLightBg: #ffffff;
   --menuLightColor: rgba(0, 0, 0, 0.6);
   --menuLightHover: #f6f6f6;
-  --menuLightActiveBg: var(--el-color-primary);
-  --menuLightActiveText: rgba(0, 0, 0, 0.85);
+  --menuLightActiveBg: var(--el-color-primary-light-9);
+  --menuLightActiveText: var(--el-color-primary);
   --menuLightTitleHover: #000000;
   --menuLightBorder: rgba(5, 5, 5, 0.06);
   --menuLightLogoBg: #ffffff;
@@ -123,8 +128,8 @@
   // 全屏遮罩（MegaMenu / 抽屉等）
   --overlay-mask: rgba(15, 23, 42, 0.28);
 
-  --tags-view-active-bg: var(--el-color-primary);
-  --tags-view-active-border-color: var(--el-color-primary);
+  --tags-view-active-bg: var(--el-color-primary-light-9);
+  --tags-view-active-border-color: var(--el-color-primary-light-5);
 }
 
 html.dark {
@@ -132,6 +137,11 @@ html.dark {
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
   --text-placeholder: #475569;
+
+  --semantic-success-light: rgba(16, 185, 129, 0.14);
+  --semantic-warning-light: rgba(245, 158, 11, 0.14);
+  --semantic-danger-light: rgba(239, 68, 68, 0.14);
+  --semantic-info-light: rgba(99, 102, 241, 0.14);
 
   --bg-page: #0f172a;
   --bg-card: #1e293b;
@@ -183,8 +193,8 @@ html.dark {
     --el-tag-border-color: var(--el-color-primary-light-2);
   }
 
-  --tags-view-active-bg: var(--el-color-primary-dark-6);
-  --tags-view-active-border-color: var(--el-color-primary-light-2);
+  --tags-view-active-bg: var(--el-color-primary-light-9);
+  --tags-view-active-border-color: var(--el-color-primary-light-5);
 
   --border-color: #37373a;
   --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），下个版本移除

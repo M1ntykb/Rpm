@@ -123,18 +123,20 @@
       letter-spacing: 0;
     }
 
-    // ---------- 通用菜单项 ----------
+    // ---------- 通用菜单项（方案 B：圆角胶囊形） ----------
     .el-menu-item,
     .el-sub-menu__title {
       display: flex !important;
       align-items: center !important;
       position: relative;
-      height: var(--menuItemHeight, 50px) !important;
-      line-height: var(--menuItemHeight, 50px) !important;
-      border-radius: 0 !important;
-      margin: 0 !important;
+      height: var(--menuItemHeight, 44px) !important;
+      line-height: var(--menuItemHeight, 44px) !important;
+      border-radius: var(--menuItemRadius, 8px) !important;
+      margin: 0 0 2px !important;
       padding: 0 16px !important;
-      transition: color 0.3s ease !important;
+      transition:
+        color 0.2s ease,
+        background-color 0.2s ease !important;
     }
 
     // 层级缩进：一级 16px → 二级 40px → 三级 56px
@@ -175,27 +177,17 @@
         }
       }
 
+      // 激活项：主色浅底胶囊 + 主色文字（方案 B）
       .el-menu-item.is-active {
-        background: transparent !important;
-        color: #fff !important;
-
-        &::before {
-          content: '';
-          position: absolute;
-          inset: 0 8px;
-          margin: 4px 0;
-          border-radius: var(--menuItemRadius, 3px);
-          background: var(--el-color-primary) !important;
-          z-index: 0;
-        }
+        background: var(--menuActiveBg, var(--el-color-primary-light-8)) !important;
+        color: var(--el-color-primary) !important;
+        font-weight: 500;
 
         .menu-icon,
         .svg-icon,
         .menu-title {
-          position: relative;
-          z-index: 1;
-          color: #fff;
-          fill: #fff;
+          color: var(--el-color-primary) !important;
+          fill: var(--el-color-primary);
         }
       }
 
@@ -204,7 +196,7 @@
       }
     }
 
-    // ---------- 浅色主题（默认，对齐 Pure Admin light） ----------
+    // ---------- 浅色主题（默认，方案 B 浅底胶囊） ----------
     .theme-light {
       .el-menu-item,
       .el-sub-menu__title {
@@ -212,46 +204,28 @@
         background: transparent !important;
 
         &:hover {
-          background-color: transparent !important;
+          background-color: var(--menuLightHover, #f6f6f6) !important;
           color: var(--menuLightTitleHover, #000) !important;
         }
       }
 
-      // 激活项：主色圆角底块 + 白字（Pure Admin nest-menu / outer-most 模式）
+      // 激活项：主色浅底胶囊 + 主色文字（替代实心主色块 + 白字）
       .el-menu-item.is-active {
-        background: transparent !important;
-        color: #fff !important;
-        transition: color 0.3s;
-
-        &::before {
-          content: '';
-          position: absolute;
-          inset: 0 8px;
-          margin: 4px 0;
-          clear: both;
-          border-radius: var(--menuItemRadius, 3px);
-          background: var(--el-color-primary) !important;
-          z-index: 0;
-        }
+        background: var(--menuLightActiveBg, var(--el-color-primary-light-9)) !important;
+        color: var(--el-color-primary) !important;
+        font-weight: 500;
 
         .menu-icon,
         .svg-icon,
         .menu-title {
-          position: relative;
-          z-index: 1;
-          color: #fff !important;
-          fill: #fff;
+          color: var(--el-color-primary) !important;
+          fill: var(--el-color-primary);
         }
       }
 
-      // 父级目录激活时加深文字，不铺底色
+      // 父级目录激活时主色文字，不铺底色
       .el-sub-menu.is-active > .el-sub-menu__title {
-        color: var(--menuLightActiveText, rgba(0, 0, 0, 0.85)) !important;
-      }
-
-      .el-sub-menu .el-menu-item,
-      .el-sub-menu .el-sub-menu__title {
-        background-color: var(--menuLightBg, #fff) !important;
+        color: var(--menuLightActiveText, var(--el-color-primary)) !important;
       }
     }
   }
@@ -285,10 +259,10 @@
       .sub-menu-title-noDropdown {
         padding: 0 !important;
         position: relative;
-        height: var(--menuItemHeight, 50px);
+        height: var(--menuItemHeight, 44px);
 
         &.is-active {
-          color: #fff !important;
+          color: var(--el-color-primary) !important;
         }
 
         .el-tooltip {
@@ -316,12 +290,12 @@
       }
     }
 
-    .el-menu--collapse {
-      .is-active .svg-icon,
-      .is-active .menu-icon {
-        fill: #fff;
-        color: #fff;
-      }
+  .el-menu--collapse {
+    .is-active .svg-icon,
+    .is-active .menu-icon {
+      fill: var(--el-color-primary);
+      color: var(--el-color-primary);
+    }
 
       .svg-icon,
       .menu-icon {
@@ -408,36 +382,25 @@
 
   .el-menu-item {
     position: relative;
-    border-radius: 0 !important;
-    height: 50px !important;
-    line-height: 50px !important;
-    margin: 0 !important;
+    border-radius: 6px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+    margin: 0 4px 2px !important;
     color: var(--menuLightColor, rgba(0, 0, 0, 0.6)) !important;
     background: transparent !important;
 
     &:hover {
-      background: transparent !important;
+      background: var(--menuLightHover, #f6f6f6) !important;
       color: var(--menuLightTitleHover, #000) !important;
     }
 
     &.is-active {
-      background: transparent !important;
-      color: #fff !important;
-
-      &::before {
-        content: '';
-        position: absolute;
-        inset: 0 5px;
-        margin: 4px 0;
-        border-radius: 3px;
-        background: var(--el-color-primary) !important;
-        z-index: 0;
-      }
+      background: var(--menuLightActiveBg, var(--el-color-primary-light-9)) !important;
+      color: var(--el-color-primary) !important;
+      font-weight: 500;
 
       > * {
-        position: relative;
-        z-index: 1;
-        color: #fff !important;
+        color: var(--el-color-primary) !important;
       }
     }
   }
@@ -462,8 +425,8 @@ html.dark {
       }
 
       &.is-active {
-        background: var(--el-color-primary) !important;
-        color: #fff !important;
+        background: var(--menuActiveBg, var(--el-color-primary-light-8)) !important;
+        color: var(--el-color-primary) !important;
       }
     }
   }

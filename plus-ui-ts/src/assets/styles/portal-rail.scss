@@ -24,12 +24,12 @@
     justify-content: center;
     height: 56px;
     cursor: pointer;
-    border-bottom: 1px solid var(--border-light, #e2e8f0);
     flex-shrink: 0;
 
     img {
-      width: 28px;
-      height: 28px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
     }
   }
 
@@ -57,55 +57,41 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     box-sizing: border-box;
-    width: 100%;
-    min-height: 68px;
-    padding: 10px 6px;
-    margin: 0;
+    width: calc(100% - 16px);
+    min-height: 64px;
+    padding: 8px 4px;
+    margin: 0 8px 4px;
     border: 0;
+    border-radius: 10px;
     background: transparent;
     cursor: pointer;
     color: var(--text-secondary, #64748b);
     position: relative;
     transition: background 0.2s, color 0.2s;
 
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 14px;
-      bottom: 14px;
-      width: 3px;
-      border-radius: 0 2px 2px 0;
-      background: transparent;
-    }
-
     &:hover {
       color: var(--el-color-primary, #4361ee);
-      background: var(--el-color-primary-light-9, rgba(67, 97, 238, 0.06));
+      background: var(--bg-elevated, #f8fafc);
     }
 
     &.is-active {
       color: var(--el-color-primary, #4361ee);
       background: var(--el-color-primary-light-8, rgba(67, 97, 238, 0.1));
-
-      &::before {
-        background: var(--el-color-primary, #4361ee);
-      }
+      font-weight: 500;
     }
   }
 
   /* 底部固定入口：应用中心（Alt+A） */
   &__app-center {
     flex-shrink: 0;
-    border-top: 1px solid var(--border-light, #e2e8f0);
-    border-radius: 0;
+    margin-top: auto;
   }
 
   &__icon {
     flex-shrink: 0;
-    font-size: 22px;
+    font-size: 20px;
   }
 
   &__label {
@@ -115,7 +101,7 @@
     box-sizing: border-box;
     width: 100%;
     padding: 0 2px;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.25;
     text-align: center;
     overflow: hidden;

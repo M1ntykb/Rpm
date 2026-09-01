@@ -1,8 +1,8 @@
 <template>
-  <el-card shadow="never" class="stat-card" :class="{ 'stat-card--hero': size === 'hero' }" :style="{ '--card-bg': gradient }">
+  <el-card shadow="never" class="stat-card" :class="{ 'stat-card--hero': size === 'hero' }">
     <div class="stat-card__inner">
-      <div v-if="icon" class="stat-card__icon">
-        <el-icon :size="size === 'hero' ? 30 : 22">
+      <div v-if="icon" class="stat-card__icon" :class="`tone-${tone}`">
+        <el-icon :size="size === 'hero' ? 30 : 20">
           <component :is="icon" />
         </el-icon>
       </div>
@@ -39,7 +39,8 @@ const props = withDefaults(
     value: number | string;
     tip?: string;
     icon?: Component | string;
-    gradient?: string;
+    /** 图标块色调：浅色语义底 + 语义色图标（方案 B 浅色统计卡） */
+    tone?: 'primary' | 'success' | 'warning' | 'danger' | 'info';
     trend?: number;
     animate?: boolean;
     decimals?: number;
@@ -47,7 +48,7 @@ const props = withDefaults(
     size?: 'default' | 'hero';
   }>(),
   {
-    gradient: 'var(--card-gradient-total)',
+    tone: 'primary',
     animate: true,
     decimals: 0,
     size: 'default'
@@ -59,52 +60,75 @@ const displayValue = computed(() => props.value);
 
 <style lang="scss" scoped>
 .stat-card {
-  border: none;
+  border: 1px solid var(--border-light, #e2e8f0);
   border-radius: var(--card-radius, 12px);
-  background: var(--card-bg);
-  color: #fff;
+  background: var(--bg-card, #fff);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary, #1e293b);
   transition:
     transform var(--transition-base, 0.25s ease),
     box-shadow var(--transition-base, 0.25s ease);
   margin-bottom: 16px;
 
   &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
   }
 
   &__inner {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
   }
 
   &__icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.2);
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
     flex-shrink: 0;
+
+    &.tone-primary {
+      background: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
+    }
+    &.tone-success {
+      background: var(--semantic-success-light);
+      color: var(--semantic-success);
+    }
+    &.tone-warning {
+      background: var(--semantic-warning-light);
+      color: var(--semantic-warning);
+    }
+    &.tone-danger {
+      background: var(--semantic-danger-light);
+      color: var(--semantic-danger);
+    }
+    &.tone-info {
+      background: var(--semantic-info-light);
+      color: var(--semantic-info);
+    }
   }
 
   &__label {
     font-size: 13px;
-    opacity: 0.85;
+    color: var(--text-secondary, #64748b);
   }
 
   &__value {
-    font-size: 26px;
-    font-weight: 700;
+    font-size: 24px;
+    font-weight: 600;
     line-height: 1.2;
+    letter-spacing: -0.3px;
     margin: 4px 0;
+    color: var(--text-primary, #1e293b);
   }
 
   &__tip {
     font-size: 12px;
-    opacity: 0.75;
+    color: var(--text-muted, #94a3b8);
   }
 
   &__trend {
@@ -112,25 +136,25 @@ const displayValue = computed(() => props.value);
     display: flex;
     align-items: center;
     gap: 2px;
-    opacity: 0.9;
+    color: var(--text-secondary, #64748b);
     margin-top: 2px;
   }
 
   &__period {
     margin-left: 4px;
-    opacity: 0.7;
+    color: var(--text-muted, #94a3b8);
   }
 
   // hero 大卡（Bento 核心 KPI 位）
   &--hero {
     .stat-card__inner {
-      gap: 20px;
+      gap: 18px;
     }
 
     .stat-card__icon {
-      width: 64px;
-      height: 64px;
-      border-radius: 16px;
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
     }
 
     .stat-card__label {
@@ -138,7 +162,7 @@ const displayValue = computed(() => props.value);
     }
 
     .stat-card__value {
-      font-size: 40px;
+      font-size: 34px;
       margin: 6px 0;
     }
   }

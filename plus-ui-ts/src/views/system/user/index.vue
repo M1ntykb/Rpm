@@ -31,7 +31,7 @@
         <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
           <div v-show="showSearch" class="mb-[10px]">
             <el-card shadow="hover">
-              <el-form ref="queryFormRef" :model="queryParams" :inline="true">
+              <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-position="top" class="search-form-top">
                 <el-form-item :label="t('sysUser.userName')" prop="userName">
                   <el-input v-model="queryParams.userName" :placeholder="t('sysUser.userNamePlaceholder')" clearable @keyup.enter="handleQuery" />
                 </el-form-item>
@@ -63,7 +63,7 @@
                     :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
                   ></el-date-picker>
                 </el-form-item>
-                <el-form-item>
+                <el-form-item label=" ">
                   <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
                   <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
                 </el-form-item>
@@ -79,18 +79,18 @@
                 <el-button v-has-permi="['system:user:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
               </el-col>
               <el-col v-if="!isMobile" :span="1.5">
-                <el-button v-has-permi="['system:user:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">
+                <el-button v-has-permi="['system:user:edit']" plain :disabled="single" icon="Edit" @click="handleUpdate()">
                   {{ t('common.edit') }}
                 </el-button>
               </el-col>
               <el-col v-if="!isMobile" :span="1.5">
-                <el-button v-has-permi="['system:user:remove']" type="danger" plain :disabled="multiple" icon="Delete" @click="handleDelete()">
+                <el-button v-has-permi="['system:user:remove']" plain :disabled="multiple" icon="Delete" @click="handleDelete()">
                   {{ t('common.delete') }}
                 </el-button>
               </el-col>
               <el-col :span="1.5">
                 <el-dropdown class="mt-[1px]">
-                  <el-button plain type="info">
+                  <el-button plain>
                     {{ t('common.more') }}
                     <el-icon class="el-icon--right"><arrow-down /></el-icon
                   ></el-button>
@@ -114,17 +114,16 @@
 
           <!-- 首次加载用骨架屏保持版式，后续刷新仍走 v-loading 避免表格重挂载闪烁 -->
           <page-skeleton v-if="loading && !userList?.length" :search="false" :rows="8" />
-          <el-table v-else-if="!isMobile" v-loading="loading" border stripe :data="userList" @selection-change="handleSelectionChange">
+          <el-table v-else-if="!isMobile" v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
             <template #empty>
               <empty-state :description="t('sysUser.emptyData')" />
             </template>
             <el-table-column type="selection" width="50" align="center" />
-            <el-table-column v-if="columns[0].visible" key="userId" :label="t('sysUser.userId')" align="center" prop="userId" />
+            <el-table-column v-if="columns[0].visible" key="userId" :label="t('sysUser.userId')" prop="userId" width="90" />
             <el-table-column
               v-if="columns[1].visible"
               key="userName"
               :label="t('sysUser.userName')"
-              align="center"
               prop="userName"
               :show-overflow-tooltip="true"
             />
@@ -132,7 +131,6 @@
               v-if="columns[2].visible"
               key="nickName"
               :label="t('sysUser.nickName')"
-              align="center"
               prop="nickName"
               :show-overflow-tooltip="true"
             />
@@ -140,7 +138,6 @@
               v-if="columns[3].visible"
               key="deptName"
               :label="t('sysUser.dept')"
-              align="center"
               prop="deptName"
               :show-overflow-tooltip="true"
             >
@@ -151,14 +148,7 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column
-              v-if="columns[4].visible"
-              key="phonenumber"
-              :label="t('sysUser.phonenumber')"
-              align="center"
-              prop="phonenumber"
-              width="120"
-            />
+            <el-table-column v-if="columns[4].visible" key="phonenumber" :label="t('sysUser.phonenumber')" prop="phonenumber" width="130" />
             <el-table-column v-if="columns[5].visible" key="status" :label="t('common.status')" align="center">
               <template #default="scope">
                 <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
@@ -171,9 +161,10 @@
               </template>
             </el-table-column>
 
-            <el-table-column :label="t('sysUser.operation')" fixed="right" width="180" class-name="small-padding fixed-width">
+            <el-table-column :label="t('sysUser.operation')" fixed="right" align="right" width="180" class-name="small-padding fixed-width">
               <template #default="scope">
-                <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.edit')" placement="top">
+                <div class="table-row-actions">
+                  <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.edit')" placement="top">
                   <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
                 </el-tooltip>
                 <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.delete')" placement="top">
@@ -184,9 +175,10 @@
                   <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" icon="Key" @click="handleResetPwd(scope.row)"></el-button>
                 </el-tooltip>
 
-                <el-tooltip v-if="scope.row.userId !== 1" :content="t('sysUser.authRole')" placement="top">
-                  <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)"></el-button>
-                </el-tooltip>
+                  <el-tooltip v-if="scope.row.userId !== 1" :content="t('sysUser.authRole')" placement="top">
+                    <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)"></el-button>
+                  </el-tooltip>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -833,3 +825,19 @@ function markPrimaryDeptDisabled(nodes: DeptTreeVO[], primaryId?: number | strin
   });
 }
 </script>
+
+<style lang="scss" scoped>
+// 方案 B 搜索区：顶部标签紧凑化，控件 min-width 自适应（全局已解除 68px/240px 写死）
+.search-form-top {
+  :deep(.el-form-item) {
+    margin-right: 16px;
+    margin-bottom: 10px;
+  }
+
+  :deep(.el-form-item__label) {
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--text-secondary, #64748b);
+  }
+}
+</style>

@@ -28,7 +28,7 @@
             :value="item.numericValue"
             :tip="t(item.tipKey)"
             :icon="item.icon"
-            :gradient="item.gradient"
+            :tone="item.tone"
             :animate="item.animate"
             :decimals="item.decimals"
           />
@@ -42,7 +42,7 @@
             :value="item.numericValue"
             :tip="t(item.tipKey)"
             :icon="item.icon"
-            :gradient="item.gradient"
+            :tone="item.tone"
             :animate="item.animate"
             :decimals="item.decimals"
           />
@@ -128,7 +128,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: FolderOpened,
-    gradient: 'var(--card-gradient-total)'
+    tone: 'primary' as const
   },
   {
     key: 'pendingApproval',
@@ -138,7 +138,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: DocumentChecked,
-    gradient: 'var(--card-gradient-pending)'
+    tone: 'warning' as const
   },
   {
     key: 'inProgress',
@@ -148,7 +148,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: Opportunity,
-    gradient: 'var(--card-gradient-in-progress)'
+    tone: 'success' as const
   },
   {
     key: 'newThisMonth',
@@ -158,7 +158,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: TrendCharts,
-    gradient: 'var(--card-gradient-new)'
+    tone: 'primary' as const
   },
   {
     key: 'budgetExecutionTotal',
@@ -168,7 +168,7 @@ const stats = ref([
     animate: true,
     decimals: 2,
     icon: Money,
-    gradient: 'var(--card-gradient-budget)'
+    tone: 'success' as const
   },
   {
     key: 'achievementsTotal',
@@ -178,7 +178,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: Collection,
-    gradient: 'var(--card-gradient-achieved)'
+    tone: 'info' as const
   },
   {
     key: 'milestonesTotal',
@@ -188,7 +188,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: Flag,
-    gradient: 'var(--card-gradient-milestone)'
+    tone: 'primary' as const
   },
   {
     key: 'overdueMilestones',
@@ -198,7 +198,7 @@ const stats = ref([
     animate: true,
     decimals: 0,
     icon: Warning,
-    gradient: 'var(--card-gradient-overdue)'
+    tone: 'danger' as const
   }
 ]);
 

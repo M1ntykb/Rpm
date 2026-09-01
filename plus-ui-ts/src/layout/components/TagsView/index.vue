@@ -8,7 +8,6 @@
         :class="{ 'active': isActive(tag), 'has-icon': tagsIcon }"
         :to="{ path: tag.path ? tag.path : '', query: tag.query, fullPath: tag.fullPath ? tag.fullPath : '' }"
         class="tags-view-item"
-        :style="activeStyle(tag)"
         @click.middle="!isAffix(tag) ? closeSelectedTag(tag) : ''"
         @contextmenu.prevent="openMenu(tag, $event)"
       >
@@ -58,7 +57,6 @@ const router = useRouter();
 
 const visitedViews = computed(() => useTagsViewStore().getVisitedViews());
 const routes = computed(() => usePermissionStore().getRoutes());
-const theme = computed(() => useSettingsStore().theme);
 const tagsIcon = computed(() => useSettingsStore().tagsIcon)
 
 watch(route, () => {
@@ -75,13 +73,6 @@ watch(visible, (value) => {
 
 const isActive = (r: RouteLocationNormalized): boolean => {
   return r.path === route.path;
-};
-const activeStyle = (tag: RouteLocationNormalized) => {
-  if (!isActive(tag)) return {};
-  return {
-    'background-color': 'var(--tags-view-active-bg)',
-    'border-color': 'var(--tags-view-active-border-color)'
-  };
 };
 const isAffix = (tag: RouteLocationNormalized) => {
   return tag?.meta && tag?.meta?.affix;
@@ -254,31 +245,29 @@ onMounted(() => {
   white-space: nowrap;
   -webkit-overflow-scrolling: touch;
   background-color: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  box-shadow:
-    0 1px 3px 0 rgba(0, 0, 0, 0.12),
-    0 0 3px 0 rgba(0, 0, 0, 0.04);
+  border-bottom: 1px solid var(--border-light, #e2e8f0);
   .tags-view-wrapper {
     .tags-view-item {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       position: relative;
       cursor: pointer;
       height: 26px;
-      line-height: 25px;
-      background-color: var(--el-bg-color);
-      border: 1px solid var(--el-border-color-light);
+      background-color: transparent;
+      border: none;
       color: var(--el-text-color-regular, #606266);
-      padding: 0 8px;
+      padding: 0 12px;
       font-size: 12px;
       margin-left: 5px;
       margin-top: 4px;
-      border-radius: 999px;
+      border-radius: 13px;
       transition:
         color var(--transition-fast, 0.2s ease),
-        background-color var(--transition-fast, 0.2s ease),
-        border-color var(--transition-fast, 0.2s ease);
+        background-color var(--transition-fast, 0.2s ease);
       &:hover {
         color: var(--el-color-primary);
+        background-color: var(--bg-elevated, #f8fafc);
       }
       &:first-of-type {
         margin-left: 15px;
@@ -287,17 +276,21 @@ onMounted(() => {
         margin-right: 15px;
       }
       &.active {
-        // 降噪：淡主色底 + 主色文字替代重彩底 + 白点，密集页签下更清爽
-        background-color: var(--el-color-primary-light-9);
+        // 方案 B：浅底胶囊 + 主色圆点，替代实心主色块
+        background-color: var(--tags-view-active-bg, var(--el-color-primary-light-9));
         color: var(--el-color-primary);
-        border-color: var(--el-color-primary-light-5);
         font-weight: 500;
+
+        &::before {
+          content: '';
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: var(--el-color-primary);
+          flex-shrink: 0;
+        }
       }
     }
-  }
-  .tags-view-item-title {
-    margin-left: 4px;
-    margin-right: 3px;
   }
   .contextmenu {
     margin: 0;

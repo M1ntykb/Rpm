@@ -527,7 +527,7 @@ watch(
   background: var(--brand-gradient, linear-gradient(135deg, #4361ee 0%, #3f8cff 100%));
   border: none;
   height: 44px;
-  border-radius: var(--btn-radius, 10px);
+  border-radius: var(--btn-radius, 8px);
   font-weight: 600;
   transition:
     opacity var(--transition-fast, 0.2s ease),
@@ -551,7 +551,7 @@ watch(
   height: 44px;
   margin-top: 12px;
   margin-left: 0 !important;
-  border-radius: var(--btn-radius, 10px);
+  border-radius: var(--btn-radius, 8px);
   font-weight: 600;
   border-color: var(--border-medium, #d1d5db);
   color: var(--text-primary, #374151);
