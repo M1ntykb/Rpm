@@ -55,6 +55,17 @@
           size="small"
         />
 
+        <el-button
+          v-if="canStartUpgrade"
+          v-hasPermi="['rpm:upgrade:add']"
+          type="primary"
+          plain
+          size="small"
+          @click="goUpgrade"
+        >
+          {{ t('projectManage.drawer.actions.startUpgrade') }}
+        </el-button>
+
         <el-button type="primary" plain size="small" icon="Memo" @click="openStatusLog">{{ t('projectManage.drawer.actions.statusLog') }}</el-button>
         <el-button type="primary" plain size="small" icon="Download" @click="exportDetail">{{
           t('projectManage.drawer.actions.exportDetail')
@@ -97,7 +108,10 @@
         <el-descriptions :column="descColumns" border>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectNo')">{{ detail.projectNo || '-' }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectName')">{{ detail.projectName || '-' }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectManage.drawer.labels.projectCategory')">
+          <el-descriptions-item
+            v-if="!detail.projectKind || detail.projectKind === 'STANDARD'"
+            :label="t('projectManage.drawer.labels.projectCategory')"
+          >
             <dict-tag :options="rpm_project_category" :value="detail.projectCategory" />
           </el-descriptions-item>
           <el-descriptions-item :label="t('projectManage.drawer.labels.projectStatus')">
@@ -169,6 +183,9 @@
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.members') }}</div>
         <el-table v-if="!isMobile" :data="detail?.memberList || []" border stripe size="small">
           <el-table-column :label="t('projectManage.drawer.memberColumns.name')" prop="name" min-width="100" />
+          <el-table-column :label="t('projectManage.drawer.memberColumns.dept')" min-width="140">
+            <template #default="scope">{{ formatDisplay(scope.row.deptName) }}</template>
+          </el-table-column>
           <el-table-column :label="t('projectManage.drawer.memberColumns.gender')" prop="gender" width="70" />
           <el-table-column :label="t('projectManage.drawer.memberColumns.age')" prop="age" width="70" />
           <el-table-column :label="t('projectManage.drawer.memberColumns.education')" prop="education" min-width="100" />
@@ -183,7 +200,8 @@
             :key="idx"
             :title="row.name"
             :fields="[
-              { label: t('projectManage.drawer.memberColumns.gender'), value: row.gender },
+              { label: t('projectManage.drawer.memberColumns.dept'), value: row.deptName },
+            { label: t('projectManage.drawer.memberColumns.gender'), value: row.gender },
               { label: t('projectManage.drawer.memberColumns.age'), value: row.age },
               { label: t('projectManage.drawer.memberColumns.education'), value: row.education },
               { label: t('projectManage.drawer.memberColumns.projectRole'), value: row.projectRole }
@@ -290,6 +308,17 @@
           <el-empty v-if="!achievementRows.length" :description="t('common.empty')" />
         </div>
       </div>
+
+      <div v-if="!detail.projectKind || detail.projectKind === 'STANDARD'" class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.upgradeHistory') }}</div>
+        <el-timeline v-if="upgradeRows.length">
+          <el-timeline-item v-for="row in upgradeRows" :key="String(row.upgradeId)" :timestamp="row.finishTime || row.applyTime || row.createTime">
+            {{ row.fromCategory }} → {{ row.toCategory }} · {{ row.upgradeStatus }}
+            <div v-if="row.upgradeReason" class="text-gray-500 text-xs mt-1">{{ row.upgradeReason }}</div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else :description="t('common.empty')" />
+      </div>
     </template>
 
     <el-dialog
@@ -347,6 +376,8 @@
 <script setup lang="ts">
 import { getProject, getProjectManageOverview, listProjectStatusLogs } from '@/api/rpm/project';
 import { ProjectManageOverviewVO, ProjectStatusLogVO, ProjectVO } from '@/api/rpm/project/types';
+import { listProjectUpgrade } from '@/api/rpm/project/upgrade';
+import type { ProjectUpgradeVO } from '@/api/rpm/project/upgrade';
 import { download } from '@/utils/request';
 import { listProjectMilestone, ProjectMilestoneVO } from '@/api/rpm/project/milestone';
 import { BudgetExecutionVO, listBudgetExecution } from '@/api/rpm/project/budgetExecution';
@@ -395,10 +426,30 @@ const overview = ref<ProjectManageOverviewVO>();
 const milestoneRows = ref<ProjectMilestoneVO[]>([]);
 const budgetExecRows = ref<BudgetExecutionVO[]>([]);
 const achievementRows = ref<AchievementVO[]>([]);
+const upgradeRows = ref<ProjectUpgradeVO[]>([]);
 const closureInfo = ref<ProjectClosureVO>();
 const statusLogVisible = ref(false);
 const statusLogLoading = ref(false);
 const statusLogRows = ref<ProjectStatusLogVO[]>([]);
+
+const canStartUpgrade = computed(() => {
+  const d = detail.value;
+  if (!d) {
+    return false;
+  }
+  const kind = d.projectKind || 'STANDARD';
+  if (kind !== 'STANDARD') {
+    return false;
+  }
+  if (d.applyStatus !== '2') {
+    return false;
+  }
+  const st = d.projectStatus || '';
+  if (!['IN_PROGRESS', 'PENDING_ACCEPTANCE', 'COMPLETED'].includes(st)) {
+    return false;
+  }
+  return d.projectCategory === 'C' || d.projectCategory === 'B';
+});
 
 const showDrawerFundingMenu = computed(
   () =>
@@ -414,13 +465,14 @@ const loadDetail = async () => {
   if (!props.projectId) return;
   loading.value = true;
   try {
-    const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes] = await Promise.all([
+    const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes, upgradeRes] = await Promise.all([
       getProject(props.projectId),
       getProjectManageOverview(props.projectId),
       listProjectMilestone({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
       listBudgetExecution({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
       listAchievement({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
-      getProjectClosure(props.projectId)
+      getProjectClosure(props.projectId),
+      listProjectUpgrade({ projectId: props.projectId, pageNum: 1, pageSize: 20 }).catch(() => ({ rows: [] as ProjectUpgradeVO[] }))
     ]);
     detail.value = detailRes.data;
     overview.value = overviewRes.data;
@@ -428,6 +480,7 @@ const loadDetail = async () => {
     budgetExecRows.value = budgetRes.rows || [];
     achievementRows.value = achievementRes.rows || [];
     closureInfo.value = closureRes.data;
+    upgradeRows.value = upgradeRes.rows || [];
   } finally {
     loading.value = false;
   }
@@ -461,6 +514,16 @@ const goProjectFile = () => {
 
 const goProcessRecord = () => {
   router.push({ path: '/rpm/execution/processTrace', query: { projectId: String(props.projectId) } });
+};
+
+const goUpgrade = () => {
+  if (!detail.value?.projectId) {
+    return;
+  }
+  router.push({
+    path: '/rpm/apply/upgrade',
+    query: { projectId: String(detail.value.projectId), autoCreate: '1' }
+  });
 };
 
 const goAchievementCollection = () => {

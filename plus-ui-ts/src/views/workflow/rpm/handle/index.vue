@@ -50,6 +50,17 @@
               closureRequestSummary.requestStatus || dash
             }}</el-descriptions-item>
           </template>
+          <template v-if="upgradeRequestSummary">
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.fromCategory')">{{
+              upgradeRequestSummary.fromCategory || dash
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.toCategory')">{{
+              upgradeRequestSummary.toCategory || dash
+            }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmWorkflowHandle.labels.upgradeReason')" :span="2">{{
+              upgradeRequestSummary.upgradeReason || dash
+            }}</el-descriptions-item>
+          </template>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectNo')">{{ projectDetail.projectNo || dash }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.projectName')">{{ projectDetail.projectName || dash }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmWorkflowHandle.labels.applyStatus')">
@@ -71,7 +82,10 @@
         </el-descriptions>
 
         <template
-          v-if="(resolvedFlowCode === FLOW_PROJECT_APPROVAL || resolvedFlowCode === FLOW_PRE_APPLY) && showProjectExtraCollapse"
+          v-if="
+            (resolvedFlowCode === FLOW_PROJECT_APPROVAL || resolvedFlowCode === FLOW_PRE_APPLY || resolvedFlowCode === FLOW_UPGRADE) &&
+            showProjectExtraCollapse
+          "
         >
           <el-divider content-position="left">{{ t('rpmWorkflowHandle.sections.projectExtra') }}</el-divider>
           <el-collapse>
@@ -147,6 +161,8 @@ import { getStatusRequest } from '@/api/rpm/project/statusRequest';
 import type { StatusRequestVO } from '@/api/rpm/project/statusRequest';
 import { getClosureRequest } from '@/api/rpm/project/closureRequest';
 import type { ClosureRequestVO } from '@/api/rpm/project/closureRequest';
+import { getProjectUpgrade } from '@/api/rpm/project/upgrade';
+import type { ProjectUpgradeVO } from '@/api/rpm/project/upgrade';
 import { listByIds } from '@/api/system/oss';
 import type { OssVO } from '@/api/system/oss/types';
 import { getTask } from '@/api/workflow/task';
@@ -162,6 +178,7 @@ const FLOW_STATUS_REQUEST = 'rpm_project_status_request';
 const FLOW_PROJECT_CHANGE = 'rpm_project_change';
 const FLOW_PRE_APPLY = 'rpm_project_pre_apply';
 const FLOW_CLOSURE = 'rpm_project_closure';
+const FLOW_UPGRADE = 'rpm_project_upgrade';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
@@ -183,6 +200,7 @@ const projectDetail = ref<ProjectVO | null>(null);
 const statusRequestSummary = ref<StatusRequestVO | null>(null);
 const changeRequestSummary = ref<ProjectChangeRequestVO | null>(null);
 const closureRequestSummary = ref<ClosureRequestVO | null>(null);
+const upgradeRequestSummary = ref<ProjectUpgradeVO | null>(null);
 const taskVariables = ref<Record<string, unknown>>({});
 const taskBanner = ref<{ title: string; desc: string } | null>(null);
 const statusRequestAttachments = ref<OssVO[]>([]);
@@ -218,6 +236,9 @@ const cardTitle = computed(() => {
   if (resolvedFlowCode.value === FLOW_CLOSURE) {
     return t('rpmWorkflowHandle.titles.closure');
   }
+  if (resolvedFlowCode.value === FLOW_UPGRADE) {
+    return t('rpmWorkflowHandle.titles.upgrade');
+  }
   return t('rpmWorkflowHandle.titles.generic');
 });
 
@@ -229,14 +250,21 @@ const showProjectExtraCollapse = computed(() => {
   return !!(p.researchSummary || p.backgroundNecessity || p.expectedTarget);
 });
 
-const changeSnapshotBefore = computed(() => formatMaybeJson(changeRequestSummary.value?.beforeSnapshot));
-const changeSnapshotAfter = computed(() => formatMaybeJson(changeRequestSummary.value?.afterSnapshot));
+const changeSnapshotBefore = computed(() =>
+  formatMaybeJson(changeRequestSummary.value?.beforeSnapshot || upgradeRequestSummary.value?.beforeSnapshot)
+);
+const changeSnapshotAfter = computed(() =>
+  formatMaybeJson(changeRequestSummary.value?.afterSnapshot || upgradeRequestSummary.value?.afterSnapshot)
+);
 const changeDiffRows = computed(() => {
   const serverRows = buildDiffRowsFromServer(changeRequestSummary.value?.snapshotDiffs);
   if (serverRows.length) {
     return serverRows;
   }
-  return buildDiffRows(changeRequestSummary.value?.beforeSnapshot, changeRequestSummary.value?.afterSnapshot);
+  return buildDiffRows(
+    changeRequestSummary.value?.beforeSnapshot || upgradeRequestSummary.value?.beforeSnapshot,
+    changeRequestSummary.value?.afterSnapshot || upgradeRequestSummary.value?.afterSnapshot
+  );
 });
 
 function formatMaybeJson(raw?: string): string {
@@ -379,6 +407,7 @@ const loadPage = async () => {
   statusRequestSummary.value = null;
   changeRequestSummary.value = null;
   closureRequestSummary.value = null;
+  upgradeRequestSummary.value = null;
 
   const q = proxy.$route.query as Record<string, string>;
   pageTypeStr.value = q.type || '';
@@ -441,6 +470,16 @@ const loadPage = async () => {
       const pid = cr.data?.projectId;
       if (!pid) {
         loadError.value = t('rpmWorkflowHandle.errors.closureNoProject');
+      } else {
+        const pr = await getProject(pid);
+        projectDetail.value = pr.data;
+      }
+    } else if (fc === FLOW_UPGRADE) {
+      const ur = await getProjectUpgrade(workflowBizId.value);
+      upgradeRequestSummary.value = ur.data;
+      const pid = ur.data?.projectId;
+      if (!pid) {
+        loadError.value = t('rpmWorkflowHandle.errors.upgradeNoProject');
       } else {
         const pr = await getProject(pid);
         projectDetail.value = pr.data;

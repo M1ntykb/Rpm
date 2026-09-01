@@ -219,4 +219,9 @@ public interface IRpmProjectService {
      * 规则：HKYGS + 年份 + - + 类别 + 流水，如 HKYGS2026-C1。
      */
     String generateProjectNo(String projectCategory);
+
+    /**
+     * 按赛道生成编号：开放课题 K、合作研发 H。
+     */
+    String generateProjectNo(String projectCategory, String projectKind);
 }

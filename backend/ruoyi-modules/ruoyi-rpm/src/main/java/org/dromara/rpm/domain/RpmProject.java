@@ -32,8 +32,11 @@ public class RpmProject extends TenantEntity {
 
     private String projectName;
 
-    /** A/B/C */
+    /** A/B/C/O */
     private String projectCategory;
+
+    /** STANDARD / OPEN_TOPIC / COOP_RD */
+    private String projectKind;
 
     /** 课题属性：VERTICAL/HORIZONTAL/INTERNAL/OTHER */
     private String subjectAttribute;

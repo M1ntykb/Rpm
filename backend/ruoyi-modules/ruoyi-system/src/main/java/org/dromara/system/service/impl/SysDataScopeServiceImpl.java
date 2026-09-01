@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.constant.CacheNames;
 import org.dromara.common.core.utils.StreamUtils;
+import org.dromara.common.mybatis.helper.PartnerDeptHitsSql;
 import org.dromara.system.domain.SysRoleDept;
 import org.dromara.system.mapper.SysDeptMapper;
 import org.dromara.system.mapper.SysRoleDeptMapper;
@@ -108,6 +109,11 @@ public class SysDataScopeServiceImpl implements ISysDataScopeService {
             }
         }
         return CollUtil.isNotEmpty(merged) ? StreamUtils.join(merged, Convert::toStr) : "-1";
+    }
+
+    @Override
+    public String csvDeptHits(String column, Collection<Long> deptIds) {
+        return PartnerDeptHitsSql.build(column, deptIds);
     }
 
 }

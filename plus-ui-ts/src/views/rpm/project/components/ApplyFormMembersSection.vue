@@ -11,6 +11,19 @@
             <el-form-item :label="t('projectApply.form.members.columns.name')">
               <el-input v-model="row.name" :placeholder="t('projectApply.form.members.placeholders.name')" />
             </el-form-item>
+            <el-form-item :label="t('projectApply.form.members.columns.dept')">
+              <el-tree-select
+                v-model="row.deptId"
+                :data="deptTree"
+                :props="{ value: 'id', label: 'label', children: 'children' } as any"
+                value-key="id"
+                check-strictly
+                filterable
+                clearable
+                :placeholder="t('projectApply.form.members.placeholders.dept')"
+                style="width: 100%"
+              />
+            </el-form-item>
             <el-form-item :label="t('projectApply.form.members.columns.gender')">
               <el-select v-model="row.gender" :placeholder="t('projectApply.form.members.placeholders.gender')" style="width: 100%">
                 <el-option :label="t('projectApply.form.members.gender.male')" :value="GENDER_MALE_VALUE" />
@@ -51,6 +64,7 @@
           v-else
           :title="row.name"
           :fields="[
+            { label: t('projectApply.form.members.columns.dept'), value: memberDeptLabel(row) },
             { label: t('projectApply.form.members.columns.gender'), value: row.gender },
             { label: t('projectApply.form.members.columns.age'), value: row.age },
             { label: t('projectApply.form.members.columns.education'), value: row.education },
@@ -64,6 +78,21 @@
       <el-table-column :label="t('projectApply.form.members.columns.name')" min-width="120">
         <template #default="scope">
           <el-input v-model="scope.row.name" :placeholder="t('projectApply.form.members.placeholders.name')" />
+        </template>
+      </el-table-column>
+      <el-table-column :label="t('projectApply.form.members.columns.dept')" min-width="180">
+        <template #default="scope">
+          <el-tree-select
+            v-model="scope.row.deptId"
+            :data="deptTree"
+            :props="{ value: 'id', label: 'label', children: 'children' } as any"
+            value-key="id"
+            check-strictly
+            filterable
+            clearable
+            :placeholder="t('projectApply.form.members.placeholders.dept')"
+            style="width: 100%"
+          />
         </template>
       </el-table-column>
       <el-table-column :label="t('projectApply.form.members.columns.gender')" width="90">
@@ -121,6 +150,9 @@
     </el-table>
     <el-table v-else :data="memberList" border size="small" max-height="280">
       <el-table-column prop="name" :label="t('projectApply.form.members.columns.name')" min-width="88" />
+      <el-table-column :label="t('projectApply.form.members.columns.dept')" min-width="120">
+        <template #default="scope">{{ memberDeptLabel(scope.row) }}</template>
+      </el-table-column>
       <el-table-column prop="gender" :label="t('projectApply.form.members.columns.gender')" width="72" />
       <el-table-column prop="age" :label="t('projectApply.form.members.columns.age')" width="72" />
       <el-table-column prop="education" :label="t('projectApply.form.members.columns.education')" min-width="88" />
@@ -134,6 +166,8 @@
 
 <script setup lang="ts">
 import type { ProjectMemberRow } from '@/api/rpm/project/types';
+import type { DeptTreeVO } from '@/api/system/dept/types';
+import { deptTreeSelect } from '@/api/system/user';
 import { useI18n } from 'vue-i18n';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
@@ -144,8 +178,10 @@ const GENDER_FEMALE_VALUE = '\u5973';
 const props = withDefaults(
   defineProps<{
     disabled?: boolean;
+    deptOptions?: DeptTreeVO[];
+    defaultDeptId?: string | number;
   }>(),
-  { disabled: false }
+  { disabled: false, deptOptions: () => [] }
 );
 
 const memberList = defineModel<ProjectMemberRow[]>('memberList', { default: () => [] });
@@ -155,13 +191,47 @@ const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
 const { t } = useI18n();
 
-/** 固定选项；「其他」通过 allow-create 直接输入自定义学历 */
+const loadedDeptTree = ref<DeptTreeVO[]>([]);
+const deptTree = computed(() => (props.deptOptions && props.deptOptions.length ? props.deptOptions : loadedDeptTree.value));
+
 const memberEducationOptions = computed(() => [
   t('projectApply.form.members.educationOptions.associate'),
   t('projectApply.form.members.educationOptions.bachelor'),
   t('projectApply.form.members.educationOptions.master'),
   t('projectApply.form.members.educationOptions.doctor')
 ]);
+
+const findDeptLabel = (nodes: DeptTreeVO[] | undefined, id: string | number | undefined): string => {
+  if (id === undefined || id === null || id === '' || !nodes?.length) {
+    return '';
+  }
+  const want = String(id);
+  for (const node of nodes) {
+    if (String(node.id) === want) {
+      return node.label || '';
+    }
+    const child = findDeptLabel(node.children, id);
+    if (child) {
+      return child;
+    }
+  }
+  return '';
+};
+
+const memberDeptLabel = (row: ProjectMemberRow) => {
+  if (row.deptName) {
+    return row.deptName;
+  }
+  return findDeptLabel(deptTree.value, row.deptId);
+};
+
+onMounted(async () => {
+  if (props.deptOptions && props.deptOptions.length) {
+    return;
+  }
+  const res = await deptTreeSelect();
+  loadedDeptTree.value = res.data || [];
+});
 
 const handleAddMember = () => {
   if (!memberList.value) {
@@ -170,6 +240,7 @@ const handleAddMember = () => {
   memberList.value.push({
     name: '',
     gender: GENDER_MALE_VALUE,
+    deptId: props.defaultDeptId,
     education: '',
     major: '',
     title: '',

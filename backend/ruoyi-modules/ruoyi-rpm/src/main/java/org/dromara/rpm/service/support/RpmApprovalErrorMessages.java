@@ -108,6 +108,15 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_TERMINATE_FLOW_START_FAILED = 520141;
     /** 仅部门负责人或科研管理员可审批项目终止申请。 */
     public static final int CODE_TERMINATE_APPROVE_FORBIDDEN = 520142;
+    public static final int CODE_UPGRADE_PENDING_EXISTS = 520150;
+    public static final int CODE_UPGRADE_PATH_INVALID = 520151;
+    public static final int CODE_UPGRADE_SOURCE_NOT_ELIGIBLE = 520152;
+    public static final int CODE_UPGRADE_KIND_FORBIDDEN = 520153;
+    public static final int CODE_UPGRADE_FLOW_START_FAILED = 520154;
+    public static final int CODE_UPGRADE_SUBMITTER_FORBIDDEN = 520155;
+    public static final int CODE_UPGRADE_DRAFT_ONLY = 520156;
+    public static final int CODE_UPGRADE_PLAN_PURPOSE_INVALID = 520157;
+    public static final int CODE_UPGRADE_CATEGORY_MISMATCH = 520158;
 
     public static final String ONLY_SUBMITTED_CAN_APPROVE = "仅待审批的申请可办理";
     public static final String STATUS_SNAPSHOT_MISMATCH = "项目当前状态与申请快照不一致，无法审批，请先撤销或等待业务处理完成";
@@ -152,6 +161,15 @@ public final class RpmApprovalErrorMessages {
     public static final String TERMINATE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交项目终止申请";
     public static final String TERMINATE_FLOW_START_FAILED_PREFIX = "项目终止审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String TERMINATE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批项目终止申请";
+    public static final String UPGRADE_PENDING_EXISTS = "该项目已有进行中的升级申报，请勿重复发起";
+    public static final String UPGRADE_PATH_INVALID = "升级路径仅允许 C→B 或 B→A，禁止跨级或降级";
+    public static final String UPGRADE_SOURCE_NOT_ELIGIBLE = "仅已立项且在研/待验收/已完结的标准项目可发起升级";
+    public static final String UPGRADE_KIND_FORBIDDEN = "开放性课题与合作研发不可走 A/B/C 升级";
+    public static final String UPGRADE_FLOW_START_FAILED_PREFIX = "升级申报审批流程发起失败，请在主库部署流程定义编码 ";
+    public static final String UPGRADE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交升级申报";
+    public static final String UPGRADE_DRAFT_ONLY = "仅草稿状态的升级申报可修改或提交";
+    public static final String UPGRADE_PLAN_PURPOSE_INVALID = "升级须选择用途为「升级窗口」的申报计划";
+    public static final String UPGRADE_CATEGORY_MISMATCH = "升级目标类别与申报计划类别不匹配";
 
     public static ServiceException onlySubmittedCanApprove() {
         return new ServiceException(ONLY_SUBMITTED_CAN_APPROVE, CODE_ONLY_SUBMITTED_CAN_APPROVE);
@@ -321,5 +339,41 @@ public final class RpmApprovalErrorMessages {
 
     public static ServiceException terminateApproveForbidden() {
         return new ServiceException(TERMINATE_APPROVE_FORBIDDEN, CODE_TERMINATE_APPROVE_FORBIDDEN);
+    }
+
+    public static ServiceException upgradePendingExists() {
+        return new ServiceException(UPGRADE_PENDING_EXISTS, CODE_UPGRADE_PENDING_EXISTS);
+    }
+
+    public static ServiceException upgradePathInvalid() {
+        return new ServiceException(UPGRADE_PATH_INVALID, CODE_UPGRADE_PATH_INVALID);
+    }
+
+    public static ServiceException upgradeSourceNotEligible() {
+        return new ServiceException(UPGRADE_SOURCE_NOT_ELIGIBLE, CODE_UPGRADE_SOURCE_NOT_ELIGIBLE);
+    }
+
+    public static ServiceException upgradeKindForbidden() {
+        return new ServiceException(UPGRADE_KIND_FORBIDDEN, CODE_UPGRADE_KIND_FORBIDDEN);
+    }
+
+    public static ServiceException upgradeFlowStartFailed(String flowCode) {
+        return new ServiceException(UPGRADE_FLOW_START_FAILED_PREFIX + flowCode, CODE_UPGRADE_FLOW_START_FAILED);
+    }
+
+    public static ServiceException upgradeSubmitterForbidden() {
+        return new ServiceException(UPGRADE_SUBMITTER_FORBIDDEN, CODE_UPGRADE_SUBMITTER_FORBIDDEN);
+    }
+
+    public static ServiceException upgradeDraftOnly() {
+        return new ServiceException(UPGRADE_DRAFT_ONLY, CODE_UPGRADE_DRAFT_ONLY);
+    }
+
+    public static ServiceException upgradePlanPurposeInvalid() {
+        return new ServiceException(UPGRADE_PLAN_PURPOSE_INVALID, CODE_UPGRADE_PLAN_PURPOSE_INVALID);
+    }
+
+    public static ServiceException upgradeCategoryMismatch() {
+        return new ServiceException(UPGRADE_CATEGORY_MISMATCH, CODE_UPGRADE_CATEGORY_MISMATCH);
     }
 }

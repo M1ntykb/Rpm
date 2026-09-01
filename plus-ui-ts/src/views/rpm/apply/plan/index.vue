@@ -20,6 +20,11 @@
                 <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
+            <el-form-item :label="t('rpmApplyPlan.search.planPurpose')" prop="planPurposeEq">
+              <el-select v-model="queryParams.planPurposeEq" :placeholder="t('rpmApplyPlan.search.all')" clearable>
+                <el-option v-for="d in rpm_plan_purpose" :key="d.value" :label="d.label" :value="d.value" />
+              </el-select>
+            </el-form-item>
             <el-form-item>
               <el-button type="primary" icon="Search" @click="handleQuery">{{ t('rpmApplyPlan.search.search') }}</el-button>
               <el-button icon="Refresh" @click="resetQuery">{{ t('rpmApplyPlan.search.reset') }}</el-button>
@@ -70,6 +75,11 @@
         <el-table-column :label="t('rpmApplyPlan.table.planYear')" align="center" prop="planYear" width="80" />
         <el-table-column :label="t('rpmApplyPlan.table.planCode')" align="center" prop="planCode" width="120" show-overflow-tooltip />
         <el-table-column :label="t('rpmApplyPlan.table.category')" align="center" prop="projectCategory" width="72" />
+        <el-table-column :label="t('rpmApplyPlan.table.planPurpose')" align="center" prop="planPurpose" width="110">
+          <template #default="scope">
+            <dict-tag :options="rpm_plan_purpose" :value="scope.row.planPurpose" />
+          </template>
+        </el-table-column>
         <el-table-column :label="t('rpmApplyPlan.table.status')" align="center" prop="planStatus" width="100">
           <template #default="scope">
             <dict-tag :options="rpm_plan_status" :value="scope.row.planStatus" />
@@ -184,6 +194,13 @@
             <el-form-item :label="t('rpmApplyPlan.form.projectCategory')" prop="projectCategory">
               <el-select v-model="form.projectCategory" :placeholder="t('rpmApplyPlan.form.selectPlaceholder')" style="width: 100%">
                 <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :span="12">
+            <el-form-item :label="t('rpmApplyPlan.form.planPurpose')" prop="planPurpose">
+              <el-select v-model="form.planPurpose" :placeholder="t('rpmApplyPlan.form.selectPlaceholder')" style="width: 100%">
+                <el-option v-for="d in rpm_plan_purpose" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -310,7 +327,9 @@ import { useMobileListView } from '@/composables/useMobileListView';
 const { t } = useI18n();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-const { rpm_plan_status, rpm_project_category } = toRefs<any>(proxy?.useDict('rpm_plan_status', 'rpm_project_category'));
+const { rpm_plan_status, rpm_project_category, rpm_plan_purpose } = toRefs<any>(
+  proxy?.useDict('rpm_plan_status', 'rpm_project_category', 'rpm_plan_purpose')
+);
 const { isMobile, showSearch } = useMobileListView();
 const dialogWidth = computed(() => (isMobile.value ? '92%' : '920px'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
@@ -338,6 +357,7 @@ const initFormData: ApplyPlanForm = {
   planYear: new Date().getFullYear(),
   planCode: undefined,
   projectCategory: undefined,
+  planPurpose: 'NEW_APPLY',
   undertakingDeptId: undefined,
   planStatus: '0',
   canPreApply: 'Y',
@@ -359,7 +379,8 @@ const data = reactive({
     planName: undefined,
     planYear: undefined,
     planStatusEq: undefined,
-    projectCategory: undefined
+    projectCategory: undefined,
+    planPurposeEq: undefined
   } as ApplyPlanQuery
 });
 
@@ -369,6 +390,7 @@ const planFormRules = computed<FormRules>(() => ({
   planName: [{ required: true, message: t('rpmApplyPlan.rules.planName'), trigger: 'blur' }],
   planYear: [{ required: true, message: t('rpmApplyPlan.rules.planYear'), trigger: 'change' }],
   projectCategory: [{ required: true, message: t('rpmApplyPlan.rules.projectCategory'), trigger: 'change' }],
+  planPurpose: [{ required: true, message: t('rpmApplyPlan.rules.planPurpose'), trigger: 'change' }],
   applyStartTime: [{ required: true, message: t('rpmApplyPlan.rules.applyStartTime'), trigger: 'change' }],
   applyEndTime: [{ required: true, message: t('rpmApplyPlan.rules.applyEndTime'), trigger: 'change' }]
 }));

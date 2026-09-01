@@ -36,6 +36,7 @@ import org.dromara.rpm.domain.constant.RpmProjectChangeKind;
 import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
 import org.dromara.rpm.domain.constant.RpmProjectClosureRequestStatus;
 import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
+import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.domain.constant.RpmProjectTerminateStatus;
 import org.dromara.rpm.handler.RpmProjectPreApplyWorkflowHandler;
 import org.dromara.rpm.domain.RpmProjectDocType;
@@ -85,9 +86,12 @@ import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
+import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
+import org.dromara.rpm.service.support.RpmProjectSpecialExtSupport;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
+import org.dromara.rpm.service.support.RpmProjectPartnerDeptIds;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmSysUserDeptMasterHelper;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
@@ -236,6 +240,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
     private final RpmHistoricalArchiveSupplementSessionStore supplementSessionStore;
     private final RpmSysUserDeptMasterHelper sysUserDeptMasterHelper;
+    private final RpmProjectSpecialExtSupport specialExtSupport;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -251,6 +256,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         vo.setMemberList(loadMemberVos(projectId));
         vo.setEditable(isProjectOperatorEditable(toProjectStub(vo)));
+        specialExtSupport.fillVo(vo);
         return vo;
     }
 
@@ -1467,6 +1473,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         p.setProjectNo(bo.getProjectNo());
         p.setProjectName(bo.getProjectName());
         p.setProjectCategory(bo.getProjectCategory());
+        p.setProjectKind(bo.getProjectKind());
         p.setSubjectAttribute(bo.getSubjectAttribute());
         p.setApplyStatus(bo.getApplyStatus());
         p.setProjectStatus(bo.getProjectStatus());
@@ -1531,6 +1538,15 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         lqw.eq(StringUtils.isNotBlank(bo.getApplyStatusEq()), RpmProject::getApplyStatus, bo.getApplyStatusEq());
         lqw.ne(StringUtils.isNotBlank(bo.getApplyStatusNe()), RpmProject::getApplyStatus, bo.getApplyStatusNe());
         lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmProject::getProjectCategory, bo.getProjectCategory());
+        if (StringUtils.isNotBlank(bo.getProjectKind())) {
+            if (RpmProjectKind.STANDARD.equals(RpmProjectKind.normalize(bo.getProjectKind()))) {
+                lqw.and(w -> w.eq(RpmProject::getProjectKind, RpmProjectKind.STANDARD)
+                    .or().isNull(RpmProject::getProjectKind)
+                    .or().eq(RpmProject::getProjectKind, ""));
+            } else {
+                lqw.eq(RpmProject::getProjectKind, RpmProjectKind.normalize(bo.getProjectKind()));
+            }
+        }
         lqw.eq(StringUtils.isNotBlank(bo.getSubjectAttribute()), RpmProject::getSubjectAttribute, bo.getSubjectAttribute());
         lqw.eq(bo.getUndertakingDeptId() != null, RpmProject::getUndertakingDeptId, bo.getUndertakingDeptId());
         lqw.eq(bo.getLeaderUserId() != null, RpmProject::getLeaderUserId, bo.getLeaderUserId());
@@ -1543,7 +1559,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (Boolean.TRUE.equals(bo.getExcludeHistoricalDraft())) {
             lqw.ne(RpmProject::getProjectStatus, RpmHistoricalArchiveConstants.STATUS_HISTORICAL_DRAFT);
         }
-        // 个人申报草稿仅本人（创建人或项目负责人）可见；科研管理员/超管不受限
+        // 个人申报草稿仅申报人（applicantUserId / createBy）可见；科研管理员/超管不受限
         appendPersonalDraftVisibilityFilter(lqw);
         lqw.ge(bo.getApprovePassTimeBegin() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeBegin());
         lqw.le(bo.getApprovePassTimeEnd() != null, RpmProject::getApprovePassTime, bo.getApprovePassTimeEnd());
@@ -1583,16 +1599,26 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (StringUtils.isBlank(add.getEntrySource())) {
             add.setEntrySource(RpmHistoricalArchiveConstants.ENTRY_SOURCE_SYSTEM);
         }
-        // 禁止客户端伪造 createBy；交由 MetaObjectHandler 注入当前登录人
+        // 禁止客户端伪造 createBy/createDept/申报人；交由 MetaObjectHandler 与当前登录人注入
         add.setCreateBy(null);
+        add.setCreateDept(null);
         add.setCreateTime(null);
         add.setUpdateBy(null);
         add.setUpdateTime(null);
+        add.setApplicantUserId(LoginHelper.getUserId());
+        if (StringUtils.isBlank(add.getApplicantName())) {
+            LoginUser loginUser = LoginHelper.getLoginUser();
+            if (loginUser != null) {
+                add.setApplicantName(loginUser.getNickname());
+            }
+        }
         boolean flag = baseMapper.insert(add) > 0;
         if (flag) {
             bo.setProjectId(add.getProjectId());
             saveOrUpdateProjectApply(bo.getProjectId(), bo.getPlanId());
             saveProjectMembers(bo.getProjectId(), bo.getMemberList());
+            persistPartnerDeptIds(add.getProjectId(), add.getCreateDept(), add.getUndertakingDeptId(), bo.getMemberList());
+            specialExtSupport.saveExt(add.getProjectId(), add.getProjectKind(), bo.getOpenExt(), bo.getCoopExt());
         }
         return flag;
     }
@@ -1622,7 +1648,12 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             if (StringUtils.isBlank(update.getProjectCategory())) {
                 update.setProjectCategory(exist.getProjectCategory());
             }
+            if (StringUtils.isBlank(update.getProjectKind())) {
+                update.setProjectKind(exist.getProjectKind());
+            }
             normalizeDraftApplyFields(update);
+        } else if (StringUtils.isBlank(update.getProjectKind())) {
+            update.setProjectKind(exist.getProjectKind());
         }
         validEntityBeforeSave(update, false);
         validateLeaderAndDept(update.getLeaderUserId(), update.getUndertakingDeptId());
@@ -1637,15 +1668,20 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         update.setCreateBy(exist.getCreateBy());
         update.setCreateTime(exist.getCreateTime());
         update.setCreateDept(exist.getCreateDept());
+        update.setApplicantUserId(exist.getApplicantUserId() != null ? exist.getApplicantUserId() : LoginHelper.getUserId());
+        update.setApplicantName(StringUtils.blankToDefault(exist.getApplicantName(), update.getApplicantName()));
         update.setEntrySource(exist.getEntrySource());
         update.setArchiveConfirmTime(exist.getArchiveConfirmTime());
         update.setArchiveConfirmBy(exist.getArchiveConfirmBy());
+        update.setProjectKind(exist.getProjectKind());
         boolean ok = baseMapper.updateById(update) > 0;
         if (ok) {
             if (bo.getPlanId() != null) {
                 saveOrUpdateProjectApply(bo.getProjectId(), bo.getPlanId());
             }
             saveProjectMembers(bo.getProjectId(), bo.getMemberList());
+            persistPartnerDeptIds(bo.getProjectId(), exist.getCreateDept(), update.getUndertakingDeptId(), bo.getMemberList());
+            specialExtSupport.saveExt(bo.getProjectId(), exist.getProjectKind(), bo.getOpenExt(), bo.getCoopExt());
             RpmProject fresh = baseMapper.selectById(bo.getProjectId());
             if (fresh != null) {
                 syncProjectLinkedDataScopeFields(fresh);
@@ -1721,6 +1757,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             if (isMemberRowEmpty(row)) {
                 continue;
             }
+            if (row.getDeptId() != null && !sysUserDeptMasterHelper.deptExists(row.getDeptId())) {
+                throw RpmProjectLifecycleErrorMessages.memberDeptNotFound();
+            }
             RpmProjectMember e = new RpmProjectMember();
             e.setProjectId(projectId);
             e.setMemberName(StringUtils.trim(row.getName()));
@@ -1731,17 +1770,30 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             e.setMemberTitle(StringUtils.trim(row.getTitle()));
             e.setMemberPosition(StringUtils.trim(row.getPosition()));
             e.setProjectRole(StringUtils.trim(row.getProjectRole()));
+            e.setDeptId(row.getDeptId());
             e.setMemberRole(MEMBER_ROLE_DECL);
             e.setSortOrder(sort++);
             projectMemberMapper.insert(e);
         }
     }
 
+    private void persistPartnerDeptIds(Long projectId, Long applicantDeptId, Long undertakingDeptId,
+                                       List<RpmProjectMemberBo> members) {
+        if (projectId == null) {
+            return;
+        }
+        Long homeDept = applicantDeptId != null ? applicantDeptId : LoginHelper.getDeptId();
+        String csv = RpmProjectPartnerDeptIds.join(homeDept, undertakingDeptId, members);
+        baseMapper.update(null, Wrappers.<RpmProject>lambdaUpdate()
+            .set(RpmProject::getPartnerDeptIds, csv)
+            .eq(RpmProject::getProjectId, projectId));
+    }
+
     private boolean isMemberRowEmpty(RpmProjectMemberBo row) {
         if (row == null) {
             return true;
         }
-        if (row.getAge() != null) {
+        if (row.getAge() != null || row.getDeptId() != null) {
             return false;
         }
         return StringUtils.isBlank(row.getName())
@@ -1760,6 +1812,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 .eq(RpmProjectMember::getMemberRole, MEMBER_ROLE_DECL)
                 .orderByAsc(RpmProjectMember::getSortOrder)
                 .orderByAsc(RpmProjectMember::getMemberId));
+        List<Long> deptIds = list.stream().map(RpmProjectMember::getDeptId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> deptNames = sysUserDeptMasterHelper.mapDeptNames(deptIds);
         List<RpmProjectMemberVo> vos = new ArrayList<>();
         for (RpmProjectMember m : list) {
             RpmProjectMemberVo v = new RpmProjectMemberVo();
@@ -1772,6 +1826,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             v.setTitle(m.getMemberTitle());
             v.setPosition(m.getMemberPosition());
             v.setProjectRole(m.getProjectRole());
+            v.setDeptId(m.getDeptId());
+            v.setDeptName(m.getDeptId() == null ? null : deptNames.get(m.getDeptId()));
             vos.add(v);
         }
         return vos;
@@ -1981,7 +2037,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return true;
         }
         Long uid = loginUser.getUserId();
-        return Objects.equals(uid, project.getCreateBy()) || Objects.equals(uid, project.getLeaderUserId());
+        return Objects.equals(uid, project.getApplicantUserId())
+            || Objects.equals(uid, project.getCreateBy());
     }
 
     /**
@@ -2055,18 +2112,26 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         lqw.and(w -> w
             .ne(RpmProject::getApplyStatus, APPLY_DRAFT)
             .or(o -> o.eq(RpmProject::getApplyStatus, APPLY_DRAFT)
-                .and(a -> a.eq(RpmProject::getCreateBy, uid)
+                .and(a -> a.eq(RpmProject::getApplicantUserId, uid)
                     .or()
-                    .eq(RpmProject::getLeaderUserId, uid))));
+                    .eq(RpmProject::getCreateBy, uid))));
     }
 
     private void validEntityBeforeSave(RpmProject entity, boolean isInsert) {
+        if (StringUtils.isNotBlank(entity.getProjectKind()) && !RpmProjectKind.isKnown(entity.getProjectKind())) {
+            throw RpmProjectLifecycleErrorMessages.projectKindInvalid();
+        }
+        entity.setProjectKind(RpmProjectCategoryPolicy.defaultKind(entity.getProjectKind()));
         if (StringUtils.isNotBlank(entity.getProjectCategory())) {
             String c = entity.getProjectCategory().toUpperCase();
             if (!c.equals("A") && !c.equals("B") && !c.equals("C") && !c.equals("O")) {
                 throw RpmProjectLifecycleErrorMessages.projectCategoryInvalid();
             }
             entity.setProjectCategory(c);
+        }
+        if (isInsert) {
+            RpmProjectCategoryPolicy.assertNewStandardApplyCategory(
+                entity.getProjectCategory(), entity.getProjectKind(), entity.getEntrySource());
         }
     }
 
@@ -2095,8 +2160,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (StringUtils.isBlank(entity.getProjectName())) {
             entity.setProjectName("未命名草稿");
         }
+        entity.setProjectKind(RpmProjectCategoryPolicy.defaultKind(entity.getProjectKind()));
         if (StringUtils.isBlank(entity.getProjectCategory())) {
-            entity.setProjectCategory("O");
+            entity.setProjectCategory(RpmProjectCategoryPolicy.defaultCategoryForKind(entity.getProjectKind(), null));
+        } else if (RpmProjectKind.isSpecial(entity.getProjectKind())) {
+            entity.setProjectCategory(RpmProjectCategoryPolicy.CATEGORY_O);
         }
         if (entity.getLeaderUserId() == null) {
             entity.setLeaderUserId(LoginHelper.getUserId());
@@ -2332,7 +2400,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             if (approved) {
                 p.setProjectStatus("PREPARING");
                 if (StringUtils.isBlank(p.getProjectNo())) {
-                    p.setProjectNo(generateProjectNo(p.getProjectCategory()));
+                    p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
                 }
                 p.setFlowInstanceId(null);
                 baseMapper.updateById(p);
@@ -2771,7 +2839,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 p.setProjectStatus("IN_PROGRESS");
                 p.setApprovePassTime(new Date());
                 if (StringUtils.isBlank(p.getProjectNo())) {
-                    p.setProjectNo(generateProjectNo(p.getProjectCategory()));
+                    p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
                 }
                 baseMapper.updateById(p);
                 insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
@@ -2900,7 +2968,12 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public String generateProjectNo(String projectCategory) {
-        return generateProjectNoInternal(projectCategory, false);
+        return generateProjectNoInternal(projectCategory, null, false);
+    }
+
+    @Override
+    public String generateProjectNo(String projectCategory, String projectKind) {
+        return generateProjectNoInternal(projectCategory, projectKind, false);
     }
 
     private void insertPreApplyWorkflowApprovalIfAbsent(RpmProject p, boolean approved, String message,
@@ -2973,9 +3046,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 生成项目编号：HKYGS + 年份4位 + - + 类别 + [Z专项] + 流水（不补零）。
      * 例如 {@code HKYGS2026-C1}、专项 {@code HKYGS2026-CZ1}。
      */
-    private String generateProjectNoInternal(String projectCategory, boolean specialProject) {
+    private String generateProjectNoInternal(String projectCategory, String projectKind, boolean specialProject) {
         synchronized (PROJECT_NO_GENERATE_LOCK) {
-            String prefix = RpmProjectNoGenerator.buildPrefix(Year.now().getValue(), projectCategory, specialProject);
+            String prefix = RpmProjectNoGenerator.buildPrefix(Year.now().getValue(), projectCategory, projectKind, specialProject);
             List<RpmProject> existsList = baseMapper.selectList(
                 Wrappers.<RpmProject>lambdaQuery()
                     .select(RpmProject::getProjectNo)

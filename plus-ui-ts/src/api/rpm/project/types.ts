@@ -8,6 +8,8 @@ export interface ProjectMemberRow {
   title?: string;
   position?: string;
   projectRole?: string;
+  deptId?: string | number;
+  deptName?: string;
 }
 
 export interface ProjectVO extends BaseEntity {
@@ -16,6 +18,7 @@ export interface ProjectVO extends BaseEntity {
   projectNo?: string;
   projectName?: string;
   projectCategory?: string;
+  projectKind?: string;
   subjectAttribute?: string;
   applyStatus?: string;
   projectStatus?: string;
@@ -56,6 +59,8 @@ export interface ProjectVO extends BaseEntity {
   archiveConfirmByName?: string;
   /** 当前登录用户是否可编辑/申报该项目（后端按负责人/创建人/申报人+rpm_admin+超管计算） */
   editable?: boolean;
+  openExt?: ProjectOpenExt;
+  coopExt?: ProjectCoopExt;
 }
 
 export interface ProjectForm extends BaseEntity {
@@ -65,6 +70,7 @@ export interface ProjectForm extends BaseEntity {
   projectNo?: string;
   projectName?: string;
   projectCategory?: string;
+  projectKind?: string;
   subjectAttribute?: string;
   applyStatus?: string;
   projectStatus?: string;
@@ -92,6 +98,8 @@ export interface ProjectForm extends BaseEntity {
   applicantName?: string;
   applyAttachmentOssIds?: string;
   memberList?: ProjectMemberRow[];
+  openExt?: ProjectOpenExt;
+  coopExt?: ProjectCoopExt;
 }
 
 export interface ProjectQuery extends PageQuery {
@@ -109,6 +117,26 @@ export interface ProjectQuery extends PageQuery {
   approvePassTimeEnd?: string;
   projectCategory?: string;
   subjectAttribute?: string;
+  projectKind?: string;
+}
+
+export interface ProjectOpenExt {
+  openYear?: number;
+  guideName?: string;
+  hostUnit?: string;
+  applicantOrg?: string;
+  eligibilityNote?: string;
+  guideOssIds?: string;
+}
+
+export interface ProjectCoopExt {
+  partnerOrgName?: string;
+  partnerContact?: string;
+  cooperationMode?: string;
+  ipArrangement?: string;
+  selfFunding?: number;
+  partnerFunding?: number;
+  agreementOssIds?: string;
 }
 
 export interface ProjectManageOverviewVO {

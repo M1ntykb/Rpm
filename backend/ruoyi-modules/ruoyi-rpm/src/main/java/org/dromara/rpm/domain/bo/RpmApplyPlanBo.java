@@ -35,6 +35,8 @@ public class RpmApplyPlanBo extends BaseEntity {
     @NotBlank(message = "项目类别不能为空", groups = {AddGroup.class, EditGroup.class})
     private String projectCategory;
 
+    private String planPurpose;
+
     private Long undertakingDeptId;
 
     private Date publishTime;
@@ -64,4 +66,7 @@ public class RpmApplyPlanBo extends BaseEntity {
 
     /** 查询：计划状态 */
     private String planStatusEq;
+
+    /** 查询：计划用途 */
+    private String planPurposeEq;
 }

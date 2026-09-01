@@ -332,22 +332,14 @@
           </el-col>
           <el-col :xs="24" :span="12">
             <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
-              <el-select v-model="form.projectCategory" :placeholder="t('projectApply.form.projectCategory.placeholder')" @change="onCategoryChange">
-                <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
-              </el-select>
-              <div v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER" class="text-gray-400 text-xs mt-1">
-                {{ t('projectApply.form.projectCategory.otherHelp') }}
+              <el-input :model-value="form.projectCategory === 'C' ? t('projectApply.form.projectCategory.cLocked') : form.projectCategory" disabled />
+              <div class="text-gray-400 text-xs mt-1">
+                {{
+                  form.projectCategory && form.projectCategory !== 'C'
+                    ? t('projectApply.form.projectCategory.legacyHint')
+                    : t('projectApply.form.projectCategory.cHelp')
+                }}
               </div>
-              <!-- 「其他」类别：附带自定义类别内容，提交时拼入备注 -->
-              <el-input
-                v-if="form.projectCategory === RPM_PROJECT_CATEGORY_OTHER"
-                v-model="categoryOtherText"
-                class="mt-2"
-                maxlength="50"
-                show-word-limit
-                clearable
-                :placeholder="t('projectApply.form.projectCategory.otherInputPlaceholder')"
-              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -605,7 +597,11 @@
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.members')" name="members">
-            <apply-form-members-section v-model:member-list="form.memberList" />
+            <apply-form-members-section
+              v-model:member-list="form.memberList"
+              :dept-options="deptOptions"
+              :default-dept-id="form.undertakingDeptId"
+            />
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.budget')" name="budget">
@@ -1241,7 +1237,8 @@ const onParsePreviewApply = async (payload: { selectedFields: string[]; overwrit
       major: m.major ?? '',
       title: m.title ?? '',
       position: m.position ?? '',
-      projectRole: m.projectRole ?? ''
+      projectRole: m.projectRole ?? '',
+      deptId: m.deptId
     }));
   }
   if (selected.has('budgetLines') && parsed.budgetLines?.length) {
@@ -1301,7 +1298,8 @@ const initFormData: ProjectForm = {
   projectId: undefined,
   applyStatus: '0',
   projectName: undefined,
-  projectCategory: undefined,
+  projectCategory: 'C',
+  projectKind: 'STANDARD',
   subjectAttribute: undefined,
   reportingUnit: undefined,
   applyFillDate: undefined,
@@ -1337,7 +1335,8 @@ const data = reactive<PageData<ProjectForm, ProjectQuery>>({
     applyStatusEq: undefined,
     projectStatusEq: undefined,
     undertakingDeptId: undefined,
-    projectCategory: undefined,
+    projectCategory: 'C',
+    projectKind: 'STANDARD',
     subjectAttribute: undefined
   },
   rules: {}
@@ -1502,13 +1501,10 @@ const loadApplyBudgetForForm = async (projectId: string | number) => {
 
 const filteredPlanOptions = computed(() => {
   const cat = form.value.projectCategory;
-  if (!cat) {
-    return planOptions.value;
+  if (cat && cat !== 'C') {
+    return planOptions.value.filter((p) => p.projectCategory === cat);
   }
-  if (cat === RPM_PROJECT_CATEGORY_OTHER) {
-    return planOptions.value;
-  }
-  return planOptions.value.filter((p) => p.projectCategory === cat);
+  return planOptions.value.filter((p) => (p.planPurpose || 'NEW_APPLY') === 'NEW_APPLY' && p.projectCategory === 'C');
 });
 
 const formatPlanLabel = (plan: ApplyPlanOption) =>
@@ -1577,12 +1573,6 @@ const onDeptChange = () => {
   }
 };
 
-const onCategoryChange = () => {
-  const ok = filteredPlanOptions.value.some((p) => p.planId === form.value.planId);
-  if (!ok) {
-    form.value.planId = undefined;
-  }
-};
 
 const getList = async () => {
   loading.value = true;
@@ -1668,6 +1658,8 @@ const handleAdd = async () => {
   syncTotalFromLines();
   await applyCurrentUserToForm();
   form.value.applyFillDate = todayYmd();
+  form.value.projectCategory = 'C';
+  form.value.projectKind = 'STANDARD';
   dialog.visible = true;
   dialog.title = t('projectApply.dialog.titleDraft');
 };

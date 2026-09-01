@@ -271,6 +271,7 @@ export default {
     recentLoadFailed: 'Failed to load recent items, please try again later.',
     quickEntries: {
       applyProject: { title: 'Project application', desc: 'Create and submit draft/formal applications' },
+      applyUpgrade: { title: 'Upgrade application', desc: 'Upgrade approved C/B projects step by step' },
       projectManage: { title: 'Project management', desc: 'In-progress and archived overview, milestones, files' },
       budgetManage: { title: 'Budget dashboard', desc: 'Monthly rollups across projects, analytics, and exports' },
       budgetExecution: { title: 'Budget execution', desc: 'Record execution entries aligned with budget lines' },
@@ -315,6 +316,7 @@ export default {
       planYear: 'Year',
       planStatus: 'Plan status',
       projectCategory: 'Project category',
+      planPurpose: 'Plan purpose',
       fuzzy: 'Keyword',
       all: 'All',
       search: 'Search',
@@ -326,6 +328,7 @@ export default {
       planYear: 'Year',
       planCode: 'Code',
       category: 'Category',
+      planPurpose: 'Purpose',
       status: 'Status',
       applyWindow: 'Application window',
       canPreApply: 'Pre-apply',
@@ -348,6 +351,7 @@ export default {
       planCode: 'Plan code',
       planCodePh: 'Unique per tenant; optional',
       projectCategory: 'Project category',
+      planPurpose: 'Plan purpose',
       undertakingDept: 'Dept scope',
       undertakingDeptPh: 'Empty = all tenants',
       selectPlaceholder: 'Select',
@@ -374,6 +378,7 @@ export default {
       planName: 'Plan name is required',
       planYear: 'Plan year is required',
       projectCategory: 'Project category is required',
+      planPurpose: 'Plan purpose is required',
       applyStartTime: 'Apply start time is required',
       applyEndTime: 'Apply end time is required'
     },
@@ -556,7 +561,8 @@ export default {
         budgetExecution: 'Budget execution',
         invoice: 'Bill upload',
         contract: 'Project contracts',
-        projectMaterial: 'Project materials'
+        projectMaterial: 'Project materials',
+        startUpgrade: 'Start upgrade'
       },
       metrics: {
         milestones: { title: 'Milestones (Completed / Total)' },
@@ -569,7 +575,8 @@ export default {
         members: 'Main Project Members',
         latestMilestones: 'Latest Milestones (5)',
         latestBudgetExecutions: 'Latest Budget Executions (5)',
-        latestAchievements: 'Latest Achievements (5)'
+        latestAchievements: 'Latest Achievements (5)',
+        upgradeHistory: 'Upgrade history'
       },
       labels: {
         projectNo: 'Project No.',
@@ -606,7 +613,8 @@ export default {
         major: 'Major',
         title: 'Title',
         position: 'Position',
-        projectRole: 'Role in Project'
+        projectRole: 'Role in Project',
+        dept: 'Department'
       },
       latestMilestones: {
         columns: { name: 'Name', status: 'Status', planDate: 'Planned Date', actualDate: 'Actual Date' }
@@ -682,6 +690,54 @@ export default {
       deleteFail: 'Delete failed'
     }
   },
+  rpmUpgrade: {
+    title: 'Upgrade application',
+    hint: 'Category B must come from an approved C project, and A from an approved B project. Approval upgrades in place and keeps the project number.',
+    filterTarget: 'Target category',
+    filterStatus: 'Upgrade status',
+    fromCategory: 'From',
+    toCategory: 'To',
+    reason: 'Upgrade reason',
+    status: 'Status',
+    applyTime: 'Applied at',
+    sourceProject: 'Source project',
+    sourceProjectPh: 'Select an eligible project',
+    currentNo: 'Current No.',
+    plan: 'Upgrade plan',
+    planPh: 'Select a published upgrade window',
+    planEndDate: 'Adjusted end date',
+    totalBudget: 'Adjusted budget (10k yuan)',
+    detailTitle: 'Upgrade request detail',
+    remark: 'Decision remark',
+    confirmSubmit: 'Submit the upgrade for “{name}”? It will go to the department leader and RPM admin.',
+    submitSuccess: 'Upgrade submitted. Continue in My Tasks.',
+    actions: { create: 'Start upgrade', edit: 'Edit', submit: 'Submit' },
+    rules: {
+      toCategory: 'Select a target category',
+      projectId: 'Select a source project',
+      planId: 'Select an upgrade plan',
+      reason: 'Enter an upgrade reason'
+    }
+  },
+  rpmSpecial: {
+    openApplyTitle: 'Open topic application',
+    coopApplyTitle: 'Cooperative R&D application',
+    openManageTitle: 'Open topic management',
+    coopManageTitle: 'Cooperative R&D management',
+    openHint: 'Open topics do not use A/B/C or upgrade. Submission still uses pre-application plus formal approval.',
+    coopHint: 'Cooperative R&D does not use A/B/C or upgrade. Submission still uses pre-application plus formal approval.',
+    openYear: 'Open year',
+    guideName: 'Guide name',
+    hostUnit: 'Host organization',
+    applicantOrg: 'Applicant organization',
+    eligibilityNote: 'Eligibility note',
+    partnerOrgName: 'Partner organization',
+    partnerContact: 'Partner contact',
+    cooperationMode: 'Cooperation mode',
+    ipArrangement: 'IP arrangement',
+    selfFunding: 'Own funding',
+    partnerFunding: 'Partner funding'
+  },
   projectApply: {
     labels: {
       projectName: 'Project Name',
@@ -749,7 +805,10 @@ export default {
         placeholder: 'Please select',
         otherOption: 'Other',
         otherHelp: 'When "Other" is selected, all published application plans are listed',
-        otherInputPlaceholder: 'Enter a custom project category (saved with remarks)'
+        otherInputPlaceholder: 'Enter a custom project category (saved with remarks)',
+        cLocked: 'Category C',
+        cHelp: 'New standard projects must start as C. Use Upgrade application for A/B.',
+        legacyHint: 'This draft is a legacy A/B application and can finish the original flow. New projects must start as C.'
       },
       subjectAttribute: {
         label: 'Subject Attribute',
@@ -821,6 +880,7 @@ export default {
           title: 'Title',
           position: 'Position',
           projectRole: 'Role in Project',
+          dept: 'Department',
           actions: 'Actions'
         },
         placeholders: {
@@ -830,7 +890,8 @@ export default {
           major: 'Major',
           title: 'Title',
           position: 'Position',
-          projectRole: 'e.g., Project Chief / Comprehensive Research'
+          projectRole: 'e.g., Project Chief / Comprehensive Research',
+          dept: 'Member department (choose partner dept for collaboration)'
         },
         gender: { male: 'Male', female: 'Female' },
         educationOptions: {
@@ -980,6 +1041,7 @@ export default {
       statusRequest: 'Project status change request',
       projectChange: 'Project change request',
       closure: 'Project closure approval',
+      upgrade: 'Project upgrade approval',
       generic: 'Research workflow task'
     },
     labels: {
@@ -992,6 +1054,9 @@ export default {
       changeContent: 'Change description',
       closureReason: 'Closure reason',
       closureRequestStatus: 'Closure request status',
+      fromCategory: 'From category',
+      toCategory: 'To category',
+      upgradeReason: 'Upgrade reason',
       projectNo: 'Project No.',
       projectName: 'Project name',
       applyStatus: 'Application stage',
@@ -1037,6 +1102,7 @@ export default {
       cannotResolveFlow: 'Cannot resolve flow code (open from todo or ensure flowCode in URL)',
       statusRequestNoProject: 'Status request is missing projectId',
       closureNoProject: 'Closure request is missing projectId',
+      upgradeNoProject: 'Upgrade request is missing projectId',
       changeNoProject: 'Change request is missing projectId',
       unsupportedFlow: 'Unsupported flow type: {code}. Please configure a dedicated form path in the process designer.',
       loadFailed: 'Failed to load business data',
@@ -2197,7 +2263,9 @@ export default {
     completeBudgetExceeded: 'Total budget execution exceeds project budget; completion is not allowed',
     approvalFlowStartFailed: 'Failed to start project approval workflow; check flow definition',
     terminateInProgressOnly: 'Only in-progress projects can be terminated',
-    terminateAlreadyTerminal: 'Project is already completed, closed, archived, or terminated'
+    terminateAlreadyTerminal: 'Project is already completed, closed, archived, or terminated',
+    newStandardApplyMustBeC: 'New standard projects must be category C; use upgrade for A/B',
+    projectKindInvalid: 'Project kind must be STANDARD, OPEN_TOPIC, or COOP_RD'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: 'Only pending requests can be processed',
@@ -2228,7 +2296,16 @@ export default {
     manualApprovalForbiddenByFlow: 'This request is linked to workflow; use task center',
     changeSnapshotParseFailed: 'Failed to parse change snapshot',
     statusChangeApproveForbidden: 'Only RPM admin can approve status change requests',
-    changeApproveForbidden: 'Only RPM admin can approve field change requests'
+    changeApproveForbidden: 'Only RPM admin can approve field change requests',
+    upgradePendingExists: 'This project already has an in-progress upgrade request',
+    upgradePathInvalid: 'Upgrade path must be C→B or B→A',
+    upgradeSourceNotEligible: 'Source project is not formally approved or not eligible to upgrade',
+    upgradeKindForbidden: 'Open topics and cooperative R&D cannot be upgraded',
+    upgradeFlowStartFailed: 'Failed to start upgrade workflow; check flow definition',
+    upgradeSubmitterForbidden: 'Only the leader, creator, or RPM admin can submit an upgrade',
+    upgradeDraftOnly: 'Only draft upgrade requests can be edited or submitted',
+    upgradePlanPurposeInvalid: 'Select a published upgrade-window plan',
+    upgradeCategoryMismatch: 'Target category does not match the upgrade plan'
   },
   rpmApplyConfigError: {
     planNotFound: 'Apply plan not found',
@@ -2250,7 +2327,8 @@ export default {
     ruleStageInvalid: 'Apply stage must be pre-application or formal application',
     validationPlanNotSelected: 'Select and save an apply plan before submitting',
     validationPlanMissing: 'Apply plan not found or deleted',
-    validationFailed: 'Apply validation failed; see validation logs'
+    validationFailed: 'Apply validation failed; see validation logs',
+    planPurposeInvalid: 'Plan purpose must be NEW_APPLY, UPGRADE, OPEN_TOPIC, or COOP_RD'
   },
   /** RPM · project field change request */
   rpmChangeRequest: {

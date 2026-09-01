@@ -13,6 +13,7 @@ import org.dromara.rpm.domain.RpmProjectAcceptance;
 import org.dromara.rpm.domain.RpmProjectContract;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
 import org.dromara.rpm.domain.RpmProjectTerminate;
+import org.dromara.rpm.domain.RpmProjectUpgrade;
 
 /**
  * 将项目主表上的数据权限字段冗余到子表，与 {@code RpmProjectMapper} 的
@@ -112,6 +113,14 @@ public final class RpmProjectDataScopeSync {
     }
 
     public static void fromProject(RpmProject project, RpmProjectContract target) {
+        if (project == null || target == null) {
+            return;
+        }
+        target.setUndertakingDeptId(project.getUndertakingDeptId());
+        target.setLeaderUserId(project.getLeaderUserId());
+    }
+
+    public static void fromProject(RpmProject project, RpmProjectUpgrade target) {
         if (project == null || target == null) {
             return;
         }

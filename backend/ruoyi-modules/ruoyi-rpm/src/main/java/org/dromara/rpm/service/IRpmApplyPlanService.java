@@ -18,6 +18,11 @@ public interface IRpmApplyPlanService {
      */
     List<RpmApplyPlanVo> listPublishedOptions();
 
+    /**
+     * 已发布计划，可按用途过滤。
+     */
+    List<RpmApplyPlanVo> listPublishedOptions(String planPurpose);
+
     TableDataInfo<RpmApplyPlanVo> queryPageList(RpmApplyPlanBo bo, PageQuery pageQuery);
 
     RpmApplyPlanVo queryById(Long planId);

@@ -2,6 +2,8 @@ package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
@@ -99,6 +101,20 @@ class RpmProjectServiceImplLifecycleValidationTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitComplete(PID));
 
         assertEquals(RpmProjectLifecycleErrorMessages.CODE_COMPLETE_IN_PROGRESS_ONLY, ex.getCode());
+    }
+
+    @Test
+    void insertByBo_standardA_shouldThrow520834() {
+        RpmProjectBo bo = new RpmProjectBo();
+        bo.setProjectName("非法A类新报");
+        bo.setProjectCategory("A");
+        bo.setProjectKind(RpmProjectKind.STANDARD);
+        bo.setLeaderUserId(1L);
+        bo.setUndertakingDeptId(100L);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.insertByBo(bo));
+
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_NEW_STANDARD_APPLY_MUST_BE_C, ex.getCode());
     }
 
     @Test

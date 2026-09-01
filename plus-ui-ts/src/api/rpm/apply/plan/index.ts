@@ -2,10 +2,11 @@ import request from '@/utils/request';
 import { AxiosPromise } from 'axios';
 import { ApplyPlanForm, ApplyPlanOption, ApplyPlanQuery, ApplyPlanVO } from '@/api/rpm/apply/plan/types';
 
-export const listPublishedApplyPlans = (): AxiosPromise<ApplyPlanOption[]> => {
+export const listPublishedApplyPlans = (planPurpose?: string): AxiosPromise<ApplyPlanOption[]> => {
   return request({
     url: '/rpm/apply/plan/publishedOptions',
-    method: 'get'
+    method: 'get',
+    params: planPurpose ? { planPurpose } : undefined
   });
 };
 

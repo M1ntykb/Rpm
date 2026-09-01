@@ -6,6 +6,7 @@
 --
 -- 1. rpm_project_form_fields_patch.sql          — rpm_project 申报扩展字段
 -- 2. rpm_project_member_decl_fields_patch.sql   — rpm_project_member 申报成员字段
+-- 2b. rpm_project_member_dept_id_patch.sql      — rpm_project_member.dept_id（协作部门）
 -- 3. rpm_project_approval_opinion_patch.sql     — rpm_project_approval 意见列
 -- 4. rpm_project_status_request_flow_instance_patch.sql — rpm_project_status_request.flow_instance_id
 -- 5. rpm_project_period_remind_log_module.sql   — 提醒幂等日志表（CREATE IF NOT EXISTS）

@@ -2,7 +2,7 @@ import i18n from '@/lang';
 
 /** 与后端 {@code RpmApplyConfigErrorMessages} 对齐（5209xx）。 */
 export const RPM_APPLY_CONFIG_ERROR_CODE_MIN = 520901;
-export const RPM_APPLY_CONFIG_ERROR_CODE_MAX = 520923;
+export const RPM_APPLY_CONFIG_ERROR_CODE_MAX = 520924;
 
 const CODE_TO_I18N_KEY: Record<number, string> = {
   520901: 'rpmApplyConfigError.planNotFound',
@@ -24,7 +24,8 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   520917: 'rpmApplyConfigError.ruleStageInvalid',
   520921: 'rpmApplyConfigError.validationPlanNotSelected',
   520922: 'rpmApplyConfigError.validationPlanMissing',
-  520923: 'rpmApplyConfigError.validationFailed'
+  520923: 'rpmApplyConfigError.validationFailed',
+  520924: 'rpmApplyConfigError.planPurposeInvalid'
 };
 
 export function isRpmApplyConfigErrorCode(code: unknown): code is number {

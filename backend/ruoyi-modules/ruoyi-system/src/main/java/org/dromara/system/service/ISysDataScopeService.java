@@ -41,4 +41,14 @@ public interface ISysDataScopeService {
      */
     String getDeptAndChildByIds(Collection<Long> deptIds);
 
+    /**
+     * 逗号分隔协作部门列是否命中当前用户组织。
+     * 未配置列名时返回 {@code 1 = 0}，不影响未声明 partnerDeptName 的 Mapper。
+     *
+     * @param column  列名（仅允许标识符）
+     * @param deptIds 当前用户组织 ID
+     * @return SQL 片段
+     */
+    String csvDeptHits(String column, Collection<Long> deptIds);
+
 }

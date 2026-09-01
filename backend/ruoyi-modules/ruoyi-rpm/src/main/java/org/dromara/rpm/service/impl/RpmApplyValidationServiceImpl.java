@@ -20,8 +20,11 @@ import org.dromara.rpm.mapper.RpmApplyRuleMapper;
 import org.dromara.rpm.mapper.RpmApplyValidateLogMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
+import org.dromara.rpm.domain.constant.RpmPlanPurpose;
+import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -74,7 +77,8 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
         }
 
         List<Map<String, String>> fails = new ArrayList<>();
-        validatePlanWindow(plan, project, applyStage, preSubmit, fails);
+        validatePlanPurposeForNewApply(plan, project, fails);
+        validatePlanWindow(plan, project, applyStage, preSubmit, true, fails);
         validateBudgetLimits(plan, project, fails);
         validateRules(project, applyStage, fails);
 
@@ -88,8 +92,50 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
         return pa;
     }
 
+    @Override
+    public void validateUpgradePlan(RpmApplyPlan plan, RpmProject project, String toCategory) {
+        if (plan == null) {
+            throw RpmApplyConfigErrorMessages.validationPlanMissing();
+        }
+        if (!RpmPlanPurpose.UPGRADE.equalsIgnoreCase(RpmPlanPurpose.normalize(plan.getPlanPurpose()))) {
+            throw RpmApprovalErrorMessages.upgradePlanPurposeInvalid();
+        }
+        if (StringUtils.isNotBlank(plan.getProjectCategory())
+            && StringUtils.isNotBlank(toCategory)
+            && !plan.getProjectCategory().equalsIgnoreCase(toCategory)) {
+            throw RpmApprovalErrorMessages.upgradeCategoryMismatch();
+        }
+        List<Map<String, String>> fails = new ArrayList<>();
+        validatePlanWindow(plan, project, STAGE_FORMAL, false, false, fails);
+        validateBudgetLimits(plan, project, fails);
+        if (!fails.isEmpty()) {
+            String msg = fails.stream().map(m -> m.get("message")).filter(Objects::nonNull).findFirst().orElse("升级计划校验未通过");
+            throw RpmApplyConfigErrorMessages.validationFailed(msg, fails.size());
+        }
+    }
+
+    private void validatePlanPurposeForNewApply(RpmApplyPlan plan, RpmProject project, List<Map<String, String>> fails) {
+        String purpose = RpmPlanPurpose.normalize(plan.getPlanPurpose());
+        String kind = RpmProjectKind.normalize(project.getProjectKind());
+        if (RpmPlanPurpose.UPGRADE.equals(purpose)) {
+            addFail(fails, "PLAN_PURPOSE", "升级窗口不能用于新项目申报，请走升级申报");
+            return;
+        }
+        if (RpmProjectKind.OPEN_TOPIC.equals(kind) && !RpmPlanPurpose.OPEN_TOPIC.equals(purpose)) {
+            addFail(fails, "PLAN_PURPOSE", "开放性课题须选择对应申报计划");
+            return;
+        }
+        if (RpmProjectKind.COOP_RD.equals(kind) && !RpmPlanPurpose.COOP_RD.equals(purpose)) {
+            addFail(fails, "PLAN_PURPOSE", "合作研发须选择对应申报计划");
+            return;
+        }
+        if (RpmProjectKind.isStandard(kind) && !RpmPlanPurpose.NEW_APPLY.equals(purpose)) {
+            addFail(fails, "PLAN_PURPOSE", "标准项目新报须选择新报窗口");
+        }
+    }
+
     private void validatePlanWindow(RpmApplyPlan plan, RpmProject project, String applyStage,
-                                    boolean preSubmit, List<Map<String, String>> fails) {
+                                    boolean preSubmit, boolean matchProjectCategory, List<Map<String, String>> fails) {
         Date now = new Date();
         String ps = plan.getPlanStatus();
         if ("2".equals(ps)) {
@@ -105,7 +151,8 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
         if (plan.getApplyEndTime() != null && now.after(plan.getApplyEndTime())) {
             addFail(fails, "PLAN_ENDED", "当前不在申报窗口内：已超过申报截止时间");
         }
-        if (StringUtils.isNotBlank(plan.getProjectCategory())
+        if (matchProjectCategory
+            && StringUtils.isNotBlank(plan.getProjectCategory())
             && StringUtils.isNotBlank(project.getProjectCategory())
             && !plan.getProjectCategory().equalsIgnoreCase(project.getProjectCategory())) {
             addFail(fails, "CATEGORY_MISMATCH", "项目类别与申报计划不匹配");

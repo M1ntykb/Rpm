@@ -2,7 +2,7 @@ import i18n from '@/lang';
 
 /** 与后端 {@code RpmProjectLifecycleErrorMessages} 对齐（5208xx）。 */
 export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MIN = 520801;
-export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MAX = 520821;
+export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MAX = 520835;
 
 const CODE_TO_I18N_KEY: Record<number, string> = {
   520801: 'rpmProjectLifecycleError.closureSubmitterForbidden',
@@ -25,7 +25,9 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   520818: 'rpmProjectLifecycleError.completeBudgetExceeded',
   520819: 'rpmProjectLifecycleError.approvalFlowStartFailed',
   520820: 'rpmProjectLifecycleError.terminateInProgressOnly',
-  520821: 'rpmProjectLifecycleError.terminateAlreadyTerminal'
+  520821: 'rpmProjectLifecycleError.terminateAlreadyTerminal',
+  520834: 'rpmProjectLifecycleError.newStandardApplyMustBeC',
+  520835: 'rpmProjectLifecycleError.projectKindInvalid'
 };
 
 export function isRpmProjectLifecycleErrorCode(code: unknown): code is number {

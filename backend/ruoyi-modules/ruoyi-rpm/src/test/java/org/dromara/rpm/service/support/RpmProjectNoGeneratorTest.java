@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("dev")
 class RpmProjectNoGeneratorTest {
 
     @Test
@@ -15,6 +17,8 @@ class RpmProjectNoGeneratorTest {
         assertEquals("HKYGS2026-C", RpmProjectNoGenerator.buildPrefix(2026, "c", false));
         assertEquals("HKYGS2026-CZ", RpmProjectNoGenerator.buildPrefix(2026, "C", true));
         assertEquals("HKYGS2026-X", RpmProjectNoGenerator.buildPrefix(2026, "Z", false));
+        assertEquals("HKYGS2026-K", RpmProjectNoGenerator.buildPrefix(2026, "O", "OPEN_TOPIC", false));
+        assertEquals("HKYGS2026-H", RpmProjectNoGenerator.buildPrefix(2026, "O", "COOP_RD", false));
     }
 
     @Test
@@ -32,6 +36,8 @@ class RpmProjectNoGeneratorTest {
     void matchesOfficialFormat() {
         assertTrue(RpmProjectNoGenerator.matchesOfficialFormat("HKYGS2026-C1"));
         assertTrue(RpmProjectNoGenerator.matchesOfficialFormat("HKYGS2026-CZ1"));
+        assertTrue(RpmProjectNoGenerator.matchesOfficialFormat("HKYGS2026-K1"));
+        assertTrue(RpmProjectNoGenerator.matchesOfficialFormat("HKYGS2026-H1"));
         assertFalse(RpmProjectNoGenerator.matchesOfficialFormat("RP2026C00001"));
     }
 }

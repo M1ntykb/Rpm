@@ -1,5 +1,6 @@
 package org.dromara.rpm.service;
 
+import org.dromara.rpm.domain.RpmApplyPlan;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApply;
 
@@ -19,4 +20,9 @@ public interface IRpmApplyValidationService {
      * 正式申报前校验
      */
     RpmProjectApply validateFormalApply(RpmProject project);
+
+    /**
+     * 升级申报计划窗口：用途必须是 UPGRADE，类别对齐目标类别。
+     */
+    void validateUpgradePlan(RpmApplyPlan plan, RpmProject project, String toCategory);
 }

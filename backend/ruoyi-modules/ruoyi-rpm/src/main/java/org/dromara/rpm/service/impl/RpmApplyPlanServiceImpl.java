@@ -14,6 +14,7 @@ import org.dromara.rpm.domain.bo.RpmApplyPlanBo;
 import org.dromara.rpm.domain.vo.RpmApplyPlanVo;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
+import org.dromara.rpm.domain.constant.RpmPlanPurpose;
 import org.dromara.rpm.service.IRpmApplyPlanService;
 import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.springframework.stereotype.Service;
@@ -41,9 +42,15 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
 
     @Override
     public List<RpmApplyPlanVo> listPublishedOptions() {
+        return listPublishedOptions(null);
+    }
+
+    @Override
+    public List<RpmApplyPlanVo> listPublishedOptions(String planPurpose) {
         List<RpmApplyPlan> list = applyPlanMapper.selectList(
             Wrappers.<RpmApplyPlan>lambdaQuery()
                 .eq(RpmApplyPlan::getPlanStatus, "1")
+                .eq(StringUtils.isNotBlank(planPurpose), RpmApplyPlan::getPlanPurpose, planPurpose)
                 .orderByDesc(RpmApplyPlan::getPlanYear)
                 .orderByDesc(RpmApplyPlan::getPlanId));
         return list.stream().map(RpmApplyPlanServiceImpl::applyPlanToVo).toList();
@@ -166,6 +173,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         e.setPlanYear(bo.getPlanYear());
         e.setPlanCode(bo.getPlanCode());
         e.setProjectCategory(bo.getProjectCategory());
+        e.setPlanPurpose(bo.getPlanPurpose());
         e.setUndertakingDeptId(bo.getUndertakingDeptId());
         e.setPublishTime(bo.getPublishTime());
         e.setApplyStartTime(bo.getApplyStartTime());
@@ -193,6 +201,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         vo.setPlanYear(plan.getPlanYear());
         vo.setPlanCode(plan.getPlanCode());
         vo.setProjectCategory(plan.getProjectCategory());
+        vo.setPlanPurpose(plan.getPlanPurpose());
         vo.setUndertakingDeptId(plan.getUndertakingDeptId());
         vo.setPublishTime(plan.getPublishTime());
         vo.setApplyStartTime(plan.getApplyStartTime());
@@ -216,6 +225,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         lqw.eq(bo.getPlanYear() != null, RpmApplyPlan::getPlanYear, bo.getPlanYear());
         lqw.eq(StringUtils.isNotBlank(bo.getPlanStatusEq()), RpmApplyPlan::getPlanStatus, bo.getPlanStatusEq());
         lqw.eq(StringUtils.isNotBlank(bo.getProjectCategory()), RpmApplyPlan::getProjectCategory, bo.getProjectCategory());
+        lqw.eq(StringUtils.isNotBlank(bo.getPlanPurposeEq()), RpmApplyPlan::getPlanPurpose, bo.getPlanPurposeEq());
         lqw.orderByDesc(RpmApplyPlan::getPlanYear).orderByDesc(RpmApplyPlan::getPlanId);
         return lqw;
     }
@@ -243,6 +253,22 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
                 throw RpmApplyConfigErrorMessages.planCategoryInvalid();
             }
             entity.setProjectCategory(c);
+        }
+        if (StringUtils.isBlank(entity.getPlanPurpose())) {
+            String c = entity.getProjectCategory();
+            if ("A".equalsIgnoreCase(c) || "B".equalsIgnoreCase(c)) {
+                entity.setPlanPurpose(RpmPlanPurpose.UPGRADE);
+            } else if ("O".equalsIgnoreCase(c)) {
+                entity.setPlanPurpose(RpmPlanPurpose.NEW_APPLY);
+            } else {
+                entity.setPlanPurpose(RpmPlanPurpose.NEW_APPLY);
+            }
+        } else {
+            String purpose = RpmPlanPurpose.normalize(entity.getPlanPurpose());
+            if (!RpmPlanPurpose.isKnown(purpose)) {
+                throw RpmApplyConfigErrorMessages.planPurposeInvalid();
+            }
+            entity.setPlanPurpose(purpose);
         }
         if (entity.getApplyStartTime() != null && entity.getApplyEndTime() != null
             && entity.getApplyEndTime().before(entity.getApplyStartTime())) {

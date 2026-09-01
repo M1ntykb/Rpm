@@ -27,15 +27,17 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
      */
     @Override
     @DataPermission({
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     })
     RpmProject selectById(Serializable id);
 
     @Override
     @DataPermission({
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     })
     default <P extends IPage<RpmProjectVo>> P selectVoPage(IPage<RpmProject> page, Wrapper<RpmProject> wrapper) {
         return selectVoPage(page, wrapper, this.currentVoClass());
@@ -43,8 +45,9 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
 
     @Override
     @DataPermission({
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     })
     default List<RpmProjectVo> selectVoList(Wrapper<RpmProject> wrapper) {
         return selectVoList(wrapper, this.currentVoClass());
@@ -52,15 +55,17 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
 
     @Override
     @DataPermission(value = {
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     }, joinStr = "AND")
     List<RpmProject> selectByIds(@Param(Constants.COLL) Collection<? extends Serializable> idList);
 
     @Override
     @DataPermission({
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     })
     int updateById(@Param(Constants.ENTITY) RpmProject entity);
 
@@ -68,8 +73,9 @@ public interface RpmProjectMapper extends BaseMapperPlus<RpmProject, RpmProjectV
      * 同一事务内对项目主键行加锁，用于状态变更/申报提交/批量删除校验等路径，避免并发下读-改-写竞态或重复通过「待审批条数」校验。
      */
     @DataPermission(value = {
-        @DataColumn(key = "deptName", value = "undertaking_dept_id"),
-        @DataColumn(key = "userName", value = "leader_user_id")
+        @DataColumn(key = "deptName", value = "IFNULL(create_dept, undertaking_dept_id)"),
+        @DataColumn(key = "userName", value = "IFNULL(applicant_user_id, leader_user_id)"),
+        @DataColumn(key = "partnerDeptName", value = "partner_dept_ids")
     }, joinStr = "AND")
     default RpmProject selectByIdForUpdate(Long projectId) {
         return selectOne(Wrappers.<RpmProject>lambdaQuery()

@@ -33,6 +33,9 @@ public class RpmApplyPlan extends TenantEntity {
 
     private String projectCategory;
 
+    /** NEW_APPLY / UPGRADE / OPEN_TOPIC / COOP_RD */
+    private String planPurpose;
+
     private Long undertakingDeptId;
 
     private Date publishTime;

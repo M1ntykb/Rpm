@@ -4,6 +4,7 @@ export interface ApplyPlanOption {
   planYear: number;
   planCode?: string;
   projectCategory: string;
+  planPurpose?: string;
   applyStartTime?: string;
   applyEndTime?: string;
   planStatus?: string;
@@ -29,6 +30,7 @@ export interface ApplyPlanForm extends BaseEntity {
   planYear?: number;
   planCode?: string;
   projectCategory?: string;
+  planPurpose?: string;
   undertakingDeptId?: string | number;
   publishTime?: string;
   applyStartTime?: string;
@@ -48,4 +50,5 @@ export interface ApplyPlanQuery extends PageQuery {
   planYear?: number;
   planStatusEq?: string;
   projectCategory?: string;
+  planPurposeEq?: string;
 }

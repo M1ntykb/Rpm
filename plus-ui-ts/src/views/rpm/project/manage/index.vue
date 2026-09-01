@@ -416,6 +416,7 @@ const loadInProgress = async () => {
       leaderUserId: filters.leaderUserId,
       projectStatusEq: filters.projectStatusEq || undefined,
       applyStatusEq: '2',
+      projectKind: 'STANDARD',
       projectStatusIn: RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL
     } as ProjectQuery);
     inProgressList.value = res.rows || [];
@@ -442,6 +443,7 @@ const loadArchived = async () => {
       leaderUserId: filters.leaderUserId,
       projectStatusEq: filters.projectStatusEq || undefined,
       applyStatusEq: '2',
+      projectKind: 'STANDARD',
       projectStatusIn: 'CLOSED,ARCHIVED,TERMINATED',
       approvePassTimeBegin: begin || undefined,
       approvePassTimeEnd: end || undefined

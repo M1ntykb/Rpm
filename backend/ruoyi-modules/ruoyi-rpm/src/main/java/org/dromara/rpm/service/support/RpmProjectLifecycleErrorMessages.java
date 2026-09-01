@@ -78,6 +78,12 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final int CODE_UNDERTAKING_DEPT_NOT_FOUND = 520832;
     /** 项目负责人不属于所选承担部门。 */
     public static final int CODE_LEADER_DEPT_MISMATCH = 520833;
+    /** 新建标准项目仅允许 C 类。 */
+    public static final int CODE_NEW_STANDARD_APPLY_MUST_BE_C = 520834;
+    /** 项目赛道非法。 */
+    public static final int CODE_PROJECT_KIND_INVALID = 520835;
+    /** 项目成员所在部门不存在。 */
+    public static final int CODE_MEMBER_DEPT_NOT_FOUND = 520836;
 
     public static final String CLOSURE_SUBMITTER_FORBIDDEN =
         "仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请";
@@ -123,6 +129,9 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final String LEADER_NOT_FOUND = "项目负责人不存在，请重新选择";
     public static final String UNDERTAKING_DEPT_NOT_FOUND = "承担部门不存在，请重新选择";
     public static final String LEADER_DEPT_MISMATCH = "项目负责人不属于所选承担部门，请重新选择";
+    public static final String NEW_STANDARD_APPLY_MUST_BE_C = "标准项目新报仅允许 C 类，A/B 类请走升级申报";
+    public static final String PROJECT_KIND_INVALID = "项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD";
+    public static final String MEMBER_DEPT_NOT_FOUND = "项目成员所在部门不存在，请重新选择";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -264,5 +273,17 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException leaderDeptMismatch() {
         return new ServiceException(LEADER_DEPT_MISMATCH, CODE_LEADER_DEPT_MISMATCH);
+    }
+
+    public static ServiceException newStandardApplyMustBeC() {
+        return new ServiceException(NEW_STANDARD_APPLY_MUST_BE_C, CODE_NEW_STANDARD_APPLY_MUST_BE_C);
+    }
+
+    public static ServiceException projectKindInvalid() {
+        return new ServiceException(PROJECT_KIND_INVALID, CODE_PROJECT_KIND_INVALID);
+    }
+
+    public static ServiceException memberDeptNotFound() {
+        return new ServiceException(MEMBER_DEPT_NOT_FOUND, CODE_MEMBER_DEPT_NOT_FOUND);
     }
 }

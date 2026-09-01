@@ -1,8 +1,8 @@
 import i18n from '@/lang';
 
-/** 与后端 {@code RpmApprovalErrorMessages} 对齐（520101~520129）。 */
+/** 与后端 {@code RpmApprovalErrorMessages} 对齐（520101~520158）。 */
 export const RPM_APPROVAL_ERROR_CODE_MIN = 520101;
-export const RPM_APPROVAL_ERROR_CODE_MAX = 520129;
+export const RPM_APPROVAL_ERROR_CODE_MAX = 520158;
 
 const CODE_TO_I18N_KEY: Record<number, string> = {
   520101: 'rpmApprovalError.onlySubmittedCanApprove',
@@ -33,7 +33,16 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   520126: 'rpmApprovalError.manualApprovalForbiddenByFlow',
   520127: 'rpmApprovalError.changeSnapshotParseFailed',
   520128: 'rpmApprovalError.statusChangeApproveForbidden',
-  520129: 'rpmApprovalError.changeApproveForbidden'
+  520129: 'rpmApprovalError.changeApproveForbidden',
+  520150: 'rpmApprovalError.upgradePendingExists',
+  520151: 'rpmApprovalError.upgradePathInvalid',
+  520152: 'rpmApprovalError.upgradeSourceNotEligible',
+  520153: 'rpmApprovalError.upgradeKindForbidden',
+  520154: 'rpmApprovalError.upgradeFlowStartFailed',
+  520155: 'rpmApprovalError.upgradeSubmitterForbidden',
+  520156: 'rpmApprovalError.upgradeDraftOnly',
+  520157: 'rpmApprovalError.upgradePlanPurposeInvalid',
+  520158: 'rpmApprovalError.upgradeCategoryMismatch'
 };
 
 export function isRpmApprovalErrorCode(code: unknown): code is number {

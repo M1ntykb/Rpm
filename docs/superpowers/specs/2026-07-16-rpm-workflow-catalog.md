@@ -1,4 +1,4 @@
-# RPM 科研 Warm-Flow 流程目录（8 条）
+# RPM 科研 Warm-Flow 流程目录（9 条）
 
 - 日期：2026-07-16
 - 引擎：Warm-Flow 1.8.4（主库 `flow_*`）
@@ -98,6 +98,19 @@ REJECT: dept_leader / admin_approve → submit
 | 驳回 | 项目回 `IN_PROGRESS` |
 | 种子 ID | `2042080000000000001` |
 
+## 9. rpm_project_upgrade — 升级申报审批
+
+| 项 | 内容 |
+|----|------|
+| 业务表 | `rpm_project_upgrade`（`businessId=upgradeId`，禁止用 projectId） |
+| 起流 | `RpmProjectUpgradeServiceImpl.submit`，失败整单回滚 |
+| Handler | `RpmProjectUpgradeWorkflowHandler` |
+| 通过 | 原地更新 `rpm_project.project_category`，不改 `project_no` / `apply_status`；写升级历史 |
+| 驳回 | 仅回写 `upgrade_status=REJECTED`，不改类别 |
+| 拓扑 | 与立项 v2 同构：申请人 → 组织负责人 → `role:2003` |
+| 种子 ID | `2042090000000000001` |
+| form_path | `/workflow/rpmFlow/handle/index` |
+
 ---
 
 ## SQL / 脚本
@@ -108,6 +121,7 @@ REJECT: dept_leader / admin_approve → submit
 | `docs/superpowers/sql/generate_rpm_warm_flow_pre_apply_closure.py` | 生成+双库 apply |
 | `backend/script/sql/rpm_project_closure_request_slave.sql` | 从库结题申请表 |
 | `backend/script/sql/rpm_dict_closing_project_status.sql` | 主库字典 CLOSING |
+| `backend/script/sql/rpm_warm_flow_upgrade_seed.sql` | 升级申报流程定义 |
 | `backend/script/sql/rpm_warm_flow_v2_topology_seed.sql` | 既有六条 v2 |
 | `backend/script/sql/rpm_workflow_definition_view_bind.sql` | 全员只读：流程定义图 + 进度图入口 |
 

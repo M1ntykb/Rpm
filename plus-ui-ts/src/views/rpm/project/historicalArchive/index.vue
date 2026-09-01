@@ -192,7 +192,12 @@
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.members')" name="members">
-          <apply-form-members-section v-model:member-list="form.memberList" :disabled="editor.readonly" />
+          <apply-form-members-section
+            v-model:member-list="form.memberList"
+            :disabled="editor.readonly"
+            :dept-options="deptOptions"
+            :default-dept-id="form.undertakingDeptId"
+          />
         </el-tab-pane>
 
         <el-tab-pane :label="t('historicalArchive.editor.tabs.body')" name="body">

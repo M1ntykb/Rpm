@@ -38,6 +38,7 @@ public final class RpmApplyConfigErrorMessages {
     public static final int CODE_VALIDATION_PLAN_NOT_SELECTED = 520921;
     public static final int CODE_VALIDATION_PLAN_MISSING = 520922;
     public static final int CODE_VALIDATION_FAILED = 520923;
+    public static final int CODE_PLAN_PURPOSE_INVALID = 520924;
 
     public static final String PLAN_NOT_FOUND = "申报计划不存在";
     public static final String PLAN_DELETE_REFERENCED = "计划已被项目引用，无法删除，计划ID：{}";
@@ -62,6 +63,7 @@ public final class RpmApplyConfigErrorMessages {
     public static final String VALIDATION_PLAN_NOT_SELECTED = "请先选择并保存申报计划后再提交";
     public static final String VALIDATION_PLAN_MISSING = "申报计划不存在或已删除";
     public static final String VALIDATION_FAILED_SUFFIX = "（共 {} 项未通过，详见校验日志）";
+    public static final String PLAN_PURPOSE_INVALID = "计划用途仅支持 NEW_APPLY、UPGRADE、OPEN_TOPIC、COOP_RD";
 
     public static ServiceException planNotFound() {
         return new ServiceException(PLAN_NOT_FOUND, CODE_PLAN_NOT_FOUND);
@@ -148,5 +150,9 @@ public final class RpmApplyConfigErrorMessages {
     public static ServiceException validationFailed(String summary, int failCount) {
         String suffix = VALIDATION_FAILED_SUFFIX.replace("{}", String.valueOf(failCount));
         return new ServiceException(summary + suffix, CODE_VALIDATION_FAILED);
+    }
+
+    public static ServiceException planPurposeInvalid() {
+        return new ServiceException(PLAN_PURPOSE_INVALID, CODE_PLAN_PURPOSE_INVALID);
     }
 }

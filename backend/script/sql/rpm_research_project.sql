@@ -86,6 +86,7 @@ CREATE TABLE rpm_project_member
     member_title    varchar(64)    DEFAULT NULL               COMMENT '职称',
     member_position varchar(64)    DEFAULT NULL               COMMENT '职务',
     project_role    varchar(500)   DEFAULT NULL               COMMENT '在项目中作用',
+    dept_id         bigint(20)     DEFAULT NULL               COMMENT '成员所在部门',
     user_id         bigint(20)     DEFAULT NULL               COMMENT '成员用户ID（与 sys_user 关联时可填；申报表手工行可空）',
     member_role     varchar(32)    NOT NULL DEFAULT 'DECL'   COMMENT '成员角色（DECL申报表行/LEADER/CORE等）',
     join_date       date           DEFAULT NULL               COMMENT '加入日期',

@@ -29,6 +29,8 @@ public class RpmApplyPlanVo implements Serializable {
 
     private String projectCategory;
 
+    private String planPurpose;
+
     private Long undertakingDeptId;
 
     private Date publishTime;

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RpmProjectChangeSnapshotHelperTest {
 
     private static RpmProjectChangeSnapshotHelper newHelper() {
-        return new RpmProjectChangeSnapshotHelper(new RpmProjectMemberChangeSupport(null) {
+        return new RpmProjectChangeSnapshotHelper(new RpmProjectMemberChangeSupport(null, null) {
             @Override
             public List<org.dromara.rpm.domain.bo.RpmProjectMemberBo> loadDeclMemberBos(Long projectId) {
                 return List.of();

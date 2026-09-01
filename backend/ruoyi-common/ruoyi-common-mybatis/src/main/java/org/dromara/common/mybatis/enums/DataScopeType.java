@@ -33,17 +33,17 @@ public enum DataScopeType {
     /**
      * 自定数据权限
      */
-    CUSTOM("2", " #{#deptName} IN ( #{@sdss.getRoleCustom( #user.roleId )} ) ", " 1 = 0 "),
+    CUSTOM("2", " #{#deptName} IN ( #{@sdss.getRoleCustom( #user.roleId )} ) OR #{@sdss.csvDeptHits(#partnerDeptName, #user.deptIds)} ", " 1 = 0 "),
 
     /**
      * 部门数据权限（主组织 + 兼职组织并集）
      */
-    DEPT("3", " #{#deptName} IN ( #{@sdss.getDeptIds( #user.deptIds )} ) ", " 1 = 0 "),
+    DEPT("3", " #{#deptName} IN ( #{@sdss.getDeptIds( #user.deptIds )} ) OR #{@sdss.csvDeptHits(#partnerDeptName, #user.deptIds)} ", " 1 = 0 "),
 
     /**
      * 部门及以下数据权限（主组织 + 兼职组织各自展开后再并集）
      */
-    DEPT_AND_CHILD("4", " #{#deptName} IN ( #{@sdss.getDeptAndChildByIds( #user.deptIds )} )", " 1 = 0 "),
+    DEPT_AND_CHILD("4", " #{#deptName} IN ( #{@sdss.getDeptAndChildByIds( #user.deptIds )} ) OR #{@sdss.csvDeptHits(#partnerDeptName, #user.deptIds)} ", " 1 = 0 "),
 
     /**
      * 仅本人数据权限
@@ -53,7 +53,7 @@ public enum DataScopeType {
     /**
      * 部门及以下或本人数据权限
      */
-    DEPT_AND_CHILD_OR_SELF("6", " #{#deptName} IN ( #{@sdss.getDeptAndChildByIds( #user.deptIds )} ) OR #{#userName} = #{#user.userId} ", " 1 = 0 ");
+    DEPT_AND_CHILD_OR_SELF("6", " #{#deptName} IN ( #{@sdss.getDeptAndChildByIds( #user.deptIds )} ) OR #{#userName} = #{#user.userId} OR #{@sdss.csvDeptHits(#partnerDeptName, #user.deptIds)} ", " 1 = 0 ");
 
     private final String code;
 

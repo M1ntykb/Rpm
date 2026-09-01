@@ -43,6 +43,9 @@ public class RpmProjectMember extends TenantEntity {
 
     private String projectRole;
 
+    /** 成员所在部门 */
+    private Long deptId;
+
     private Long userId;
 
     /** DECL 申报表行；可与 LEADER/CORE 等并存 */

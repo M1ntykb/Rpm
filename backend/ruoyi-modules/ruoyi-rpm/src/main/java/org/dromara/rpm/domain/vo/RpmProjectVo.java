@@ -35,6 +35,8 @@ public class RpmProjectVo implements Serializable {
 
     private String projectCategory;
 
+    private String projectKind;
+
     private String subjectAttribute;
 
     private String applyStatus;
@@ -132,4 +134,8 @@ public class RpmProjectVo implements Serializable {
      * 项目组主要成员（rpm_project_member）
      */
     private List<RpmProjectMemberVo> memberList;
+
+    private RpmProjectOpenExtVo openExt;
+
+    private RpmProjectCoopExtVo coopExt;
 }

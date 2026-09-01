@@ -29,4 +29,7 @@ public class RpmProjectMemberBo implements Serializable {
     private String position;
 
     private String projectRole;
+
+    /** 成员所在部门 */
+    private Long deptId;
 }

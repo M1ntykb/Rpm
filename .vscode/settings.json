@@ -1,0 +1,21 @@
+{
+  "npm.autoDetect": "on",
+  "npm.packageManager": "npm",
+  "npm.scriptRunner": "npm",
+  "npm.exclude": [
+    "**/backend/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.*/**"
+  ],
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.associations": {
+    "package.json": "json",
+    "**/package.json": "json"
+  },
+  "[json]": {
+    "files.eol": "\n",
+    "editor.defaultFormatter": "vscode.json-language-features"
+  }
+}

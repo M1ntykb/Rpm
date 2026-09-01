@@ -32,10 +32,30 @@ public final class RpmProjectNoGenerator {
     }
 
     /**
+     * 编号类别位：开放课题 K、合作研发 H，其余走 A/B/C/O/X。
+     */
+    public static String resolveNoToken(String projectCategory, String projectKind) {
+        if (projectKind != null) {
+            String kind = projectKind.trim().toUpperCase(Locale.ROOT);
+            if ("OPEN_TOPIC".equals(kind)) {
+                return "K";
+            }
+            if ("COOP_RD".equals(kind)) {
+                return "H";
+            }
+        }
+        return normalizeCategory(projectCategory);
+    }
+
+    /**
      * 编号前缀（不含流水），如 {@code HKYGS2026-C} / {@code HKYGS2026-CZ}。
      */
     public static String buildPrefix(int year, String projectCategory, boolean specialProject) {
-        String cat = normalizeCategory(projectCategory);
+        return buildPrefix(year, projectCategory, null, specialProject);
+    }
+
+    public static String buildPrefix(int year, String projectCategory, String projectKind, boolean specialProject) {
+        String cat = resolveNoToken(projectCategory, projectKind);
         String stem = specialProject ? cat + "Z" : cat;
         return ORG_PREFIX + year + "-" + stem;
     }
@@ -77,6 +97,6 @@ public final class RpmProjectNoGenerator {
         if (StringUtils.isBlank(projectNo)) {
             return false;
         }
-        return projectNo.trim().matches("^HKYGS\\d{4}-[ABCOX]Z?\\d+$");
+        return projectNo.trim().matches("^HKYGS\\d{4}-[ABCOXKH]Z?\\d+$");
     }
 }

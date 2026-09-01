@@ -188,7 +188,11 @@
           <el-input v-model="submitForm.targetProgressPlan" type="textarea" :rows="3" maxlength="4000" show-word-limit />
         </el-form-item>
         <el-form-item v-if="memberFocus || changeScopes.includes('members')" :label="t('rpmChangeRequest.targetMemberList')">
-          <ApplyFormMembersSection v-model:member-list="submitMemberList" />
+          <ApplyFormMembersSection
+            v-model:member-list="submitMemberList"
+            :dept-options="deptOptions"
+            :default-dept-id="submitForm.targetUndertakingDeptId || currentUndertakingDeptId"
+          />
           <div class="text-xs text-gray-500 mt-1">{{ t('rpmChangeRequest.targetMemberListHint') }}</div>
         </el-form-item>
         <el-form-item v-if="showOverdueFields" :label="t('rpmChangeRequest.isOverdueExtension')">
@@ -352,6 +356,7 @@ const detailDiffRows = computed(() => {
 
 const submitMemberList = ref<ProjectMemberRow[]>([]);
 const currentPlanEndDate = ref<string | undefined>();
+const currentUndertakingDeptId = ref<string | number | undefined>();
 
 type ChangeScopeKey = 'leader' | 'dept' | 'planEnd' | 'progress' | 'members';
 const changeScopes = ref<ChangeScopeKey[]>([]);
@@ -505,6 +510,7 @@ const openSubmit = async () => {
   changeScopes.value = memberFocus.value ? ['members'] : [];
   submitMemberList.value = [];
   currentPlanEndDate.value = undefined;
+  currentUndertakingDeptId.value = undefined;
   leaderOptions.value = [];
   selectedLeaderName.value = '';
   const pid = queryParams.projectId ?? submitForm.projectId;
@@ -513,6 +519,7 @@ const openSubmit = async () => {
       const res = await getProject(pid);
       const p = res.data;
       currentPlanEndDate.value = p?.planEndDate ? String(p.planEndDate).slice(0, 10) : undefined;
+      currentUndertakingDeptId.value = p?.undertakingDeptId;
       submitMemberList.value = (p?.memberList || []).map((m) => ({ ...m }));
     } catch {
       /* ignore preload */

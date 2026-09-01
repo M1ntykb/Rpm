@@ -31,4 +31,10 @@ public class RpmProjectMemberVo implements Serializable {
     private String position;
 
     private String projectRole;
+
+    /** 成员所在部门 */
+    private Long deptId;
+
+    /** 部门名称（展示） */
+    private String deptName;
 }

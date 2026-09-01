@@ -213,6 +213,15 @@ const quickEntries = [
     bg: 'var(--card-gradient-total)'
   },
   {
+    key: 'applyUpgrade',
+    titleKey: 'dashboard.quickEntries.applyUpgrade.title',
+    descKey: 'dashboard.quickEntries.applyUpgrade.desc',
+    path: '/rpm/apply/upgrade',
+    perm: 'rpm:upgrade:list',
+    icon: TrendCharts,
+    bg: 'var(--card-gradient-pending)'
+  },
+  {
     key: 'projectManage',
     titleKey: 'dashboard.quickEntries.projectManage.title',
     descKey: 'dashboard.quickEntries.projectManage.desc',

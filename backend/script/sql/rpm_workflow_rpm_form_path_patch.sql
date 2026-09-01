@@ -15,7 +15,10 @@ WHERE IFNULL(d.del_flag, '0') = '0'
         'rpm_project_change',
         'rpm_project_acceptance',
         'rpm_project_terminate',
-        'rpm_collection_submit'
+        'rpm_collection_submit',
+        'rpm_project_pre_apply',
+        'rpm_project_closure',
+        'rpm_project_upgrade'
       )
   AND n.node_type = 1
   AND (n.form_path IS NULL OR TRIM(n.form_path) = '');

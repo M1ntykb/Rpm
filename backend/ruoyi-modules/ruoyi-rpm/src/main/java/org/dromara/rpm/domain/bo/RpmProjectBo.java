@@ -30,6 +30,9 @@ public class RpmProjectBo extends BaseEntity {
 
     private String projectCategory;
 
+    /** STANDARD / OPEN_TOPIC / COOP_RD */
+    private String projectKind;
+
     private String subjectAttribute;
 
     private String applyStatus;
@@ -134,4 +137,8 @@ public class RpmProjectBo extends BaseEntity {
      * 项目组主要成员（申报表，持久化至 rpm_project_member）
      */
     private List<RpmProjectMemberBo> memberList;
+
+    private RpmProjectOpenExtBo openExt;
+
+    private RpmProjectCoopExtBo coopExt;
 }

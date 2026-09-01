@@ -13,6 +13,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 /**
  * 主库 {@code sys_user}/{@code sys_dept}/{@code sys_user_dept} 只读校验（与科研从库默认 {@code @DS("slave")} 隔离）。
  *
@@ -66,5 +72,27 @@ public class RpmSysUserDeptMasterHelper {
         return userDeptMapper.selectCount(new LambdaQueryWrapper<SysUserDept>()
             .eq(SysUserDept::getUserId, userId)
             .eq(SysUserDept::getDeptId, deptId)) > 0;
+    }
+
+    @DS("master")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public Map<Long, String> mapDeptNames(Collection<Long> deptIds) {
+        Map<Long, String> map = new HashMap<>();
+        if (deptIds == null || deptIds.isEmpty()) {
+            return map;
+        }
+        List<Long> ids = deptIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return map;
+        }
+        List<SysDept> list = deptMapper.selectList(new LambdaQueryWrapper<SysDept>()
+            .select(SysDept::getDeptId, SysDept::getDeptName)
+            .in(SysDept::getDeptId, ids));
+        for (SysDept d : list) {
+            if (d.getDeptId() != null) {
+                map.put(d.getDeptId(), d.getDeptName());
+            }
+        }
+        return map;
     }
 }

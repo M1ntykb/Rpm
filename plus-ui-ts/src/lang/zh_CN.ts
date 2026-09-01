@@ -270,6 +270,7 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
+      applyUpgrade: { title: '升级申报', desc: '已立项 C/B 类项目逐级升级' },
       projectManage: { title: '项目管理', desc: '在研与归档项目总览、里程碑与材料' },
       budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出' },
       budgetExecution: { title: '预算执行', desc: '登记单笔执行流水，与预算科目对应' },
@@ -314,6 +315,7 @@ export default {
       planYear: '年度',
       planStatus: '计划状态',
       projectCategory: '项目类别',
+      planPurpose: '计划用途',
       fuzzy: '模糊查询',
       all: '全部',
       search: '搜索',
@@ -325,6 +327,7 @@ export default {
       planYear: '年度',
       planCode: '编号',
       category: '类别',
+      planPurpose: '用途',
       status: '状态',
       applyWindow: '申报起止',
       canPreApply: '预申报',
@@ -347,6 +350,7 @@ export default {
       planCode: '计划编号',
       planCodePh: '租户内唯一，可空',
       projectCategory: '项目类别',
+      planPurpose: '计划用途',
       undertakingDept: '限定部门',
       undertakingDeptPh: '空表示全租户',
       selectPlaceholder: '请选择',
@@ -373,6 +377,7 @@ export default {
       planName: '计划名称不能为空',
       planYear: '计划年度不能为空',
       projectCategory: '项目类别不能为空',
+      planPurpose: '计划用途不能为空',
       applyStartTime: '申报开始时间不能为空',
       applyEndTime: '申报截止时间不能为空'
     },
@@ -560,7 +565,8 @@ export default {
         budgetExecution: '预算执行',
         invoice: '账单上传',
         contract: '项目合同',
-        projectMaterial: '项目材料'
+        projectMaterial: '项目材料',
+        startUpgrade: '发起升级'
       },
       metrics: {
         milestones: { title: '里程碑（已完成/总数）' },
@@ -573,7 +579,8 @@ export default {
         members: '项目组主要成员',
         latestMilestones: '最近里程碑（5条）',
         latestBudgetExecutions: '最近预算执行（5条）',
-        latestAchievements: '最近成果登记（5条）'
+        latestAchievements: '最近成果登记（5条）',
+        upgradeHistory: '升级历史'
       },
       labels: {
         projectNo: '项目编号',
@@ -610,7 +617,8 @@ export default {
         major: '专业',
         title: '职称',
         position: '职务',
-        projectRole: '在项目中作用'
+        projectRole: '在项目中作用',
+        dept: '所在部门'
       },
       latestMilestones: {
         columns: {
@@ -701,6 +709,54 @@ export default {
       deleteFail: '删除失败'
     }
   },
+  rpmUpgrade: {
+    title: '升级申报',
+    hint: 'B 类必须基于已立项 C 类，A 类必须基于已立项 B 类；通过后原地转类，项目编号默认不变。',
+    filterTarget: '目标类别',
+    filterStatus: '升级状态',
+    fromCategory: '来源类别',
+    toCategory: '目标类别',
+    reason: '升级说明',
+    status: '状态',
+    applyTime: '申请时间',
+    sourceProject: '源项目',
+    sourceProjectPh: '请选择可升级项目',
+    currentNo: '当前编号',
+    plan: '升级计划',
+    planPh: '请选择已发布的升级窗口',
+    planEndDate: '调整截止日期',
+    totalBudget: '调整预算(万元)',
+    detailTitle: '升级申报详情',
+    remark: '办理意见',
+    confirmSubmit: '确认提交「{name}」的升级申报？提交后进入组织负责人与科研管理员审批。',
+    submitSuccess: '已提交升级申报，请在「我的待办」办理',
+    actions: { create: '发起升级', edit: '修改', submit: '提交审批' },
+    rules: {
+      toCategory: '请选择目标类别',
+      projectId: '请选择源项目',
+      planId: '请选择升级计划',
+      reason: '请填写升级说明'
+    }
+  },
+  rpmSpecial: {
+    openApplyTitle: '开放性课题申报',
+    coopApplyTitle: '合作研发申报',
+    openManageTitle: '开放性课题管理',
+    coopManageTitle: '合作研发管理',
+    openHint: '开放性课题不走 A/B/C 类别与升级，提交仍为预申报 + 正式立项。',
+    coopHint: '合作研发不走 A/B/C 类别与升级，提交仍为预申报 + 正式立项。',
+    openYear: '开放年度',
+    guideName: '指南名称',
+    hostUnit: '依托单位',
+    applicantOrg: '申报人所在单位',
+    eligibilityNote: '申报资格说明',
+    partnerOrgName: '合作单位',
+    partnerContact: '合作方联系人',
+    cooperationMode: '合作方式',
+    ipArrangement: '知识产权约定',
+    selfFunding: '己方经费',
+    partnerFunding: '对方经费'
+  },
   projectApply: {
     labels: {
       projectName: '项目名称',
@@ -768,7 +824,10 @@ export default {
         placeholder: '请选择',
         otherOption: '其他',
         otherHelp: '选择「其他」时，可查看全部已发布申报计划',
-        otherInputPlaceholder: '请填写自定义项目类别（将随备注一并保存）'
+        otherInputPlaceholder: '请填写自定义项目类别（将随备注一并保存）',
+        cLocked: 'C 类',
+        cHelp: '新项目只从 C 类申报；A/B 请走「升级申报」。',
+        legacyHint: '该草稿为历史 A/B 申报件，可继续走完原流程；新项目请从 C 类申报。'
       },
       subjectAttribute: {
         label: '课题属性',
@@ -816,6 +875,7 @@ export default {
           title: '职称',
           position: '职务',
           projectRole: '在项目中作用',
+          dept: '所在部门',
           actions: '操作'
         },
         placeholders: {
@@ -825,7 +885,8 @@ export default {
           major: '专业',
           title: '职称',
           position: '职务',
-          projectRole: '如：项目总负责/综合研究'
+          projectRole: '如：项目总负责/综合研究',
+          dept: '成员所在部门（外部门协作请选对应部门）'
         },
         gender: { male: '男', female: '女' },
         educationOptions: {
@@ -975,6 +1036,7 @@ export default {
       statusRequest: '项目状态变更申请',
       projectChange: '项目变更申请',
       closure: '结题完结审批',
+      upgrade: '项目升级申报审批',
       generic: '科研流程办理'
     },
     labels: {
@@ -987,6 +1049,9 @@ export default {
       changeContent: '变更说明',
       closureReason: '结题说明',
       closureRequestStatus: '结题申请状态',
+      fromCategory: '来源类别',
+      toCategory: '目标类别',
+      upgradeReason: '升级说明',
       projectNo: '项目编号',
       projectName: '项目名称',
       applyStatus: '申报阶段',
@@ -1033,6 +1098,7 @@ export default {
       statusRequestNoProject: '状态变更申请缺少 projectId',
       changeNoProject: '变更申请缺少 projectId',
       closureNoProject: '结题完结申请缺少 projectId',
+      upgradeNoProject: '升级申报缺少 projectId',
       unsupportedFlow: '暂不支持的流程类型：{code}，请在流程设计器中为节点配置专用表单路径',
       loadFailed: '加载业务数据失败',
       missingTaskId: '缺少任务 taskId，无法打开审批'
@@ -1842,7 +1908,9 @@ export default {
     completeBudgetExceeded: '预算执行总额超出项目预算，不能申请完结',
     approvalFlowStartFailed: '立项审批流程发起失败，请检查流程定义',
     terminateInProgressOnly: '仅在研状态项目允许申请终止',
-    terminateAlreadyTerminal: '项目已完结、结题、归档或已终止，不能重复终止'
+    terminateAlreadyTerminal: '项目已完结、结题、归档或已终止，不能重复终止',
+    newStandardApplyMustBeC: '标准项目新报只允许 C 类，A/B 请走升级申报',
+    projectKindInvalid: '项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: '仅待审批的申请可办理',
@@ -1873,7 +1941,16 @@ export default {
     manualApprovalForbiddenByFlow: '该申请已关联工作流，请在流程中心办理待办',
     changeSnapshotParseFailed: '变更快照解析失败',
     statusChangeApproveForbidden: '仅科研管理员可审批状态变更申请',
-    changeApproveForbidden: '仅科研管理员可审批字段变更申请'
+    changeApproveForbidden: '仅科研管理员可审批字段变更申请',
+    upgradePendingExists: '该项目已有进行中的升级申报，请勿重复发起',
+    upgradePathInvalid: '升级路径仅允许 C→B 或 B→A，禁止跨级或降级',
+    upgradeSourceNotEligible: '源项目未正式立项或不处于可升级状态',
+    upgradeKindForbidden: '开放性课题与合作研发不可走升级申报',
+    upgradeFlowStartFailed: '升级申报流程发起失败，请检查流程定义是否已发布',
+    upgradeSubmitterForbidden: '仅项目负责人、项目创建人或科研管理员可提交升级申报',
+    upgradeDraftOnly: '仅草稿状态的升级申报可修改或提交',
+    upgradePlanPurposeInvalid: '请选择已发布的升级窗口计划',
+    upgradeCategoryMismatch: '目标类别与升级计划类别不一致'
   },
   rpmApplyConfigError: {
     planNotFound: '申报计划不存在',
@@ -1895,7 +1972,8 @@ export default {
     ruleStageInvalid: '适用阶段仅支持预申报或正式申报',
     validationPlanNotSelected: '请先选择并保存申报计划后再提交',
     validationPlanMissing: '申报计划不存在或已删除',
-    validationFailed: '申报校验未通过，详见校验日志'
+    validationFailed: '申报校验未通过，详见校验日志',
+    planPurposeInvalid: '计划用途仅支持 NEW_APPLY、UPGRADE、OPEN_TOPIC、COOP_RD'
   },
   /** RPM · 成果登记 */
   rpmAchievement: {

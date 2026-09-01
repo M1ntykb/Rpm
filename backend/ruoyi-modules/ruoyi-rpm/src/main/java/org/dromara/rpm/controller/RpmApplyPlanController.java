@@ -39,8 +39,9 @@ public class RpmApplyPlanController extends BaseController {
      */
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/publishedOptions")
-    public R<List<RpmApplyPlanVo>> publishedOptions() {
-        return R.ok(applyPlanService.listPublishedOptions());
+    public R<List<RpmApplyPlanVo>> publishedOptions(
+        @RequestParam(required = false) String planPurpose) {
+        return R.ok(applyPlanService.listPublishedOptions(planPurpose));
     }
 
     @SaCheckPermission("rpm:plan:list")

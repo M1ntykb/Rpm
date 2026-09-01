@@ -29,6 +29,7 @@ ADMIN_PERM = "role:2003"
 FLOWS = [
     ("rpm_project_pre_apply", 2042070000000000001, "科研项目预申报审批", "1"),
     ("rpm_project_closure", 2042080000000000001, "科研项目结题完结审批", "1"),
+    ("rpm_project_upgrade", 2042090000000000001, "科研项目升级申报审批", "1"),
 ]
 
 
