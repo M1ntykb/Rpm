@@ -4290,3 +4290,143 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 ### 七、建议下一窗口第一动作
 
 用本机 Vite（或已热更新的前端）打开登录页 → 切 375 宽 → 登录后点顶栏铃铛、待办、用户管理、一条项目详情。通过后再考虑 commit（仅 `plus-ui-ts` 前端文件）。
+
+---
+
+## 续接工作记录（2026-09-01，升级申报 / 开放合作 / 可见性 + 远程库增量同步 + UI 方案 B）
+
+> 追加时间：2026-09-01 下午（日终）。按仓库代码、当日提交与远程库核对结果写，不臆造。  
+> 会话：[升级申报与开放合作](af06358f-da2c-490b-b148-2cdfb7f58d59)、[UI 方案与云构建](cd0a48b5-a856-4a23-9c7f-d1f093e34b86)。
+
+### 一、产品口径（已确认）
+
+| 项 | 结论 |
+|----|------|
+| 标准新报 | **只允许 C 类**；B 必须由已立项 C 升级，A 必须由已立项 B 升级，不可跨级、不可在新报表单直接选 A/B |
+| 升级通过 | 原地改 `project_category`，**不改** `project_id` / `project_no` |
+| 升级驳回 | 按升级单 `from_category` 回退：C→B 失败回 **C**；B→A 失败回 **B**（已立项 B 不降成 C）；升级单标 `REJECTED`，不改项目编号与申报状态 |
+| 赛道拆分 | `project_kind` = `STANDARD` / `OPEN_TOPIC` / `COOP_RD`；草稿分页面 + 分计划用途 `plan_purpose` |
+| 开放 / 合作 | 独立目录（菜单 2200），不占 A/B/C、不走升级；扩展表 `rpm_project_open_ext` / `rpm_project_coop_ext` |
+| 鉴权 | 菜单 + `@DataPermission` + 角色 `DataScopeType` 大体不变 |
+| 草稿可见性 | 仅 `applicantUserId` 或 `createBy`；超管 / `rpm_admin` 仍可见。**不再**因「负责人」看到他人草稿 |
+| 申报后可见性 | 申报人本部门（及角色数据范围）+ 协作部门 `partner_dept_ids`（成员表 `dept_id` 外部门写入） |
+| 协作成员 | 申报表单须选成员所在部门；外部门成员进入 `partner_dept_ids` |
+
+### 二、升级申报 + 开放/合作 + 共建部门（已提交 `5c6a49e`）
+
+**后端要点**
+
+- 升级：`RpmProjectUpgradeServiceImpl`（CRUD / 准入 / 起流 / `finishByWorkflow`）；Handler `RpmProjectUpgradeWorkflowHandler`；规则 `RpmProjectUpgradeRules`
+- 工作流：`rpm_project_upgrade`，拓扑同构立项 v2（申请人 → 是否跳过组织负责人 → `role:2003`）；种子 `rpm_warm_flow_upgrade_seed.sql`，definition id=`2042090000000000001`
+- 类别策略：`RpmProjectCategoryPolicy`；编号 K/H：`RpmProjectNoGenerator`
+- 开放/合作扩展：`RpmProjectSpecialExtSupport` + Mapper/Vo
+- 草稿过滤：`RpmProjectServiceImpl#appendPersonalDraftVisibilityFilter`（升级草稿同等）
+- 数据权限：`RpmProjectMapper` 部门列 `IFNULL(create_dept, undertaking_dept_id)`，本人列 `IFNULL(applicant_user_id, leader_user_id)`，并声明 `partner_dept_ids`；`DataScopeType` 的 DEPT / DEPT_AND_CHILD / DEPT_AND_CHILD_OR_SELF / CUSTOM 追加 `#{@sdss.csvDeptHits(#partnerDeptName, #user.deptIds)}`；实现 `PartnerDeptHitsSql`、`ISysDataScopeService#csvDeptHits`
+- 成员部门：`rpm_project_member.dept_id`；保存时 `RpmProjectPartnerDeptIds` 同步协作部门
+- 申报人写入：insert 忽略客户端伪造的 `createBy` / `createDept` / `applicantUserId`
+
+**前端要点**
+
+- 标准申报默认 `projectKind=STANDARD`：`views/rpm/project/index.vue`
+- 升级页：`views/rpm/project/upgrade/index.vue` + `api/rpm/project/upgrade.ts`
+- 开放/合作：`views/rpm/special/`（`SpecialApplyPage` / `SpecialManagePage` 及 open/coop 四入口）
+- 成员部门：`ApplyFormMembersSection.vue` 增加部门树
+- 办理页：`views/workflow/rpm/handle/index.vue` 增加 `rpm_project_upgrade` 分支
+- i18n / 错误码：`zh_CN.ts`、`en_US.ts`、lifecycle/approval error code 工具
+
+**SQL（本机从库当时已执行；远程见第四节）**
+
+| 库 | 文件 |
+|----|------|
+| 从库 | `rpm_plan_purpose_project_kind_slave_patch.sql`、`rpm_project_upgrade.sql`、`rpm_project_special_ext.sql`、`rpm_project_member_dept_id_patch.sql` |
+| 主库 | `rpm_upgrade_special_dict_menu_master_patch.sql`、`rpm_warm_flow_upgrade_seed.sql` |
+
+**单测（提交时入库）**：`RpmProjectUpgradeServiceImplTest`（含驳回回退类别）、`RpmProjectUpgradeRulesTest`、`RpmProjectCategoryPolicyTest`、`PartnerDeptHitsSqlTest`、`RpmProjectPartnerDeptIdsTest`、`RpmProjectSpecialExtSupportTest` 等。会话中 rpm 相关单测曾报 **20/20**；之后本机 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install` 曾因 `DromaraApplication` 锁住 `~/.m2/.../ruoyi-common-mybatis-5.5.2.jar` 失败，下午已停本机 Java，**未再复跑 install**。
+
+### 三、前端 UI 方案 B（部分落地，样式改动尚未提交）
+
+| 项 | 状态 |
+|----|------|
+| 方向 | 用户选定方案 B「令牌升级 + 组件模式规范」· 现代轻盈 · 亮/暗双主题；范围 = 全局样式层 + 样板页（用户管理、工作台）+ 登录页 |
+| 静态预览 | `docs/ui-preview/UI优化预览.html`、`docs/ui-preview/direction-approved.md`（已随 `5c6a49e` 入库） |
+| 代码落地 | **工作区未提交**：门户轨 92px 浅底胶囊、侧栏/页签激活浅底、去边框弱化表头、中性 plain 按钮、用户管理顶标签搜索、工作台浅色统计卡、`fixedHeader` 默认开 |
+| 主要路径 | `_tokens.scss`、`variables.module.scss`、`portal-rail.scss`、`sidebar.scss`、`page.scss`、`TagsView/index.vue`、`StatCard.vue`、`settings.ts`、`store/modules/settings.ts`、`views/index.vue`、`views/login.vue`、`views/system/user/index.vue` |
+| 验证 | 静态 HTML 亮/暗预览已出图；真实 Vite 登录后全页抽验受本机后端午后停掉影响，**不能声称业务页已点通** |
+
+### 四、GitHub 镜像与 CI（已提交 `ed1dceb`）
+
+- 公司内网 `origin`（`172.16.17.101:8418/...`）当时不可达；另增 GitHub 远程 **`https://github.com/M1ntykb/Rpm`**（私有），`master` 已推送。**未改内网 origin URL。**
+- `security-regression.yml` 后端单测 job 原 `runs-on: java-maven`（自托管标签在新仓库不存在，永久排队）→ 改为 **`ubuntu-latest` + `actions/setup-java@v4` temurin 21**。
+- 同工作流前端 URL 安全测试、Gitleaks 在改 runner 前已跑过；改后需看 GitHub 上新 run，本机未持续盯到绿勾。
+
+### 五、本机进程释放 + 远程库增量同步（未整库覆盖）
+
+**进程（已执行）**
+
+- 停本机 `DromaraApplication` 与 `mvn spring-boot:run`；**8080 空闲**，无残留 `java.exe`。
+- 未动本机 MySQL / Redis / MinIO；Docker `rpm-ruoyi-admin` / `rpm-ruoyi-web` 仍为停用。
+
+**同步策略**：只补本机超前的**结构 / 字典 / 菜单 / 流程**，不 dump 本机业务行覆盖远程。元数据备份：`C:\Temp\rpm_remote_gap_backup_20260901`。
+
+**远程从库 `rpm_research_project@172.16.17.102`（核对后）**
+
+- 表 40=40，列 722=722；新增 `rpm_project_upgrade` / `rpm_project_open_ext` / `rpm_project_coop_ext`
+- 补列：`rpm_project.project_kind`、`rpm_apply_plan.plan_purpose`、`rpm_project_member.dept_id`、账单 `subject_*` / `summary` / `currency` 等
+- 存量 14 条项目回填 `project_kind=STANDARD`；A/B 计划用途改为 `UPGRADE`；补窗口计划 `PLAN-2026-C-NEW` / `B-UPG` / `K` / `H`
+- **未拷**本机项目 17 条、成员 254 条（远程仍 14 / 230）
+
+**远程主库 `base_hk_project_v2`（及兼容库 `ry_vue_5.x`）**
+
+- 侧栏归类 2100/2101/2102、升级/开放合作菜单、公告消息、项目详情隐藏路由 2103、流程实例按钮 11823–11827
+- 字典：`rpm_plan_purpose` / `rpm_project_kind` / `rpm_upgrade_status` / `rpm_coop_mode` / 合同 / 公告等
+- 已发布 `rpm_project_upgrade`（6 节点、8 连线，`is_publish=1`）
+- 同步脚本已收录上述补丁：`backend/script/shell/rpm_remote_db_sync.ps1`（**工作区未提交**）
+
+远程 **ruoyi-admin 未随库补丁重启/发版**；新表新菜单要等对应 jar + 前端部署后才在生产入口可见。
+
+### 六、Git / 工作区
+
+| 提交 | 说明 |
+|------|------|
+| `5c6a49e` | `feat(rpm): 新增项目升级流程与专项扩展，打通共建部门数据权限`（105 files，含预览 HTML） |
+| `ed1dceb` | `fix(ci): 后端安全单测改用 GitHub 托管 runner…` |
+
+**未提交（续接勿丢）**
+
+- 方案 B 样式落地（`plus-ui-ts` 上列 scss/vue/ts）
+- `backend/script/shell/rpm_remote_db_sync.ps1`
+- `.vscode/*` 若仍 untracked，按仓库既有 ignore 规则处理，勿混入密钥
+
+### 七、未决 / 验收注意
+
+1. [ ] 本机 IDEA Rebuild 或 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install`（8080 已空闲，jar 锁应已解除）后启动 `dev`，重登抽验：C 新报锁定、升级驳回回类、草稿仅本人、协作部门成员、开放/合作不进标准列表。
+2. [ ] 方案 B 真实页（登录 / 工作台 / 用户管理，亮+暗）浏览器验收后，再单独 commit 前端样式（勿与业务 SQL 混提）。
+3. [ ] 远程应用发版：新 jar + 前端 dist；发版后重登，侧栏应出现「升级申报」「开放与合作」。
+4. [ ] GitHub Actions `security-regression` 改 runner 后的完整绿勾；内网 `origin` 仍是主协作远程，GitHub 仅为镜像/云构建。
+5. [ ] 远程业务数据（项目/成员）与本机不一致是刻意的，不要用 `rpm_remote_db_full_sync.ps1` 覆盖。
+
+### 八、关键路径速查
+
+| 类型 | 路径 |
+|------|------|
+| 升级服务 | `backend/ruoyi-modules/ruoyi-rpm/.../RpmProjectUpgradeServiceImpl.java` |
+| 草稿/协作 | `RpmProjectServiceImpl`、`RpmProjectPartnerDeptIds`、`PartnerDeptHitsSql`、`DataScopeType` |
+| 升级流程 SQL | `backend/script/sql/rpm_warm_flow_upgrade_seed.sql` |
+| 远程增量同步 | `backend/script/shell/rpm_remote_db_sync.ps1` |
+| UI 预览 | `docs/ui-preview/UI优化预览.html`、`direction-approved.md` |
+| UI 落地（未提交） | `plus-ui-ts/src/assets/styles/*`、`TagsView`、`StatCard`、`settings.ts` |
+
+---
+
+## 2026-09-01 当日工作量总览（handoff5 日终）
+
+> 便于下一会话一眼看见「今天四线」；细节以上文「续接工作记录（2026-09-01…）」为准。
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| A | C 类新报锁定 + 升级申报工作流 + 开放/合作子模块 + 草稿仅申报人 + 协作部门数据权限 | 代码已提交 `5c6a49e`；本机 SQL 已执行；**待本机重启后端手测** |
+| B | 前端方案 B（令牌 + 浅底胶囊导航/页签 + 样板页） | 预览稿已入库；**样式落地在工作区未提交**；待亮/暗真页验收后单独 commit |
+| C | GitHub 私有镜像 `M1ntykb/Rpm` + 安全回归 job 改托管 runner | 已提交推送 `ed1dceb`；Actions 完整绿勾待确认 |
+| D | 释放本机 8080 + 远程库增量补结构/菜单/流程（不覆盖业务行） | **已执行并复核**表列/字典/升级流；远程应用未发版 |
+
+**建议下一窗口第一动作：**本机 `dev` 启动后端并重登，按 A 的五条抽验；通过后再决定是否提交方案 B 前端样式。
