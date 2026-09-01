@@ -270,7 +270,7 @@ export default {
     recentLoadFailed: '近期事项加载失败，请稍后重试',
     quickEntries: {
       applyProject: { title: '项目申报', desc: '创建与提交预/正式申报' },
-      applyUpgrade: { title: '升级申报', desc: '已立项 C/B 类项目逐级升级' },
+      applyUpgrade: { title: '升类申报', desc: '已立项 C/B 类项目逐级升级' },
       projectManage: { title: '项目管理', desc: '在研与归档项目总览、里程碑与材料' },
       budgetManage: { title: '经费看板', desc: '跨项目按月归集执行额、分析与导出' },
       budgetExecution: { title: '预算执行', desc: '登记单笔执行流水，与预算科目对应' },
@@ -710,7 +710,7 @@ export default {
     }
   },
   rpmUpgrade: {
-    title: '升级申报',
+    title: '升类申报',
     hint: 'B 类必须基于已立项 C 类，A 类必须基于已立项 B 类；通过后原地转类，项目编号默认不变。',
     filterTarget: '目标类别',
     filterStatus: '升级状态',
@@ -726,10 +726,10 @@ export default {
     planPh: '请选择已发布的升级窗口',
     planEndDate: '调整截止日期',
     totalBudget: '调整预算(万元)',
-    detailTitle: '升级申报详情',
+    detailTitle: '升类申报详情',
     remark: '办理意见',
-    confirmSubmit: '确认提交「{name}」的升级申报？提交后进入组织负责人与科研管理员审批。',
-    submitSuccess: '已提交升级申报，请在「我的待办」办理',
+    confirmSubmit: '确认提交「{name}」的升类申报？提交后进入组织负责人与科研管理员审批。',
+    submitSuccess: '已提交升类申报，请在「我的待办」办理',
     actions: { create: '发起升级', edit: '修改', submit: '提交审批' },
     rules: {
       toCategory: '请选择目标类别',
@@ -826,7 +826,7 @@ export default {
         otherHelp: '选择「其他」时，可查看全部已发布申报计划',
         otherInputPlaceholder: '请填写自定义项目类别（将随备注一并保存）',
         cLocked: 'C 类',
-        cHelp: '新项目只从 C 类申报；A/B 请走「升级申报」。',
+        cHelp: '新项目只从 C 类申报；A/B 请走「升类申报」。',
         legacyHint: '该草稿为历史 A/B 申报件，可继续走完原流程；新项目请从 C 类申报。'
       },
       subjectAttribute: {
@@ -1036,7 +1036,7 @@ export default {
       statusRequest: '项目状态变更申请',
       projectChange: '项目变更申请',
       closure: '结题完结审批',
-      upgrade: '项目升级申报审批',
+      upgrade: '项目升类申报审批',
       generic: '科研流程办理'
     },
     labels: {
@@ -1098,7 +1098,7 @@ export default {
       statusRequestNoProject: '状态变更申请缺少 projectId',
       changeNoProject: '变更申请缺少 projectId',
       closureNoProject: '结题完结申请缺少 projectId',
-      upgradeNoProject: '升级申报缺少 projectId',
+      upgradeNoProject: '升类申报缺少 projectId',
       unsupportedFlow: '暂不支持的流程类型：{code}，请在流程设计器中为节点配置专用表单路径',
       loadFailed: '加载业务数据失败',
       missingTaskId: '缺少任务 taskId，无法打开审批'
@@ -1909,7 +1909,7 @@ export default {
     approvalFlowStartFailed: '立项审批流程发起失败，请检查流程定义',
     terminateInProgressOnly: '仅在研状态项目允许申请终止',
     terminateAlreadyTerminal: '项目已完结、结题、归档或已终止，不能重复终止',
-    newStandardApplyMustBeC: '标准项目新报只允许 C 类，A/B 请走升级申报',
+    newStandardApplyMustBeC: '标准项目新报只允许 C 类，A/B 请走升类申报',
     projectKindInvalid: '项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD'
   },
   rpmApprovalError: {
@@ -1942,13 +1942,13 @@ export default {
     changeSnapshotParseFailed: '变更快照解析失败',
     statusChangeApproveForbidden: '仅科研管理员可审批状态变更申请',
     changeApproveForbidden: '仅科研管理员可审批字段变更申请',
-    upgradePendingExists: '该项目已有进行中的升级申报，请勿重复发起',
+    upgradePendingExists: '该项目已有进行中的升类申报，请勿重复发起',
     upgradePathInvalid: '升级路径仅允许 C→B 或 B→A，禁止跨级或降级',
     upgradeSourceNotEligible: '源项目未正式立项或不处于可升级状态',
-    upgradeKindForbidden: '开放性课题与合作研发不可走升级申报',
-    upgradeFlowStartFailed: '升级申报流程发起失败，请检查流程定义是否已发布',
-    upgradeSubmitterForbidden: '仅项目负责人、项目创建人或科研管理员可提交升级申报',
-    upgradeDraftOnly: '仅草稿状态的升级申报可修改或提交',
+    upgradeKindForbidden: '开放性课题与合作研发不可走升类申报',
+    upgradeFlowStartFailed: '升类申报流程发起失败，请检查流程定义是否已发布',
+    upgradeSubmitterForbidden: '仅项目负责人、项目创建人或科研管理员可提交升类申报',
+    upgradeDraftOnly: '仅草稿状态的升类申报可修改或提交',
     upgradePlanPurposeInvalid: '请选择已发布的升级窗口计划',
     upgradeCategoryMismatch: '目标类别与升级计划类别不一致'
   },

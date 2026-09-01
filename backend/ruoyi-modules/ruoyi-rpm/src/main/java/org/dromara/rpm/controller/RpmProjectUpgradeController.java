@@ -61,7 +61,7 @@ public class RpmProjectUpgradeController extends BaseController {
     }
 
     @SaCheckPermission("rpm:upgrade:add")
-    @Log(title = "升级申报", businessType = BusinessType.INSERT)
+    @Log(title = "升类申报", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS, message = "{repeat.submit.message}")
     @PostMapping
     public R<Long> add(@Validated(AddGroup.class) @RequestBody RpmProjectUpgradeBo bo) {
@@ -69,7 +69,7 @@ public class RpmProjectUpgradeController extends BaseController {
     }
 
     @SaCheckPermission("rpm:upgrade:edit")
-    @Log(title = "升级申报", businessType = BusinessType.UPDATE)
+    @Log(title = "升类申报", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
     public R<Void> edit(@Validated(EditGroup.class) @RequestBody RpmProjectUpgradeBo bo) {
@@ -77,7 +77,7 @@ public class RpmProjectUpgradeController extends BaseController {
     }
 
     @SaCheckPermission("rpm:upgrade:submit")
-    @Log(title = "升级申报提交", businessType = BusinessType.UPDATE)
+    @Log(title = "升类申报提交", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping("/submit/{upgradeId}")
     public R<Void> submit(@NotNull(message = "主键不能为空") @PathVariable Long upgradeId) {

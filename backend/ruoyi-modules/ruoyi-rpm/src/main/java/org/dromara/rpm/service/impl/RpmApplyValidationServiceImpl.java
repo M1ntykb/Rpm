@@ -118,7 +118,7 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
         String purpose = RpmPlanPurpose.normalize(plan.getPlanPurpose());
         String kind = RpmProjectKind.normalize(project.getProjectKind());
         if (RpmPlanPurpose.UPGRADE.equals(purpose)) {
-            addFail(fails, "PLAN_PURPOSE", "升级窗口不能用于新项目申报，请走升级申报");
+            addFail(fails, "PLAN_PURPOSE", "升级窗口不能用于新项目申报，请走升类申报");
             return;
         }
         if (RpmProjectKind.OPEN_TOPIC.equals(kind) && !RpmPlanPurpose.OPEN_TOPIC.equals(purpose)) {

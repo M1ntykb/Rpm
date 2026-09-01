@@ -1,4 +1,4 @@
--- 主库：科研项目升级申报审批（v2 同构拓扑）
+-- 主库：科研项目升类申报审批（v2 同构拓扑）
 -- flow_code=rpm_project_upgrade  definition id=2042090000000000001
 
 INSERT INTO flow_definition (
@@ -6,7 +6,7 @@ INSERT INTO flow_definition (
     activity_status, listener_type, listener_path, ext, create_time, create_by, update_time, update_by, del_flag, tenant_id
 )
 SELECT
-    2042090000000000001, 'rpm_project_upgrade', '科研项目升级申报审批', 'CLASSICS', NULL, '1', 0, 'N', NULL,
+    2042090000000000001, 'rpm_project_upgrade', '科研项目升类申报审批', 'CLASSICS', NULL, '1', 0, 'N', NULL,
     1, NULL, NULL, '{"autoPass":false}', NOW(), '1', NOW(), '1', '0', '000000'
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM flow_definition WHERE id = 2042090000000000001);

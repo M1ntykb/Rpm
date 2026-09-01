@@ -1,4 +1,4 @@
--- 主库：升级申报 / 开放合作 字典 + 菜单（幂等）
+-- 主库：升类申报 / 开放合作 字典 + 菜单（幂等）
 -- 目标库：ry_vue_5.x
 
 INSERT INTO sys_dict_type
@@ -21,7 +21,7 @@ INSERT INTO sys_dict_type
 (dict_id, tenant_id, dict_name, dict_type, create_dept, create_by, create_time, update_by, update_time, remark)
 SELECT
   (SELECT IFNULL(MAX(t.dict_id), 0) + 1 FROM sys_dict_type t),
-  '000000', '升级申报状态', 'rpm_upgrade_status', 103, 1, SYSDATE(), NULL, NULL, '科研-升级申报状态'
+  '000000', '升类申报状态', 'rpm_upgrade_status', 103, 1, SYSDATE(), NULL, NULL, '科研-升类申报状态'
 FROM dual
 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type d WHERE d.dict_type = 'rpm_upgrade_status');
 
@@ -58,23 +58,23 @@ WHERE NOT EXISTS (
   SELECT 1 FROM sys_dict_data d WHERE d.dict_type = x.dict_type AND d.dict_value = x.dict_value
 );
 
--- 升级申报（申报立项 2100 下）
+-- 升类申报（申报立项 2100 下；图标 trending-up，Lucide 上升趋势）
 INSERT INTO sys_menu(menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-VALUES (2210, '升级申报', 2100, 4, 'upgrade', 'rpm/project/upgrade/index', '', 1, 0, 'C', '0', '0', 'rpm:upgrade:list', 'top', 103, 1, NOW(), NULL, NULL, 'C→B / B→A 升级申报')
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), status = '0';
+VALUES (2210, '升类申报', 2100, 4, 'upgrade', 'rpm/project/upgrade/index', '', 1, 0, 'C', '0', '0', 'rpm:upgrade:list', 'trending-up', 103, 1, NOW(), NULL, NULL, 'C→B / B→A 升类申报')
+ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), icon = VALUES(icon), status = '0';
 
 INSERT INTO sys_menu(menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
 VALUES
- (2211, '升级申报查询', 2210, 1, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:query', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
- (2212, '升级申报新增', 2210, 2, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:add', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
- (2213, '升级申报修改', 2210, 3, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:edit', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
- (2214, '升级申报提交', 2210, 4, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:submit', '#', 103, 1, NOW(), NULL, NULL, '按钮')
-ON DUPLICATE KEY UPDATE perms = VALUES(perms), status = '0';
+ (2211, '升类申报查询', 2210, 1, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:query', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
+ (2212, '升类申报新增', 2210, 2, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:add', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
+ (2213, '升类申报修改', 2210, 3, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:edit', '#', 103, 1, NOW(), NULL, NULL, '按钮'),
+ (2214, '升类申报提交', 2210, 4, '#', '', '', 1, 0, 'F', '0', '0', 'rpm:upgrade:submit', '#', 103, 1, NOW(), NULL, NULL, '按钮')
+ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), perms = VALUES(perms), status = '0';
 
--- 开放与合作目录（插在申报立项与项目执行之间）
+-- 其他科研项目目录（原「开放与合作」，插在申报立项与项目执行之间）
 INSERT INTO sys_menu(menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
-VALUES (2200, '开放与合作', 1700, 2, 'special', '', '', 1, 0, 'M', '0', '0', '', 'peoples', 103, 1, NOW(), NULL, NULL, '开放性课题与合作研发')
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), order_num = VALUES(order_num), menu_type = VALUES(menu_type), status = '0';
+VALUES (2200, '其他科研项目', 1700, 2, 'special', '', '', 1, 0, 'M', '0', '0', '', 'category', 103, 1, NOW(), NULL, NULL, '开放性课题与合作研发')
+ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), order_num = VALUES(order_num), menu_type = VALUES(menu_type), icon = VALUES(icon), status = '0';
 
 UPDATE sys_menu SET order_num = 3, update_time = NOW() WHERE menu_id = 2101;
 UPDATE sys_menu SET order_num = 4, update_time = NOW() WHERE menu_id = 1850;
@@ -84,11 +84,11 @@ UPDATE sys_menu SET order_num = 7, update_time = NOW() WHERE menu_id = 2102;
 
 INSERT INTO sys_menu(menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
 VALUES
- (2220, '开放性课题申报', 2200, 1, 'openApply', 'rpm/special/open/apply/index', '', 1, 0, 'C', '0', '0', 'rpm:openTopic:list', 'form', 103, 1, NOW(), NULL, NULL, '开放性课题申报'),
- (2230, '合作研发申报', 2200, 2, 'coopApply', 'rpm/special/coop/apply/index', '', 1, 0, 'C', '0', '0', 'rpm:coopRd:list', 'form', 103, 1, NOW(), NULL, NULL, '合作研发申报'),
+ (2220, '开放性课题申报', 2200, 1, 'openApply', 'rpm/special/open/apply/index', '', 1, 0, 'C', '0', '0', 'rpm:openTopic:list', 'international', 103, 1, NOW(), NULL, NULL, '开放性课题申报'),
+ (2230, '合作研发申报', 2200, 2, 'coopApply', 'rpm/special/coop/apply/index', '', 1, 0, 'C', '0', '0', 'rpm:coopRd:list', 'company', 103, 1, NOW(), NULL, NULL, '合作研发申报'),
  (2240, '开放性课题管理', 2200, 3, 'openManage', 'rpm/special/open/manage/index', '', 1, 0, 'C', '0', '0', 'rpm:openTopic:query', 'list', 103, 1, NOW(), NULL, NULL, '开放性课题管理'),
- (2250, '合作研发管理', 2200, 4, 'coopManage', 'rpm/special/coop/manage/index', '', 1, 0, 'C', '0', '0', 'rpm:coopRd:query', 'list', 103, 1, NOW(), NULL, NULL, '合作研发管理')
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), status = '0';
+ (2250, '合作研发管理', 2200, 4, 'coopManage', 'rpm/special/coop/manage/index', '', 1, 0, 'C', '0', '0', 'rpm:coopRd:query', 'clipboard', 103, 1, NOW(), NULL, NULL, '合作研发管理')
+ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), icon = VALUES(icon), status = '0';
 
 INSERT INTO sys_menu(menu_id, menu_name, parent_id, order_num, path, component, query_param, is_frame, is_cache, menu_type, visible, status, perms, icon, create_dept, create_by, create_time, update_by, update_time, remark)
 VALUES

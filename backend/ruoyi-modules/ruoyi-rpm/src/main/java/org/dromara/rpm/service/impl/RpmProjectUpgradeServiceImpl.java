@@ -209,7 +209,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
             projectMapper.updateById(project);
             projectStatusLogService.save(
                 project, "PROJECT_FIELD", "project_category", beforeCategory, row.getToCategory(),
-                StringUtils.blankToDefault(row.getUpgradeReason(), "升级申报通过"),
+                StringUtils.blankToDefault(row.getUpgradeReason(), "升类申报通过"),
                 operatorId, now);
             row.setUpgradeStatus(RpmProjectUpgradeStatus.APPROVED);
             return upgradeMapper.updateById(row) > 0;
@@ -430,7 +430,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         projectMapper.updateById(project);
         projectStatusLogService.save(
             project, "PROJECT_FIELD", "project_category", before, revert,
-            StringUtils.blankToDefault(row.getRemark(), "升级申报不通过，类别回退"),
+            StringUtils.blankToDefault(row.getRemark(), "升类申报不通过，类别回退"),
             operatorId, now);
     }
 

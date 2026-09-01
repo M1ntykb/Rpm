@@ -57,7 +57,13 @@ $slavePatches = @(
     'rpm_project_doc_type_design_supplement_patch.sql',
     'rpm_project_status_request_slave.sql',
     'rpm_achievement_publish_patch.sql',
-    'rpm_apply_rule_form_fields_seed.sql'
+    'rpm_apply_rule_form_fields_seed.sql',
+    'rpm_invoice_bill_subject_patch.sql',
+    'rpm_invoice_bill_fields_patch.sql',
+    'rpm_plan_purpose_project_kind_slave_patch.sql',
+    'rpm_project_upgrade.sql',
+    'rpm_project_special_ext.sql',
+    'rpm_project_member_dept_id_patch.sql'
 )
 
 $mainPatches = @(
@@ -100,7 +106,16 @@ $mainPatches = @(
     'rpm_achievement_collection_menu_role_bind_supplement.sql',
     'rpm_project_terminated_status_patch.sql',
     'rpm_phase1_role_smoke_menu_patch.sql',
-    'rpm_project_category_other_patch.sql'
+    'rpm_project_category_other_patch.sql',
+    'rpm_invoice_contract_menu_dict.sql',
+    'rpm_sidebar_business_grouping_patch.sql',
+    'rpm_upgrade_special_dict_menu_master_patch.sql',
+    'rpm_project_detail_page_menu_patch.sql',
+    'rpm_warm_flow_upgrade_seed.sql',
+    'rpm_message_channel_perm.sql',
+    'security_audit_workflow_permission_patch_20260805.sql',
+    'rpm_workflow_instance_read_permission_patch.sql',
+    'rpm_sidebar_menu_icon_patch.sql'
 )
 
 # 下列补丁含从库 ALTER + 主库字典：从库段在 $slavePatches 已跑；字典段需在主库执行（见 README 注释）
@@ -122,10 +137,29 @@ if (-not $MainOnly) {
 
 if (-not $SlaveOnly) {
     Write-Host "`n-- Main: $MainDb --" -ForegroundColor Cyan
+    Write-Host "`n-- Main: notice/message (extract master section; must run before sidebar grouping) --" -ForegroundColor Cyan
+    $noticeSrc = Join-Path $SqlDir 'rpm_notice_message_module.sql'
+    if (Test-Path $noticeSrc) {
+        $noticeText = Get-Content $noticeSrc -Raw -Encoding UTF8
+        $idx = $noticeText.IndexOf('-- ----- 主库 字典')
+        if ($idx -ge 0) {
+            $noticeMaster = Join-Path $env:TEMP 'rpm_notice_message_module_master.sql'
+            Set-Content -Path $noticeMaster -Value $noticeText.Substring($idx) -Encoding UTF8
+            $r = Invoke-RemoteSqlFile -Db $MainDb -File $noticeMaster -Label 'rpm_notice_message_module.sql#master'
+            $stats[$r]++
+        } else {
+            Write-Host "  SKIP notice master: marker not found" -ForegroundColor DarkYellow
+            $stats['skip']++
+        }
+    } else {
+        Write-Host "  SKIP missing: rpm_notice_message_module.sql" -ForegroundColor DarkYellow
+        $stats['skip']++
+    }
     foreach ($f in $mainPatches) {
         $r = Invoke-RemoteSqlFile -Db $MainDb -File (Join-Path $SqlDir $f) -Label $f
         $stats[$r]++
     }
+
     Write-Host "`n-- Main dict supplements (from dual-db patches) --" -ForegroundColor Cyan
     Write-Host "  NOTE: run subject_attribute + budget_execution_type dict SQL on main if slave patch logged sys_dict missing" -ForegroundColor DarkGray
     Write-Host "`n-- Main verify --" -ForegroundColor Cyan
@@ -142,7 +176,9 @@ if (-not $MainOnly) {
     $env:MYSQL_PWD = $RemotePwd
     & $Mysql -h $RemoteHost -u $RemoteUser --default-character-set=utf8mb4 $SlaveDb -e @"
 SELECT 'rpm_tables' chk, COUNT(*) cnt FROM information_schema.tables WHERE table_schema='$SlaveDb' AND table_name LIKE 'rpm_%';
-SELECT table_name FROM information_schema.tables WHERE table_schema='$SlaveDb' AND table_name IN ('rpm_project_acceptance','rpm_project_period_personnel','rpm_project_period_equipment','rpm_project_terminate');
+SELECT table_name FROM information_schema.tables WHERE table_schema='$SlaveDb' AND table_name IN ('rpm_project_acceptance','rpm_project_period_personnel','rpm_project_period_equipment','rpm_project_terminate','rpm_project_upgrade','rpm_project_open_ext','rpm_project_coop_ext');
+SELECT 'project_kind' chk, COUNT(*) cnt FROM information_schema.columns WHERE table_schema='$SlaveDb' AND table_name='rpm_project' AND column_name='project_kind';
+SELECT 'member_dept_id' chk, COUNT(*) cnt FROM information_schema.columns WHERE table_schema='$SlaveDb' AND table_name='rpm_project_member' AND column_name='dept_id';
 "@
 }
 

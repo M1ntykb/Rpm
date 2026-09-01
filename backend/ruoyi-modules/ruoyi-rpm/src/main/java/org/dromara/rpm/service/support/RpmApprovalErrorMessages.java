@@ -161,13 +161,13 @@ public final class RpmApprovalErrorMessages {
     public static final String TERMINATE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交项目终止申请";
     public static final String TERMINATE_FLOW_START_FAILED_PREFIX = "项目终止审批流程发起失败，请在主库部署流程定义编码 ";
     public static final String TERMINATE_APPROVE_FORBIDDEN = "仅部门负责人或科研管理员可审批项目终止申请";
-    public static final String UPGRADE_PENDING_EXISTS = "该项目已有进行中的升级申报，请勿重复发起";
+    public static final String UPGRADE_PENDING_EXISTS = "该项目已有进行中的升类申报，请勿重复发起";
     public static final String UPGRADE_PATH_INVALID = "升级路径仅允许 C→B 或 B→A，禁止跨级或降级";
     public static final String UPGRADE_SOURCE_NOT_ELIGIBLE = "仅已立项且在研/待验收/已完结的标准项目可发起升级";
     public static final String UPGRADE_KIND_FORBIDDEN = "开放性课题与合作研发不可走 A/B/C 升级";
-    public static final String UPGRADE_FLOW_START_FAILED_PREFIX = "升级申报审批流程发起失败，请在主库部署流程定义编码 ";
-    public static final String UPGRADE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交升级申报";
-    public static final String UPGRADE_DRAFT_ONLY = "仅草稿状态的升级申报可修改或提交";
+    public static final String UPGRADE_FLOW_START_FAILED_PREFIX = "升类申报审批流程发起失败，请在主库部署流程定义编码 ";
+    public static final String UPGRADE_SUBMITTER_FORBIDDEN = "仅项目负责人、项目创建人、部门负责人或科研管理员可提交升类申报";
+    public static final String UPGRADE_DRAFT_ONLY = "仅草稿状态的升类申报可修改或提交";
     public static final String UPGRADE_PLAN_PURPOSE_INVALID = "升级须选择用途为「升级窗口」的申报计划";
     public static final String UPGRADE_CATEGORY_MISMATCH = "升级目标类别与申报计划类别不匹配";
 
