@@ -37,6 +37,13 @@ WHERE menu_id = 2210 OR component = 'rpm/project/upgrade/index';
 UPDATE sys_menu SET menu_name = REPLACE(menu_name, '升级申报', '升类申报'), update_time = NOW()
 WHERE parent_id = 2210 AND menu_name LIKE '%升级申报%';
 
+-- ---------- 术语更名延伸到字典与流程定义（种子是 INSERT 系，不覆盖存量行，需显式 UPDATE） ----------
+UPDATE sys_dict_type SET dict_name = '升类申报状态', remark = '科研-升类申报状态', update_time = NOW()
+WHERE dict_type = 'rpm_upgrade_status' AND dict_name = '升级申报状态';
+
+UPDATE flow_definition SET flow_name = '科研项目升类申报审批'
+WHERE flow_code = 'rpm_project_upgrade' AND flow_name LIKE '%升级申报%';
+
 -- ---------- 项目执行（2101）子项：父子同图标 / 同目录重复去重 ----------
 -- 项目管理：management → monitor（与父目录「项目执行」区分）
 UPDATE sys_menu SET icon = 'monitor', update_time = NOW() WHERE menu_id = 1770 OR component = 'rpm/project/manage/index';
