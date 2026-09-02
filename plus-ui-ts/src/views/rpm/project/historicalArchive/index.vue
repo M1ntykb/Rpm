@@ -317,7 +317,7 @@ import {
 } from '@/api/rpm/project/historicalArchive';
 import type { HistoricalArchiveDetailVO, HistoricalArchiveMode, HistoricalArchiveSaveForm } from '@/api/rpm/project/historicalArchive/types';
 import { ProjectVO } from '@/api/rpm/project/types';
-import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
+import { parseApplyFormFromAttachment, recordApplyFormParseApply, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
 import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
 import {
   BUDGET_YUAN_PER_WAN,
@@ -336,7 +336,7 @@ import ApplyFormParsePreviewDialog from '@/components/rpm/ApplyFormParsePreviewD
 import ApplyFormParseProgressDialog from '@/components/rpm/ApplyFormParseProgressDialog.vue';
 import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
 import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
-import { listAvailableParseFields, shouldAutoApplyParseResult } from '@/utils/rpm/rpmApplyFormParse';
+import { buildApplyFormOcrValues, isOcrParseResult, listAvailableParseFields, shouldAutoApplyParseResult } from '@/utils/rpm/rpmApplyFormParse';
 import { deptTreeSelect, listUserByDeptId } from '@/api/system/user';
 import { optionSelect as deptOptionSelect } from '@/api/system/dept';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
@@ -754,17 +754,35 @@ const applyParseToForm = (data: ApplyFormParseVO, options?: { selectedFields?: s
   }
 };
 
-const onParsePreviewApply = (payload: { selectedFields: string[]; overwrite: boolean; result: ApplyFormParseVO }) => {
-  applyParseToForm(payload.result, { selectedFields: payload.selectedFields, overwrite: payload.overwrite });
-  proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
-};
-
 // ============ 异步解析（A 方案，灰度开关 APPLY_FORM_ASYNC_ENABLED） ============
 const parseTask = useApplyFormParseTask();
 const parseProgressDialog = reactive<{ visible: boolean; task: ApplyFormParseTaskVO | null }>({
   visible: false,
   task: null
 });
+
+const persistParseApplyAudit = (selectedFields: string[], result: ApplyFormParseVO) => {
+  const projectId = form.value.projectId;
+  if (!projectId || !selectedFields.length) {
+    return;
+  }
+  void recordApplyFormParseApply({
+    projectId,
+    taskId: parseTask.task.value?.taskId,
+    ossId: result.ossId,
+    viaOcr: isOcrParseResult(result),
+    selectedFields,
+    ocrValues: buildApplyFormOcrValues(result, selectedFields)
+  }).catch(() => {
+    /* 留痕失败不阻断回填 */
+  });
+};
+
+const onParsePreviewApply = (payload: { selectedFields: string[]; overwrite: boolean; result: ApplyFormParseVO }) => {
+  applyParseToForm(payload.result, { selectedFields: payload.selectedFields, overwrite: payload.overwrite });
+  persistParseApplyAudit(payload.selectedFields, payload.result);
+  proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
+};
 
 /**
  * 把解析结果按 historicalArchive 既有语义落地：
@@ -780,6 +798,7 @@ const applyParseResult = (data: ApplyFormParseVO) => {
   }
   if (shouldAutoApplyParseResult(data)) {
     applyParseToForm(data);
+    persistParseApplyAudit(available, data);
     proxy?.$modal.msgSuccess(t('historicalArchive.parse.success'));
     return;
   }

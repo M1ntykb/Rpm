@@ -231,6 +231,7 @@ export default {
     layoutSize: 'Layout Size',
     selectTenant: 'Select Tenant',
     clearDynamicTenant: 'Clear Dynamic Tenant',
+    dynamicTenantTag: 'Operating: ',
     layoutSetting: 'Layout Setting',
     personalCenter: 'Personal Center',
     logout: 'Logout',
@@ -550,6 +551,7 @@ export default {
         processRecord: 'Process Records',
         statusLog: 'Status Change Log',
         exportDetail: 'Export Details',
+        exportReport: 'Full Report',
         openInNewWindow: 'Open in New Window',
         fundingMenu: 'Funding',
         budgetManage: 'Budget dashboard',
@@ -571,12 +573,17 @@ export default {
       },
       sections: {
         baseInfo: 'Basic Info',
+        lifecycle: 'Lifecycle',
+        parseAccuracy: 'Application-form parse quality',
         closureInfo: 'Closure Info',
         members: 'Main Project Members',
         latestMilestones: 'Latest Milestones (5)',
         latestBudgetExecutions: 'Latest Budget Executions (5)',
         latestAchievements: 'Latest Achievements (5)',
         upgradeHistory: 'Upgrade history'
+      },
+      parseAccuracy: {
+        text: 'Parse accuracy {rate}% ({unrevised}/{applied} applied fields not revised; {review} flagged for review)'
       },
       labels: {
         projectNo: 'Project No.',
@@ -954,6 +961,8 @@ export default {
       selectAll: 'Select all',
       selectNone: 'Clear',
       pdfRecommended: 'PDF recommended',
+      viewOriginal: 'View original',
+      reviewTag: 'Review',
       ocrMemberHint: 'Scan PDF member table is incomplete; members are unchecked by default. Prefer docx or enter members manually.',
       groupSelectAll: 'Select group',
       memberPreview: 'Member preview',
@@ -1029,7 +1038,8 @@ export default {
       confirm: {
         deleteSelected: 'Are you sure you want to delete the selected projects?',
         submitPre: 'Confirm to submit "{projectName}" from draft to pre-submission?',
-        submitFormal: 'Confirm to submit "{projectName}" for formal submission? Required materials: application form, implementation plan, and task book with project number. After submission, it will enter the project approval phase.'
+        submitFormal:
+          'Confirm to submit "{projectName}" for formal submission? Required materials: application form, implementation plan, and task book with project number. After submission, it will enter the project approval phase.'
       }
     }
   },
@@ -1202,8 +1212,20 @@ export default {
     approveStatus: { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' },
     stage: { preApply: 'Pre-application', formalApply: 'Formal application' },
     result: { pass: 'Approved', reject: 'Rejected', pending: 'Pending' },
-    validation: { approveResultRequired: 'Please select a decision' },
+    validation: { approveResultRequired: 'Please select a decision', rejectRemarkRequired: 'Rejection reason is required' },
     msg: { submitSuccess: 'Submitted successfully' },
+    batch: {
+      pass: 'Batch approve',
+      reject: 'Batch reject',
+      selectedPrefix: 'Selected',
+      selectedSuffix: '',
+      confirmPass: 'Approve the selected {n} project(s)?',
+      rejectTitle: 'Batch reject',
+      rejectReasonLabel: 'Rejection reason',
+      rejectReasonPlaceholder: 'Required; recorded in approval history and sent to applicants',
+      resultSummary: '{ok} succeeded, {fail} failed',
+      failDetail: 'Failures'
+    },
     dash: '-'
   },
   /** Workflow · My to-do */
@@ -1490,7 +1512,9 @@ export default {
   rpmCommon: {
     filterProjectOptional: 'Filter by project (optional; empty = all in your permission scope)',
     ownerProject: 'Project',
-    validationProjectRequired: 'Please select a project'
+    validationProjectRequired: 'Please select a project',
+    changeReason: 'Change reason',
+    changeReasonPlaceholder: 'Optional; written to project history for audit'
   },
   /** RPM · shared approve dialog (decision + remark) */
   rpmApproveDialog: {
@@ -1503,7 +1527,8 @@ export default {
   /** RPM · project status request page */
   rpmMemberChange: {
     title: 'Team member change',
-    alert: 'Submit declaration member list updates for in-progress projects. Other fields can be left blank. Shares the field-change approval workflow.'
+    alert:
+      'Submit declaration member list updates for in-progress projects. Other fields can be left blank. Shares the field-change approval workflow.'
   },
   rpmStatusRequest: {
     hubTitle: 'Status & termination',
@@ -1591,8 +1616,7 @@ export default {
   },
   rpmTerminate: {
     title: 'Project termination request',
-    alert:
-      'In-research projects only. Approved requests set status to TERMINATED; business data is retained. RPM admins may restore to in-progress.',
+    alert: 'In-research projects only. Approved requests set status to TERMINATED; business data is retained. RPM admins may restore to in-progress.',
     restoreInProgress: 'Restore to in-progress',
     restoreHint: 'This project is terminated. An RPM admin can restore it to in-progress; historical data is kept.',
     restoreDialogTitle: 'Restore to in-progress',
@@ -1657,6 +1681,10 @@ export default {
     planDatePlaceholder: 'Planned submission or milestone date',
     actualDatePlaceholder: 'Fill when status is "Completed"',
     completionNote: 'Completion note',
+    predecessor: 'Predecessor',
+    predecessorPlaceholder: 'Select a predecessor milestone (this node cannot be completed before it)',
+    remindDaysBefore: 'Reminder lead days',
+    remindDaysBeforePlaceholder: 'Comma separated, e.g. 14,7,1; empty = default 7/3/1',
     documentUrl: 'Document link',
     documentUrlPlaceholder: 'Optional: cloud drive, /wiki, policy repository, etc.',
     sortOrder: 'Sort order',
@@ -1723,8 +1751,7 @@ export default {
     applyTerminate: 'Terminate project',
     terminateRemarkPrompt: 'Optional termination reason (leave blank for default note)',
     terminateRemarkOptional: 'Termination note (optional)',
-    confirmTerminateHtml:
-      'Confirm <strong>project termination</strong>? The project will be marked TERMINATED and cannot return to in-progress.',
+    confirmTerminateHtml: 'Confirm <strong>project termination</strong>? The project will be marked TERMINATED and cannot return to in-progress.',
     terminateSubmitSuccess: 'Termination request submitted; awaits approval'
   },
   /** RPM · project budget */
@@ -1776,7 +1803,8 @@ export default {
     saveBudgetTable: 'Save budget table',
     emptySelectProjectAndBudget: 'Please select a project and budget header first',
     portfolioBrowseTitle: 'Recent budget versions (cross-project; pick one to edit line items)',
-    portfolioBrowseEmpty: 'No recent budget versions to show. Create versions under Project Budget first, or filter a project to edit the detail table.',
+    portfolioBrowseEmpty:
+      'No recent budget versions to show. Create versions under Project Budget first, or filter a project to edit the detail table.',
     openItemEditor: 'Edit items',
     openItemEditorMissingIds: 'Missing project or budget id; cannot open the item editor',
     descriptionHtml:
@@ -2042,11 +2070,13 @@ export default {
     subjectFilter: 'Filter by major budget category',
     subjectName: 'Bill category',
     subjectHint: 'Only the ten major expense categories from the apply budget table; zero-budget categories remain selectable to record overruns.',
-    formHint: 'Amount, date, summary, category and counterparty are enough by default. Payment, currency and VAT fields stay collapsed until OCR fills them. Posting requires an amount; picking a leaf budget item is recommended.',
+    formHint:
+      'Amount, date, summary, category and counterparty are enough by default. Payment, currency and VAT fields stay collapsed until OCR fills them. Posting requires an amount; picking a leaf budget item is recommended.',
     amountYuan: 'Amount (yuan)',
     amountRequiredForPost: 'Enter an amount before posting to execution',
     selectBudgetItemForPost: 'Budget item for posting (optional, leaf item recommended)',
-    toExecutionOverBudgetHint: 'Posting may exceed item remaining so overruns can be recorded. Closure still requires total executed ≤ project budget.',
+    toExecutionOverBudgetHint:
+      'Posting may exceed item remaining so overruns can be recorded. Closure still requires total executed ≤ project budget.',
     vatCollapsed: 'Show more (payment, currency, VAT)',
     vatExpanded: 'Hide extra fields',
     sectionBasic: 'Common fields',
@@ -2242,8 +2272,7 @@ export default {
     deleteForbidden: 'Only historical archive drafts can be deleted'
   },
   rpmProjectLifecycleError: {
-    closureSubmitterForbidden:
-      'Only project leader, creator, department manager, or RPM admin can submit closure requests',
+    closureSubmitterForbidden: 'Only project leader, creator, department manager, or RPM admin can submit closure requests',
     closureDocTypeMissing: 'Configure required document types before submitting closure',
     closureFilesMissing: 'Upload required project files before submitting closure',
     infoWriteCompleted: 'Closed projects cannot be edited',
@@ -2380,7 +2409,8 @@ export default {
   /** RPM · project process records */
   rpmProcessTrace: {
     title: 'Project process records',
-    subtitle: 'Who did what and when: apply submissions, approvals, status/field/terminate/acceptance requests, budget revisions, milestones, materials, achievements, period reports, budget execution, archive actions, etc.',
+    subtitle:
+      'Who did what and when: apply submissions, approvals, status/field/terminate/acceptance requests, budget revisions, milestones, materials, achievements, period reports, budget execution, archive actions, etc.',
     statusLog: 'Change history',
     approvalTrace: 'Approval trace',
     workflowTask: 'Workflow node',
@@ -2473,6 +2503,7 @@ export default {
     projectPlaceholder: 'Select project (formal approved: in-progress / completed / archived are viewable)',
     recentMonths: 'Recent {n} months',
     executionTrendTitle: 'Budget execution trend (by occurrence date)',
+    subjectProgressTitle: 'Subject execution progress (executed / budget)',
     metricBudgetVersions: 'Budget versions',
     metricBudgetVersionsDesc: 'Recently opened and maintained budget versions',
     metricExecutionRecords: 'Execution records',
@@ -2605,12 +2636,19 @@ export default {
     read: 'Read',
     unread: 'Unread',
     readAll: 'Mark all read',
+    clearAll: 'Clear all',
+    clearConfirm: 'Clear all my messages? This cannot be undone.',
+    preference: 'Preferences',
+    preferenceTitle: 'Notification preferences',
+    preferenceTip: 'Toggle inbox and realtime push per message type. Disabled types will no longer reach you.',
     markRead: 'Mark read',
     open: 'Open',
     bizType: 'Type',
     bizAnnouncement: 'Announcement',
     bizMilestone: 'Milestone due',
     bizPeriod: 'Period report',
+    bizBudgetWarn: 'Budget alert',
+    bizApprovalUrge: 'Approval urge',
     msgTitle: 'Title',
     content: 'Content',
     readStatus: 'Status',
@@ -3417,5 +3455,4 @@ export default {
     peak: 'Peak',
     memoryUsage: 'Memory usage'
   }
-
 };

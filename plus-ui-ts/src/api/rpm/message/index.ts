@@ -42,3 +42,32 @@ export const markAllMessagesRead = () => {
     method: 'put'
   });
 };
+
+/** 清空我的站内信 */
+export const clearMyMessages = () => {
+  return request({
+    url: '/rpm/message/inbox/clear',
+    method: 'delete'
+  });
+};
+
+/** 通知偏好条目 */
+export interface NotifyPreferenceVO {
+  bizType?: string;
+  enabled?: boolean;
+}
+
+export const getMyNotifyPreferences = (): AxiosPromise<NotifyPreferenceVO[]> => {
+  return request({
+    url: '/rpm/notifyPreference/my',
+    method: 'get'
+  });
+};
+
+export const saveMyNotifyPreference = (bizType: string, enabled: boolean) => {
+  return request({
+    url: '/rpm/notifyPreference/my/' + bizType,
+    method: 'put',
+    params: { enabled }
+  });
+};

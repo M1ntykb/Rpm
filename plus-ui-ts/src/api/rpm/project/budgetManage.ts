@@ -10,6 +10,15 @@ export interface BudgetExecutionMonthlyVO {
   yearCumulativeExecutedAmount?: number;
 }
 
+/** 科目级执行进度（5.1 进度条数据源） */
+export interface SubjectExecutionRowVO {
+  subjectCode?: string;
+  subjectName?: string;
+  budgetAmount?: number;
+  executedAmount?: number;
+  ratePercent?: number;
+}
+
 export interface BudgetManageDashboardVO {
   overview?: BudgetOverviewVO;
   recentBudgets?: ProjectBudgetVO[];
@@ -17,6 +26,7 @@ export interface BudgetManageDashboardVO {
   executionRecordCount?: number;
   currentVersionItemCount?: number;
   monthlyExecutionSummaries?: BudgetExecutionMonthlyVO[];
+  subjectExecutions?: SubjectExecutionRowVO[];
 }
 
 export const getBudgetManageDashboard = (projectId: string | number, recentExecMonths?: number): AxiosPromise<BudgetManageDashboardVO> => {

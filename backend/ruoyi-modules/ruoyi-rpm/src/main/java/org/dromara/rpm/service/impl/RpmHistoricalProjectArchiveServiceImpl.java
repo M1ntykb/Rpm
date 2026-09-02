@@ -108,6 +108,8 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateDraft(RpmHistoricalArchiveSaveBo bo) {
         RpmProject exist = mustHistoricalDraft(bo.getProjectId());
+        // 归属校验：仅补录创建人/负责人/成员或管理角色可改（防任意登录用户改他人补录草稿）
+        projectService.ensureProjectAffiliated(bo.getProjectId());
         applyProjectFields(exist, bo);
         projectMapper.updateById(exist);
         saveProjectMembers(bo.getProjectId(), bo.getMemberList());
@@ -120,6 +122,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     @Transactional(rollbackFor = Exception.class)
     public Boolean confirmArchive(Long projectId) {
         RpmProject exist = mustHistoricalDraft(projectId);
+        projectService.ensureProjectAffiliated(projectId);
         validateBeforeConfirm(exist, projectId);
         String beforeStatus = exist.getProjectStatus();
         if (StringUtils.isBlank(exist.getProjectNo())) {
@@ -157,6 +160,8 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
             if (!projectService.isHistoricalDraft(p)) {
                 throw RpmHistoricalArchiveErrorMessages.deleteForbidden();
             }
+            // 删除为破坏性操作，收敛到归属人/管理角色
+            projectService.ensureProjectAffiliated(id);
         }
         return projectMapper.deleteByIds(ids) > 0;
     }
@@ -174,6 +179,8 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
         if (!LoginHelper.isLogin()) {
             throw RpmHistoricalArchiveErrorMessages.supplementNotOpen();
         }
+        // 仅项目归属人（负责人/创建人/申报人/成员）或管理角色可开启补全会话
+        projectService.ensureProjectAffiliated(projectId);
         supplementSessionStore.open(LoginHelper.getUserId(), projectId);
         return true;
     }

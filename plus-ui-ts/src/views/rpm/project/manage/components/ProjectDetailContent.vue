@@ -55,20 +55,16 @@
           size="small"
         />
 
-        <el-button
-          v-if="canStartUpgrade"
-          v-hasPermi="['rpm:upgrade:add']"
-          type="primary"
-          plain
-          size="small"
-          @click="goUpgrade"
-        >
+        <el-button v-if="canStartUpgrade" v-hasPermi="['rpm:upgrade:add']" type="primary" plain size="small" @click="goUpgrade">
           {{ t('projectManage.drawer.actions.startUpgrade') }}
         </el-button>
 
         <el-button type="primary" plain size="small" icon="Memo" @click="openStatusLog">{{ t('projectManage.drawer.actions.statusLog') }}</el-button>
         <el-button type="primary" plain size="small" icon="Download" @click="exportDetail">{{
           t('projectManage.drawer.actions.exportDetail')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:project:export']" type="success" plain size="small" icon="Collection" @click="exportComprehensiveReport">{{
+          t('projectManage.drawer.actions.exportReport')
         }}</el-button>
         <el-button
           v-if="detail.projectStatus === 'TERMINATED'"
@@ -102,6 +98,42 @@
           </el-card>
         </el-col>
       </el-row>
+
+      <div v-if="lifecycleNodes.length" class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.lifecycle') }}</div>
+        <div class="lifecycle-track">
+          <div
+            v-for="(node, idx) in lifecycleNodes"
+            :key="node.stageKey"
+            class="lifecycle-node"
+            :class="{ reached: node.nodeStatus === 'REACHED', current: node.nodeStatus === 'CURRENT', pending: node.nodeStatus === 'PENDING' }"
+          >
+            <div class="lifecycle-dot-wrap">
+              <span class="lifecycle-dot" />
+              <span v-if="idx < lifecycleNodes.length - 1" class="lifecycle-line" />
+            </div>
+            <div class="lifecycle-body">
+              <div class="lifecycle-name">{{ node.stageName }}</div>
+              <div class="lifecycle-time">{{ node.occurTime || '-' }}</div>
+              <div v-if="node.note" class="lifecycle-note">{{ node.note }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="parseAccuracy && (parseAccuracy.appliedFieldCount ?? 0) > 0" class="drawer-section">
+        <div class="drawer-section-title">{{ t('projectManage.drawer.sections.parseAccuracy') }}</div>
+        <div class="text-sm text-gray-600">
+          {{
+            t('projectManage.drawer.parseAccuracy.text', {
+              rate: Math.round(Number(parseAccuracy.accuracyRate ?? 0) * 1000) / 10,
+              unrevised: parseAccuracy.unrevisedFieldCount ?? 0,
+              applied: parseAccuracy.appliedFieldCount ?? 0,
+              review: parseAccuracy.reviewFieldCount ?? 0
+            })
+          }}
+        </div>
+      </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.baseInfo') }}</div>
@@ -201,7 +233,7 @@
             :title="row.name"
             :fields="[
               { label: t('projectManage.drawer.memberColumns.dept'), value: row.deptName },
-            { label: t('projectManage.drawer.memberColumns.gender'), value: row.gender },
+              { label: t('projectManage.drawer.memberColumns.gender'), value: row.gender },
               { label: t('projectManage.drawer.memberColumns.age'), value: row.age },
               { label: t('projectManage.drawer.memberColumns.education'), value: row.education },
               { label: t('projectManage.drawer.memberColumns.projectRole'), value: row.projectRole }
@@ -374,7 +406,8 @@
 </template>
 
 <script setup lang="ts">
-import { getProject, getProjectManageOverview, listProjectStatusLogs } from '@/api/rpm/project';
+import { getProject, getProjectLifecycle, getProjectManageOverview, listProjectStatusLogs, type ProjectLifecycleNodeVO } from '@/api/rpm/project';
+import { getApplyFormAccuracyStats, type ApplyFormAccuracyStatsVO } from '@/api/rpm/project/applyForm';
 import { ProjectManageOverviewVO, ProjectStatusLogVO, ProjectVO } from '@/api/rpm/project/types';
 import { listProjectUpgrade } from '@/api/rpm/project/upgrade';
 import type { ProjectUpgradeVO } from '@/api/rpm/project/upgrade';
@@ -428,6 +461,8 @@ const budgetExecRows = ref<BudgetExecutionVO[]>([]);
 const achievementRows = ref<AchievementVO[]>([]);
 const upgradeRows = ref<ProjectUpgradeVO[]>([]);
 const closureInfo = ref<ProjectClosureVO>();
+const lifecycleNodes = ref<ProjectLifecycleNodeVO[]>([]);
+const parseAccuracy = ref<ApplyFormAccuracyStatsVO | null>(null);
 const statusLogVisible = ref(false);
 const statusLogLoading = ref(false);
 const statusLogRows = ref<ProjectStatusLogVO[]>([]);
@@ -465,14 +500,16 @@ const loadDetail = async () => {
   if (!props.projectId) return;
   loading.value = true;
   try {
-    const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes, upgradeRes] = await Promise.all([
+    const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes, upgradeRes, lifecycleRes, accuracyRes] = await Promise.all([
       getProject(props.projectId),
       getProjectManageOverview(props.projectId),
       listProjectMilestone({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
       listBudgetExecution({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
       listAchievement({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
       getProjectClosure(props.projectId),
-      listProjectUpgrade({ projectId: props.projectId, pageNum: 1, pageSize: 20 }).catch(() => ({ rows: [] as ProjectUpgradeVO[] }))
+      listProjectUpgrade({ projectId: props.projectId, pageNum: 1, pageSize: 20 }).catch(() => ({ rows: [] as ProjectUpgradeVO[] })),
+      getProjectLifecycle(props.projectId).catch(() => ({ data: [] as ProjectLifecycleNodeVO[] })),
+      getApplyFormAccuracyStats(props.projectId).catch(() => ({ data: null as ApplyFormAccuracyStatsVO | null }))
     ]);
     detail.value = detailRes.data;
     overview.value = overviewRes.data;
@@ -481,6 +518,8 @@ const loadDetail = async () => {
     achievementRows.value = achievementRes.rows || [];
     closureInfo.value = closureRes.data;
     upgradeRows.value = upgradeRes.rows || [];
+    lifecycleNodes.value = lifecycleRes.data || [];
+    parseAccuracy.value = accuracyRes.data || null;
   } finally {
     loading.value = false;
   }
@@ -579,6 +618,11 @@ const loadStatusLogs = async () => {
 const exportStatusLog = () => {
   if (!detail.value?.projectId) return;
   download('/rpm/project/' + detail.value.projectId + '/statusLog/export', {}, `rpm_project_status_log_${detail.value.projectId}_${Date.now()}.xlsx`);
+};
+
+const exportComprehensiveReport = () => {
+  if (!detail.value?.projectId) return;
+  download('/rpm/project/report/export/' + detail.value.projectId, {}, `rpm_project_report_${detail.value.projectId}_${Date.now()}.xlsx`);
 };
 
 const exportDetail = () => {
@@ -691,6 +735,76 @@ watch(
   color: var(--text-primary, #1e293b);
   font-size: 14px;
   font-weight: 600;
+}
+
+.lifecycle-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.lifecycle-node {
+  display: flex;
+  flex: 1;
+  min-width: 110px;
+}
+
+.lifecycle-dot-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.lifecycle-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--el-border-color, #dcdfe6);
+  flex-shrink: 0;
+}
+
+.lifecycle-node.reached .lifecycle-dot {
+  background: var(--el-color-success, #67c23a);
+}
+
+.lifecycle-node.current .lifecycle-dot {
+  background: var(--el-color-primary, #409eff);
+  box-shadow: 0 0 0 4px var(--el-color-primary-light-8, rgba(64, 158, 255, 0.18));
+}
+
+.lifecycle-line {
+  flex: 1;
+  width: 2px;
+  min-height: 24px;
+  background: var(--el-border-color, #dcdfe6);
+  display: none;
+}
+
+.lifecycle-body {
+  padding: 0 10px 10px 8px;
+}
+
+.lifecycle-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary, #303133);
+}
+
+.lifecycle-node.pending .lifecycle-name {
+  color: var(--el-text-color-placeholder, #a8abb2);
+}
+
+.lifecycle-time {
+  font-size: 12px;
+  color: var(--el-text-color-secondary, #909399);
+  margin-top: 2px;
+}
+
+.lifecycle-note {
+  font-size: 12px;
+  color: var(--el-color-warning, #e6a23c);
+  margin-top: 2px;
 }
 
 :deep(.el-table th.el-table__cell) {

@@ -273,3 +273,5 @@ springdoc:
 security:
   cors:
     allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS}
+  # Cookie 会话 CSRF 可信 Origin（仅完整 Origin、禁通配符）；前后端同源部署可留空，跨域部署必须注入真实域名集合
+  trusted-origins: ${SECURITY_TRUSTED_ORIGINS:}

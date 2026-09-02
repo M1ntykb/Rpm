@@ -62,7 +62,14 @@
           </el-col>
         </el-row>
 
-        <el-descriptions v-if="projectId && dashboard.overview" :title="t('rpmBudgetManage.overviewTitle')" :column="3" border size="small" class="mb-3">
+        <el-descriptions
+          v-if="projectId && dashboard.overview"
+          :title="t('rpmBudgetManage.overviewTitle')"
+          :column="3"
+          border
+          size="small"
+          class="mb-3"
+        >
           <el-descriptions-item :label="t('rpmBudget.selectedVersion')">
             {{
               dashboard.overview?.versionNo != null ? `${t('rpmBudget.versionPrefix')}${dashboard.overview.versionNo}` : t('rpmWorkflowHandle.empty')
@@ -83,6 +90,19 @@
             {{ dashboard.overview?.executionRatePercent != null ? dashboard.overview.executionRatePercent + '%' : t('rpmWorkflowHandle.empty') }}
           </el-descriptions-item>
         </el-descriptions>
+
+        <div v-if="projectId && (dashboard.subjectExecutions || []).length" class="mb-3">
+          <div class="text-sm text-gray-600 mb-2">{{ t('rpmBudgetManage.subjectProgressTitle') }}</div>
+          <div v-for="row in dashboard.subjectExecutions" :key="row.subjectCode" class="subject-progress-row">
+            <div class="subject-progress-head">
+              <span class="subject-name">{{ row.subjectName || row.subjectCode }}</span>
+              <span class="subject-amounts">{{ formatAmount(row.executedAmount) }} / {{ formatAmount(row.budgetAmount) }}</span>
+            </div>
+            <el-progress :percentage="subjectProgressPercent(row.ratePercent)" :status="subjectProgressStatus(row.ratePercent)" :stroke-width="14">
+              <span class="subject-rate">{{ row.ratePercent ?? 0 }}%</span>
+            </el-progress>
+          </div>
+        </div>
 
         <div class="mb-3 action-panel">
           <template v-if="projectId">
@@ -154,9 +174,7 @@
             :title="row.budgetName || `${t('rpmBudget.versionPrefix')}${row.versionNo ?? ''}`"
             :subtitle="projectId ? undefined : row.projectNo"
             :fields="[
-              ...(projectId
-                ? []
-                : [{ label: t('projectManage.tableColumns.projectName'), value: row.projectName }]),
+              ...(projectId ? [] : [{ label: t('projectManage.tableColumns.projectName'), value: row.projectName }]),
               { label: t('rpmBudget.versionNo'), value: row.versionNo != null ? String(row.versionNo) : undefined },
               { label: t('rpmBudget.totalAmountYuanShort'), value: formatAmount(row.totalAmount) },
               { label: t('rpmMilestone.status'), value: dictLabel(rpm_budget_status, row.budgetStatus) }
@@ -210,6 +228,15 @@ const formatAmount = (value?: number | string | null) => {
   if (Number.isNaN(num)) return String(value);
   const localeTag = locale.value === 'en_US' ? 'en-US' : 'zh-CN';
   return new Intl.NumberFormat(localeTag, { maximumFractionDigits: 2 }).format(num);
+};
+
+/** 科目进度条：超支（>=100）红色警示，>=80% 黄色预警（与后端 rpm.budget-warn.rate-threshold-percent 默认一致） */
+const subjectProgressPercent = (rate?: number | string) => Math.min(Math.max(Number(rate ?? 0), 0), 100);
+const subjectProgressStatus = (rate?: number | string) => {
+  const r = Number(rate ?? 0);
+  if (r >= 100) return 'exception';
+  if (r >= 80) return 'warning';
+  return '';
 };
 
 const loadProjectOptions = async () => {
@@ -489,6 +516,29 @@ onBeforeUnmount(() => {
 
 :deep(.action-panel .el-button.is-plain:hover) {
   transform: translateY(-1px);
+}
+
+.subject-progress-row {
+  margin-bottom: 10px;
+}
+
+.subject-progress-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.subject-progress-head .subject-name {
+  color: var(--el-text-color-primary);
+}
+
+.subject-progress-head .subject-amounts {
+  color: var(--el-text-color-secondary);
+}
+
+.subject-progress-row .subject-rate {
+  font-size: 12px;
 }
 
 :deep(.el-table th.el-table__cell) {

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmBudgetExecution;
@@ -21,6 +22,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmBudgetExecutionService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmBizChangeAuditSupport;
 import org.dromara.rpm.service.support.RpmBudgetErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
@@ -45,6 +47,7 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
     private final RpmProjectBudgetMapper budgetMapper;
     private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
+    private final RpmBizChangeAuditSupport bizChangeAuditSupport;
 
     @Override
     public TableDataInfo<RpmBudgetExecutionVo> queryPageList(RpmBudgetExecutionBo bo, PageQuery pageQuery) {
@@ -133,7 +136,13 @@ public class RpmBudgetExecutionServiceImpl implements IRpmBudgetExecutionService
         validateAmountAndOccurDate(update);
         RpmProjectDataScopeSync.fromProject(project, update);
         validBeforeSave(update);
-        return executionMapper.updateById(update) > 0;
+        boolean ok = executionMapper.updateById(update) > 0;
+        if (ok) {
+            RpmBudgetExecution fresh = executionMapper.selectById(exist.getExecutionId());
+            bizChangeAuditSupport.logBudgetExecutionUpdate(project, exist, fresh,
+                StringUtils.blankToDefault(bo.getChangeReason(), "修改预算执行"));
+        }
+        return ok;
     }
 
     @Override

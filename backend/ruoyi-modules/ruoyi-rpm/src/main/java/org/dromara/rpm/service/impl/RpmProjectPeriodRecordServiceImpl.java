@@ -63,6 +63,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     public TableDataInfo<RpmProjectPeriodRecordVo> queryPageList(RpmProjectPeriodRecordBo bo, PageQuery pageQuery) {
         List<Long> scopeIds = null;
         if (bo.getProjectId() != null) {
+            projectService.ensureProjectAffiliated(bo.getProjectId());
             projectService.ensureNotCompleted(bo.getProjectId());
         } else {
             scopeIds = projectService.listProjectIdsForOngoingBusinessRead();
@@ -88,6 +89,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     @Override
     public RpmProjectPeriodRecordVo queryById(Long recordId) {
         RpmProjectPeriodRecord entity = mustGet(recordId);
+        projectService.ensureProjectAffiliated(entity.getProjectId());
         projectService.ensureNotCompleted(entity.getProjectId());
         RpmProjectPeriodRecordVo vo = periodRecordToVo(entity);
         fillProjectInfo(List.of(vo));
@@ -114,6 +116,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
 
     @Override
     public Boolean insertByBo(RpmProjectPeriodRecordBo bo) {
+        projectService.ensureProjectAffiliated(bo.getProjectId());
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmProjectPeriodRecord add = periodRecordFromBo(bo);
@@ -124,6 +127,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     @Override
     public Boolean updateByBo(RpmProjectPeriodRecordBo bo) {
         RpmProjectPeriodRecord exist = mustGet(bo.getRecordId());
+        projectService.ensureProjectAffiliated(exist.getProjectId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
         RpmProjectPeriodRecord update = periodRecordFromBo(bo);
@@ -140,6 +144,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
                 throw RpmPeriodRecordErrorMessages.deletePartialMissing();
             }
             for (RpmProjectPeriodRecord entity : list) {
+                projectService.ensureProjectAffiliated(entity.getProjectId());
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
                 projectService.ensureNotCompleted(entity.getProjectId());
             }
@@ -156,6 +161,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     @Override
     public List<RpmProjectPeriodPersonnelVo> listPersonnelLines(Long recordId) {
         RpmProjectPeriodRecord entity = mustGet(recordId);
+        projectService.ensureProjectAffiliated(entity.getProjectId());
         projectService.ensureNotCompleted(entity.getProjectId());
         LambdaQueryWrapper<RpmProjectPeriodPersonnel> lqw = Wrappers.<RpmProjectPeriodPersonnel>lambdaQuery()
             .eq(RpmProjectPeriodPersonnel::getRecordId, recordId)
@@ -194,6 +200,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     @Override
     public List<RpmProjectPeriodEquipmentVo> listEquipmentLines(Long recordId) {
         RpmProjectPeriodRecord entity = mustGet(recordId);
+        projectService.ensureProjectAffiliated(entity.getProjectId());
         projectService.ensureNotCompleted(entity.getProjectId());
         LambdaQueryWrapper<RpmProjectPeriodEquipment> lqw = Wrappers.<RpmProjectPeriodEquipment>lambdaQuery()
             .eq(RpmProjectPeriodEquipment::getRecordId, recordId)
@@ -231,6 +238,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long generateStageReport(Long projectId, String phaseName, String bizYearMonth) {
+        projectService.ensureProjectAffiliated(projectId);
         projectService.ensureInProgressOrCompleted(projectId);
         projectService.ensureNotCompleted(projectId);
         if (StringUtils.isBlank(bizYearMonth) || !bizYearMonth.trim().matches("\\d{4}-(0[1-9]|1[0-2])")) {
@@ -344,6 +352,7 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
 
     private RpmProjectPeriodRecord mustGetWritable(Long recordId) {
         RpmProjectPeriodRecord entity = mustGet(recordId);
+        projectService.ensureProjectAffiliated(entity.getProjectId());
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
         projectService.ensureNotCompleted(entity.getProjectId());
         return entity;

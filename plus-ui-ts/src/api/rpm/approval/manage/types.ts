@@ -56,3 +56,19 @@ export interface ApprovalForm extends BaseEntity {
   committeeDirectorOpinion?: string;
   remark?: string;
 }
+
+/** 批量审批请求 */
+export interface ApprovalBatchForm {
+  projectIds: (string | number)[];
+  approveResult: 'PASS' | 'REJECT';
+  /** 驳回时必填（后端强制） */
+  remark?: string;
+}
+
+/** 批量审批结果（逐条容错） */
+export interface BatchApproveResultVO {
+  totalCount: number;
+  successCount: number;
+  failCount: number;
+  failures: { id: string | number; reason: string }[];
+}

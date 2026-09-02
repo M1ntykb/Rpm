@@ -25,6 +25,8 @@ public class RpmMessageDispatchService {
     public static final String BIZ_PERIOD_REMIND = "RPM_PERIOD_REMIND";
     public static final String BIZ_ANNOUNCEMENT = "RPM_ANNOUNCEMENT";
     public static final String BIZ_MILESTONE_REMIND = "RPM_MILESTONE_REMIND";
+    public static final String BIZ_BUDGET_WARN = "RPM_BUDGET_WARN";
+    public static final String BIZ_APPROVAL_URGE = "RPM_APPROVAL_URGE";
 
     private final RpmMessageProperties messageProperties;
     private final Map<RpmMessageChannelType, RpmMessageChannel> channelMap;
@@ -52,6 +54,16 @@ public class RpmMessageDispatchService {
             .anyMatch(RpmMessageChannel::isAvailable);
     }
 
+    public boolean isBudgetWarnEnabled() {
+        return resolveChannels(messageProperties.getBudgetWarn()::getChannels).stream()
+            .anyMatch(RpmMessageChannel::isAvailable);
+    }
+
+    public boolean isApprovalUrgeEnabled() {
+        return resolveChannels(messageProperties.getApprovalUrge()::getChannels).stream()
+            .anyMatch(RpmMessageChannel::isAvailable);
+    }
+
     public List<RpmMessageChannelStatusVo> listPeriodRemindChannelStatuses() {
         return listChannelStatuses(messageProperties.getPeriodRemind()::getChannels);
     }
@@ -74,6 +86,16 @@ public class RpmMessageDispatchService {
     public void dispatchMilestoneRemind(List<Long> userIds, String message) {
         dispatch(BIZ_MILESTONE_REMIND, "里程碑临期提醒", userIds, message,
             messageProperties.getMilestoneRemind()::getChannels);
+    }
+
+    public void dispatchBudgetWarn(List<Long> userIds, String subject, String message) {
+        dispatch(BIZ_BUDGET_WARN, subject, userIds, message,
+            messageProperties.getBudgetWarn()::getChannels);
+    }
+
+    public void dispatchApprovalUrge(List<Long> userIds, String subject, String message) {
+        dispatch(BIZ_APPROVAL_URGE, subject, userIds, message,
+            messageProperties.getApprovalUrge()::getChannels);
     }
 
     private void dispatch(String bizType, String subject, List<Long> userIds, String message,

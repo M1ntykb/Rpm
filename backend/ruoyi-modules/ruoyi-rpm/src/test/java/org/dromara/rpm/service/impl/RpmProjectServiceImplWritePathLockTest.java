@@ -95,6 +95,8 @@ class RpmProjectServiceImplWritePathLockTest {
     private RpmProjectClosureWorkflowSupport closureWorkflowSupport;
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
+    private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
@@ -173,7 +175,10 @@ class RpmProjectServiceImplWritePathLockTest {
         when(baseMapper.selectByIdForUpdate(2L)).thenReturn(p2);
         when(baseMapper.deleteByIds(any())).thenReturn(2);
 
-        assertTrue(projectService.deleteWithValidByIds(List.of(2L, 1L), true));
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
+            assertTrue(projectService.deleteWithValidByIds(List.of(2L, 1L), true));
+        }
 
         var inOrder = Mockito.inOrder(baseMapper);
         inOrder.verify(baseMapper).selectByIdForUpdate(1L);

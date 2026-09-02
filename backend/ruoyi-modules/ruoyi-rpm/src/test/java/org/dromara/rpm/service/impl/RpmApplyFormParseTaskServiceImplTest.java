@@ -63,6 +63,8 @@ class RpmApplyFormParseTaskServiceImplTest {
     private RpmApplyFormOcrProperties applyFormOcrProperties;
     @Mock
     private RpmApplyFormOcrAsyncExecutor asyncExecutor;
+    @Mock
+    private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @InjectMocks
     private RpmApplyFormParseTaskServiceImpl taskService;

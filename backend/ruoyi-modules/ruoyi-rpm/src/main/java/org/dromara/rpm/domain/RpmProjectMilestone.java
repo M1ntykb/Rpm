@@ -43,6 +43,12 @@ public class RpmProjectMilestone extends TenantEntity {
     /** 0未开始 1进行中 2已完成 3延期 */
     private String milestoneStatus;
 
+    /** 前置里程碑ID（同项目；前置未完成时本里程碑禁止标记完成） */
+    private Long predecessorId;
+
+    /** 提醒提前量天数（逗号分隔，如 14,7,1；空 = 调度器默认 7/3/1） */
+    private String remindDaysBefore;
+
     private String completionNote;
 
     /** 文档、报告等外链 */

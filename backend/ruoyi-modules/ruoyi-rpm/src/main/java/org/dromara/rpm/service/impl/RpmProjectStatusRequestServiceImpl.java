@@ -143,6 +143,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectStatusRequestApproveBo bo) {
         RpmApprovalRoleSupport.assertManagerOrAdminForStatusChangeApprove();
+        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectStatusRequest req = mustGetForUpdate(bo.getRequestId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectStatusRequestStatus.isSubmitted(req.getRequestStatus())) {

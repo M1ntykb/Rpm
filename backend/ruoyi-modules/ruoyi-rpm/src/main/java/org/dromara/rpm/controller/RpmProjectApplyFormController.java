@@ -10,6 +10,8 @@ import org.dromara.common.log.annotation.Log;
 import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmApplyFormParseBo;
+import org.dromara.rpm.domain.bo.RpmApplyFormParseApplyBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormAccuracyStatsVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseTaskVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.dromara.rpm.service.IRpmApplyFormParseTaskService;
@@ -92,5 +94,26 @@ public class RpmProjectApplyFormController extends BaseController {
         @NotNull(message = "项目ID不能为空") @RequestParam Long projectId,
         @RequestParam(required = false) Long ossId) {
         return R.ok(applyFormParseTaskService.listActiveTasks(projectId, ossId));
+    }
+
+    /**
+     * 记录申报表识别回填（解析来源标记，业务优化 5.9）。
+     */
+    @SaCheckPermission(value = {"rpm:project:edit", "rpm:projectArchive:edit", "rpm:projectArchive:supplement"}, mode = SaMode.OR)
+    @Log(title = "申报表识别回填留痕", businessType = BusinessType.UPDATE)
+    @PostMapping("/recordApply")
+    public R<Void> recordApply(@Valid @RequestBody RpmApplyFormParseApplyBo bo) {
+        applyFormParseTaskService.recordApplied(bo);
+        return R.ok();
+    }
+
+    /**
+     * 申报表识别准确率（未修订字段 / 已回填字段）。
+     */
+    @SaCheckPermission(value = {"rpm:project:list", "rpm:projectArchive:list"}, mode = SaMode.OR)
+    @GetMapping("/accuracyStats")
+    public R<RpmApplyFormAccuracyStatsVo> accuracyStats(
+        @NotNull(message = "项目ID不能为空") @RequestParam Long projectId) {
+        return R.ok(applyFormParseTaskService.accuracyStats(projectId));
     }
 }

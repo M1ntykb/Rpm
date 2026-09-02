@@ -178,6 +178,9 @@
             <el-form-item :label="t('workflowSpel.remark')" prop="remark">
               <el-input v-model="form.remark" maxlength="500" show-word-limit />
             </el-form-item>
+            <el-form-item v-if="form.executionId" :label="t('rpmCommon.changeReason')" prop="changeReason">
+              <el-input v-model="form.changeReason" maxlength="200" show-word-limit :placeholder="t('rpmCommon.changeReasonPlaceholder')" />
+            </el-form-item>
           </el-collapse-item>
         </el-collapse>
       </el-form>
@@ -254,7 +257,8 @@ const initForm: BudgetExecutionForm = {
   voucherNo: undefined,
   summary: undefined,
   executionType: 'DAILY',
-  remark: undefined
+  remark: undefined,
+  changeReason: undefined
 };
 
 const form = ref<BudgetExecutionForm>({ ...initForm });

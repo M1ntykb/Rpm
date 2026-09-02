@@ -89,6 +89,7 @@ import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectSpecialExtSupport;
+import org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
 import org.dromara.rpm.service.support.RpmProjectPartnerDeptIds;
@@ -241,6 +242,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmHistoricalArchiveSupplementSessionStore supplementSessionStore;
     private final RpmSysUserDeptMasterHelper sysUserDeptMasterHelper;
     private final RpmProjectSpecialExtSupport specialExtSupport;
+    private final RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -1685,6 +1687,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             RpmProject fresh = baseMapper.selectById(bo.getProjectId());
             if (fresh != null) {
                 syncProjectLinkedDataScopeFields(fresh);
+                applyFormDataQualitySupport.recordRevisions(fresh);
             }
         }
         return ok;
@@ -2643,6 +2646,35 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         List<RpmDashboardTodoVo> list = new ArrayList<>(8);
         Date now = new Date();
 
+        // 逾期里程碑置顶标红（业务优化 5.4：提醒不应仅止于发一条消息）
+        List<RpmProjectMilestone> overdueMilestones = milestoneMapper.selectList(
+            Wrappers.<RpmProjectMilestone>lambdaQuery()
+                .lt(RpmProjectMilestone::getPlanDate, now)
+                .ne(RpmProjectMilestone::getMilestoneStatus, "2")
+                .orderByAsc(RpmProjectMilestone::getPlanDate)
+                .last("limit 3"));
+        if (!overdueMilestones.isEmpty()) {
+            Set<Long> overdueProjectIds = overdueMilestones.stream()
+                .map(RpmProjectMilestone::getProjectId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+            Map<Long, String> projectNameById = baseMapper.selectList(
+                    Wrappers.<RpmProject>lambdaQuery().in(RpmProject::getProjectId, overdueProjectIds))
+                .stream()
+                .collect(Collectors.toMap(RpmProject::getProjectId,
+                    p -> StringUtils.blankToDefault(p.getProjectName(), ""), (a, b) -> a));
+            for (RpmProjectMilestone ms : overdueMilestones) {
+                RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
+                String projectName = projectNameById.getOrDefault(ms.getProjectId(), "");
+                vo.setTitle("里程碑「" + StringUtils.blankToDefault(ms.getMilestoneName(), "") + "」已逾期"
+                    + (StringUtils.isNotBlank(projectName) ? "（" + projectName + "）" : ""));
+                vo.setTime("计划日期：" + (ms.getPlanDate() == null ? "-"
+                    : new java.text.SimpleDateFormat("yyyy-MM-dd").format(ms.getPlanDate())));
+                vo.setType("danger");
+                list.add(vo);
+            }
+        }
+
         List<RpmApplyPlan> plans = applyPlanMapper.selectList(
             Wrappers.<RpmApplyPlan>lambdaQuery()
                 .eq(RpmApplyPlan::getPlanStatus, "1")
@@ -2964,6 +2996,39 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
         assertPersonalDraftAccessible(p);
+    }
+
+    @Override
+    public void ensureProjectAffiliated(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        assertPersonalDraftAccessible(p);
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles != null && (roles.contains("rpm_admin") || roles.contains("rpm_manager"))) {
+            return;
+        }
+        Long uid = loginUser.getUserId();
+        if (Objects.equals(uid, p.getLeaderUserId())
+            || Objects.equals(uid, p.getCreateBy())
+            || Objects.equals(uid, p.getApplicantUserId())) {
+            return;
+        }
+        if (uid != null && projectMemberMapper.exists(Wrappers.<RpmProjectMember>lambdaQuery()
+            .eq(RpmProjectMember::getProjectId, projectId)
+            .eq(RpmProjectMember::getUserId, uid))) {
+            return;
+        }
+        // 与「项目不存在」同口径，不暴露项目存在性
+        throw RpmApprovalErrorMessages.projectNotFound();
     }
 
     @Override

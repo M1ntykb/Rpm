@@ -40,6 +40,24 @@ export const getProject = (projectId: string | number): AxiosPromise<ProjectVO> 
   });
 };
 
+/** 项目生命周期时间轴节点（5.3） */
+export interface ProjectLifecycleNodeVO {
+  stageKey?: string;
+  stageName?: string;
+  /** REACHED 已达成 / CURRENT 当前卡点 / PENDING 未到达 */
+  nodeStatus?: 'REACHED' | 'CURRENT' | 'PENDING';
+  occurTime?: string;
+  operatorId?: string | number;
+  note?: string;
+}
+
+export const getProjectLifecycle = (projectId: string | number): AxiosPromise<ProjectLifecycleNodeVO[]> => {
+  return request({
+    url: '/rpm/project/' + projectId + '/lifecycle',
+    method: 'get'
+  });
+};
+
 export const getProjectManageOverview = (projectId: string | number): AxiosPromise<ProjectManageOverviewVO> => {
   return request({
     url: '/rpm/project/manage/overview/' + projectId,
@@ -140,10 +158,7 @@ export const listProjectStatusLogs = (projectId: string | number): AxiosPromise<
 };
 
 /** 项目过程记录（单项目，支持 traceType 等筛选参数） */
-export const listProjectProcessTrace = (
-  projectId: string | number,
-  params?: Record<string, unknown>
-): AxiosPromise<ProjectProcessTraceVO[]> => {
+export const listProjectProcessTrace = (projectId: string | number, params?: Record<string, unknown>): AxiosPromise<ProjectProcessTraceVO[]> => {
   return request({
     url: '/rpm/project/' + projectId + '/processTrace/list',
     method: 'get',

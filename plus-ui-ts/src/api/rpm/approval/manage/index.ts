@@ -1,6 +1,13 @@
 import request from '@/utils/request';
 import { AxiosPromise } from 'axios';
-import { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
+import {
+  ApprovalBatchForm,
+  ApprovalForm,
+  ApprovalManageQuery,
+  ApprovalManageVO,
+  BatchApproveResultVO,
+  ProjectApprovalHistoryVO
+} from '@/api/rpm/approval/manage/types';
 
 export const listApprovalManage = (query?: ApprovalManageQuery): AxiosPromise<ApprovalManageVO[]> => {
   return request({
@@ -27,6 +34,14 @@ export const listApprovalHistory = (projectId: string | number): AxiosPromise<Pr
 export const submitApproval = (data: ApprovalForm) => {
   return request({
     url: '/rpm/approval/manage/approve',
+    method: 'put',
+    data: data
+  });
+};
+
+export const batchSubmitApproval = (data: ApprovalBatchForm): AxiosPromise<BatchApproveResultVO> => {
+  return request({
+    url: '/rpm/approval/manage/batchApprove',
     method: 'put',
     data: data
   });

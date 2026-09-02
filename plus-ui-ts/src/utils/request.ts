@@ -13,6 +13,21 @@ import { encrypt, decrypt } from '@/utils/jsencrypt';
 import router from '@/router';
 
 const encryptHeader = 'encrypt-key';
+// HTTP 状态码 → 用户友好文案（不向用户暴露原始状态码）
+const HTTP_STATUS_MESSAGES: Record<number, string> = {
+  400: '请求参数有误，请检查后重试',
+  401: '登录状态已失效，请重新登录',
+  403: '没有操作权限，请联系管理员',
+  404: '请求的资源不存在，请刷新后重试',
+  405: '请求方式不被支持',
+  408: '请求超时，请稍后重试',
+  413: '上传内容过大，请压缩或拆分后重试',
+  429: '操作过于频繁，请稍后再试',
+  500: '服务异常，请稍后重试',
+  502: '网关异常，请稍后重试',
+  503: '服务暂不可用，请稍后重试',
+  504: '网关超时，请稍后重试'
+};
 let downloadLoadingInstance: LoadingInstance;
 // 是否显示重新登录
 export const isRelogin = { show: false };
@@ -168,7 +183,9 @@ service.interceptors.response.use(
     } else if (message.includes('timeout')) {
       message = '系统接口请求超时';
     } else if (message.includes('Request failed with status code')) {
-      message = '系统接口' + message.substr(message.length - 3) + '异常';
+      // 不向用户直出原始 HTTP 状态码，统一映射为友好文案
+      const statusCode = Number(message.substr(message.length - 3));
+      message = HTTP_STATUS_MESSAGES[statusCode] ?? '系统接口异常，请稍后重试';
     }
     ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
     return Promise.reject(error);

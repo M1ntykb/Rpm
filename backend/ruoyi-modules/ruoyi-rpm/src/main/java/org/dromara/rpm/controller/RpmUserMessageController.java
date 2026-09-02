@@ -47,4 +47,10 @@ public class RpmUserMessageController extends BaseController {
     public R<Void> markAllRead() {
         return toAjax(userMessageService.markAllRead());
     }
+
+    @SaCheckPermission("rpm:message:read")
+    @DeleteMapping("/clear")
+    public R<Void> clearMy() {
+        return toAjax(userMessageService.clearMyMessages());
+    }
 }

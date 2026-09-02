@@ -62,6 +62,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Override
     public TableDataInfo<RpmProjectTerminateVo> queryPageList(RpmProjectTerminateBo bo, PageQuery pageQuery) {
         if (bo.getProjectId() != null) {
+            projectService.ensureProjectAffiliated(bo.getProjectId());
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         }
         LambdaQueryWrapper<RpmProjectTerminate> lqw = Wrappers.lambdaQuery();
@@ -77,6 +78,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Override
     public RpmProjectTerminateVo queryById(Long terminateId) {
         RpmProjectTerminate row = mustGet(terminateId);
+        projectService.ensureProjectAffiliated(row.getProjectId());
         projectService.ensureInProgressOrCompleted(row.getProjectId());
         RpmProjectTerminateVo vo = terminateEntityToVo(row);
         fillProjectInfo(List.of(vo));
@@ -128,6 +130,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectTerminateApproveBo bo) {
         RpmApprovalRoleSupport.assertManagerOrAdminForTerminateApprove();
+        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectTerminate req = mustGetForUpdate(bo.getTerminateId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {

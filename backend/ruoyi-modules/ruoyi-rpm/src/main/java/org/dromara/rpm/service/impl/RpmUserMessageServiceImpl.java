@@ -17,14 +17,18 @@ import org.dromara.rpm.domain.bo.RpmUserMessageBo;
 import org.dromara.rpm.domain.vo.RpmUserMessageVo;
 import org.dromara.rpm.mapper.RpmUserMessageMapper;
 import org.dromara.rpm.service.IRpmUserMessageService;
+import org.dromara.rpm.service.IRpmUserNotifyPreferenceService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 统一站内信收件箱
@@ -35,7 +39,15 @@ import java.util.List;
 @DS("slave")
 public class RpmUserMessageServiceImpl implements IRpmUserMessageService {
 
+    /** 同日同业务同单据合并的提醒类 bizType（公告等内容实体不合并） */
+    private static final Set<String> AGGREGATABLE_BIZ_TYPES = Set.of(
+        RpmMessageBizTypes.MILESTONE_REMIND,
+        RpmMessageBizTypes.PERIOD_REMIND,
+        RpmMessageBizTypes.BUDGET_WARN,
+        RpmMessageBizTypes.APPROVAL_URGE);
+
     private final RpmUserMessageMapper messageMapper;
+    private final IRpmUserNotifyPreferenceService preferenceService;
 
     @Override
     public TableDataInfo<RpmUserMessageVo> queryMyPage(RpmUserMessageBo bo, PageQuery pageQuery) {
@@ -98,12 +110,25 @@ public class RpmUserMessageServiceImpl implements IRpmUserMessageService {
         if (userIds == null || userIds.isEmpty() || bizId == null || StringUtils.isBlank(bizType)) {
             return;
         }
+        // 用户通知偏好过滤（无设置记录 = 开启；业务优化 5.6）
+        Set<Long> enabledUserIds = preferenceService.filterEnabled(bizType, userIds);
+        if (enabledUserIds.isEmpty()) {
+            return;
+        }
         String tid = StringUtils.isBlank(tenantId) ? "000000" : tenantId;
         Date now = new Date();
         String safeTitle = title == null ? "" : title;
         String safeContent = content == null ? "" : (content.length() > 1900 ? content.substring(0, 1900) : content);
-        for (Long userId : userIds) {
+        // 同日同类同单据合并（防刷屏）：当天已有同 bizType+bizId 消息时更新为最新内容并重置未读
+        boolean aggregatable = AGGREGATABLE_BIZ_TYPES.contains(bizType);
+        Date dayStart = aggregatable
+            ? Date.from(LocalDate.now(ZoneId.systemDefault()).atStartOfDay(ZoneId.systemDefault()).toInstant())
+            : null;
+        for (Long userId : enabledUserIds) {
             if (userId == null) {
+                continue;
+            }
+            if (aggregatable && mergeIntoTodayMessage(userId, bizType, bizId, safeTitle, safeContent, linkUrl, dayStart, now)) {
                 continue;
             }
             RpmUserMessage msg = new RpmUserMessage();
@@ -125,6 +150,38 @@ public class RpmUserMessageServiceImpl implements IRpmUserMessageService {
                     userId, bizType, bizId, remindSeq);
             }
         }
+    }
+
+    /** 同日同 bizType+bizId 已存在消息时，原地更新为最新内容并重新标记未读；返回是否命中合并。 */
+    private boolean mergeIntoTodayMessage(Long userId, String bizType, Long bizId, String title, String content,
+                                          String linkUrl, Date dayStart, Date now) {
+        RpmUserMessage existing = messageMapper.selectOne(Wrappers.<RpmUserMessage>lambdaQuery()
+            .eq(RpmUserMessage::getUserId, userId)
+            .eq(RpmUserMessage::getBizType, bizType)
+            .eq(RpmUserMessage::getBizId, bizId)
+            .ge(RpmUserMessage::getCreateTime, dayStart)
+            .orderByDesc(RpmUserMessage::getCreateTime)
+            .last("limit 1"));
+        if (existing == null) {
+            return false;
+        }
+        existing.setTitle(title);
+        existing.setContent(content);
+        existing.setLinkUrl(linkUrl);
+        existing.setReadFlag(RpmMessageBizTypes.READ_NO);
+        existing.setReadTime(null);
+        existing.setUpdateTime(now);
+        messageMapper.updateById(existing);
+        return true;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean clearMyMessages() {
+        Long userId = LoginHelper.getUserId();
+        messageMapper.delete(Wrappers.<RpmUserMessage>lambdaQuery()
+            .eq(RpmUserMessage::getUserId, userId));
+        return true;
     }
 
     @Override

@@ -24,6 +24,7 @@ export interface BudgetExecutionForm {
   summary?: string;
   executionType?: string;
   remark?: string;
+  changeReason?: string;
 }
 
 export const listBudgetExecution = (query?: Record<string, any>): AxiosPromise<BudgetExecutionVO[]> => {

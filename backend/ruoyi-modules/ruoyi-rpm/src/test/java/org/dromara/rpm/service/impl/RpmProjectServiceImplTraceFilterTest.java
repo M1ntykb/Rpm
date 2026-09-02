@@ -110,6 +110,8 @@ class RpmProjectServiceImplTraceFilterTest {
     private RpmProjectAcceptanceMapper projectAcceptanceMapper;
     @Mock
     private ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
+    @Mock
+    private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;

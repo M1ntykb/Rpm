@@ -35,6 +35,7 @@ public class RpmProjectClosureRequestServiceImpl implements IRpmProjectClosureRe
     @Override
     public RpmProjectClosureRequestVo queryById(Long requestId) {
         RpmProjectClosureRequest row = mustGet(requestId);
+        projectService.ensureProjectAffiliated(row.getProjectId());
         projectService.ensureInProgressOrCompleted(row.getProjectId());
         RpmProjectClosureRequestVo vo = toVo(row);
         RpmProjectVo project = projectMapper.selectVoById(row.getProjectId());

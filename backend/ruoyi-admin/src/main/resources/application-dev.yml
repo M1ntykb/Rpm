@@ -384,6 +384,8 @@ security:
   cors:
     allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80}
   trusted-origins: ${SECURITY_TRUSTED_ORIGINS:http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80}
+  # 本地 hosts 虚拟域名调试多租户时兼容 Referer 过滤（仅 dev；生产默认 false）
+  tenant-list-referer-enabled: ${TENANT_LIST_REFERER_ENABLED:true}
 
 --- # Sa-Token 开发默认值（公开已知串，仅限本地/联调；application.yml 已无默认值，生产必须注入 JWT_SECRET_KEY）
 sa-token:

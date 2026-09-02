@@ -86,6 +86,8 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     private RpmProjectClosureWorkflowSupport closureWorkflowSupport;
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
+    private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;

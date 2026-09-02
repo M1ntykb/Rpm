@@ -24,6 +24,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -219,7 +220,53 @@ public class RpmProjectBudgetManageServiceImpl implements IRpmProjectBudgetManag
         vo.setCurrentVersionItemCount(itemCount);
         int monthWindow = normalizeRecentExecMonths(recentExecMonths);
         vo.setMonthlyExecutionSummaries(buildMonthlyExecutionSummaries(projectId, monthWindow));
+        vo.setSubjectExecutions(buildSubjectExecutions(projectId, overview.getBudgetId()));
         return vo;
+    }
+
+    /** 按科目分组的执行进度（总览选用版本下的科目行 × 执行额分组汇总）。 */
+    private List<RpmBudgetManageDashboardVo.SubjectExecutionRow> buildSubjectExecutions(Long projectId, Long budgetId) {
+        if (budgetId == null) {
+            return List.of();
+        }
+        List<RpmProjectBudgetItem> items = budgetItemMapper.selectList(
+            Wrappers.<RpmProjectBudgetItem>lambdaQuery()
+                .eq(RpmProjectBudgetItem::getBudgetId, budgetId)
+                .orderByAsc(RpmProjectBudgetItem::getItemId));
+        if (items.isEmpty()) {
+            return List.of();
+        }
+        QueryWrapper<RpmBudgetExecution> qw = Wrappers.query();
+        qw.select("budget_item_id AS budgetItemId", "COALESCE(SUM(amount),0) AS executedAmount");
+        qw.eq("project_id", projectId);
+        qw.isNotNull("budget_item_id");
+        qw.groupBy("budget_item_id");
+        List<Map<String, Object>> rows = executionMapper.selectMaps(qw);
+        Map<Long, BigDecimal> executedByItem = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            Object itemId = row.get("budgetItemId");
+            Object amount = row.get("executedAmount");
+            if (itemId != null && amount != null) {
+                executedByItem.put(Long.parseLong(itemId.toString()), new BigDecimal(amount.toString()));
+            }
+        }
+        List<RpmBudgetManageDashboardVo.SubjectExecutionRow> result = new ArrayList<>(items.size());
+        for (RpmProjectBudgetItem item : items) {
+            RpmBudgetManageDashboardVo.SubjectExecutionRow row = new RpmBudgetManageDashboardVo.SubjectExecutionRow();
+            row.setSubjectCode(item.getSubjectCode());
+            row.setSubjectName(item.getSubjectName());
+            BigDecimal budget = item.getAmount() == null ? BigDecimal.ZERO : item.getAmount();
+            BigDecimal executed = executedByItem.getOrDefault(item.getItemId(), BigDecimal.ZERO);
+            row.setBudgetAmount(budget);
+            row.setExecutedAmount(executed);
+            if (budget.signum() > 0) {
+                row.setRatePercent(executed.multiply(BigDecimal.valueOf(100)).divide(budget, 2, RoundingMode.HALF_UP));
+            } else {
+                row.setRatePercent(BigDecimal.ZERO);
+            }
+            result.add(row);
+        }
+        return result;
     }
 
     @Override

@@ -1,5 +1,7 @@
 package org.dromara.rpm.service;
 
+import org.dromara.rpm.domain.bo.RpmApplyFormParseApplyBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormAccuracyStatsVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseTaskVo;
 
 import java.util.List;
@@ -45,4 +47,14 @@ public interface IRpmApplyFormParseTaskService {
      * @return 活跃任务列表
      */
     List<RpmApplyFormParseTaskVo> listActiveTasks(Long projectId, Long ossId);
+
+    /**
+     * 记录申报表识别结果回填（解析来源标记，供准确率统计）。
+     */
+    void recordApplied(RpmApplyFormParseApplyBo bo);
+
+    /**
+     * 识别准确率：未修订字段 / 已回填字段。
+     */
+    RpmApplyFormAccuracyStatsVo accuracyStats(Long projectId);
 }

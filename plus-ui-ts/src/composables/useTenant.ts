@@ -2,6 +2,7 @@ import { getTenantList } from '@/api/login';
 import { dynamicClear, dynamicTenant } from '@/api/system/tenant';
 import { TenantVO } from '@/api/types';
 import { useUserStore } from '@/store/modules/user';
+import { useDictStore } from '@/store/modules/dict';
 import router from '@/router';
 import tab from '@/plugins/tab';
 
@@ -20,6 +21,8 @@ export function useTenant() {
   const tenantEnabled = ref(true);
 
   const rebuildAfterTenantChange = async () => {
+    // 清空字典缓存，杜绝上一租户字典数据闪现（字典按租户隔离）
+    useDictStore().cleanDict();
     await router.push('/');
     await tab.closeAllPage();
     await tab.refreshPage();

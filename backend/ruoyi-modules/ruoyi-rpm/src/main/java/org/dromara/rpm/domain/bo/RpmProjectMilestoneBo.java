@@ -46,6 +46,13 @@ public class RpmProjectMilestoneBo extends BaseEntity {
     /** 0未开始 1进行中 2已完成 3延期 */
     private String milestoneStatus;
 
+    /** 前置里程碑ID（同项目；前置未完成时禁止标记完成） */
+    private Long predecessorId;
+
+    /** 提醒提前量天数（逗号分隔，如 14,7,1；空=默认 7/3/1） */
+    @Pattern(regexp = "^$|^\\d{1,3}(,\\d{1,3}){0,4}$", message = "提醒提前量格式应为逗号分隔天数，如 14,7,1", groups = {AddGroup.class, EditGroup.class})
+    private String remindDaysBefore;
+
     private String completionNote;
 
     /** 材料外链：仅允许 http/https，防 javascript: 协议存储型 XSS */
@@ -57,4 +64,7 @@ public class RpmProjectMilestoneBo extends BaseEntity {
     private Integer sortOrder;
 
     private String remark;
+
+    /** 变更原因（仅更新时写入履历，不落里程碑表） */
+    private String changeReason;
 }

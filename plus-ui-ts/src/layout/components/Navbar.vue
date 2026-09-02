@@ -27,6 +27,10 @@
             <svg-icon icon-class="exit-fullscreen" />
           </div>
         </el-tooltip>
+        <!-- 超管跨租户操作标识：动态租户生效期间常驻显示当前操作租户，防误写错租户（5.8） -->
+        <el-tag v-if="dynamic && currentTenantName" type="warning" effect="dark" size="small" class="ml-1 dynamic-tenant-tag">
+          {{ proxy.$t('navbar.dynamicTenantTag') }}{{ currentTenantName }}
+        </el-tag>
 
         <el-tooltip v-if="settingsStore.portalNav" :content="proxy.$t('navbar.appCenter')" effect="dark" placement="bottom">
           <div class="right-menu-item hover-effect" @click="openAppCenter">
@@ -129,6 +133,9 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 // 租户切换逻辑已抽离至 useTenant composable
 const { currentTenantId, tenantList, dynamic, tenantEnabled, dynamicTenantEvent, dynamicClearEvent, initTenantList } = useTenant();
+
+/** 当前操作租户名称（动态租户标识展示用） */
+const currentTenantName = computed(() => tenantList.value.find((t) => t.tenantId === currentTenantId.value)?.companyName || '');
 
 // 搜索菜单
 const searchMenuRef = ref<InstanceType<typeof SearchMenu>>();

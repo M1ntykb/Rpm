@@ -4441,3 +4441,110 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | E | 侧栏图标 Lucide 化 + 「升类申报」「其他科研项目」更名 | **已提交 `adddc31`**，本机库已执行，侧栏双域截图验收通过；远程库待重跑同步脚本 |
 
 **建议下一窗口第一动作：**按 A 线五条做业务手测；通过后安排远程发版（新 jar + 前端 dist），并重跑 `rpm_remote_db_sync.ps1` 让远程菜单出现「升类申报 / 其他科研项目」。
+
+---
+
+## 续接工作记录（2026-09-02，全量安全审计落地 + 业务优化 5.1～5.9）
+
+> 追加时间：2026-09-02 晚。依据审计报告全文执行与当日代码/单测结果写，不臆造。  
+> 审计原文：[security_business_audit_report_2026-09-02.md](./security_business_audit_report_2026-09-02.md)。  
+> 会话：[安全审计报告执行](e286bb7b-9b3c-4ea7-92e4-b28d1fa02965)。  
+> **已提交并推送 `origin/master` + `github/master`（内网 + GitHub 私有镜像）。**
+
+用户要求按报告 **全部执行**：安全 RA-01～RA-07、RA-08 IDOR Service 层全覆盖、RA-09 生产配置/日志确认，以及业务 5.1～5.9（快赢 + 中期 + 长期）。RA-02 配置来源不确定时按保守方案直接加 SSRF 校验。
+
+### 一、安全项（RA-01～RA-09）
+
+| 编号 | 等级 | 落地要点 | 状态 |
+|------|------|----------|------|
+| RA-01 | Medium | `/auth/tenant/list` 默认只用 `request.getRequestURL()` 的 Host；`security.tenant-list-referer-enabled` 默认 false，`dev` 才开 hosts 调试。lambda 捕获 `host` 须 `final`，否则 admin 编不过 | [x] |
+| RA-02 | Medium | 新增 `OutboundUrlGuard`：协议白名单、禁 userinfo、DNS 全记录校验；链路本地/云元数据（169.254）一律禁。Webhook：`requireHttps` + 禁私网/环回；OCR 健康检查/vLLM/SGLang 默许本机侧车 | [x] |
+| RA-03 | Low | `RpmOssUploadGuards` magic bytes；xml 宽松（BOM+`<`）；txt/csv/md 跳过；webp 须独立签名分支；OFD 解压条目上限 200；错误码 `520948 FILE_CONTENT_MISMATCH` | [x] |
+| RA-04 | Low | OCR 输出控字符剥离 + 20 万字截断；金额/日期异常剔除并写 `parseNotes`/`reviewFields`；前端 v-html 仅 FilePreview 且已有 DOMPurify | [x] |
+| RA-05 | Low | `request.ts` `HTTP_STATUS_MESSAGES`，未知码统一「系统接口异常，请稍后重试」 | [x] |
+| RA-06 | Low | `SqlUtil` 类注释：黑名单不可当注入主防线 | [x] |
+| RA-07 | Low | 删除 `devtools-protection.ts`，`main.ts` 去掉引用 | [x] |
+| RA-08 | P1 | `IRpmProjectService.ensureProjectAffiliated`：超管 + `rpm_admin`/`rpm_manager` 豁免；草稿走既有隔离；否则负责人/创建人/申报人/项目成员；失败与「项目不存在」同口径。接入 Milestone / PeriodRecord / Achievement（含导出）/ ProjectFile / Closure / Terminate / HistoricalArchive 等 8 个 Service。B 类（带 `@DataPermission` 的预算/合同/发票）保持现状，依赖数据权限配置 | [x] 8/8 |
+| RA-09 | P1 | `.gitignore` 已覆盖 env、git 历史无泄漏；prod 补 `security.trusted-origins: ${SECURITY_TRUSTED_ORIGINS:}`；`UserActionListener` 四处完整 token 改为前 8 位 + `***` | [x] 代码 2/4；域名注入与凭据轮换仍是运维侧 |
+
+### 二、业务优化（5.1～5.9，当日一次落地）
+
+| 项 | 主题 | 落地 |
+|----|------|------|
+| 5.1 | 预算预警 | `RpmBudgetReminderScheduler`：科目执行率 80%/100% + 连续 3 月零执行「未启动」；幂等 `rpm_budget_warn_log`；看板 `SubjectExecutionRow` + `el-progress` |
+| 5.2 | 审批批量 / 驳回必填 / 催办 | `assertRejectRemarkRequired`；多套 `PUT .../batchApprove`（Controller 循环单条、独立事务）；`RpmApprovalUrgeScheduler` + `RpmApproverUserResolver`（`@DS("master")` 必须独立 Bean，禁止自调用）；审批管理页勾选批量通过/驳回 |
+| 5.3 | 生命周期时间轴 | `GET /rpm/project/{id}/lifecycle`；详情横向节点 REACHED/CURRENT/PENDING |
+| 5.4 | 里程碑依赖 | `predecessor_id` + `remind_days_before`；同项目/非自身/前置完成/循环检测；调度器按自定义提前量（空则 7/3/1）；首页逾期里程碑置顶最多 3 条 |
+| 5.5 | OCR 进度与比对 | 进度对话框沿用异步任务；`reviewFields` 黄标 +「查看原文」 |
+| 5.6 | 通知偏好 | `rpm_user_notify_preference`；fanout 前过滤；同日同 bizType+bizId 合并；SSE 按偏好过滤；`DELETE /rpm/message/inbox/clear`；`GET/PUT /rpm/notifyPreference/my` |
+| 5.7 | 一键综合报告 | `POST /rpm/project/report/export/{projectId}` 多 Sheet Excel（基本信息/预算/里程碑/成果/合同/发票/履历）；权限 `rpm:project:export`。预算明细主键是 `itemId`、挂 `budgetId`；负责人字段是 `leaderNickName` |
+| 5.8 | 多租户 | `rebuildAfterTenantChange` 先 `cleanDict()`；Navbar 动态租户黄色 Tag「正在操作租户：xxx」 |
+| 5.9 | 数据质量闭环 | 回填写 `APPLY_FORM_OCR`；项目保存对比写 `APPLY_FORM_REVISION`（长文本指纹适配 `before/after_value` varchar(100)）；`GET /rpm/project/applyForm/accuracyStats` 准确率=未修订/已回填；预算执行/发票/里程碑更新写带实体前缀履历；编辑弹窗可选「变更原因」 |
+
+**未按报告原文做满的边界（避免下会话误以为已有）：** 5.2 未新建独立「代办工作台」页（沿用审批管理）；5.7 是 Excel 不是 Word/PDF，未另开院级宏观大屏；5.9 成员表/预算明细行不在项目主表上，保存时不计入修订对比。
+
+### 三、SQL（本机/远程均未执行）
+
+从库补丁，发版或 IDEA 连库前必须先跑，否则调度器/偏好/里程碑前置列会直接 SQL 失败：
+
+| 文件 | 内容 |
+|------|------|
+| `script/sql/rpm_budget_warn_log_module.sql` | 预算预警幂等日志 |
+| `script/sql/rpm_approval_urge_log_module.sql` | 审批催办日志 |
+| `script/sql/rpm_user_notify_preference_module.sql` | 用户通知偏好 |
+| `script/sql/rpm_milestone_dependency_module.sql` | 里程碑 `predecessor_id`、`remind_days_before` |
+
+### 四、验证
+
+| 项 | 结果 |
+|----|------|
+| rpm 单测 | **306 run / 0 fail / 0 error / 3 skipped**（`mvn -pl ruoyi-modules/ruoyi-rpm -Pdev "-Dprofiles.active=dev" test`）。3 skip 为 OCR 集成/外连依赖，非失败 |
+| 测试对齐 | ① 正式申报驳回 mock 改为 `terminateInstanceInternal`（实现已不用 `terminateByInstanceId`）；② 草稿批量删除补 `LoginHelper` 超管 mock；③ 驳回用例补填理由（对齐 5.2 必填） |
+| 前端 | `plus-ui-ts` `npm run build:dev` 通过（约 34s） |
+| IDEA `dev` 启动冒烟 | **未做**（未看到「科研项目管理系统启动成功」） |
+| 本机从库 DDL | **未执行** |
+
+### 五、关键路径与坑
+
+| 类型 | 路径 / 注意 |
+|------|-------------|
+| SSRF | `ruoyi-common-core/.../utils/net/OutboundUrlGuard.java` + `OutboundUrlGuardTest`；改 core 后须 `install` 再编 rpm，IDEA 用模块 classpath 可 Rebuild |
+| IDOR | `RpmProjectServiceImpl#ensureProjectAffiliated` |
+| 催办角色解析 | `RpmApproverUserResolver`（独立 Bean + `@DS("master")`） |
+| 数据质量 | `RpmApplyFormDataQualitySupport`、`RpmBizChangeAuditSupport` |
+| 综合报告 | `RpmProjectReportServiceImpl`、`RpmProjectReportController` |
+| 前端 HTTP 文案 | `plus-ui-ts/src/utils/request.ts` |
+| PowerShell | 不要用 `&&`；Maven `-D` 要加引号 |
+| Surefire | 单测要 `@Tag("dev")` + `-Dprofiles.active=dev` |
+| 嵌套 VO | 必须 `public static class`（看板 `SubjectExecutionRow`） |
+| 本地启动 | `.cursor/rules/local-idea-boot.mdc`：`dev` 禁止无默认值的 `${SOME_SECRET}` |
+
+### 六、Git / 工作区
+
+| 项 | 说明 |
+|----|------|
+| 提交 | **已提交并双远程推送**（`origin` 内网 + `github` `M1ntykb/Rpm`）。整包：安全 RA + 业务 5.1～5.9 + 4 份 DDL + 审计报告 + 本 handoff |
+| 报告 | 已入库：`backend/docs/security_business_audit_report_2026-09-02.md` |
+| 续接勿丢 | 发版前仍须先跑本机/远程 4 份 `*_module.sql`；代码已在 master |
+
+### 七、未决 / 下一窗口第一动作
+
+1. [ ] **先在本机从库执行第三节 4 份 DDL**，再 IDEA `-Pdev` 启动冒烟（不设 `MONITOR_PASSWORD` 等，应看到启动成功；8080 若被 `rpm-ruoyi-admin` 占用先停容器）。
+2. [ ] 业务手测：预算预警进度条、审批批量驳回必填、详情时间轴、里程碑前置、OCR 黄标+原文、通知偏好、综合报告导出、租户切换 Tag、识别回填后准确率与履历。
+3. [x] 代码已 commit 并推送 `origin` + `github`（2026-09-02 晚）。
+4. [ ] 远程：结构补丁未进 `rpm_remote_db_sync.ps1`；发版前补登记。运维侧 RA-09 余 2 项（真实 `trusted-origins`、凭据轮换）代码无法闭环。
+5. [ ] 09-01 A 线五条业务抽验仍待人工（与本日改动独立）。
+
+---
+
+## 2026-09-02 当日工作量总览（handoff5 日终）
+
+> 便于下一会话一眼看见「今天两线」；细节以上文「续接工作记录（2026-09-02…）」为准。相对 09-01：**已 commit 并推送 origin + github**。
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| F | 安全审计 RA-01～RA-09（Referer / SSRF / magic bytes / OCR 清洗 / HTTP 文案 / SqlUtil 注释 / 去反调试 / IDOR / token 日志脱敏） | **已入库并双远程推送**；RA-09 余 2 项运维侧 |
+| G | 业务 5.1～5.9（预警、批量审批+催办、时间轴、里程碑依赖、OCR 复核、通知偏好、综合报告、多租户 Tag、识别准确率与变更履历） | **已入库并双远程推送**；4 份 DDL **本机未执行** |
+| 验证 | rpm **306/0/0/3**；前端 `build:dev` 通过 | IDEA `dev` 启动与库补丁 **未做** |
+
+**建议下一窗口第一动作：**本机从库跑 4 份 `*_module.sql` → IDEA `-Pdev` 启动冒烟 → 按第七节清单做业务手测。

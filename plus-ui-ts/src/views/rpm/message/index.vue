@@ -18,9 +18,15 @@
             <el-option :label="t('rpmMessage.bizAnnouncement')" value="ANNOUNCEMENT" />
             <el-option :label="t('rpmMessage.bizMilestone')" value="MILESTONE_REMIND" />
             <el-option :label="t('rpmMessage.bizPeriod')" value="PERIOD_REMIND" />
+            <el-option :label="t('rpmMessage.bizBudgetWarn')" value="BUDGET_WARN" />
+            <el-option :label="t('rpmMessage.bizApprovalUrge')" value="APPROVAL_URGE" />
           </el-select>
           <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
           <el-button v-hasPermi="['rpm:message:read']" type="success" plain @click="handleReadAll">{{ t('rpmMessage.readAll') }}</el-button>
+          <el-button v-hasPermi="['rpm:message:read']" type="danger" plain @click="handleClear">{{ t('rpmMessage.clearAll') }}</el-button>
+          <el-button v-hasPermi="['rpm:message:list']" type="info" plain icon="Setting" @click="openPreferenceDialog">{{
+            t('rpmMessage.preference')
+          }}</el-button>
         </div>
       </template>
 
@@ -76,11 +82,28 @@
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
+
+    <el-dialog v-model="preferenceVisible" :title="t('rpmMessage.preferenceTitle')" width="480px" append-to-body destroy-on-close>
+      <div class="preference-tip">{{ t('rpmMessage.preferenceTip') }}</div>
+      <div v-for="item in preferenceList" :key="item.bizType" class="preference-row">
+        <span>{{ bizTypeLabel(item.bizType) }}</span>
+        <el-switch :model-value="item.enabled" :loading="item.saving" @change="(v: boolean) => savePreference(item, v)" />
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts" name="RpmMessageInbox">
-import { listMyMessages, markAllMessagesRead, markMessageRead, type RpmUserMessageVO } from '@/api/rpm/message';
+import {
+  clearMyMessages,
+  getMyNotifyPreferences,
+  listMyMessages,
+  markAllMessagesRead,
+  markMessageRead,
+  saveMyNotifyPreference,
+  type NotifyPreferenceVO,
+  type RpmUserMessageVO
+} from '@/api/rpm/message';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import { useNoticeStore } from '@/store/modules/notice';
@@ -107,6 +130,8 @@ const bizTypeLabel = (bizType?: string) => {
   if (bizType === 'ANNOUNCEMENT') return t('rpmMessage.bizAnnouncement');
   if (bizType === 'MILESTONE_REMIND') return t('rpmMessage.bizMilestone');
   if (bizType === 'PERIOD_REMIND') return t('rpmMessage.bizPeriod');
+  if (bizType === 'BUDGET_WARN') return t('rpmMessage.bizBudgetWarn');
+  if (bizType === 'APPROVAL_URGE') return t('rpmMessage.bizApprovalUrge');
   return bizType || '';
 };
 
@@ -139,6 +164,40 @@ const handleReadAll = async () => {
   getList();
 };
 
+const handleClear = () => {
+  proxy?.$modal
+    .confirm(t('rpmMessage.clearConfirm'))
+    .then(async () => {
+      await clearMyMessages();
+      await noticeStore.refreshUnreadCount();
+      proxy?.$modal.msgSuccess(t('common.success'));
+      getList();
+    })
+    .catch(() => {});
+};
+
+// 通知偏好（5.6）
+const preferenceVisible = ref(false);
+const preferenceList = ref<(NotifyPreferenceVO & { saving?: boolean })[]>([]);
+
+const openPreferenceDialog = async () => {
+  preferenceVisible.value = true;
+  const res = await getMyNotifyPreferences();
+  preferenceList.value = res.data || [];
+};
+
+const savePreference = async (item: NotifyPreferenceVO & { saving?: boolean }, enabled: boolean) => {
+  if (!item.bizType) return;
+  item.saving = true;
+  try {
+    await saveMyNotifyPreference(item.bizType, enabled);
+    item.enabled = enabled;
+    proxy?.$modal.msgSuccess(t('common.success'));
+  } finally {
+    item.saving = false;
+  }
+};
+
 const handleOpen = async (row: RpmUserMessageVO) => {
   if (row.readFlag !== '1') {
     await markMessageRead(row.messageId!);
@@ -153,3 +212,23 @@ onMounted(() => {
   getList();
 });
 </script>
+
+<style scoped>
+.preference-tip {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 12px;
+}
+
+.preference-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.preference-row:last-child {
+  border-bottom: none;
+}
+</style>

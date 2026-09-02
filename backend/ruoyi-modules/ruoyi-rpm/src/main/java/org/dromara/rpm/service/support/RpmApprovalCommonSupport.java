@@ -43,6 +43,16 @@ public final class RpmApprovalCommonSupport {
     private static final int MAX_APPROVAL_TITLE = 200;
 
     /**
+     * 驳回理由必填（业务优化 5.2）：approved 非 TRUE（即驳回）时 remark 不可为空，
+     * 驳回理由将写入通知，减少「驳回-追问-再驳回」来回。
+     */
+    public static void assertRejectRemarkRequired(Boolean approved, String remark) {
+        if (!Boolean.TRUE.equals(approved) && org.dromara.common.core.utils.StringUtils.isBlank(remark)) {
+            throw new ServiceException("驳回时必须填写驳回理由");
+        }
+    }
+
+    /**
      * 统一审批备注截断，与库表 {@code remark varchar(500)} 一致。
      */
     public static String clipRemark(String raw) {

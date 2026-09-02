@@ -21,6 +21,8 @@ public final class RpmOssUploadErrorMessages {
     public static final int CODE_FILE_TYPE_NOT_ALLOWED = 520946;
     /** 文件大小超限。 */
     public static final int CODE_FILE_SIZE_EXCEEDED = 520947;
+    /** 文件内容与后缀不符。 */
+    public static final int CODE_FILE_CONTENT_MISMATCH = 520948;
 
     public static final String PROJECT_REQUIRED = "项目ID不能为空";
     public static final String PROJECT_NOT_FOUND = "项目不存在";
@@ -29,6 +31,7 @@ public final class RpmOssUploadErrorMessages {
     public static final String FILE_REQUIRED = "上传文件不能为空";
     public static final String FILE_TYPE_NOT_ALLOWED = "不支持的文件类型（仅允许办公文档/图片/压缩包等）";
     public static final String FILE_SIZE_EXCEEDED = "文件大小超过 50MB 限制";
+    public static final String FILE_CONTENT_MISMATCH = "文件内容与扩展名不符，请上传原始文件";
 
     private RpmOssUploadErrorMessages() {
     }
@@ -59,5 +62,9 @@ public final class RpmOssUploadErrorMessages {
 
     public static ServiceException fileSizeExceeded() {
         return new ServiceException(FILE_SIZE_EXCEEDED, CODE_FILE_SIZE_EXCEEDED);
+    }
+
+    public static ServiceException fileContentMismatch() {
+        return new ServiceException(FILE_CONTENT_MISMATCH, CODE_FILE_CONTENT_MISMATCH);
     }
 }

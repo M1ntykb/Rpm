@@ -11,6 +11,8 @@ import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.dromara.rpm.domain.RpmApplyFormParseTask;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.bo.RpmApplyFormParseApplyBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormAccuracyStatsVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseTaskVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.dromara.rpm.mapper.RpmApplyFormParseTaskMapper;
@@ -18,15 +20,18 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApplyFormParseTaskService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormOcrAsyncExecutor;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormParseGuards;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.service.ISysOssService;
 import org.springframework.stereotype.Service;
 
-import java.util.Date;
-import java.util.List;
 import java.util.Collections;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 申报表解析异步任务服务实现（方案 A）。
@@ -45,6 +50,7 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
     private final ISysOssService ossService;
     private final RpmApplyFormOcrProperties applyFormOcrProperties;
     private final RpmApplyFormOcrAsyncExecutor asyncExecutor;
+    private final RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
     @Override
     public RpmApplyFormParseTaskVo submitTask(Long projectId, Long ossId) {
@@ -153,6 +159,67 @@ public class RpmApplyFormParseTaskServiceImpl implements IRpmApplyFormParseTaskS
             wrapper.eq(RpmApplyFormParseTask::getOssId, ossId);
         }
         return taskMapper.selectList(wrapper).stream().map(this::toVo).toList();
+    }
+
+    @Override
+    public void recordApplied(RpmApplyFormParseApplyBo bo) {
+        RpmProject project = loadParseTaskAccessibleProject(bo.getProjectId());
+        projectService.ensureApplyFormParseAllowed(bo.getProjectId());
+        Map<String, String> values = new LinkedHashMap<>();
+        if (bo.getOcrValues() != null) {
+            values.putAll(bo.getOcrValues());
+        }
+        boolean viaOcr = Boolean.TRUE.equals(bo.getViaOcr());
+        if (bo.getTaskId() != null) {
+            RpmApplyFormParseTask task = taskMapper.selectById(bo.getTaskId());
+            if (task == null || !bo.getProjectId().equals(task.getProjectId())) {
+                throw new ServiceException("解析任务不存在", 404);
+            }
+            viaOcr = viaOcr || (task.getViaOcr() != null && task.getViaOcr() == 1);
+            RpmApplyFormParseVo parsed = parseResultVo(task);
+            if (parsed != null) {
+                Map<String, String> fromVo = RpmApplyFormDataQualitySupport.snapshotFromParseVo(
+                    parsed, bo.getSelectedFields());
+                for (Map.Entry<String, String> e : fromVo.entrySet()) {
+                    values.putIfAbsent(e.getKey(), e.getValue());
+                }
+            }
+        }
+        applyFormDataQualitySupport.recordApplied(project, bo.getSelectedFields(), values, viaOcr);
+    }
+
+    @Override
+    public RpmApplyFormAccuracyStatsVo accuracyStats(Long projectId) {
+        RpmProject project = loadParseTaskAccessibleProject(projectId);
+        projectService.ensureProjectAccessible(projectId);
+        RpmApplyFormParseVo latestVo = null;
+        List<RpmApplyFormParseTask> latest = taskMapper.selectList(
+            new LambdaQueryWrapper<RpmApplyFormParseTask>()
+                .eq(RpmApplyFormParseTask::getProjectId, projectId)
+                .eq(RpmApplyFormParseTask::getTaskStatus, RpmApplyFormParseTask.STATUS_SUCCESS)
+                .orderByDesc(RpmApplyFormParseTask::getFinishedTime)
+                .orderByDesc(RpmApplyFormParseTask::getTaskId)
+                .last("LIMIT 1"));
+        if (latest != null && !latest.isEmpty()) {
+            latestVo = parseResultVo(latest.get(0));
+            if (latestVo != null && latest.get(0).getViaOcr() != null) {
+                latestVo.setOcrEngine(latest.get(0).getViaOcr() == 1 ? "ocr" : latestVo.getOcrEngine());
+            }
+        }
+        return applyFormDataQualitySupport.accuracyStats(project, latestVo);
+    }
+
+    private RpmApplyFormParseVo parseResultVo(RpmApplyFormParseTask task) {
+        if (task == null || StringUtils.isBlank(task.getResultVoJson())) {
+            return null;
+        }
+        try {
+            return JsonUtils.parseObject(task.getResultVoJson(), RpmApplyFormParseVo.class);
+        } catch (Exception ex) {
+            log.warn("applyForm parse task resultVoJson deserialize failed taskId={} msg={}",
+                task.getTaskId(), ex.getMessage());
+            return null;
+        }
     }
 
     /**

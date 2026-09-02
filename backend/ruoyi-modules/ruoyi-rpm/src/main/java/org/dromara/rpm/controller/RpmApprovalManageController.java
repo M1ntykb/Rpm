@@ -11,9 +11,11 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.rpm.domain.bo.RpmApprovalBatchBo;
 import org.dromara.rpm.domain.bo.RpmApprovalManageBo;
 import org.dromara.rpm.domain.bo.RpmApprovalSubmitBo;
 import org.dromara.rpm.domain.vo.RpmApprovalManageVo;
+import org.dromara.rpm.domain.vo.RpmBatchApproveResultVo;
 import org.dromara.rpm.domain.vo.RpmProjectApprovalVo;
 import org.dromara.rpm.service.IRpmApprovalManageService;
 import org.springframework.validation.annotation.Validated;
@@ -57,5 +59,29 @@ public class RpmApprovalManageController extends BaseController {
     @PutMapping("/approve")
     public R<Void> approve(@Valid @RequestBody RpmApprovalSubmitBo bo) {
         return toAjax(approvalManageService.approve(bo));
+    }
+
+    /**
+     * 批量审批（逐条容错：单条失败不影响其余；Controller 层循环调用使每条走独立事务）
+     */
+    @SaCheckPermission("rpm:approval:approve")
+    @Log(title = "项目批量审批", businessType = BusinessType.UPDATE)
+    @PutMapping("/batchApprove")
+    public R<RpmBatchApproveResultVo> batchApprove(@Valid @RequestBody RpmApprovalBatchBo bo) {
+        RpmBatchApproveResultVo result = new RpmBatchApproveResultVo();
+        result.setTotalCount(bo.getProjectIds().size());
+        for (Long projectId : bo.getProjectIds()) {
+            try {
+                RpmApprovalSubmitBo single = new RpmApprovalSubmitBo();
+                single.setProjectId(projectId);
+                single.setApproveResult(bo.getApproveResult());
+                single.setRemark(bo.getRemark());
+                approvalManageService.approve(single);
+                result.addSuccess();
+            } catch (Exception ex) {
+                result.addFailure(projectId, ex.getMessage());
+            }
+        }
+        return R.ok(result);
     }
 }

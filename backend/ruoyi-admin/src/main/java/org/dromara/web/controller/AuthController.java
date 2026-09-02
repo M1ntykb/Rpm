@@ -70,6 +70,12 @@ public class AuthController {
     private String apiDecryptHeaderFlag;
     @Value("${api-decrypt.privateKey:}")
     private String apiDecryptPrivateKey;
+    /**
+     * 租户列表是否允许依据 Referer 头解析域名过滤。
+     * Referer 可被非浏览器客户端任意伪造，仅本地 hosts 虚拟域名调试时在 dev profile 开启。
+     */
+    @Value("${security.tenant-list-referer-enabled:false}")
+    private boolean tenantListRefererEnabled;
 
 
     /**
@@ -218,15 +224,19 @@ public class AuthController {
         } catch (NotLoginException ignored) {
         }
 
-        // 获取域名
-        String host;
-        String referer = request.getHeader("referer");
-        if (StringUtils.isNotBlank(referer)) {
-            // 这里从referer中取值是为了本地使用hosts添加虚拟域名，方便本地环境调试
-            host = referer.split("//")[1].split("/")[0];
-        } else {
-            host = new URL(request.getRequestURL().toString()).getHost();
+        // 获取域名：默认仅信任服务端可确认的 Host；Referer 头可被非浏览器客户端伪造，
+        // 仅在 dev profile 通过 security.tenant-list-referer-enabled=true 开启本地 hosts 调试兼容
+        String hostCandidate = null;
+        if (tenantListRefererEnabled) {
+            String referer = request.getHeader("referer");
+            if (StringUtils.isNotBlank(referer)) {
+                // 这里从referer中取值是为了本地使用hosts添加虚拟域名，方便本地环境调试
+                hostCandidate = referer.split("//")[1].split("/")[0];
+            }
         }
+        final String host = StringUtils.isNotBlank(hostCandidate)
+            ? hostCandidate
+            : new URL(request.getRequestURL().toString()).getHost();
         // 根据域名进行筛选
         List<TenantListVo> list = StreamUtils.filter(voList, vo ->
             StringUtils.equalsIgnoreCase(vo.getDomain(), host));

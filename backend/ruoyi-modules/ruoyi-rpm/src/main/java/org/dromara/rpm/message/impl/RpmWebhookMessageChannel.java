@@ -6,6 +6,7 @@ import cn.hutool.json.JSONUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.core.utils.net.OutboundUrlGuard;
 import org.dromara.rpm.config.RpmMessageProperties;
 import org.dromara.rpm.message.RpmMessageChannel;
 import org.dromara.rpm.message.RpmMessageChannelType;
@@ -51,6 +52,9 @@ public class RpmWebhookMessageChannel implements RpmMessageChannel {
     @Override
     public void send(RpmMessageDispatchRequest request) {
         RpmMessageProperties.Webhook webhook = messageProperties.getWebhook();
+        // SSRF 防护：发送前校验目标 URL（协议/环回/私网/链路本地）
+        OutboundUrlGuard.assertSafe(webhook.getUrl(),
+            new OutboundUrlGuard.Policy(webhook.isRequireHttps(), webhook.isAllowLoopback(), webhook.isAllowPrivateNetwork()));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("bizType", request.getBizType());
         body.put("subject", request.getSubject());

@@ -231,6 +231,7 @@ export default {
     layoutSize: '布局大小',
     selectTenant: '选择租户',
     clearDynamicTenant: '清除动态租户',
+    dynamicTenantTag: '正在操作租户：',
     layoutSetting: '布局设置',
     personalCenter: '个人中心',
     logout: '退出登录',
@@ -554,6 +555,7 @@ export default {
         processTrace: '过程记录',
         statusLog: '变更履历',
         exportDetail: '导出详情',
+        exportReport: '综合报告',
         openInNewWindow: '新窗口打开',
         fundingMenu: '经费相关',
         budgetManage: '经费看板',
@@ -575,12 +577,17 @@ export default {
       },
       sections: {
         baseInfo: '基础信息',
+        lifecycle: '生命周期',
+        parseAccuracy: '申报表识别质量',
         closureInfo: '结题信息',
         members: '项目组主要成员',
         latestMilestones: '最近里程碑（5条）',
         latestBudgetExecutions: '最近预算执行（5条）',
         latestAchievements: '最近成果登记（5条）',
         upgradeHistory: '升级历史'
+      },
+      parseAccuracy: {
+        text: '识别准确率 {rate}%（{unrevised}/{applied} 个已回填字段未经人工修订；需复核 {review} 项）'
       },
       labels: {
         projectNo: '项目编号',
@@ -949,6 +956,8 @@ export default {
       selectAll: '全选',
       selectNone: '清空',
       pdfRecommended: 'PDF 推荐勾选',
+      viewOriginal: '查看原文',
+      reviewTag: '需复核',
       ocrMemberHint: '扫描 PDF 成员表识别不完整，默认未勾选成员；请优先上传 docx 或手工核对成员信息',
       groupSelectAll: '本组全选',
       memberPreview: '成员预览',
@@ -1195,8 +1204,20 @@ export default {
     approveStatus: { pending: '待审批', approved: '已通过', rejected: '已驳回' },
     stage: { preApply: '预申报', formalApply: '正式申报' },
     result: { pass: '通过', reject: '驳回', pending: '待处理' },
-    validation: { approveResultRequired: '请选择审批结果' },
+    validation: { approveResultRequired: '请选择审批结果', rejectRemarkRequired: '驳回时必须填写驳回理由' },
     msg: { submitSuccess: '审批提交成功' },
+    batch: {
+      pass: '批量通过',
+      reject: '批量驳回',
+      selectedPrefix: '已选',
+      selectedSuffix: '项',
+      confirmPass: '确认批量通过所选 {n} 个项目？',
+      rejectTitle: '批量驳回',
+      rejectReasonLabel: '驳回理由',
+      rejectReasonPlaceholder: '请填写驳回理由（必填，将写入审批记录并通知申请人）',
+      resultSummary: '成功 {ok} 条，失败 {fail} 条',
+      failDetail: '失败明细'
+    },
     dash: '-'
   },
   /** 工作流 · 我的待办 */
@@ -1480,7 +1501,9 @@ export default {
   rpmCommon: {
     filterProjectOptional: '筛选项目（可选，不选显示权限内全部）',
     ownerProject: '所属项目',
-    validationProjectRequired: '请选择所属项目'
+    validationProjectRequired: '请选择所属项目',
+    changeReason: '变更原因',
+    changeReasonPlaceholder: '选填，写入项目履历供财务/内审追溯'
   },
   /** RPM · 共享审批弹窗（结论 + 意见） */
   rpmApproveDialog: {
@@ -1533,8 +1556,7 @@ export default {
   /** RPM · 项目验收评审申请 */
   rpmAcceptance: {
     title: '验收评审申请',
-    alert:
-      '仅在研项目可发起验收评审；每次仅可有一条待审批申请。审批由科研管理员办理；至少一条已通过记录后方可申请项目完结（结题）。',
+    alert: '仅在研项目可发起验收评审；每次仅可有一条待审批申请。审批由科研管理员办理；至少一条已通过记录后方可申请项目完结（结题）。',
     portfolioOverviewHint: '未选项目时列表为跨项目验收评审汇总（权限内）；筛选项目后聚焦该项目。',
     submitApply: '提交申请',
     applyReason: '申请说明',
@@ -1583,7 +1605,8 @@ export default {
   /** RPM · 项目终止申请 */
   rpmTerminate: {
     title: '项目终止申请',
-    alert: '仅在研项目可发起终止申请；审批通过后项目状态变为「已终止」，经费/成果/里程碑等数据保留。科研管理员可将已终止项目恢复为在研。每次仅可有一条待审批申请。',
+    alert:
+      '仅在研项目可发起终止申请；审批通过后项目状态变为「已终止」，经费/成果/里程碑等数据保留。科研管理员可将已终止项目恢复为在研。每次仅可有一条待审批申请。',
     restoreInProgress: '恢复在研',
     restoreHint: '当前项目已终止。科研管理员确认后可恢复为在研状态，历史业务数据将保留。',
     restoreDialogTitle: '恢复在研',
@@ -1647,6 +1670,10 @@ export default {
     planDatePlaceholder: '计划提交或计划节点日期',
     actualDatePlaceholder: '状态为「已完成」时填写',
     completionNote: '完成说明',
+    predecessor: '前置里程碑',
+    predecessorPlaceholder: '选择前置里程碑（前置未完成时本节点不能标记完成）',
+    remindDaysBefore: '提醒提前量（天）',
+    remindDaysBeforePlaceholder: '逗号分隔，如 14,7,1；留空按默认 7/3/1 天提醒',
     documentUrl: '文档外链',
     documentUrlPlaceholder: '可填网盘、/wiki、制度库等链接',
     sortOrder: '排序',
@@ -2128,8 +2155,7 @@ export default {
   rpmPeriodRecord: {
     title: '月度 / 阶段填报',
     alert: '项目下拉包含筹备、待审批、在研、暂停、待验收等未结题项目；已完结、结题或归档的项目不在此列表中。',
-    portfolioOverviewHint:
-      '未选项目时列表为跨项目汇总（权限内、与上方项目下拉一致的未结题项目范围）；筛选项目后列表聚焦于该项目填报记录。',
+    portfolioOverviewHint: '未选项目时列表为跨项目汇总（权限内、与上方项目下拉一致的未结题项目范围）；筛选项目后列表聚焦于该项目填报记录。',
     goMilestone: '去项目进度与里程碑',
     goProjectManage: '去项目管理',
     addRecord: '新增填报',
@@ -2214,7 +2240,8 @@ export default {
     subjectFilter: '按预算大类筛选',
     subjectName: '账单分类',
     subjectHint: '仅按申报经费预算表十个支出大类归类；申报未填该类预算时仍可选，用于记录超出部分。',
-    formHint: '默认填写金额、日期、摘要、分类与对方即可；支付方式、币别与增值税票面默认折叠，识别到票面后自动展开。确认入账须已填金额，并建议选择预算科目。',
+    formHint:
+      '默认填写金额、日期、摘要、分类与对方即可；支付方式、币别与增值税票面默认折叠，识别到票面后自动展开。确认入账须已填金额，并建议选择预算科目。',
     amountYuan: '金额(元)',
     amountRequiredForPost: '确认入账前请填写金额',
     selectBudgetItemForPost: '入账科目（可选，建议选择叶子科目）',
@@ -2319,7 +2346,8 @@ export default {
   rpmChangeRequest: {
     title: '项目字段变更申请',
     projectPlaceholder: '选择项目（含待审批；提交仍须满足在研等业务规则）',
-    alert: '用于发起字段级变更申请（负责人、承担部门、计划截止日期、任务安排、项目组成员）。预算变更请使用「项目预算」页的变更修订流程。计划截止日已过期时延期须勾选超期申请并填写原因。',
+    alert:
+      '用于发起字段级变更申请（负责人、承担部门、计划截止日期、任务安排、项目组成员）。预算变更请使用「项目预算」页的变更修订流程。计划截止日已过期时延期须勾选超期申请并填写原因。',
     portfolioOverviewHint:
       '未选项目时列表为跨项目字段变更申请汇总（权限内在研等范围内可读）；筛选项目后列表聚焦该项目的申请记录。可与「过程记录」对照查看审批时间线。',
     goProjectManage: '去项目管理',
@@ -2364,7 +2392,8 @@ export default {
   /** RPM · 项目过程记录 */
   rpmProcessTrace: {
     title: '项目过程记录',
-    subtitle: '按时间展示「谁在何时对该项目做了什么」：预/正式申报、审批、状态/字段/终止/验收申请、预算变更修订、里程碑、材料与成果登记、阶段填报、经费执行、归档补全等系统操作',
+    subtitle:
+      '按时间展示「谁在何时对该项目做了什么」：预/正式申报、审批、状态/字段/终止/验收申请、预算变更修订、里程碑、材料与成果登记、阶段填报、经费执行、归档补全等系统操作',
     statusLog: '变更履历',
     approvalTrace: '审批留痕',
     workflowTask: '流程节点',
@@ -2455,6 +2484,7 @@ export default {
     projectPlaceholder: '选择项目（正式申报通过：在研 / 完结 / 归档均可查看）',
     recentMonths: '近{n}个月',
     executionTrendTitle: '预算执行趋势（按发生日期）',
+    subjectProgressTitle: '科目执行进度（已执行 / 预算）',
     metricBudgetVersions: '预算版本数',
     metricBudgetVersionsDesc: '近期开启与维护的预算版本',
     metricExecutionRecords: '执行记录条数',
@@ -2474,7 +2504,8 @@ export default {
     executedAmountYuan: '执行额(元)',
     cumulativeExecutedAmountYuan: '累计执行额(元)',
     yearCumulativeExecutedAmountYuan: '当年累计执行额(元)',
-    portfolioOverviewHint: '未选项目时为跨项目经费总览（版本数、执行笔数、明细行数、按月汇总均为权限内聚合）。筛选项目后显示单项目总览并可导出该项目报表。'
+    portfolioOverviewHint:
+      '未选项目时为跨项目经费总览（版本数、执行笔数、明细行数、按月汇总均为权限内聚合）。筛选项目后显示单项目总览并可导出该项目报表。'
   },
   /** 通用 · 用户选择弹窗 */
   userSelect: {
@@ -2586,12 +2617,19 @@ export default {
     read: '已读',
     unread: '未读',
     readAll: '全部已读',
+    clearAll: '清空',
+    clearConfirm: '确认清空我的全部消息？该操作不可恢复',
+    preference: '通知偏好',
+    preferenceTitle: '通知偏好设置',
+    preferenceTip: '按消息类型开启/关闭站内信与实时推送；关闭后该类型消息不再推送给你。',
     markRead: '标为已读',
     open: '打开',
     bizType: '消息类型',
     bizAnnouncement: '公告通知',
     bizMilestone: '里程碑临期',
     bizPeriod: '月度填报提醒',
+    bizBudgetWarn: '预算预警',
+    bizApprovalUrge: '审批催办',
     msgTitle: '标题',
     content: '内容',
     readStatus: '状态',
@@ -3395,5 +3433,4 @@ export default {
     peak: '峰值',
     memoryUsage: '内存消耗'
   }
-
 };

@@ -87,7 +87,7 @@ public class UserActionListener implements SaTokenListener {
         SpringUtils.context().publishEvent(logininforEvent);
         // 更新登录信息
         loginService.recordLoginInfo((Long) loginParameter.getExtra(LoginHelper.USER_KEY), ip);
-        log.info("user doLogin, userId:{}, token:{}", loginId, tokenValue);
+        log.info("user doLogin, userId:{}, token:{}", loginId, maskToken(tokenValue));
     }
 
     /**
@@ -96,7 +96,7 @@ public class UserActionListener implements SaTokenListener {
     @Override
     public void doLogout(String loginType, Object loginId, String tokenValue) {
         removeOnlineTokenBestEffort(tokenValue);
-        log.info("user doLogout, userId:{}, token:{}", loginId, tokenValue);
+        log.info("user doLogout, userId:{}, token:{}", loginId, maskToken(tokenValue));
     }
 
     /**
@@ -105,7 +105,7 @@ public class UserActionListener implements SaTokenListener {
     @Override
     public void doKickout(String loginType, Object loginId, String tokenValue) {
         removeOnlineTokenBestEffort(tokenValue);
-        log.info("user doKickout, userId:{}, token:{}", loginId, tokenValue);
+        log.info("user doKickout, userId:{}, token:{}", loginId, maskToken(tokenValue));
     }
 
     /**
@@ -114,7 +114,15 @@ public class UserActionListener implements SaTokenListener {
     @Override
     public void doReplaced(String loginType, Object loginId, String tokenValue) {
         removeOnlineTokenBestEffort(tokenValue);
-        log.info("user doReplaced, userId:{}, token:{}", loginId, tokenValue);
+        log.info("user doReplaced, userId:{}, token:{}", loginId, maskToken(tokenValue));
+    }
+
+    /** 日志中的令牌脱敏：仅保留前 8 位用于排查关联，完整令牌不落日志（防日志文件成为会话冒用面）。 */
+    private static String maskToken(String tokenValue) {
+        if (StringUtils.isBlank(tokenValue) || tokenValue.length() <= 8) {
+            return "***";
+        }
+        return tokenValue.substring(0, 8) + "***";
     }
 
     /**

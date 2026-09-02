@@ -21,6 +21,9 @@ public interface IRpmUserMessageService {
 
     Boolean markAllRead();
 
+    /** 清空我的站内信（物理删除当前用户消息） */
+    Boolean clearMyMessages();
+
     /**
      * 批量写入收件箱（幂等：唯一键冲突则跳过）。
      */

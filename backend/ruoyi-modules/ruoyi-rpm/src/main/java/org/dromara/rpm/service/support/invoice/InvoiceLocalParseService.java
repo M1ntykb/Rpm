@@ -148,13 +148,19 @@ public class InvoiceLocalParseService {
     private static final long OFD_MAX_ENTRY_BYTES = 10L * 1024 * 1024;
     /** OFD(zip) 累计解压上限：50MB（防 zip 炸弹耗尽内存） */
     private static final long OFD_MAX_TOTAL_BYTES = 50L * 1024 * 1024;
+    /** OFD(zip) 条目数上限（防海量小条目消耗内存/句柄） */
+    private static final int OFD_MAX_ENTRIES = 200;
 
     private void fillFromOfdZip(InvoiceParseResult result, byte[] bytes) throws IOException {
         List<byte[]> xmlParts = new ArrayList<>();
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(bytes))) {
             ZipEntry entry;
             long total = 0;
+            int entryCount = 0;
             while ((entry = zis.getNextEntry()) != null) {
+                if (++entryCount > OFD_MAX_ENTRIES) {
+                    throw new IOException("OFD 条目数超过安全上限，已中止解析");
+                }
                 String en = entry.getName() == null ? "" : entry.getName().toLowerCase(Locale.ROOT);
                 if (!entry.isDirectory() && en.endsWith(".xml")) {
                     // 安全：限制单文件与累计解压字节数，防 zip 炸弹 DoS

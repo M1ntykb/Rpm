@@ -71,6 +71,9 @@ public class RpmApplyFormParseVo implements Serializable {
     /** 字段名 -> 是否识别到非空值（供前端展示勾选） */
     private Map<String, Boolean> recognizedFields = new LinkedHashMap<>();
 
+    /** 需人工复核的字段 key（识别值异常/顺序矛盾等，供前端高亮；业务优化 5.5） */
+    private List<String> reviewFields = new ArrayList<>();
+
     /** 解析提示（未识别项、格式降级说明等） */
     private List<String> parseNotes = new ArrayList<>();
 

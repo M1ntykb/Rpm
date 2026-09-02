@@ -33,6 +33,8 @@ class RpmProjectMilestoneServiceImplValidationTest {
     private RpmProjectMapper projectMapper;
     @Mock
     private IRpmProjectService projectService;
+    @Mock
+    private org.dromara.rpm.service.support.RpmBizChangeAuditSupport bizChangeAuditSupport;
 
     @InjectMocks
     private RpmProjectMilestoneServiceImpl milestoneService;

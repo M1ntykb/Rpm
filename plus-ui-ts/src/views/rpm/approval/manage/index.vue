@@ -41,11 +41,35 @@
     <el-card shadow="hover">
       <template #header>
         <el-row :gutter="10" class="mb8">
+          <el-col :span="1.5">
+            <el-button
+              v-hasPermi="['rpm:approval:approve']"
+              type="success"
+              plain
+              :disabled="approvableSelections.length === 0"
+              @click="handleBatchPass"
+              >{{ t('rpmApproval.batch.pass')
+              }}<span v-if="approvableSelections.length"
+                >（{{ t('rpmApproval.batch.selectedPrefix') }} {{ approvableSelections.length }} {{ t('rpmApproval.batch.selectedSuffix') }}）</span
+              ></el-button
+            >
+          </el-col>
+          <el-col :span="1.5">
+            <el-button
+              v-hasPermi="['rpm:approval:approve']"
+              type="danger"
+              plain
+              :disabled="approvableSelections.length === 0"
+              @click="handleOpenBatchReject"
+              >{{ t('rpmApproval.batch.reject') }}</el-button
+            >
+          </el-col>
           <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
         </el-row>
       </template>
 
-      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="50" align="center" :selectable="canApprove" />
         <el-table-column :label="t('rpmApproval.table.projectNo')" align="center" prop="projectNo" min-width="140" show-overflow-tooltip />
         <el-table-column :label="t('rpmApproval.table.projectName')" align="center" prop="projectName" min-width="180" show-overflow-tooltip />
         <el-table-column :label="t('rpmApproval.table.applyStatus')" align="center" prop="applyStatus" width="100">
@@ -63,9 +87,7 @@
         <el-table-column :label="t('rpmApproval.table.flowStarted')" align="center" width="120">
           <template #default="scope">
             <el-tag v-if="isFormalFlowCenter(scope.row)" type="info" effect="plain">{{ t('rpmApproval.table.flowStartedYes') }}</el-tag>
-            <el-tag v-else-if="isFormalApprovalPage(scope.row)" type="warning" effect="plain">{{
-              t('rpmApproval.table.flowNotStarted')
-            }}</el-tag>
+            <el-tag v-else-if="isFormalApprovalPage(scope.row)" type="warning" effect="plain">{{ t('rpmApproval.table.flowNotStarted') }}</el-tag>
             <span v-else>{{ dash }}</span>
           </template>
         </el-table-column>
@@ -214,7 +236,7 @@
     <el-dialog v-model="approveDialog.visible" :title="approveDialogTitle" width="760px" append-to-body destroy-on-close>
       <el-form ref="approveFormRef" :model="approveForm" :rules="approveRules" :label-width="approveFormLabelWidth">
         <el-form-item :label="t('rpmApproval.form.approveResult')" prop="approveResult">
-          <el-radio-group v-model="approveForm.approveResult">
+          <el-radio-group v-model="approveForm.approveResult" @change="approveFormRef?.clearValidate('remark')">
             <el-radio label="PASS">{{ t('rpmApproval.form.pass') }}</el-radio>
             <el-radio label="REJECT">{{ t('rpmApproval.form.reject') }}</el-radio>
           </el-radio-group>
@@ -229,13 +251,48 @@
           <el-input v-model="approveForm.committeeDirectorOpinion" type="textarea" :rows="3" maxlength="1000" show-word-limit />
         </el-form-item>
         <el-form-item :label="t('rpmApproval.form.generalRemark')" prop="remark">
-          <el-input v-model="approveForm.remark" type="textarea" :rows="3" maxlength="1000" show-word-limit />
+          <el-input
+            v-model="approveForm.remark"
+            type="textarea"
+            :rows="3"
+            maxlength="1000"
+            show-word-limit
+            :placeholder="approveForm.approveResult === 'REJECT' ? t('rpmApproval.validation.rejectRemarkRequired') : ''"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
           <el-button :loading="buttonLoading" type="primary" @click="submitApprove">{{ t('rpmApproval.form.confirm') }}</el-button>
           <el-button @click="approveDialog.visible = false">{{ t('rpmApproval.form.cancel') }}</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="batchRejectVisible" :title="t('rpmApproval.batch.rejectTitle')" width="560px" append-to-body destroy-on-close>
+      <el-alert
+        type="warning"
+        show-icon
+        :closable="false"
+        class="mb-3"
+        :title="t('rpmApproval.batch.selectedPrefix') + ' ' + approvableSelections.length + ' ' + t('rpmApproval.batch.selectedSuffix')"
+      />
+      <el-form label-width="100px">
+        <el-form-item :label="t('rpmApproval.batch.rejectReasonLabel')" required>
+          <el-input
+            v-model="batchRejectRemark"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            :placeholder="t('rpmApproval.batch.rejectReasonPlaceholder')"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button :loading="batchLoading" type="danger" @click="submitBatchReject">{{ t('rpmApproval.form.confirm') }}</el-button>
+          <el-button @click="batchRejectVisible = false">{{ t('rpmApproval.form.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -262,7 +319,7 @@
 
 <script setup name="RpmApprovalManage" lang="ts">
 import { useI18n } from 'vue-i18n';
-import { getApprovalManageDetail, listApprovalHistory, listApprovalManage, submitApproval } from '@/api/rpm/approval/manage';
+import { batchSubmitApproval, getApprovalManageDetail, listApprovalHistory, listApprovalManage, submitApproval } from '@/api/rpm/approval/manage';
 import type { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
 import { useUserStore } from '@/store/modules/user';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
@@ -323,8 +380,69 @@ const initApprovalForm: ApprovalForm = {
 const approveForm = ref<ApprovalForm>({ ...initApprovalForm });
 
 const approveRules = computed(() => ({
-  approveResult: [{ required: true, message: t('rpmApproval.validation.approveResultRequired'), trigger: 'change' }]
+  approveResult: [{ required: true, message: t('rpmApproval.validation.approveResultRequired'), trigger: 'change' }],
+  remark:
+    approveForm.value.approveResult === 'REJECT'
+      ? [{ required: true, message: t('rpmApproval.validation.rejectRemarkRequired'), trigger: 'blur' }]
+      : []
 }));
+
+// 批量审批（仅可审批行可选；逐条容错由后端保证）
+const selectedRows = ref<ApprovalManageVO[]>([]);
+const approvableSelections = computed(() => selectedRows.value.filter((row) => canApprove(row)));
+const batchRejectVisible = ref(false);
+const batchRejectRemark = ref('');
+const batchLoading = ref(false);
+
+const handleSelectionChange = (rows: ApprovalManageVO[]) => {
+  selectedRows.value = rows;
+};
+
+const runBatchApprove = async (approveResult: 'PASS' | 'REJECT', remark?: string) => {
+  batchLoading.value = true;
+  try {
+    const res = await batchSubmitApproval({
+      projectIds: approvableSelections.value.map((row) => row.projectId as string | number),
+      approveResult,
+      remark
+    });
+    const data = res.data;
+    if (data && data.failCount > 0) {
+      const detail = data.failures.map((f) => `${f.id}: ${f.reason}`).join('\n');
+      proxy?.$modal.msgWarning(
+        `${t('rpmApproval.batch.resultSummary', { ok: data.successCount, fail: data.failCount })}\n${t('rpmApproval.batch.failDetail')}:\n${detail}`
+      );
+    } else {
+      proxy?.$modal.msgSuccess(t('rpmApproval.batch.resultSummary', { ok: data?.successCount ?? 0, fail: 0 }));
+    }
+    batchRejectVisible.value = false;
+    batchRejectRemark.value = '';
+    await getList();
+  } finally {
+    batchLoading.value = false;
+  }
+};
+
+const handleBatchPass = () => {
+  proxy?.$modal
+    .confirm(t('rpmApproval.batch.confirmPass', { n: approvableSelections.value.length }))
+    .then(() => runBatchApprove('PASS'))
+    .catch(() => {});
+};
+
+const handleOpenBatchReject = () => {
+  batchRejectRemark.value = '';
+  batchRejectVisible.value = true;
+};
+
+const submitBatchReject = () => {
+  const remark = batchRejectRemark.value.trim();
+  if (!remark) {
+    proxy?.$modal.msgWarning(t('rpmApproval.validation.rejectRemarkRequired'));
+    return;
+  }
+  runBatchApprove('REJECT', remark);
+};
 
 const getDefaultApplyStatusByRole = (): string | undefined => {
   const roles = useUserStore().roles || [];

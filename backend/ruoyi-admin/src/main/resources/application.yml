@@ -125,6 +125,8 @@ sa-token:
 security:
   # Cookie 会话允许的额外可信 Origin，逗号分隔；同源无需配置，禁止使用 *
   trusted-origins: ${SECURITY_TRUSTED_ORIGINS:}
+  # 租户列表是否允许按 Referer 头解析域名过滤（Referer 可伪造，生产必须保持 false；仅本地 hosts 调试在 dev 开启）
+  tenant-list-referer-enabled: ${TENANT_LIST_REFERER_ENABLED:false}
   # 排除路径
   excludes:
     - /*.html

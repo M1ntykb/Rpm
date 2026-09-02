@@ -7,6 +7,7 @@ import cn.hutool.json.JSONUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.core.utils.net.OutboundUrlGuard;
 import org.dromara.rpm.config.RpmApplyFormOcrProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -50,6 +51,7 @@ public class RpmApplyFormUnlimitedOcrClient {
                 return false;
             }
             try {
+                assertBaseUrlSafe(cfg);
                 String url = trimTrailingSlash(cfg.getBaseUrl()) + cfg.getHealthPath();
                 HttpResponse resp = HttpRequest.get(url).timeout(5_000).execute();
                 healthy = resp.isOk();
@@ -86,6 +88,7 @@ public class RpmApplyFormUnlimitedOcrClient {
 
     private String inferMultiPageVllm(
         List<String> pageImagesBase64, List<String> mimeTypes, RpmApplyFormOcrProperties.Unlimited cfg) {
+        assertBaseUrlSafe(cfg);
         List<Map<String, Object>> content = buildContent(pageImagesBase64, mimeTypes, resolvePrompt(cfg));
         Map<String, Object> payload = buildVllmPayload(content, cfg);
         String url = trimTrailingSlash(cfg.getBaseUrl()) + "/v1/chat/completions";
@@ -109,6 +112,7 @@ public class RpmApplyFormUnlimitedOcrClient {
 
     private String inferMultiPageSglang(
         List<String> pageImagesBase64, List<String> mimeTypes, RpmApplyFormOcrProperties.Unlimited cfg) {
+        assertBaseUrlSafe(cfg);
         List<Map<String, Object>> content = buildContent(pageImagesBase64, mimeTypes, resolvePrompt(cfg));
         Map<String, Object> payload = buildSglangPayload(content, cfg);
         String url = trimTrailingSlash(cfg.getBaseUrl()) + "/v1/chat/completions";
@@ -258,5 +262,13 @@ public class RpmApplyFormUnlimitedOcrClient {
             return "";
         }
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+    }
+
+    /**
+     * SSRF 防护：出站前校验 baseUrl（默认允许本机/内网侧车，链路本地与云元数据地址一律拒绝）。
+     */
+    private static void assertBaseUrlSafe(RpmApplyFormOcrProperties.Unlimited cfg) {
+        OutboundUrlGuard.assertSafe(cfg.getBaseUrl(),
+            new OutboundUrlGuard.Policy(false, cfg.isAllowLoopback(), cfg.isAllowPrivateNetwork()));
     }
 }

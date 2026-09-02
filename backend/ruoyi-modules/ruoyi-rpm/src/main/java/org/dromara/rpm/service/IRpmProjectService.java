@@ -215,6 +215,13 @@ public interface IRpmProjectService {
     void ensureProjectAccessible(Long projectId);
 
     /**
+     * 项目归属校验（子资源按 ID 读写前调用，防 IDOR）：
+     * 超管与科研管理角色（rpm_admin/rpm_manager）豁免；个人申报草稿走草稿隔离；
+     * 其余要求当前用户为项目负责人/创建人/申报人/项目成员。不可访问时与「项目不存在」同口径。
+     */
+    void ensureProjectAffiliated(Long projectId);
+
+    /**
      * 生成租户内项目编号（立项/历史归档确认时复用）。
      * 规则：HKYGS + 年份 + - + 类别 + 流水，如 HKYGS2026-C1。
      */

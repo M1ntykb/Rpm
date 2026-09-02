@@ -185,7 +185,14 @@
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="720px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select v-model="form.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
+          <el-select
+            v-model="form.projectId"
+            filterable
+            clearable
+            :placeholder="t('rpmCommon.validationProjectRequired')"
+            style="width: 100%"
+            @change="loadSameProjectMilestones(form.projectId)"
+          >
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -233,6 +240,14 @@
             :placeholder="t('rpmMilestone.actualDatePlaceholder')"
           />
         </el-form-item>
+        <el-form-item :label="t('rpmMilestone.predecessor')" prop="predecessorId">
+          <el-select v-model="form.predecessorId" clearable filterable :placeholder="t('rpmMilestone.predecessorPlaceholder')" style="width: 100%">
+            <el-option v-for="opt in predecessorOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('rpmMilestone.remindDaysBefore')" prop="remindDaysBefore">
+          <el-input v-model="form.remindDaysBefore" maxlength="50" :placeholder="t('rpmMilestone.remindDaysBeforePlaceholder')" />
+        </el-form-item>
         <el-form-item :label="t('rpmMilestone.completionNote')" prop="completionNote">
           <el-input v-model="form.completionNote" type="textarea" :rows="2" maxlength="2000" show-word-limit />
         </el-form-item>
@@ -247,6 +262,9 @@
         </el-form-item>
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" maxlength="500" show-word-limit />
+        </el-form-item>
+        <el-form-item v-if="form.milestoneId" :label="t('rpmCommon.changeReason')" prop="changeReason">
+          <el-input v-model="form.changeReason" maxlength="200" show-word-limit :placeholder="t('rpmCommon.changeReasonPlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -336,18 +354,45 @@ const initForm: ProjectMilestoneForm = {
   milestoneType: undefined,
   reportPeriod: undefined,
   milestoneStatus: '0',
+  predecessorId: undefined,
+  remindDaysBefore: undefined,
   planDate: undefined,
   actualDate: undefined,
   completionNote: undefined,
   documentUrl: undefined,
   attachmentOssIds: undefined,
   sortOrder: 0,
-  remark: undefined
+  remark: undefined,
+  changeReason: undefined
 };
 
 const form = ref<ProjectMilestoneForm>({ ...initForm });
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
+
+/** 前置里程碑候选：同项目其他里程碑（排除自身） */
+const sameProjectMilestones = ref<ProjectMilestoneVO[]>([]);
+const predecessorOptions = computed(() =>
+  sameProjectMilestones.value
+    .filter((m) => String(m.milestoneId) !== String(form.value.milestoneId ?? ''))
+    .map((m) => ({
+      label: (m.milestoneName || '') + (m.planDate ? `（${m.planDate}）` : ''),
+      value: m.milestoneId as string | number
+    }))
+);
+
+const loadSameProjectMilestones = async (projectId?: string | number) => {
+  if (!projectId) {
+    sameProjectMilestones.value = [];
+    return;
+  }
+  try {
+    const res = await listProjectMilestone({ projectId, pageNum: 1, pageSize: 200 });
+    sameProjectMilestones.value = res.rows || [];
+  } catch {
+    sameProjectMilestones.value = [];
+  }
+};
 const rpmOssUploadUrl = computed(() => (effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
 const rpmOssData = computed(() => (effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'MILESTONE' } : {}));
 
@@ -480,6 +525,7 @@ const resetForm = () => {
 
 const handleAdd = () => {
   resetForm();
+  loadSameProjectMilestones(queryParams.projectId);
   dialog.visible = true;
   dialog.title = t('rpmMilestone.dialogAdd');
 };
@@ -492,6 +538,7 @@ const handleUpdate = async (row?: ProjectMilestoneVO) => {
   if (form.value.sortOrder === undefined || form.value.sortOrder === null) {
     form.value.sortOrder = 0;
   }
+  loadSameProjectMilestones(form.value.projectId ?? queryParams.projectId);
   dialog.visible = true;
   dialog.title = t('rpmMilestone.dialogEdit');
 };

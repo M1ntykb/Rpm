@@ -150,6 +150,7 @@ public final class RpmApplyFormTemplateParser {
             applyOcrFallbackFields(text, vo);
         }
         refreshSectionBoundaries(vo);
+        sanitizeStructuredFields(vo);
         fillRecognizedFields(vo);
         if (vo.getRecognizedFields().values().stream().noneMatch(Boolean::booleanValue)) {
             vo.getParseNotes().add(ocrMode
@@ -258,6 +259,66 @@ public final class RpmApplyFormTemplateParser {
 
     private static final Pattern BARE_PLAN_PERIOD = Pattern.compile(
         "(\\d{4})\\.(\\d{1,2})\\s*[-—~至到]+\\s*(\\d{4})\\.(\\d{1,2})");
+
+    /** 金额字段合理上限（万元）：超出视为模型/OCR 识别异常，不落业务数据 */
+    private static final BigDecimal MAX_PLAUSIBLE_BUDGET_WAN = new BigDecimal("1000000");
+    private static final int MIN_PLAUSIBLE_YEAR = 1990;
+    private static final int MAX_PLAUSIBLE_YEAR = 2100;
+
+    /**
+     * 结构化字段格式校验（LLM01/LLM05 加固）：金额/日期明显异常时剔除并标记人工复核，
+     * 防止模型被注入或误识别产生的失控值静默落入业务数据。
+     */
+    private static void sanitizeStructuredFields(RpmApplyFormParseVo vo) {
+        if (vo.getTotalBudgetWan() != null && isImplausibleBudget(vo.getTotalBudgetWan())) {
+            vo.getParseNotes().add("项目总经费识别值异常（" + vo.getTotalBudgetWan() + " 万元），已剔除，需人工复核");
+            markReviewField(vo, "totalBudgetWan");
+            vo.setTotalBudgetWan(null);
+        }
+        if (vo.getAppliedBudgetWan() != null && isImplausibleBudget(vo.getAppliedBudgetWan())) {
+            vo.getParseNotes().add("申请经费识别值异常（" + vo.getAppliedBudgetWan() + " 万元），已剔除，需人工复核");
+            markReviewField(vo, "appliedBudgetWan");
+            vo.setAppliedBudgetWan(null);
+        }
+        vo.setApplyFillDate(plausibleDateOrNull(vo.getApplyFillDate(), "填报日期", "applyFillDate", vo));
+        vo.setPlanStartDate(plausibleDateOrNull(vo.getPlanStartDate(), "计划开始时间", "planStartDate", vo));
+        vo.setPlanEndDate(plausibleDateOrNull(vo.getPlanEndDate(), "计划结束时间", "planEndDate", vo));
+        if (vo.getPlanStartDate() != null && vo.getPlanEndDate() != null
+            && vo.getPlanEndDate().compareTo(vo.getPlanStartDate()) < 0) {
+            vo.getParseNotes().add("计划起止时间顺序异常（" + vo.getPlanStartDate() + " ~ "
+                + vo.getPlanEndDate() + "），需人工复核");
+            markReviewField(vo, "planStartDate");
+            markReviewField(vo, "planEndDate");
+        }
+    }
+
+    private static void markReviewField(RpmApplyFormParseVo vo, String fieldKey) {
+        if (!vo.getReviewFields().contains(fieldKey)) {
+            vo.getReviewFields().add(fieldKey);
+        }
+    }
+
+    private static boolean isImplausibleBudget(BigDecimal value) {
+        return value.signum() < 0 || value.compareTo(MAX_PLAUSIBLE_BUDGET_WAN) > 0;
+    }
+
+    private static String plausibleDateOrNull(String isoDate, String fieldLabel, String fieldKey, RpmApplyFormParseVo vo) {
+        if (StringUtils.isBlank(isoDate) || isoDate.length() < 4) {
+            return isoDate;
+        }
+        int year;
+        try {
+            year = Integer.parseInt(isoDate.substring(0, 4));
+        } catch (NumberFormatException ex) {
+            return isoDate;
+        }
+        if (year < MIN_PLAUSIBLE_YEAR || year > MAX_PLAUSIBLE_YEAR) {
+            vo.getParseNotes().add(fieldLabel + "识别值异常（" + isoDate + "），已剔除，需人工复核");
+            markReviewField(vo, fieldKey);
+            return null;
+        }
+        return isoDate;
+    }
 
     /** OCR 封面表格常丢失时，从预算表行等位置补全项目名称。 */
     private static void applyOcrFallbackFields(String text, RpmApplyFormParseVo vo) {

@@ -11,6 +11,12 @@ export interface ProjectMilestoneVO {
   milestoneType?: string;
   reportPeriod?: string;
   milestoneStatus?: string;
+  /** 前置里程碑ID（同项目；前置未完成时禁止标记完成） */
+  predecessorId?: string | number;
+  /** 前置里程碑名称（服务端填充） */
+  predecessorName?: string;
+  /** 提醒提前量天数（逗号分隔，空=默认 7/3/1） */
+  remindDaysBefore?: string;
   planDate?: string;
   actualDate?: string;
   completionNote?: string;
@@ -28,6 +34,8 @@ export interface ProjectMilestoneForm {
   milestoneType?: string;
   reportPeriod?: string;
   milestoneStatus?: string;
+  predecessorId?: string | number;
+  remindDaysBefore?: string;
   planDate?: string;
   actualDate?: string;
   completionNote?: string;
@@ -35,6 +43,7 @@ export interface ProjectMilestoneForm {
   attachmentOssIds?: string;
   sortOrder?: number;
   remark?: string;
+  changeReason?: string;
 }
 
 export const listProjectMilestone = (query?: Record<string, any>): AxiosPromise<ProjectMilestoneVO[]> => {

@@ -121,3 +121,37 @@ export function listAvailableParseFields(data: ApplyFormParseVO): string[] {
 export function needsOcrMemberHint(data: ApplyFormParseVO): boolean {
   return isOcrParseResult(data);
 }
+
+function stringifyParseField(data: ApplyFormParseVO, key: string): string {
+  switch (key) {
+    case 'totalBudgetWan':
+      return data.totalBudgetWan == null ? '' : String(data.totalBudgetWan);
+    case 'appliedBudgetWan':
+      return data.appliedBudgetWan == null ? '' : String(data.appliedBudgetWan);
+    case 'memberList':
+      return (data.memberList ?? [])
+        .map((m) => m.name ?? '')
+        .filter(Boolean)
+        .join(',');
+    case 'budgetLines':
+      return (data.budgetLines ?? [])
+        .map((l) => `${l.subjectCode ?? ''}:${l.amountWan ?? ''}`)
+        .join(',');
+    default: {
+      const v = (data as Record<string, unknown>)[key];
+      return v == null ? '' : String(v);
+    }
+  }
+}
+
+/** 将勾选字段的识别原文整理为回填留痕 payload */
+export function buildApplyFormOcrValues(data: ApplyFormParseVO, selected: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of selected) {
+    const v = stringifyParseField(data, key).trim();
+    if (v) {
+      out[key] = v;
+    }
+  }
+  return out;
+}

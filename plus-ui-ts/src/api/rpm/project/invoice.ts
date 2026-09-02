@@ -55,6 +55,7 @@ export interface InvoiceRecordForm {
   parseMessage?: string;
   rawText?: string;
   remark?: string;
+  changeReason?: string;
   ossIds?: Array<string | number>;
   invoiceIds?: Array<string | number>;
   budgetItemId?: string | number;

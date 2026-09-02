@@ -43,6 +43,15 @@ public class RpmProjectMilestoneVo implements Serializable {
     /** 0未开始 1进行中 2已完成 3延期 */
     private String milestoneStatus;
 
+    /** 前置里程碑ID（同项目） */
+    private Long predecessorId;
+
+    /** 前置里程碑名称（服务层填充，展示用） */
+    private String predecessorName;
+
+    /** 提醒提前量天数（逗号分隔；空=默认 7/3/1） */
+    private String remindDaysBefore;
+
     private String completionNote;
 
     private String documentUrl;

@@ -71,6 +71,9 @@ public class RpmInvoiceRecordBo extends BaseEntity {
 
     private String remark;
 
+    /** 变更原因（仅更新时写入履历，不落发票表） */
+    private String changeReason;
+
     /** 解析请求：OSS 文件 ID 列表 */
     private List<Long> ossIds;
 

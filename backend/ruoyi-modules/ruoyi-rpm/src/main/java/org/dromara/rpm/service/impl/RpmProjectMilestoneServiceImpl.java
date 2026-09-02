@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
+import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectMilestone;
 import org.dromara.rpm.domain.bo.RpmProjectMilestoneBo;
 import org.dromara.rpm.domain.vo.RpmProjectMilestoneSummaryVo;
@@ -17,6 +18,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.service.IRpmProjectMilestoneService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmBizChangeAuditSupport;
 import org.dromara.rpm.service.support.RpmMilestoneErrorMessages;
 import org.springframework.stereotype.Service;
 
@@ -25,8 +27,10 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -40,11 +44,13 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     private final RpmProjectMilestoneMapper milestoneMapper;
     private final RpmProjectMapper projectMapper;
     private final IRpmProjectService projectService;
+    private final RpmBizChangeAuditSupport bizChangeAuditSupport;
 
     @Override
     public TableDataInfo<RpmProjectMilestoneVo> queryPageList(RpmProjectMilestoneBo bo, PageQuery pageQuery) {
         List<Long> scopeIds = null;
         if (bo.getProjectId() != null) {
+            projectService.ensureProjectAffiliated(bo.getProjectId());
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         } else {
             scopeIds = projectService.listProjectIdsForInResearchModuleRead();
@@ -58,6 +64,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     @Override
     public RpmProjectMilestoneVo queryById(Long milestoneId) {
         RpmProjectMilestone milestone = mustGet(milestoneId);
+        projectService.ensureProjectAffiliated(milestone.getProjectId());
         projectService.ensureInProgressOrCompleted(milestone.getProjectId());
         RpmProjectMilestoneVo vo = milestoneToVo(milestone);
         fillProjectInfo(List.of(vo));
@@ -66,6 +73,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
 
     @Override
     public RpmProjectMilestoneSummaryVo querySummaryByProjectId(Long projectId) {
+        projectService.ensureProjectAffiliated(projectId);
         projectService.ensureInProgressOrCompleted(projectId);
         RpmProjectMilestoneSummaryVo vo = new RpmProjectMilestoneSummaryVo();
         vo.setProjectId(projectId);
@@ -106,6 +114,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
 
     @Override
     public Boolean insertByBo(RpmProjectMilestoneBo bo) {
+        projectService.ensureProjectAffiliated(bo.getProjectId());
         projectService.ensureInProgress(bo.getProjectId());
         RpmProjectMilestone add = milestoneFromBo(bo);
         validBeforeSave(add);
@@ -121,11 +130,19 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     @Override
     public Boolean updateByBo(RpmProjectMilestoneBo bo) {
         RpmProjectMilestone exist = mustGet(bo.getMilestoneId());
+        projectService.ensureProjectAffiliated(exist.getProjectId());
         projectService.ensureInProgress(exist.getProjectId());
         RpmProjectMilestone update = milestoneFromBo(bo);
         update.setProjectId(exist.getProjectId());
         validBeforeSave(update);
-        return milestoneMapper.updateById(update) > 0;
+        boolean ok = milestoneMapper.updateById(update) > 0;
+        if (ok) {
+            RpmProject project = projectMapper.selectById(exist.getProjectId());
+            RpmProjectMilestone fresh = milestoneMapper.selectById(exist.getMilestoneId());
+            bizChangeAuditSupport.logMilestoneUpdate(project, exist, fresh,
+                StringUtils.blankToDefault(bo.getChangeReason(), "修改里程碑"));
+        }
+        return ok;
     }
 
     @Override
@@ -136,6 +153,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
                 throw RpmMilestoneErrorMessages.deletePartialMissing();
             }
             for (RpmProjectMilestone ms : list) {
+                projectService.ensureProjectAffiliated(ms.getProjectId());
                 projectService.ensureInProgress(ms.getProjectId());
             }
         }
@@ -154,6 +172,28 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
             if (p != null) {
                 vo.setProjectName(p.getProjectName());
                 vo.setProjectNo(p.getProjectNo());
+            }
+        }
+        fillPredecessorNames(rows);
+    }
+
+    /** 填充前置里程碑名称（列表/详情展示依赖链用） */
+    private void fillPredecessorNames(List<RpmProjectMilestoneVo> rows) {
+        List<Long> predecessorIds = rows.stream()
+            .map(RpmProjectMilestoneVo::getPredecessorId)
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .toList();
+        if (predecessorIds.isEmpty()) {
+            return;
+        }
+        List<RpmProjectMilestone> predecessors = milestoneMapper.selectByIds(predecessorIds);
+        Map<Long, String> nameById = predecessors.stream()
+            .filter(m -> m.getMilestoneId() != null)
+            .collect(Collectors.toMap(RpmProjectMilestone::getMilestoneId, m -> StringUtils.blankToDefault(m.getMilestoneName(), ""), (a, b) -> a));
+        for (RpmProjectMilestoneVo vo : rows) {
+            if (vo.getPredecessorId() != null) {
+                vo.setPredecessorName(nameById.getOrDefault(vo.getPredecessorId(), ""));
             }
         }
     }
@@ -190,6 +230,8 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
         e.setPlanDate(bo.getPlanDate());
         e.setActualDate(bo.getActualDate());
         e.setMilestoneStatus(bo.getMilestoneStatus());
+        e.setPredecessorId(bo.getPredecessorId());
+        e.setRemindDaysBefore(bo.getRemindDaysBefore());
         e.setCompletionNote(bo.getCompletionNote());
         e.setDocumentUrl(bo.getDocumentUrl());
         e.setAttachmentOssIds(bo.getAttachmentOssIds());
@@ -214,6 +256,8 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
         vo.setPlanDate(milestone.getPlanDate());
         vo.setActualDate(milestone.getActualDate());
         vo.setMilestoneStatus(milestone.getMilestoneStatus());
+        vo.setPredecessorId(milestone.getPredecessorId());
+        vo.setRemindDaysBefore(milestone.getRemindDaysBefore());
         vo.setCompletionNote(milestone.getCompletionNote());
         vo.setDocumentUrl(milestone.getDocumentUrl());
         vo.setAttachmentOssIds(milestone.getAttachmentOssIds());
@@ -247,6 +291,46 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
             if (!"2".equals(status) && entity.getActualDate() != null) {
                 throw RpmMilestoneErrorMessages.actualDateOnlyWhenCompleted();
             }
+        }
+        validatePredecessor(entity);
+    }
+
+    /**
+     * 前置依赖校验（业务优化 5.4）：前置须为同项目其他里程碑；标记完成时前置必须已完成；
+     * 沿前置链检测循环依赖。
+     */
+    private void validatePredecessor(RpmProjectMilestone entity) {
+        Long predecessorId = entity.getPredecessorId();
+        if (predecessorId == null) {
+            return;
+        }
+        if (predecessorId.equals(entity.getMilestoneId())) {
+            throw RpmMilestoneErrorMessages.predecessorInvalid();
+        }
+        RpmProjectMilestone predecessor = milestoneMapper.selectById(predecessorId);
+        if (predecessor == null || !predecessorId.equals(predecessor.getMilestoneId())
+            || !java.util.Objects.equals(predecessor.getProjectId(), entity.getProjectId())) {
+            throw RpmMilestoneErrorMessages.predecessorInvalid();
+        }
+        // 标记完成时前置必须已完成（防逻辑矛盾）
+        if ("2".equals(entity.getMilestoneStatus()) && !"2".equals(predecessor.getMilestoneStatus())) {
+            throw RpmMilestoneErrorMessages.predecessorNotCompleted();
+        }
+        // 循环依赖检测：沿前置链向上，回到自身即环（防御性上限防脏数据死循环）
+        Set<Long> visited = new HashSet<>();
+        if (entity.getMilestoneId() != null) {
+            visited.add(entity.getMilestoneId());
+        }
+        Long cursor = predecessor.getPredecessorId();
+        while (cursor != null) {
+            if (!visited.add(cursor)) {
+                throw RpmMilestoneErrorMessages.predecessorCycle();
+            }
+            RpmProjectMilestone node = milestoneMapper.selectById(cursor);
+            if (node == null) {
+                break;
+            }
+            cursor = node.getPredecessorId();
         }
     }
 }

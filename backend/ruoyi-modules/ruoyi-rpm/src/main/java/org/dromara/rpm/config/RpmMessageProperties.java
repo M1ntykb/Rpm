@@ -21,6 +21,10 @@ public class RpmMessageProperties {
 
     private MilestoneRemind milestoneRemind = new MilestoneRemind();
 
+    private BudgetWarn budgetWarn = new BudgetWarn();
+
+    private ApprovalUrge approvalUrge = new ApprovalUrge();
+
     private Webhook webhook = new Webhook();
 
     @Data
@@ -40,6 +44,18 @@ public class RpmMessageProperties {
     }
 
     @Data
+    public static class BudgetWarn {
+        /** 预算执行预警启用的通道，如 SSE,LOG,WEBHOOK */
+        private List<String> channels = new ArrayList<>(List.of("SSE"));
+    }
+
+    @Data
+    public static class ApprovalUrge {
+        /** 审批超时催办启用的通道，如 SSE,LOG,WEBHOOK */
+        private List<String> channels = new ArrayList<>(List.of("SSE"));
+    }
+
+    @Data
     public static class Webhook {
         private boolean enabled = false;
         private String url = "";
@@ -47,5 +63,11 @@ public class RpmMessageProperties {
         private String secret = "";
         /** HTTP 超时毫秒 */
         private int timeoutMs = 5000;
+        /** SSRF 防护：是否仅允许 HTTPS（默认 true；内网网关联调可临时关闭） */
+        private boolean requireHttps = true;
+        /** SSRF 防护：是否允许私网地址目标（默认 false；企业内网网关场景可开启，链路本地/云元数据仍禁止） */
+        private boolean allowPrivateNetwork = false;
+        /** SSRF 防护：是否允许环回地址目标（默认 false；仅本机联调开启） */
+        private boolean allowLoopback = false;
     }
 }

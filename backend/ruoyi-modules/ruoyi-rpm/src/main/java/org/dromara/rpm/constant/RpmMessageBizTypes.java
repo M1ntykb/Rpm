@@ -8,6 +8,8 @@ public final class RpmMessageBizTypes {
     public static final String ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String MILESTONE_REMIND = "MILESTONE_REMIND";
     public static final String PERIOD_REMIND = "PERIOD_REMIND";
+    public static final String BUDGET_WARN = "BUDGET_WARN";
+    public static final String APPROVAL_URGE = "APPROVAL_URGE";
 
     public static final String NOTICE_STATUS_DRAFT = "DRAFT";
     public static final String NOTICE_STATUS_PUBLISHED = "PUBLISHED";

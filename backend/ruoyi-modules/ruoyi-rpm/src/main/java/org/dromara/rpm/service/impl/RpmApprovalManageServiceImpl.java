@@ -142,6 +142,12 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         }
         assertRoleCanApprove(project.getApplyStatus());
         String result = normalizeApproveResult(bo.getApproveResult());
+        // 驳回强制填写理由（批量与单条同口径）：理由写入审批意见并进入通知，减少驳回-追问来回
+        if (!"PASS".equals(result)
+            && StringUtils.isBlank(bo.getRemark())
+            && StringUtils.isBlank(joinOpinions(bo))) {
+            throw new ServiceException("驳回时必须填写驳回理由或审批意见");
+        }
         // 预申报/正式申报已挂流程时：非超管禁止审批页手工「通过」（应走流程中心）
         if (APPLY_PRE.equals(project.getApplyStatus()) || APPLY_FORMAL.equals(project.getApplyStatus())) {
             RpmApprovalCommonSupport.assertManualPassAllowedWhenFlowLinked(project.getFlowInstanceId(), result);

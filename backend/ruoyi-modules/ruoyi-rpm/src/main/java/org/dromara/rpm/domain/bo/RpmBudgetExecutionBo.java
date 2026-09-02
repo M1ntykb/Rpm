@@ -45,4 +45,7 @@ public class RpmBudgetExecutionBo extends BaseEntity {
     private Long invoiceOssId;
 
     private String remark;
+
+    /** 变更原因（仅更新时写入履历，不落执行表） */
+    private String changeReason;
 }

@@ -283,6 +283,9 @@
         <el-form-item :label="t('workflowSpel.remark')" prop="remark">
           <el-input v-model="form.remark" type="textarea" :rows="2" maxlength="500" show-word-limit />
         </el-form-item>
+        <el-form-item v-if="form.invoiceId" :label="t('rpmCommon.changeReason')" prop="changeReason">
+          <el-input v-model="form.changeReason" maxlength="200" show-word-limit :placeholder="t('rpmCommon.changeReasonPlaceholder')" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
@@ -433,7 +436,8 @@ const initForm: InvoiceRecordForm = {
   deptName: undefined,
   collectMethod: 'UPLOAD',
   parseStatus: 'SUCCESS',
-  remark: undefined
+  remark: undefined,
+  changeReason: undefined
 };
 const form = ref<InvoiceRecordForm>({ ...initForm });
 

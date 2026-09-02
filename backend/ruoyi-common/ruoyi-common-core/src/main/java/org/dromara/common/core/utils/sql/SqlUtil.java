@@ -7,6 +7,10 @@ import org.dromara.common.core.utils.StringUtils;
 /**
  * sql操作工具类
  *
+ * <p>安全约定：本类的 SQL 关键字黑名单（{@link #filterKeyword}）可被注释符、Unicode、
+ * 大小写变形等手段绕过，<b>不得作为 SQL 注入防护手段</b>，仅作辅助告警提示。
+ * 任何新增动态 SQL 必须走参数绑定；排序字段必须使用 {@link #escapeOrderBySql} 白名单校验。</p>
+ *
  * @author ruoyi
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)

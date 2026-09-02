@@ -25,6 +25,9 @@
         <el-button v-if="pdfLike" size="small" type="warning" plain @click="selectPdfRecommended">
           {{ t('projectApply.parse.pdfRecommended') }}
         </el-button>
+        <el-button v-if="result?.ossId" size="small" type="info" plain icon="View" @click="openOriginal">
+          {{ t('projectApply.parse.viewOriginal') }}
+        </el-button>
       </div>
 
       <template v-for="group in parseFieldGroups" :key="group.key">
@@ -35,9 +38,12 @@
               t('projectApply.parse.groupSelectAll')
             }}</el-button>
           </div>
-            <el-checkbox-group v-model="selectedFields" class="flex flex-col gap-1 pl-1">
+          <el-checkbox-group v-model="selectedFields" class="flex flex-col gap-1 pl-1">
             <el-checkbox v-for="key in group.fields.filter((f) => availableFields.includes(f))" :key="key" :value="key">
-              {{ parseFieldLabel(key) }}
+              <span>{{ parseFieldLabel(key) }}</span>
+              <el-tag v-if="isReviewField(key)" type="warning" size="small" effect="plain" class="ml-1">{{
+                t('projectApply.parse.reviewTag')
+              }}</el-tag>
             </el-checkbox>
           </el-checkbox-group>
         </div>
@@ -89,6 +95,7 @@ import {
 } from '@/utils/rpm/rpmApplyFormParse';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { openFilePreview } from '@/utils/filePreview';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -133,6 +140,17 @@ watch(
 
 const pdfLike = computed(() => (props.result ? isPdfParseResult(props.result) : false));
 const showOcrMemberHint = computed(() => (props.result ? needsOcrMemberHint(props.result) : false));
+
+/** 需人工复核字段（后端 sanitize 标记，5.5 高亮） */
+const reviewFieldSet = computed(() => new Set(props.result?.reviewFields ?? []));
+const isReviewField = (key: string) => reviewFieldSet.value.has(key);
+
+/** OCR 结果 ↔ 原文档对照：新窗口预览原始申报附件 */
+const openOriginal = () => {
+  if (props.result?.ossId) {
+    openFilePreview(props.result.ossId);
+  }
+};
 
 const memberPreview = computed(() => props.result?.memberList ?? []);
 

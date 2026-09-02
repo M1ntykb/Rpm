@@ -19,10 +19,12 @@ import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
+import org.dromara.rpm.domain.vo.RpmProjectLifecycleNodeVo;
 import org.dromara.rpm.domain.vo.RpmProjectManageOverviewVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
+import org.dromara.rpm.service.IRpmProjectLifecycleService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectTerminateService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -47,6 +49,7 @@ public class RpmProjectController extends BaseController {
 
     private final IRpmProjectService rpmProjectService;
     private final IRpmProjectTerminateService terminateService;
+    private final IRpmProjectLifecycleService lifecycleService;
 
     @SaCheckPermission("rpm:project:list")
     @GetMapping("/list")
@@ -71,6 +74,15 @@ public class RpmProjectController extends BaseController {
     @GetMapping("/{projectId}")
     public R<RpmProjectVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long projectId) {
         return R.ok(rpmProjectService.queryById(projectId));
+    }
+
+    /**
+     * 项目生命周期时间轴（业务优化 5.3）：申报 → 立项 → 在研 → 结题验收 → 完结 → 归档。
+     */
+    @SaCheckPermission("rpm:project:query")
+    @GetMapping("/{projectId}/lifecycle")
+    public R<List<RpmProjectLifecycleNodeVo>> lifecycle(@NotNull(message = "主键不能为空") @PathVariable Long projectId) {
+        return R.ok(lifecycleService.listLifecycleNodes(projectId));
     }
 
     @SaCheckPermission("rpm:project:add")

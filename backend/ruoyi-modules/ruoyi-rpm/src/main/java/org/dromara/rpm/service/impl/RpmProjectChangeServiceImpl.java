@@ -217,6 +217,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean approveByBo(RpmProjectChangeApproveBo bo) {
         RpmApprovalRoleSupport.assertManagerOrAdminForChangeApprove();
+        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {

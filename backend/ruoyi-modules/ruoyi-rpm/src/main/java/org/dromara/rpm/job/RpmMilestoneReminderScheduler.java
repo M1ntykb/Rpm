@@ -117,9 +117,11 @@ public class RpmMilestoneReminderScheduler {
             if (ms.getMilestoneId() == null || ms.getPlanDate() == null || ms.getProjectId() == null) {
                 continue;
             }
+            // 提醒提前量：里程碑自定义（remind_days_before，如 14,7,1）优先，否则默认 7/3/1
+            List<Integer> daysBeforeList = resolveDaysBefore(ms.getRemindDaysBefore());
             LocalDate planDate = toLocalDate(ms.getPlanDate());
             long days = ChronoUnit.DAYS.between(today, planDate);
-            if (!DAYS_BEFORE.contains((int) days)) {
+            if (!daysBeforeList.contains((int) days)) {
                 continue;
             }
             int daysBefore = (int) days;
@@ -183,6 +185,29 @@ public class RpmMilestoneReminderScheduler {
             return sqlDate.toLocalDate();
         }
         return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /** 解析自定义提醒提前量（逗号分隔天数，非法项忽略）；空则回退默认 7/3/1。 */
+    private static List<Integer> resolveDaysBefore(String remindDaysBefore) {
+        if (remindDaysBefore == null || remindDaysBefore.isBlank()) {
+            return DAYS_BEFORE;
+        }
+        List<Integer> parsed = new ArrayList<>();
+        for (String part : remindDaysBefore.split(",")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                int v = Integer.parseInt(trimmed);
+                if (v > 0 && v <= 365) {
+                    parsed.add(v);
+                }
+            } catch (NumberFormatException ignored) {
+                // 非法项忽略
+            }
+        }
+        return parsed.isEmpty() ? DAYS_BEFORE : parsed;
     }
 
     private String buildMessage(RpmProject p, RpmProjectMilestone ms, int daysBefore) {

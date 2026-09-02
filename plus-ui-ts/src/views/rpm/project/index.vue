@@ -768,7 +768,7 @@
 
 <script setup name="RpmProject" lang="ts">
 import { listProject, getProject, delProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
-import { parseApplyFormFromAttachment, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
+import { parseApplyFormFromAttachment, recordApplyFormParseApply, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
 import { listByIds as listOssByIds } from '@/api/system/oss';
 import type { OssVO } from '@/api/system/oss/types';
 import { getApplyBudget, saveApplyBudget } from '@/api/rpm/project/applyBudget';
@@ -791,7 +791,7 @@ import { useApplyFormParseTask } from '@/composables/rpm/useApplyFormParseTask';
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
 import ApplyFormBudgetSection from '@/views/rpm/project/components/ApplyFormBudgetSection.vue';
 import { APPLY_FORM_ASYNC_ENABLED, listActiveParseTasks, type ApplyFormParseTaskVO } from '@/api/rpm/project/applyFormParseTask';
-import { listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
+import { buildApplyFormOcrValues, isOcrParseResult, listAvailableParseFields } from '@/utils/rpm/rpmApplyFormParse';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
 import { ProjectForm, ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
@@ -1261,7 +1261,25 @@ const onParsePreviewApply = async (payload: { selectedFields: string[]; overwrit
     nextTick(() => applyBudgetSectionRef.value?.syncMajorEnabledFromLines());
   }
   syncTotalFromLines();
+  persistParseApplyAudit(payload.selectedFields, parsed);
   proxy?.$modal.msgSuccess(t('projectApply.parse.success'));
+};
+
+const persistParseApplyAudit = (selectedFields: string[], result: ApplyFormParseVO) => {
+  const projectId = form.value.projectId;
+  if (!projectId || !selectedFields.length) {
+    return;
+  }
+  void recordApplyFormParseApply({
+    projectId,
+    taskId: parseTask.task.value?.taskId,
+    ossId: result.ossId,
+    viaOcr: isOcrParseResult(result),
+    selectedFields,
+    ocrValues: buildApplyFormOcrValues(result, selectedFields)
+  }).catch(() => {
+    /* 留痕失败不阻断回填 */
+  });
 };
 
 const dialog = reactive<DialogOption>({

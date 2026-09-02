@@ -164,6 +164,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
         RpmApprovalSubmitBo bo = new RpmApprovalSubmitBo();
         bo.setProjectId(PID);
         bo.setApproveResult("REJECT");
+        bo.setRemark("材料不齐，退回预申报");
 
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             login.when(LoginHelper::isSuperAdmin).thenReturn(true);
@@ -171,7 +172,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService).terminateByInstanceId(eq(9001L), anyString());
+        verify(flwInstanceService).terminateInstanceInternal(eq(9001L), anyString());
 
         ArgumentCaptor<RpmProject> projectCaptor = ArgumentCaptor.forClass(RpmProject.class);
         verify(projectMapper).updateById(projectCaptor.capture());
@@ -206,7 +207,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService).terminateByInstanceId(eq(777L), contains("备注"));
+        verify(flwInstanceService).terminateInstanceInternal(eq(777L), contains("备注"));
     }
 
     @Test
@@ -222,6 +223,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
         RpmApprovalSubmitBo bo = new RpmApprovalSubmitBo();
         bo.setProjectId(PID);
         bo.setApproveResult("REJECT");
+        bo.setRemark("无流程模块驳回");
 
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             login.when(LoginHelper::isSuperAdmin).thenReturn(true);
@@ -229,7 +231,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService, never()).terminateByInstanceId(any(), anyString());
+        verify(flwInstanceService, never()).terminateInstanceInternal(any(), anyString());
 
         ArgumentCaptor<RpmProject> projectCaptor = ArgumentCaptor.forClass(RpmProject.class);
         verify(projectMapper).updateById(projectCaptor.capture());

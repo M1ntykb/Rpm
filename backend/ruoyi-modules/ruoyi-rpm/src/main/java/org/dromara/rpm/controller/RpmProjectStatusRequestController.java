@@ -12,10 +12,13 @@ import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.rpm.domain.bo.RpmBatchApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectStatusRequestApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectStatusRequestBo;
+import org.dromara.rpm.domain.vo.RpmBatchApproveResultVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusRequestVo;
 import org.dromara.rpm.service.IRpmProjectStatusRequestService;
+import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -63,5 +66,30 @@ public class RpmProjectStatusRequestController extends BaseController {
     @PutMapping("/approve")
     public R<Void> approve(@Validated @RequestBody RpmProjectStatusRequestApproveBo bo) {
         return toAjax(statusRequestService.approveByBo(bo));
+    }
+
+    /**
+     * 批量审批（逐条容错：单条失败不影响其余；Controller 层循环调用使每条走独立事务）
+     */
+    @SaCheckPermission("rpm:statusReq:approve")
+    @Log(title = "项目状态变更批量审批", businessType = BusinessType.UPDATE)
+    @PutMapping("/batchApprove")
+    public R<RpmBatchApproveResultVo> batchApprove(@Validated @RequestBody RpmBatchApproveBo bo) {
+        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
+        RpmBatchApproveResultVo result = new RpmBatchApproveResultVo();
+        result.setTotalCount(bo.getIds().size());
+        for (Long id : bo.getIds()) {
+            try {
+                RpmProjectStatusRequestApproveBo single = new RpmProjectStatusRequestApproveBo();
+                single.setRequestId(id);
+                single.setApproved(bo.getApproved());
+                single.setApproveRemark(bo.getApproveRemark());
+                statusRequestService.approveByBo(single);
+                result.addSuccess();
+            } catch (Exception ex) {
+                result.addFailure(id, ex.getMessage());
+            }
+        }
+        return R.ok(result);
     }
 }

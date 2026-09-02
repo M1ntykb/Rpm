@@ -70,6 +70,10 @@ public class RpmApplyFormOcrProperties {
         private String backend = "vllm";
         /** vLLM Docker 映射后默认 http://127.0.0.1:10000；SGLang 原生端口亦为 10000 */
         private String baseUrl = "http://127.0.0.1:10000";
+        /** SSRF 防护：是否允许 baseUrl 指向私网地址（默认 true，自建推理服务通常部署内网；链路本地/云元数据仍禁止） */
+        private boolean allowPrivateNetwork = true;
+        /** SSRF 防护：是否允许 baseUrl 指向环回地址（默认 true，本机 Docker 侧车场景；生产独立部署可收紧为 false） */
+        private boolean allowLoopback = true;
         /** vLLM 侧车模型 ID 通常为 baidu/Unlimited-OCR；SGLang 为 Unlimited-OCR */
         private String model = "baidu/Unlimited-OCR";
         /** vLLM 要求 prompt 含字面量 {@code <image>} 前缀 */

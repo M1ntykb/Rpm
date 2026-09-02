@@ -26,6 +26,7 @@ import org.dromara.rpm.service.IRpmBudgetExecutionService;
 import org.dromara.rpm.service.IRpmInvoiceRecordService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmBizChangeAuditSupport;
 import org.dromara.rpm.service.support.RpmInvoiceErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmSysOssMasterHelper;
@@ -59,6 +60,7 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
     private final IRpmBudgetExecutionService budgetExecutionService;
     private final RpmSysOssMasterHelper sysOssMasterHelper;
     private final InvoiceLocalParseService localParseService;
+    private final RpmBizChangeAuditSupport bizChangeAuditSupport;
 
     @Override
     public TableDataInfo<RpmInvoiceRecordVo> queryPageList(RpmInvoiceRecordBo bo, PageQuery pageQuery) {
@@ -195,7 +197,13 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
         RpmInvoiceRecord update = fromBo(bo);
         update.setProjectId(exist.getProjectId());
         RpmProjectDataScopeSync.fromProject(project, update);
-        return invoiceMapper.updateById(update) > 0;
+        boolean ok = invoiceMapper.updateById(update) > 0;
+        if (ok) {
+            RpmInvoiceRecord fresh = invoiceMapper.selectById(exist.getInvoiceId());
+            bizChangeAuditSupport.logInvoiceUpdate(project, exist, fresh,
+                StringUtils.blankToDefault(bo.getChangeReason(), "修改发票记录"));
+        }
+        return ok;
     }
 
     @Override

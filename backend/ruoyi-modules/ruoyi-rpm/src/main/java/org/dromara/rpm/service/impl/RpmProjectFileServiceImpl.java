@@ -45,6 +45,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     public TableDataInfo<RpmProjectFileVo> queryPageList(RpmProjectFileBo bo, PageQuery pageQuery) {
         List<Long> scopeIds = null;
         if (bo.getProjectId() != null) {
+            projectService.ensureProjectAffiliated(bo.getProjectId());
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         } else {
             scopeIds = projectService.listProjectIdsForInResearchModuleRead();
@@ -69,6 +70,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     @Override
     public RpmProjectFileVo queryById(Long fileId) {
         RpmProjectFile entity = mustGet(fileId);
+        projectService.ensureProjectAffiliated(entity.getProjectId());
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
         RpmProjectFileVo vo = projectFileToVo(entity);
         fillProjectInfo(List.of(vo));
@@ -94,6 +96,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
 
     @Override
     public Boolean insertByBo(RpmProjectFileBo bo) {
+        projectService.ensureProjectAffiliated(bo.getProjectId());
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureProjectFileWritable(bo.getProjectId());
         validDocType(bo.getDocTypeId());
@@ -104,6 +107,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     @Override
     public Boolean updateByBo(RpmProjectFileBo bo) {
         RpmProjectFile exist = mustGet(bo.getFileId());
+        projectService.ensureProjectAffiliated(exist.getProjectId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureProjectFileWritable(exist.getProjectId());
         validDocType(bo.getDocTypeId());
@@ -120,6 +124,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
                 throw RpmProjectFileErrorMessages.deletePartialMissing();
             }
             for (RpmProjectFile entity : list) {
+                projectService.ensureProjectAffiliated(entity.getProjectId());
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
                 projectService.ensureProjectFileWritable(entity.getProjectId());
             }
