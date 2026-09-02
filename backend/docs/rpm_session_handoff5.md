@@ -4449,7 +4449,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 > 追加时间：2026-09-02 晚。依据审计报告全文执行与当日代码/单测结果写，不臆造。  
 > 审计原文：[security_business_audit_report_2026-09-02.md](./security_business_audit_report_2026-09-02.md)。  
 > 会话：[安全审计报告执行](e286bb7b-9b3c-4ea7-92e4-b28d1fa02965)。  
-> **已提交并推送 `origin/master` + `github/master`（内网 + GitHub 私有镜像）。**
+> **已提交 `6705855` 并推送 `origin/master` + `github/master`（内网 + GitHub 私有镜像）。**
 
 用户要求按报告 **全部执行**：安全 RA-01～RA-07、RA-08 IDOR Service 层全覆盖、RA-09 生产配置/日志确认，以及业务 5.1～5.9（快赢 + 中期 + 长期）。RA-02 配置来源不确定时按保守方案直接加 SSRF 校验。
 
@@ -4523,7 +4523,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 | 项 | 说明 |
 |----|------|
-| 提交 | **已提交并双远程推送**（`origin` 内网 + `github` `M1ntykb/Rpm`）。整包：安全 RA + 业务 5.1～5.9 + 4 份 DDL + 审计报告 + 本 handoff |
+| 提交 | **`6705855` 已双远程推送**（`origin` 内网 + `github` `M1ntykb/Rpm`）。整包：安全 RA + 业务 5.1～5.9 + 4 份 DDL + 审计报告 + 本 handoff |
 | 报告 | 已入库：`backend/docs/security_business_audit_report_2026-09-02.md` |
 | 续接勿丢 | 发版前仍须先跑本机/远程 4 份 `*_module.sql`；代码已在 master |
 
@@ -4531,7 +4531,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 1. [ ] **先在本机从库执行第三节 4 份 DDL**，再 IDEA `-Pdev` 启动冒烟（不设 `MONITOR_PASSWORD` 等，应看到启动成功；8080 若被 `rpm-ruoyi-admin` 占用先停容器）。
 2. [ ] 业务手测：预算预警进度条、审批批量驳回必填、详情时间轴、里程碑前置、OCR 黄标+原文、通知偏好、综合报告导出、租户切换 Tag、识别回填后准确率与履历。
-3. [x] 代码已 commit 并推送 `origin` + `github`（2026-09-02 晚）。
+3. [x] 代码已 commit `6705855` 并推送 `origin` + `github`（2026-09-02 晚）。
 4. [ ] 远程：结构补丁未进 `rpm_remote_db_sync.ps1`；发版前补登记。运维侧 RA-09 余 2 项（真实 `trusted-origins`、凭据轮换）代码无法闭环。
 5. [ ] 09-01 A 线五条业务抽验仍待人工（与本日改动独立）。
 
