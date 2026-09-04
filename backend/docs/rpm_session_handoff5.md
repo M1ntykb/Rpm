@@ -4483,9 +4483,9 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 **未按报告原文做满的边界（避免下会话误以为已有）：** 5.2 未新建独立「代办工作台」页（沿用审批管理）；5.7 是 Excel 不是 Word/PDF，未另开院级宏观大屏；5.9 成员表/预算明细行不在项目主表上，保存时不计入修订对比。
 
-### 三、SQL（本机/远程均未执行）
+### 三、SQL（2026-09-04 本机 + 远程从库均已执行）
 
-从库补丁，发版或 IDEA 连库前必须先跑，否则调度器/偏好/里程碑前置列会直接 SQL 失败：
+从库 `rpm_research_project` 补丁。2026-09-04 已在本机 `127.0.0.1` 与远程 `172.16.17.102` 对等执行并核对列一致；`rpm_remote_db_sync.ps1` 的 `$slavePatches` 已登记（重跑时 `CREATE IF NOT EXISTS` 无害，里程碑 `ALTER` 的 1060 由脚本忽略）：
 
 | 文件 | 内容 |
 |------|------|
@@ -4502,7 +4502,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | 测试对齐 | ① 正式申报驳回 mock 改为 `terminateInstanceInternal`（实现已不用 `terminateByInstanceId`）；② 草稿批量删除补 `LoginHelper` 超管 mock；③ 驳回用例补填理由（对齐 5.2 必填） |
 | 前端 | `plus-ui-ts` `npm run build:dev` 通过（约 34s） |
 | IDEA `dev` 启动冒烟 | **未做**（未看到「科研项目管理系统启动成功」） |
-| 本机从库 DDL | **未执行** |
+| 本机从库 DDL | **已执行**（2026-09-04，与远程从库对等） |
 
 ### 五、关键路径与坑
 
@@ -4525,14 +4525,14 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 |----|------|
 | 提交 | **`6705855` 已双远程推送**（`origin` 内网 + `github` `M1ntykb/Rpm`）。整包：安全 RA + 业务 5.1～5.9 + 4 份 DDL + 审计报告 + 本 handoff |
 | 报告 | 已入库：`backend/docs/security_business_audit_report_2026-09-02.md` |
-| 续接勿丢 | 发版前仍须先跑本机/远程 4 份 `*_module.sql`；代码已在 master |
+| 续接勿丢 | 4 份 DDL 已在本机+远程从库落地；后续环境用 `rpm_remote_db_sync.ps1` 重放即可 |
 
 ### 七、未决 / 下一窗口第一动作
 
-1. [ ] **先在本机从库执行第三节 4 份 DDL**，再 IDEA `-Pdev` 启动冒烟（不设 `MONITOR_PASSWORD` 等，应看到启动成功；8080 若被 `rpm-ruoyi-admin` 占用先停容器）。
+1. [x] **本机 + 远程从库已执行第三节 4 份 DDL**（2026-09-04）。下一步：IDEA `-Pdev` 启动冒烟（不设 `MONITOR_PASSWORD` 等，应看到启动成功；8080 若被 `rpm-ruoyi-admin` 占用先停容器）。
 2. [ ] 业务手测：预算预警进度条、审批批量驳回必填、详情时间轴、里程碑前置、OCR 黄标+原文、通知偏好、综合报告导出、租户切换 Tag、识别回填后准确率与履历。
 3. [x] 代码已 commit `6705855` 并推送 `origin` + `github`（2026-09-02 晚）。
-4. [ ] 远程：结构补丁未进 `rpm_remote_db_sync.ps1`；发版前补登记。运维侧 RA-09 余 2 项（真实 `trusted-origins`、凭据轮换）代码无法闭环。
+4. [x] 4 份结构补丁已登记进 `rpm_remote_db_sync.ps1` `$slavePatches`。运维侧 RA-09 余 2 项（真实 `trusted-origins`、凭据轮换）代码无法闭环。
 5. [ ] 09-01 A 线五条业务抽验仍待人工（与本日改动独立）。
 
 ---
@@ -4544,7 +4544,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | 线 | 主题 | 状态 |
 |----|------|------|
 | F | 安全审计 RA-01～RA-09（Referer / SSRF / magic bytes / OCR 清洗 / HTTP 文案 / SqlUtil 注释 / 去反调试 / IDOR / token 日志脱敏） | **已入库并双远程推送**；RA-09 余 2 项运维侧 |
-| G | 业务 5.1～5.9（预警、批量审批+催办、时间轴、里程碑依赖、OCR 复核、通知偏好、综合报告、多租户 Tag、识别准确率与变更履历） | **已入库并双远程推送**；4 份 DDL **本机未执行** |
-| 验证 | rpm **306/0/0/3**；前端 `build:dev` 通过 | IDEA `dev` 启动与库补丁 **未做** |
+| G | 业务 5.1～5.9（预警、批量审批+催办、时间轴、里程碑依赖、OCR 复核、通知偏好、综合报告、多租户 Tag、识别准确率与变更履历） | **已入库并双远程推送**；4 份 DDL **本机+远程从库已执行**（2026-09-04） |
+| 验证 | rpm **306/0/0/3**；前端 `build:dev` 通过 | IDEA `dev` 启动冒烟 **未做** |
 
-**建议下一窗口第一动作：**本机从库跑 4 份 `*_module.sql` → IDEA `-Pdev` 启动冒烟 → 按第七节清单做业务手测。
+**建议下一窗口第一动作：**IDEA `-Pdev` 启动冒烟 → 按第七节清单做业务手测。

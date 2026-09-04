@@ -63,7 +63,11 @@ $slavePatches = @(
     'rpm_plan_purpose_project_kind_slave_patch.sql',
     'rpm_project_upgrade.sql',
     'rpm_project_special_ext.sql',
-    'rpm_project_member_dept_id_patch.sql'
+    'rpm_project_member_dept_id_patch.sql',
+    'rpm_budget_warn_log_module.sql',
+    'rpm_approval_urge_log_module.sql',
+    'rpm_user_notify_preference_module.sql',
+    'rpm_milestone_dependency_module.sql'
 )
 
 $mainPatches = @(
