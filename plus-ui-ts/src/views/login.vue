@@ -18,7 +18,10 @@
             <h3 class="title">{{ proxy.$t('login.pageTitle') }}</h3>
             <div class="title-desc">{{ proxy.$t('login.pageDesc') }}</div>
           </div>
-          <lang-select />
+          <div class="title-box-actions">
+            <theme-switch />
+            <lang-select />
+          </div>
         </div>
         <el-form-item v-if="tenantEnabled" prop="tenantId">
           <el-select v-model="loginForm.tenantId" filterable :placeholder="proxy.$t('login.selectPlaceholder')" style="width: 100%">
@@ -119,6 +122,7 @@ import { resolveAuthErrorMessage } from '@/utils/authFeedback';
 import { normalizeInternalRedirect } from '@/utils/securityUrl';
 import { to } from 'await-to-js';
 import { useI18n } from 'vue-i18n';
+import ThemeSwitch from '@/components/ThemeSwitch/index.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -462,11 +466,20 @@ watch(
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
 
   .title {
     margin: 0 0 6px 0;
     color: var(--el-color-primary, #4361ee);
     font-size: 28px;
+  }
+
+  .title-box-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding-top: 4px;
   }
 
   :deep(.lang-select--style) {

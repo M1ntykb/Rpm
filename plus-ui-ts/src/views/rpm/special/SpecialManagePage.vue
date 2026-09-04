@@ -35,6 +35,7 @@
 import { getProject, listProject } from '@/api/rpm/project';
 import type { ProjectVO } from '@/api/rpm/project/types';
 import ProjectDetailContent from '@/views/rpm/project/manage/components/ProjectDetailContent.vue';
+import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
   kind: 'OPEN_TOPIC' | 'COOP_RD';

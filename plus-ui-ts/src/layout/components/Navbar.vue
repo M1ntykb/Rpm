@@ -41,6 +41,8 @@
           <screenfull id="screenfull" class="right-menu-item hover-effect" />
         </el-tooltip>
 
+        <theme-switch class="navbar-theme-switch" />
+
         <el-tooltip :content="proxy.$t('navbar.language')" effect="dark" placement="bottom">
           <lang-select id="lang-select" class="right-menu-item hover-effect" />
         </el-tooltip>
@@ -55,6 +57,7 @@
             <svg-icon class-name="search-icon" icon-class="search" />
           </div>
         </el-tooltip>
+        <theme-switch class="navbar-theme-switch" />
         <el-tooltip :content="proxy.$t('navbar.language')" effect="dark" placement="bottom">
           <lang-select id="lang-select-mobile" class="right-menu-item hover-effect" />
         </el-tooltip>
@@ -110,6 +113,7 @@
 
 <script setup lang="ts">
 import SearchMenu from './TopBar/search.vue';
+import ThemeSwitch from '@/components/ThemeSwitch/index.vue';
 import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import { useSettingsStore } from '@/store/modules/settings';
@@ -299,6 +303,13 @@ const handleCommand = (command: string) => {
 
     &:focus {
       outline: none;
+    }
+
+    .navbar-theme-switch {
+      display: inline-flex;
+      align-items: center;
+      margin: 0 10px;
+      flex-shrink: 0;
     }
 
     .right-menu-item {

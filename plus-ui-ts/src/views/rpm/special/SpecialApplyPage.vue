@@ -158,6 +158,7 @@ import type { DeptTreeVO } from '@/api/system/dept/types';
 import type { UserVO } from '@/api/system/user/types';
 import FileUpload from '@/components/FileUpload/index.vue';
 import ApplyFormMembersSection from '@/views/rpm/project/components/ApplyFormMembersSection.vue';
+import { useI18n } from 'vue-i18n';
 
 const props = defineProps<{
   kind: 'OPEN_TOPIC' | 'COOP_RD';

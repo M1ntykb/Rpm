@@ -40,6 +40,15 @@ class ProductionSecretChecksTest {
     }
 
     @Test
+    void wildcardWebsocketOriginFails() {
+        MockEnvironment env = validEnv();
+        env.setProperty("websocket.allowedOrigins", "https://app.example.com,*");
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+            () -> ProductionSecretChecks.validate(env));
+        assertTrue(ex.getMessage().contains("WEBSOCKET_ALLOWED_ORIGINS"));
+    }
+
+    @Test
     void knownDevJwtDefaultFails() {
         MockEnvironment env = validEnv();
         env.setProperty("sa-token.jwt-secret-key", ProductionSecretChecks.DEV_JWT_DEFAULT);

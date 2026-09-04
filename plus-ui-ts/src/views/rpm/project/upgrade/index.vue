@@ -146,6 +146,7 @@ import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
 import { getProject } from '@/api/rpm/project';
 import type { ProjectVO } from '@/api/rpm/project/types';
+import { useI18n } from 'vue-i18n';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();

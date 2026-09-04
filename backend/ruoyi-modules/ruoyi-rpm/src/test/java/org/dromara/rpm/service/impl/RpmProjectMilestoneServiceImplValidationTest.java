@@ -14,12 +14,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Date;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @Tag("dev")
 @ExtendWith(MockitoExtension.class)
@@ -52,5 +55,40 @@ class RpmProjectMilestoneServiceImplValidationTest {
 
         assertEquals(RpmMilestoneErrorMessages.CODE_STATUS_INVALID, ex.getCode());
         verify(milestoneMapper, never()).insert(any(RpmProjectMilestone.class));
+    }
+
+    @Test
+    void updateByBo_whenPredecessorNotCompleted_shouldThrow520308() {
+        long milestoneId = 1001L;
+        long predecessorId = 1000L;
+        doNothing().when(projectService).ensureInProgress(PROJECT_ID);
+
+        RpmProjectMilestone exist = new RpmProjectMilestone();
+        exist.setMilestoneId(milestoneId);
+        exist.setProjectId(PROJECT_ID);
+        exist.setMilestoneName("后续节点");
+        exist.setMilestoneStatus("0");
+
+        RpmProjectMilestone predecessor = new RpmProjectMilestone();
+        predecessor.setMilestoneId(predecessorId);
+        predecessor.setProjectId(PROJECT_ID);
+        predecessor.setMilestoneName("前置节点");
+        predecessor.setMilestoneStatus("0");
+
+        when(milestoneMapper.selectById(milestoneId)).thenReturn(exist);
+        when(milestoneMapper.selectById(predecessorId)).thenReturn(predecessor);
+
+        RpmProjectMilestoneBo bo = new RpmProjectMilestoneBo();
+        bo.setMilestoneId(milestoneId);
+        bo.setProjectId(PROJECT_ID);
+        bo.setMilestoneName("后续节点");
+        bo.setPredecessorId(predecessorId);
+        bo.setMilestoneStatus("2");
+        bo.setActualDate(new Date());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> milestoneService.updateByBo(bo));
+
+        assertEquals(RpmMilestoneErrorMessages.CODE_PREDECESSOR_NOT_COMPLETED, ex.getCode());
+        verify(milestoneMapper, never()).updateById(any(RpmProjectMilestone.class));
     }
 }

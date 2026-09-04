@@ -138,6 +138,13 @@ rpm:
       member-region-bottom-ratio: 0.96
       member-region-page-seg-mode: 4
 
+--- # RA-09：跨域 Cookie / WebSocket Origin 白名单（同源部署可留空；禁止 *）
+security:
+  trusted-origins: ${SECURITY_TRUSTED_ORIGINS:}
+
+websocket:
+  allowedOrigins: ${WEBSOCKET_ALLOWED_ORIGINS:}
+
 mail:
   enabled: false
 

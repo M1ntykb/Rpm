@@ -4501,7 +4501,7 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | rpm 单测 | **306 run / 0 fail / 0 error / 3 skipped**（`mvn -pl ruoyi-modules/ruoyi-rpm -Pdev "-Dprofiles.active=dev" test`）。3 skip 为 OCR 集成/外连依赖，非失败 |
 | 测试对齐 | ① 正式申报驳回 mock 改为 `terminateInstanceInternal`（实现已不用 `terminateByInstanceId`）；② 草稿批量删除补 `LoginHelper` 超管 mock；③ 驳回用例补填理由（对齐 5.2 必填） |
 | 前端 | `plus-ui-ts` `npm run build:dev` 通过（约 34s） |
-| IDEA `dev` 启动冒烟 | **未做**（未看到「科研项目管理系统启动成功」） |
+| IDEA `dev` 启动冒烟 | **2026-09-04 已做**（见文末「09-04 启动冒烟与业务手测」）：`mvn -pl ruoyi-admin -Pdev spring-boot:run`，未设 `MONITOR_PASSWORD`/`JWT_SECRET_KEY`/`API_DECRYPT_*`；`Started DromaraApplication in 12.906 seconds`；`GET /auth/code` 200 |
 | 本机从库 DDL | **已执行**（2026-09-04，与远程从库对等） |
 
 ### 五、关键路径与坑
@@ -4529,11 +4529,11 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 ### 七、未决 / 下一窗口第一动作
 
-1. [x] **本机 + 远程从库已执行第三节 4 份 DDL**（2026-09-04）。下一步：IDEA `-Pdev` 启动冒烟（不设 `MONITOR_PASSWORD` 等，应看到启动成功；8080 若被 `rpm-ruoyi-admin` 占用先停容器）。
-2. [ ] 业务手测：预算预警进度条、审批批量驳回必填、详情时间轴、里程碑前置、OCR 黄标+原文、通知偏好、综合报告导出、租户切换 Tag、识别回填后准确率与履历。
+1. [x] **本机 + 远程从库已执行第三节 4 份 DDL**（2026-09-04）。
+2. [x] **2026-09-04 IDEA 等价 `dev` 启动 + 5.1～5.9 接口手测**（见文末专节）。**同日下午已用 Playwright 补齐 8 项浏览器点击**（见文末「浏览器 UI 手测」专节）；OCR 黄标为拦截 `parseTask` 的 UI 绑定验证，非真 OCR。
 3. [x] 代码已 commit `6705855` 并推送 `origin` + `github`（2026-09-02 晚）。
-4. [x] 4 份结构补丁已登记进 `rpm_remote_db_sync.ps1` `$slavePatches`。运维侧 RA-09 余 2 项（真实 `trusted-origins`、凭据轮换）代码无法闭环。
-5. [ ] 09-01 A 线五条业务抽验仍待人工（与本日改动独立）。
+4. [x] 4 份结构补丁已登记进 `rpm_remote_db_sync.ps1` `$slavePatches`。RA-09 代码侧：prod/docker 占位 + `.env.example` 变量名 + 通配符单测已齐；**真实域名注入与凭据轮换仍是运维侧**。
+5. [x] 09-01 A 线五条业务抽验已于 2026-09-04 傍晚做完（见文末「未决项闭环」专节）。升类驳回回类无库内 REJECTED 样本，以单测 `finishByWorkflow_reject_revertsCategoryToFrom` 为准，**未真驳业务单**。
 
 ---
 
@@ -4545,6 +4545,193 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 |----|------|------|
 | F | 安全审计 RA-01～RA-09（Referer / SSRF / magic bytes / OCR 清洗 / HTTP 文案 / SqlUtil 注释 / 去反调试 / IDOR / token 日志脱敏） | **已入库并双远程推送**；RA-09 余 2 项运维侧 |
 | G | 业务 5.1～5.9（预警、批量审批+催办、时间轴、里程碑依赖、OCR 复核、通知偏好、综合报告、多租户 Tag、识别准确率与变更履历） | **已入库并双远程推送**；4 份 DDL **本机+远程从库已执行**（2026-09-04） |
-| 验证 | rpm **306/0/0/3**；前端 `build:dev` 通过 | IDEA `dev` 启动冒烟 **未做** |
+| 验证 | rpm **306/0/0/3**；前端 `build:dev` 通过 | **09-04** `dev` 启动成功 + 5.1～5.9 接口手测 + **8 项浏览器点击均 PASS** |
 
-**建议下一窗口第一动作：**IDEA `-Pdev` 启动冒烟 → 按第七节清单做业务手测。
+**建议下一窗口第一动作：**确认是否把未提交前端（主题按钮 / 语言标签 / 首页工作台 / 开放课题 `useI18n` 导入）与本 handoff、RA-09 `.env.example` 一并 commit。5.5 真 OCR 仍缺 doc/docx/pdf 样表（400001 附件是 `.txt`）。
+
+---
+
+## 续接工作记录（2026-09-04，IDEA `dev` 启动冒烟 + 业务手测）
+
+> 追加时间：2026-09-04 上午。本机无 Chrome DevTools MCP，业务项以 **HTTP 接口 + 前端入口可达** 验收；视觉控件（进度条/黄标/Tag）未在浏览器里逐页点击。
+
+### 一、启动冒烟（IDEA 等价）
+
+| 项 | 结果 |
+|----|------|
+| 命令 | `backend` 下 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install` 后 `mvn -pl ruoyi-admin -Pdev spring-boot:run` |
+| 密钥环境 | **未设** `MONITOR_PASSWORD` / `JWT_SECRET_KEY` / `API_DECRYPT_*`；本机用户环境已有 `RPM_REDIS_PASSWORD`、`SNAIL_JOB_TOKEN`（与 IDEA 继承用户环境一致）。Redis 走 `application-dev.yml` 远端 `172.16.17.102` db11 |
+| 端口 | 8080 空闲；Docker Desktop 未开 |
+| Spring | **`Started DromaraApplication in 12.906 seconds`**（09:26:55）。控制台 `System.out` 中文「启动成功」在捕获日志里因编码未原样出现，以 Spring 启动完成 + 接口 200 为准 |
+| 健康 | `GET /auth/code` **200**；`GET /auth/tenant/list` **200**（`Origin: http://localhost`） |
+| 副作用 | SnailJob 本机 `127.0.0.1:17888` 未起，gRPC `TRANSIENT_FAILURE` 心跳报错，**不阻断**主应用 |
+| 新表已干活 | 调度器 09:30 向 `rpm_budget_warn_log` **INSERT** `project_id=400003, IDLE/IDLE_3M`（列存在、无 SQL 失败） |
+
+前端：`plus-ui-ts` `npm run dev` → `http://127.0.0.1:80/` **200**；经 Vite 代理 `GET /dev-api/auth/code` **200**。
+
+登录：`POST /auth/login` 带 `@ApiEncrypt`，明文体会 **403**「没有访问权限，请联系管理员授权」。手测用 AES/CBC + `encrypt-key` RSA 头后 **admin 登录成功**。
+
+### 二、业务 5.1～5.9（admin，项目 400003 为主）
+
+| 项 | 测法 | 结果 |
+|----|------|------|
+| 5.1 预算预警/进度 | `GET /rpm/project/budgetManage/dashboard/400003`；库表 `rpm_budget_warn_log` | **通过**：`subjectExecutions` 1 行 `ratePercent=0.00`（看板可绑 `el-progress`）；调度已写 IDLE_3M |
+| 5.2 驳回必填 + 审批列表 | `PUT /rpm/project/changeRequest/batchApprove` `approved=false` 空理由；`GET /rpm/approval/manage/list` | **通过**：返回「驳回时必须填写驳回理由」（未改业务行）；审批列表 total=8 |
+| 5.3 时间轴 | `GET /rpm/project/400003/lifecycle` | **通过**：6 节点（申报准备/审批通过/在研执行/验收结题/完结/归档），状态 `REACHED,REACHED,CURRENT,PENDING,PENDING,PENDING` |
+| 5.4 里程碑前置 | `GET .../milestone/list?projectId=490001`；`GET /rpm/project/dashboard/todos` | **通过**：5 行含 `predecessorId` 字段（存量均为空）；todos=1、danger=0。未做「未完成前置禁止完成」写路径 |
+| 5.5 OCR 黄标+原文 | 在研 400003 调 `parseTask/active`；改草稿 400001 | 在研 **500**「仅草稿状态的项目支持从申报附件识别填充」（守卫预期）。草稿 **200、active=0**。库内无带 `reviewFields` 的识别结果，**黄标/查看原文未点到真实样本** |
+| 5.6 通知偏好 | `GET/PUT /rpm/notifyPreference/my` | **通过**：PUT `ANNOUNCEMENT=true` 落表；inbox list 200 |
+| 5.7 综合报告 | `POST /rpm/project/report/export/400003` | **通过**：xlsx **7708** 字节，文件头 `PK` |
+| 5.8 多租户 Tag | `GET /auth/tenant/list`；Navbar `v-if="dynamic && currentTenantName"` | 租户开关开着，本机只有 **1** 个租户 `000000`，动态租户黄 Tag **不会出现**（缺第二个租户） |
+| 5.9 准确率/履历 | `GET .../accuracyStats`；过程记录 | 接口 **200**：400001/400003 的 applied/revised 均为 0（演示数据未走过识别回填）。过程记录能查出 `BUDGET_REVISION` 等履历，无 `APPLY_FORM_OCR` 样本 |
+
+### 三、浏览器点击（2026-09-04 下午已补；详见文末专节）
+
+经费看板进度条、审批页批量驳回弹窗、详情页横向时间轴、里程碑表单前置下拉、识别预览黄标+原文、消息页偏好开关、详情页报告下载按钮、Navbar 动态租户 Tag：**8/8 PASS**。
+
+当时本机服务：后端 `127.0.0.1:8080`（Maven `spring-boot:run`），前端 `127.0.0.1:80`（Vite）。
+
+---
+
+## 续接工作记录（2026-09-04 下午，浏览器 8 项 UI 手测）
+
+> 追加时间：2026-09-04 上午接口冒烟之后。本机无 Chrome DevTools MCP，改用 gitignore 目录 `backend/docs/_ui_verify/` 下 Playwright Chromium（`headless`，`admin` / `123456`，Vite `http://127.0.0.1:80`）。截图与 `results.json` 均在该目录，**不入库**。
+
+账号：`admin`。页面 `goto` 一律 `domcontentloaded`（SSE 导致 `networkidle` 永不结束）。Element Plus 按钮文案带空格（`确 定` / `取 消`）。
+
+### 一、逐项结果
+
+| 项 | 入口 | 点了什么 | 结果 |
+|----|------|----------|------|
+| 5.1 经费看板进度条 | `/rpm/funding/budgetManage?projectId=400003` | 直达看板（避开项目下拉传送门） | **PASS**：科目「123」出现 `.el-progress`，文案 `0 / 5,000,000`、`0.00%`（与上午接口 `ratePercent=0.00` 一致） |
+| 5.2 审批批量驳回弹窗 | `/rpmApproval/manage` | 勾 1 行 → 批量驳回 → 空理由点「确 定」→「取 消」 | **PASS**：弹窗标题「批量驳回」、必填「驳回理由」0/500；顶栏 warning「驳回时必须填写驳回理由」；**未提交驳回** |
+| 5.3 详情横向时间轴 | `/rpm/execution/projectDetail?projectId=400003` | 打开详情 | **PASS**：6 个 `.lifecycle-node`：申报准备 > 立项审批 > 在研执行 > 结题验收 > 完结 > 归档（在研为当前蓝点） |
+| 5.4 里程碑前置下拉 | `/rpm/execution/milestone?projectId=490001` | 修改第一条 → 点「前置里程碑」 | **PASS（以截图为准）**：表单有「前置里程碑」；展开后可见 **4** 条同项目其它节点（模型训练与仿真验证通过 / 现场试点与参数优化落地 / 中期检查与技术报告 / 结题验收报告与推广方案）。脚本二次计数混入了页头项目下拉的 option，不要用 33 当候选数 |
+| 5.5 识别预览黄标+原文 | `/rpm/apply/project` 草稿「演示项目-草稿阶段」→ 修改 → 页签「附件与识别」 | 点「从申报附件识别填充」 | **PASS（UI 绑定，非真 OCR）**：Playwright `route` 拦截 `/rpm/project/applyForm/parseTask`，返回带 `reviewFields: ['totalBudgetWan','planEndDate']` 的假 SUCCESS。预览弹窗「申报表识别结果」出现 **2** 个「需复核」黄标 +「查看原文」按钮 |
+| 5.6 消息页偏好开关 | `/rpm/archive/message` | 通知偏好 | **PASS**：弹窗「通知偏好设置」**5** 个 `el-switch`；拨一下再拨回，避免改掉偏好 |
+| 5.7 详情报告下载 | 同 5.3 详情页 | 点「综合报告」 | **PASS**：触发 `download`，`rpm_project_report_400003_*.xlsx` **7708** 字节（`PK`） |
+| 5.8 Navbar 动态租户 Tag | 首页顶栏租户下拉 | 切到临时租户 → 看黄 Tag → 调 `/system/tenant/dynamic/clear` | **PASS**：黄 Tag 文案「正在操作租户：UI手测临时租户」（`dynamic-tenant-tag`） |
+
+### 二、5.8 临时租户（已清理）
+
+为让超管下拉出现第二项，本机主库 ``ry_vue_5.x``.sys_tenant 曾插入 `tenant_id=990001`、`company_name=UI手测临时租户`、`remark=browser-handtest-temp`（只为 Navbar，未建套餐/用户）。测完已：
+
+1. 调用 `GET /system/tenant/dynamic/clear` 清 Redis `global:dynamicTenant:{userId}`；
+2. `DELETE` 该行。当前 `sys_tenant` **仅** `000000` 华北地质勘查局五一七大队。
+
+### 三、未覆盖 / 注意
+
+- 5.5 **没有**跑真实 OCR / 附件解析；黄标来自拦截的 `reviewFields`。
+- 5.4 **没有**测「前置未完成则禁止标记完成」写路径。
+- 5.2 **没有**真驳回业务单。
+- 5.9 识别准确率页未纳入这 8 项。
+- Playwright 与截图在 `backend/docs/_ui_verify/`（已 gitignore），不要提交。
+
+---
+
+## 2026-09-04 当日工作量总览（handoff5 日终）
+
+> 便于下一会话一眼看见「今天几条线」；细节以上文 09-04 冒烟专节、浏览器 8 项专节、以及工作区未提交 diff 为准。相对 09-02：**业务 5.1～5.9 代码已在库**；本日主线是 **落地验证 + 顶栏主题/语言 + 首页工作台改版**。
+
+### 一、按线汇总
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| H | 从库 4 份结构补丁落地 | **本机 `127.0.0.1` + 远程 `172.16.17.102` 从库均已执行**；`rpm_remote_db_sync.ps1` `$slavePatches` 已登记预警/催办/通知偏好/里程碑依赖。提交 **`661866d`**（09:21），与 `origin/master` 同步 |
+| I | IDEA 等价 `dev` 启动 + 5.1～5.9 接口手测 | **完成**。未设 `MONITOR_PASSWORD`/`JWT_SECRET_KEY`/`API_DECRYPT_*`；`Started DromaraApplication in 12.906s`；`GET /auth/code` 200。调度已向 `rpm_budget_warn_log` 写入 `400003 IDLE_3M`。接口 5.1～5.7、5.9 **通过**；当时 5.8 仅 1 个租户、5.5 无真实 `reviewFields` 样本 |
+| J | 浏览器 8 项 UI 手测 | **8/8 PASS**（Playwright，gitignore 目录 `_ui_verify`）。含经费进度条、批量驳回空理由警告、详情时间轴、里程碑前置 4 候选、识别预览 2 黄标+查看原文（**拦截 parseTask，非真 OCR**）、通知偏好 5 开关、综合报告 xlsx 7708 字节、动态租户黄 Tag。临时租户 `990001` **已删**，动态租户 Redis **已清** |
+| K | 多语言核对 + 顶栏主题按钮 | **代码未提交**。`zh_CN`/`en_US` 叶子 key **2996/2996 对齐、0 缺项**。新增 `ThemeSwitch`（实心「浅色/深色」），挂 Navbar / 登录 / 注册；`LangSelect` 改为图标+「中文/English」。与布局设置抽屉共用 `useDarkKey` |
+| L | 首页工作台改版 | **代码未提交**。`plus-ui-ts/src/views/index.vue` 重构为运营工作台：问候条 + 核心 KPI（`StatCard` hero）+ 趋势图（立项/预算切换）+ 待处理事项 + 运营概览 + 快捷操作。`StatCard` 补语义色左边条与 a11y。`dashboard.*` 中英文词条同步扩写 |
+
+### 二、Git / 工作区（收工时）
+
+| 项 | 说明 |
+|----|------|
+| HEAD | `661866d` `chore(rpm): 登记 09-02 四份从库补丁并回写 handoff`；`master` 跟踪 `origin/master`，**无超前** |
+| 未提交（应下一窗口决定是否入库） | `backend/docs/rpm_session_handoff5.md`；`ThemeSwitch/`（新）；`LangSelect` / `Navbar` / `login` / `register`；`index.vue`（约 +1378/− 量级重构）；`StatCard.vue`；`zh_CN.ts` / `en_US.ts` |
+| 不要提交 | `backend/docs/_ui_verify/`（Playwright 与截图，已 gitignore） |
+| 相对 09-02 大包 | 安全 RA + 业务 5.1～5.9 仍是 `6705855`（09-02 已双远程推送），本日未再改后端 Java |
+
+工作区 `git diff --stat` 量级（含本 handoff、不含未跟踪的 `ThemeSwitch`）：**9 files, +1407 / −443**。
+
+### 三、验证证据（当日）
+
+| 项 | 结果 |
+|----|------|
+| 从库 DDL | 本机+远程列核对一致；里程碑 `ALTER` 非幂等，列已存在时 1060 可忽略 |
+| 后端 `dev` | 09:26 那份 JVM（PID 11664）下午 Redis 连接僵死导致登录 500「系统繁忙」；**14:27 已重启** `mvn -pl ruoyi-admin -Pdev spring-boot:run`，`Started DromaraApplication in 13.965s`，未设 `MONITOR_PASSWORD`/`JWT_SECRET_KEY`/`API_DECRYPT_*` |
+| 前端 | Vite `:80` 在跑；开放/升类页曾因缺少 `useI18n` 导入白屏，已补导入（未提交） |
+| 主题/语言 | 登录页与登录后 Navbar 均点过：浅色↔深色（`html.dark`）、中文↔ English（主题按钮文案随语言变成 Light/Dark） |
+| rpm 单测 / `build:dev` | 傍晚抽测：**rpm 25/0/0/0**（A 线 + 5.4 + 5.9 DataQuality）；`ProductionSecretChecksTest` **13/0**（须 `-DskipTests=false`，根 POM 默认 skip）。全量 306 与 `build:dev` 本日未重跑 |
+
+### 四、未决 / 建议下一窗口
+
+1. [ ] **未提交入库**（用户要求先不 commit）：主题按钮 + 语言标签 + 首页工作台（线 K/L）；开放/升类页补 `useI18n` 导入；RA-09 `.env.example` / `application-docker.yml` / 通配符单测 / 里程碑 520308 单测；本 handoff。
+2. [x] 09-01 A 线五条业务抽验（2026-09-04 傍晚，见文末专节）。
+3. [x] RA-09 **代码可做部分已做**（env 占位、docker 显式白名单、禁 `*` 单测）。**真实 `trusted-origins` 域名注入、凭据轮换仍是运维侧**，本窗口未改任何生产口令。
+4. [x] 5.4 写路径「前置未完成禁止标记完成」已手测 520308 并清理临时行。[x] 5.9 准确率页：真实 applied=0 时隐藏；拦截后 UI 显示 50%。[ ] 5.5 真 OCR：**BLOCKED**，草稿 400001 附件是 `.txt`，解析 FAILED「不支持的申报表格式」。
+5. [x] SnailJob 本机已起：服务端 HTTP `8800/snail-job` 200、gRPC `17888`；主应用重启后 client `started successfully v1.9.0`。SBA `9090` 仍未起，不影响。
+
+---
+
+## 续接工作记录（2026-09-04 傍晚，未决 / 建议下一窗口闭环）
+
+> 追加时间：2026-09-04 14:20–14:40。按用户「先不着急提交，继续完成未决」执行；**本窗口未 commit、未推送**。脚本与截图在 gitignore 目录 `backend/docs/_ui_verify/`。
+
+账号：`admin` / `123456`；抽验草稿可见性另登 `rpm_specialist`（user_id=2001）。Vite `http://127.0.0.1:80`，后端 14:27 重启后的 `dev`。Playwright 状态变更接口须从**页面 `fetch`** 发出（带 Origin + Cookie）；`APIRequestContext` 直打 `/dev-api` 会被 CSRF 打成 403「请求来源校验失败」。
+
+### 一、09-01 A 线五条
+
+| 条 | 测法 | 结果 |
+|----|------|------|
+| 标准新报锁定 C | 申报页「新增草稿」：类别 disabled 显示「C 类」，帮助文案指向升类；`POST /rpm/project` 伪造 A 类 | **PASS**：UI 锁定；后端 **520834**「标准项目新报仅允许 C 类」；单测 `insertByBo_standardA_shouldThrow520834`、`RpmProjectCategoryPolicyTest` |
+| 升类驳回回类 | 打开 `/rpm/apply/upgrade`；`GET /rpm/project/upgrade/list` total=0；单测 `finishByWorkflow_reject_revertsCategoryToFrom` | **PASS（页面+单测）**。库内 `rpm_project_upgrade` **0 行**，没有 REJECTED 样本可对项目 `from_category` 回读。**未真驳业务单** |
+| 草稿仅本人 | `rpm_specialist` 拉标准列表 | **PASS**：看不到 400001（`create_by=1`、`applicant_user_id` 空）；专员列表 draftCount=0、total=3（可见非草稿）。超管仍能看到全部草稿 |
+| 协作部门 | 新增草稿 → 项目成员 → 新增成员 | **PASS**：有「所在部门」树选，默认「技术创新中心」。库内 400001 `partner_dept_ids=104,105`。单测 `PartnerDeptHitsSqlTest` / `RpmProjectPartnerDeptIdsTest` |
+| 开放/合作不进标准列表 | `projectKind=STANDARD` 列表；独立页 `/rpm/special/openApply` | **PASS**：standardTotal=6、leak=[]；open/coop total=0（库内尚无 OPEN_TOPIC/COOP_RD 行）。侧栏「其他科研项目」四入口可见。抽验时发现 `SpecialApplyPage` / `SpecialManagePage` / `upgrade/index` 缺 `import { useI18n } from 'vue-i18n'` 导致白屏，**已补导入（未提交）** |
+
+### 二、5.4 / 5.5 / 5.9
+
+| 项 | 结果 |
+|----|------|
+| 5.4 写路径 | 在研 400003 临时插入两条里程碑，后续节点前置未完成时 PUT status=2 → **520308**「前置里程碑未完成，不能标记本里程碑为已完成」。随后逻辑删除并 **物理 DELETE** `handtest-%` 4 行，未改原有 3 条业务里程碑。单测 `updateByBo_whenPredecessorNotCompleted_shouldThrow520308` |
+| 5.5 真解析 | **BLOCKED**。400001 `apply_attachment_oss_ids=2058805189966471169`，文件 `rpm_attach_….txt`。`parseTask` 提交成功后 status=FAILED、stage=DOWNLOAD：`不支持的申报表格式：….txt`。未 `recordApply`，未写 OCR 履历 |
+| 5.9 准确率页 | 真实 `accuracyStats` applied/revised=0，详情页 **不显示**「申报表识别质量」。拦截接口后 UI 显示「识别准确率 50%（1/2 …）」。计算单测 `accuracyStats_shouldComputeUnrevisedOverApplied` |
+
+### 三、RA-09（代码能做的）
+
+| 项 | 结果 |
+|----|------|
+| 占位变量 | `backend/docker/rpm-stack/.env.example` 增加 `SECURITY_TRUSTED_ORIGINS` / `WEBSOCKET_ALLOWED_ORIGINS` / `CORS_ALLOWED_ORIGINS`，注释写明同源可空、禁止 `*`、勿提交真实口令 |
+| docker profile | `application-docker.yml` 显式 `security.trusted-origins`、`websocket.allowedOrigins` 走上述环境变量（与 prod 对齐） |
+| 禁通配符 | `ProductionSecretChecksTest#wildcardWebsocketOriginFails` 新增；整类 **13 run / 0 fail**（模块默认 skipTests，需 `-DskipTests=false`） |
+| 凭据轮换 | **未做**。MySQL/Redis/MinIO/JWT/SnailJob 生产口令仍须运维轮换；本窗口不改、不入库真实密码 |
+
+### 四、SnailJob
+
+| 项 | 结果 |
+|----|------|
+| 服务端 | `mvn -pl ruoyi-extend/ruoyi-snailjob-server -Pdev spring-boot:run`；连远端 `172.16.17.102` / `base_hk_project_v2`（`RPM_MYSQL_PASSWORD` 已在用户环境）。`Started SnailJobServerApplication in 6.46s`；gRPC **17888**；HTTP **8800** `/snail-job` **200** |
+| 客户端 | 主应用 14:27 重启后 `snail-job client started successfully v1.9.0`，gRPC 连 `127.0.0.1:17888`，不再是上午的 `TRANSIENT_FAILURE` |
+| 副作用 | SnailJob 自身 SBA 注册 `localhost:9090` 失败（本机监控中心未起），与主应用一样 **不阻断** |
+
+### 五、环境插曲（续接勿踩）
+
+1. 09:26 起的 `DromaraApplication` 下午 Redisson 对 `172.16.17.102:6379` 连接僵死（`WriteRedisConnectionException` / `ClosedChannelException`），登录 HTTP 200 但 body `code=500`「系统繁忙」。端口探测 Redis 仍通，**重启 JVM 即恢复**。
+2. Playwright 登录不要用 `.login-form input[type=text]` 的第一项（那是租户可搜索框）；用 `input[autocomplete=username]`。
+3. 根 POM `skipTests=true`，只有 `ruoyi-rpm` 模块默认跑测；抽 `ruoyi-common-security` 必须加 `-DskipTests=false`。
+
+### 六、Git / 工作区（本窗口结束时）
+
+仍 **不要 commit**，除非用户再要求。相对上午未提交包，新增：
+
+- `RpmProjectMilestoneServiceImplValidationTest`（520308）
+- `ProductionSecretChecksTest` WebSocket 通配符
+- `backend/docker/rpm-stack/.env.example`、`application-docker.yml`
+- `SpecialApplyPage.vue` / `SpecialManagePage.vue` / `views/rpm/project/upgrade/index.vue` 的 `useI18n` 导入
+- 本 handoff
+
+不要提交：`backend/docs/_ui_verify/`。
+
+**建议下一窗口第一动作：**确认上述未提交变更是否入库；5.5 若要真 OCR，给 400001 换一份 `.doc/.docx/.pdf` 申报表（或同意用测试夹具，不要用假 `recordApply` 污染演示履历）。
+
