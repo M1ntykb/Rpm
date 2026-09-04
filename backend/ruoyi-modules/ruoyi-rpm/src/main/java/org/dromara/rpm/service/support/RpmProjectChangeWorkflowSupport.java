@@ -30,7 +30,7 @@ public class RpmProjectChangeWorkflowSupport {
 
     private StartProcessDTO buildStartProcessDto(RpmProjectChange row, RpmProject project, String flowCode) {
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(row.getChangeId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getChangeId(), flowCode));
         dto.setFlowCode(flowCode);
         dto.setVariables(buildVariables(row, project));
         return dto;

@@ -14,10 +14,8 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.excel.utils.ExcelUtil;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
-import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.satoken.utils.LoginHelper;
-import org.dromara.rpm.domain.RpmApplyPlan;
+import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.rpm.domain.RpmAchievement;
 import org.dromara.rpm.domain.RpmBudgetExecution;
 import org.dromara.rpm.domain.RpmProject;
@@ -37,6 +35,7 @@ import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
 import org.dromara.rpm.domain.constant.RpmProjectClosureRequestStatus;
 import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
+import org.dromara.rpm.domain.constant.RpmProjectStatus;
 import org.dromara.rpm.domain.constant.RpmProjectTerminateStatus;
 import org.dromara.rpm.handler.RpmProjectPreApplyWorkflowHandler;
 import org.dromara.rpm.domain.RpmProjectDocType;
@@ -59,7 +58,6 @@ import org.dromara.rpm.domain.vo.RpmProjectExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
-import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
@@ -82,6 +80,7 @@ import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmBudgetVersionRules;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
@@ -92,17 +91,21 @@ import org.dromara.rpm.service.support.RpmProjectSpecialExtSupport;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
+import org.dromara.rpm.service.support.RpmProjectNoConflict;
 import org.dromara.rpm.service.support.RpmProjectPartnerDeptIds;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmSysUserDeptMasterHelper;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
+import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DuplicateKeyException;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.IRpmProjectDashboardService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -120,14 +123,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.time.Year;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 
@@ -144,7 +143,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String APPLY_PRE = "1";
     private static final String APPLY_FORMAL = "2";
     private static final String FLOW_CODE_PROJECT_APPROVAL = "rpm_project_approval";
-    private static final String PROJECT_STATUS_CLOSING = "CLOSING";
+    private static final String PROJECT_STATUS_CLOSING = RpmProjectStatus.CLOSING;
 
     private static final String TRACE_TYPE_STATUS_LOG = "STATUS_LOG";
     private static final String TRACE_TYPE_APPROVAL = "APPROVAL";
@@ -176,13 +175,15 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final int EXPORT_PROCESS_TRACE_MAX_ROWS = 2000;
     /** 过程流痕聚合视图 scopeIds 分批大小，避免单次 IN 列表过大导致 SQL 性能下降 */
     private static final int TRACE_SCOPE_IDS_BATCH_SIZE = 200;
+    /** 项目管理卡片批量概览上限 */
+    private static final int MANAGE_OVERVIEW_BATCH_MAX = 100;
+    /** 项目申报列表导出上限 */
+    private static final int EXPORT_PROJECT_LIST_MAX_ROWS = 2000;
 
     /**
      * 与 {@link #allowsInResearchBusinessRead(String)} 一致：可查在研业务读路径（里程碑列表等）的项目状态集合。
      */
-    private static final Set<String> IN_RESEARCH_BUSINESS_READ_STATUSES = Set.of(
-        "PREPARING", "APPROVING", "CHANGING", "IN_PROGRESS", "CLOSING", "COMPLETED", "CLOSED", "ARCHIVED",
-        "SUSPENDED", "PENDING_ACCEPTANCE", "TERMINATED");
+    private static final Set<String> IN_RESEARCH_BUSINESS_READ_STATUSES = RpmProjectStatus.IN_RESEARCH_BUSINESS_READ;
 
     /** 单机 project_no 生成串行锁，提取至 {@link RpmProjectNoLocks} 供多服务共用。 */
     private static final Object PROJECT_NO_GENERATE_LOCK = RpmProjectNoLocks.PROJECT_NO_GENERATE_LOCK;
@@ -213,7 +214,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String LEGACY_APPLY_REPORT_CODE = "APPLY_REPORT";
 
     private final RpmProjectMapper baseMapper;
-    private final RpmApplyPlanMapper applyPlanMapper;
+    private final IRpmProjectDashboardService dashboardQueryService;
     private final RpmProjectStatusLogMapper statusLogMapper;
     private final RpmProjectStatusLogService projectStatusLogService;
     private final RpmProjectApprovalMapper projectApprovalMapper;
@@ -302,6 +303,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public Map<Long, RpmProjectManageOverviewVo> getManageOverviewBatch(Collection<Long> projectIds) {
         if (projectIds == null || projectIds.isEmpty()) {
             return Map.of();
+        }
+        if (projectIds.size() > MANAGE_OVERVIEW_BATCH_MAX) {
+            throw RpmProjectLifecycleErrorMessages.overviewBatchLimit(MANAGE_OVERVIEW_BATCH_MAX);
         }
         List<RpmProject> projects = baseMapper.selectByIds(projectIds);
         if (projects == null || projects.isEmpty()) {
@@ -1437,6 +1441,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public void exportProjectList(RpmProjectBo bo, HttpServletResponse response) {
+        long count = baseMapper.selectCount(buildQueryWrapper(bo));
+        if (count > EXPORT_PROJECT_LIST_MAX_ROWS) {
+            throw RpmProjectLifecycleErrorMessages.exportListLimit(EXPORT_PROJECT_LIST_MAX_ROWS);
+        }
         List<RpmProjectVo> list = queryList(bo);
         List<RpmProjectExportVo> rows = new ArrayList<>(list.size());
         for (RpmProjectVo v : list) {
@@ -1953,10 +1961,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     /** 已完结/结题/归档：禁止申报与在研业务写入 */
-    private static final Set<String> TERMINAL_FOR_BUSINESS_WRITE_STATUSES = Set.of("COMPLETED", "CLOSED", "ARCHIVED", "TERMINATED");
+    private static final Set<String> TERMINAL_FOR_BUSINESS_WRITE_STATUSES = RpmProjectStatus.TERMINAL_FOR_BUSINESS_WRITE;
 
     private static boolean isTerminalForBusinessWrite(String projectStatus) {
-        return projectStatus != null && TERMINAL_FOR_BUSINESS_WRITE_STATUSES.contains(projectStatus);
+        return RpmProjectStatus.isTerminalForBusinessWrite(projectStatus);
     }
 
     /**
@@ -1964,7 +1972,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 含筹备、立项审批中(待审批)、变更审批中，与各模块项目下拉及「待审批」口径统一。
      */
     private static boolean allowsInResearchBusinessRead(String projectStatus) {
-        return projectStatus != null && IN_RESEARCH_BUSINESS_READ_STATUSES.contains(projectStatus);
+        return RpmProjectStatus.allowsInResearchBusinessRead(projectStatus);
     }
 
     @Override
@@ -2391,7 +2399,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void finishPreApplyFromWorkflow(Long projectId, boolean approved, String message, Long operatorId, Long flowInstanceId) {
-        DataPermissionHelper.ignore(() -> {
+        RpmDataPermissionIgnores.ignore("workflow-callback:pre-apply-finish", () -> {
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
             if (p == null) {
                 return;
@@ -2406,7 +2414,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                     p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
                 }
                 p.setFlowInstanceId(null);
-                baseMapper.updateById(p);
+                updateByIdAssigningProjectNo(p);
                 insertPreApplyWorkflowApprovalIfAbsent(p, true, message, operatorId, flowInstanceId);
                 projectStatusLogService.save(
                     p, "APPLY_STATUS", "apply_status", APPLY_PRE, APPLY_PRE,
@@ -2428,7 +2436,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean applyCompleteFromWorkflow(Long projectId, Long operatorId) {
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore("workflow-callback:complete", () -> {
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
             if (p == null) {
                 throw RpmApprovalErrorMessages.projectNotFound();
@@ -2452,7 +2460,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean revertClosingFromWorkflow(Long projectId, Long operatorId, String message) {
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore("workflow-callback:revert-closing", () -> {
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
             if (p == null) {
                 throw RpmApprovalErrorMessages.projectNotFound();
@@ -2609,168 +2617,26 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public RpmDashboardSummaryVo getDashboardSummary() {
-        RpmDashboardSummaryVo vo = new RpmDashboardSummaryVo();
-        vo.setTotalProjectCount(baseMapper.selectCount(Wrappers.<RpmProject>lambdaQuery()));
-        vo.setPendingApprovalCount(baseMapper.selectCount(
-            Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectStatus, "APPROVING")));
-        vo.setInProgressCount(baseMapper.selectCount(
-            Wrappers.<RpmProject>lambdaQuery().eq(RpmProject::getProjectStatus, "IN_PROGRESS")));
-
-        LocalDate firstDay = LocalDate.now().withDayOfMonth(1);
-        Date firstDayDate = Date.from(firstDay.atStartOfDay(ZoneId.systemDefault()).toInstant());
-        vo.setMonthNewCount(baseMapper.selectCount(
-            Wrappers.<RpmProject>lambdaQuery().ge(RpmProject::getCreateTime, firstDayDate)));
-
-        vo.setAchievementCount(achievementMapper.selectCount(Wrappers.<RpmAchievement>lambdaQuery()));
-        vo.setMilestoneCount(milestoneMapper.selectCount(Wrappers.<RpmProjectMilestone>lambdaQuery()));
-
-        Date now = new Date();
-        vo.setOverdueMilestoneCount(milestoneMapper.selectCount(
-            Wrappers.<RpmProjectMilestone>lambdaQuery()
-                .lt(RpmProjectMilestone::getPlanDate, now)
-                .ne(RpmProjectMilestone::getMilestoneStatus, "2")));
-
-        List<Object> sumResult = budgetExecutionMapper.selectObjs(
-            Wrappers.<RpmBudgetExecution>query()
-                .select("COALESCE(SUM(amount), 0)"));
-        BigDecimal totalExecAmount = BigDecimal.ZERO;
-        if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
-            totalExecAmount = new BigDecimal(String.valueOf(sumResult.get(0)));
-        }
-        vo.setBudgetExecutionTotalAmount(totalExecAmount);
-        return vo;
+        return dashboardQueryService.getDashboardSummary();
     }
 
     @Override
     public List<RpmDashboardTodoVo> getDashboardTodos() {
-        List<RpmDashboardTodoVo> list = new ArrayList<>(8);
-        Date now = new Date();
-
-        // 逾期里程碑置顶标红（业务优化 5.4：提醒不应仅止于发一条消息）
-        List<RpmProjectMilestone> overdueMilestones = milestoneMapper.selectList(
-            Wrappers.<RpmProjectMilestone>lambdaQuery()
-                .lt(RpmProjectMilestone::getPlanDate, now)
-                .ne(RpmProjectMilestone::getMilestoneStatus, "2")
-                .orderByAsc(RpmProjectMilestone::getPlanDate)
-                .last("limit 3"));
-        if (!overdueMilestones.isEmpty()) {
-            Set<Long> overdueProjectIds = overdueMilestones.stream()
-                .map(RpmProjectMilestone::getProjectId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-            Map<Long, String> projectNameById = baseMapper.selectList(
-                    Wrappers.<RpmProject>lambdaQuery().in(RpmProject::getProjectId, overdueProjectIds))
-                .stream()
-                .collect(Collectors.toMap(RpmProject::getProjectId,
-                    p -> StringUtils.blankToDefault(p.getProjectName(), ""), (a, b) -> a));
-            for (RpmProjectMilestone ms : overdueMilestones) {
-                RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
-                String projectName = projectNameById.getOrDefault(ms.getProjectId(), "");
-                vo.setTitle("里程碑「" + StringUtils.blankToDefault(ms.getMilestoneName(), "") + "」已逾期"
-                    + (StringUtils.isNotBlank(projectName) ? "（" + projectName + "）" : ""));
-                vo.setTime("计划日期：" + (ms.getPlanDate() == null ? "-"
-                    : new java.text.SimpleDateFormat("yyyy-MM-dd").format(ms.getPlanDate())));
-                vo.setType("danger");
-                list.add(vo);
-            }
-        }
-
-        List<RpmApplyPlan> plans = applyPlanMapper.selectList(
-            Wrappers.<RpmApplyPlan>lambdaQuery()
-                .eq(RpmApplyPlan::getPlanStatus, "1")
-                .isNotNull(RpmApplyPlan::getApplyEndTime)
-                .orderByAsc(RpmApplyPlan::getApplyEndTime));
-        for (RpmApplyPlan plan : plans) {
-            long days = ChronoUnit.DAYS.between(now.toInstant(), plan.getApplyEndTime().toInstant());
-            if (days < 0 || days > 7) {
-                continue;
-            }
-            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
-            vo.setTitle("计划「" + plan.getPlanName() + "」将在 " + days + " 天后截止");
-            vo.setTime("截止日期：" + plan.getApplyEndTime());
-            vo.setType(days <= 2 ? "danger" : "warning");
-            list.add(vo);
-            if (list.size() >= 5) {
-                return list;
-            }
-        }
-
-        List<RpmProject> approving = baseMapper.selectList(
-            Wrappers.<RpmProject>lambdaQuery()
-                .eq(RpmProject::getProjectStatus, "APPROVING")
-                .orderByDesc(RpmProject::getFormalApplyTime)
-                .last("limit 5"));
-        for (RpmProject p : approving) {
-            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
-            vo.setTitle("项目「" + p.getProjectName() + "」待立项审批");
-            vo.setTime("提交时间：" + p.getFormalApplyTime());
-            vo.setType("primary");
-            list.add(vo);
-            if (list.size() >= 8) {
-                break;
-            }
-        }
-        if (list.isEmpty()) {
-            RpmDashboardTodoVo vo = new RpmDashboardTodoVo();
-            vo.setTitle("暂无紧急待办，系统运行正常");
-            vo.setTime("当前");
-            vo.setType("success");
-            list.add(vo);
-        }
-        return list;
+        return dashboardQueryService.getDashboardTodos();
     }
 
     @Override
     public List<RpmDashboardTrendVo> getDashboardTrends(Integer months) {
-        int range = normalizeTrendMonths(months);
-        List<RpmDashboardTrendVo> list = new ArrayList<>(range);
-        LocalDate now = LocalDate.now().withDayOfMonth(1);
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM");
-        for (int i = range - 1; i >= 0; i--) {
-            LocalDate monthStart = now.minusMonths(i);
-            LocalDate nextMonthStart = monthStart.plusMonths(1);
-
-            Date monthStartDate = Date.from(monthStart.atStartOfDay(ZoneId.systemDefault()).toInstant());
-            Date nextMonthStartDate = Date.from(nextMonthStart.atStartOfDay(ZoneId.systemDefault()).toInstant());
-
-            Long projectCount = baseMapper.selectCount(
-                Wrappers.<RpmProject>lambdaQuery()
-                    .ge(RpmProject::getCreateTime, monthStartDate)
-                    .lt(RpmProject::getCreateTime, nextMonthStartDate));
-
-            List<Object> sumResult = budgetExecutionMapper.selectObjs(
-                Wrappers.<RpmBudgetExecution>query()
-                    .select("COALESCE(SUM(amount), 0)")
-                    .ge("occur_date", monthStartDate)
-                    .lt("occur_date", nextMonthStartDate));
-            BigDecimal execAmount = BigDecimal.ZERO;
-            if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
-                execAmount = new BigDecimal(String.valueOf(sumResult.get(0)));
-            }
-
-            RpmDashboardTrendVo vo = new RpmDashboardTrendVo();
-            vo.setMonth(monthStart.atStartOfDay().format(fmt));
-            vo.setProjectCount(projectCount);
-            vo.setBudgetExecutionAmount(execAmount);
-            list.add(vo);
-        }
-        return list;
-    }
-
-    private int normalizeTrendMonths(Integer months) {
-        if (months == null) {
-            return 12;
-        }
-        // 当前仅支持标准档位，避免过大范围影响查询性能
-        if (months == 6 || months == 12 || months == 24) {
-            return months;
-        }
-        return 12;
+        return dashboardQueryService.getDashboardTrends(months);
     }
 
     private void startProjectApprovalFlow(RpmProject project) {
+        if (project.getFlowInstanceId() != null) {
+            return;
+        }
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(project.getProjectId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(
+            project.getProjectId(), FLOW_CODE_PROJECT_APPROVAL, resolveFlowBusinessVersion(project.getProjectId())));
         dto.setFlowCode(FLOW_CODE_PROJECT_APPROVAL);
         Map<String, Object> vars = new HashMap<>(12);
         vars.put("ignore", true);
@@ -2788,8 +2654,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     private void startPreApplyFlow(RpmProject project) {
+        if (project.getFlowInstanceId() != null) {
+            return;
+        }
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(project.getProjectId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(
+            project.getProjectId(), RpmProjectPreApplyWorkflowHandler.FLOW_CODE,
+            resolveFlowBusinessVersion(project.getProjectId())));
         dto.setFlowCode(RpmProjectPreApplyWorkflowHandler.FLOW_CODE);
         Map<String, Object> vars = new HashMap<>(12);
         vars.put("ignore", true);
@@ -2859,8 +2730,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     private void handleProjectApprovalEventOnSlave(ProcessEvent processEvent) {
         // 流程办结由审批人触发，其数据范围未必覆盖目标项目；忽略 DP，避免流程已结束而业务表未回写
-        DataPermissionHelper.ignore(() -> {
-            Long projectId = Long.valueOf(processEvent.getBusinessId());
+        RpmDataPermissionIgnores.ignore("workflow-callback:project-approval", () -> {
+            Long projectId = RpmWorkflowBusinessKeys.parseEntityIdOrNull(processEvent.getBusinessId());
+            if (projectId == null) {
+                return;
+            }
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
             if (p == null) {
                 return;
@@ -2873,7 +2747,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 if (StringUtils.isBlank(p.getProjectNo())) {
                     p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
                 }
-                baseMapper.updateById(p);
+                updateByIdAssigningProjectNo(p);
                 insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
                 projectStatusLogService.save(
                     p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
@@ -3105,6 +2979,33 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         a.setApprovalOpinion("系统自动记录：立项工作流（" + FLOW_CODE_PROJECT_APPROVAL + "）办结通过");
         a.setApprovalTime(new Date());
         projectApprovalMapper.insert(a);
+    }
+
+    private int resolveFlowBusinessVersion(Long projectId) {
+        if (projectId == null) {
+            return 0;
+        }
+        RpmProjectApply pa = projectApplyMapper.selectOne(
+            Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, projectId));
+        if (pa == null || pa.getSubmitCount() == null) {
+            return 0;
+        }
+        return pa.getSubmitCount();
+    }
+
+    private void updateByIdAssigningProjectNo(RpmProject project) {
+        int retry = 0;
+        while (true) {
+            try {
+                baseMapper.updateById(project);
+                return;
+            } catch (DuplicateKeyException ex) {
+                if (!RpmProjectNoConflict.isProjectNoUniqueViolation(ex) || ++retry >= 8) {
+                    throw RpmApprovalErrorMessages.projectNoGenerateFailed();
+                }
+                project.setProjectNo(generateProjectNo(project.getProjectCategory(), project.getProjectKind()));
+            }
+        }
     }
 
     /**

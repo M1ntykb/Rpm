@@ -4,7 +4,9 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
+import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.service.WorkflowService;
+import org.dromara.common.core.utils.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,18 @@ public class RpmWorkflowMasterTransactionHelper {
     @DS("master")
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public StartProcessReturnDTO startWorkFlowInNewMasterTransaction(StartProcessDTO dto) {
+        if (dto != null && StringUtils.isNotBlank(dto.getBusinessId())) {
+            Long existing = workflowService.getInstanceIdByBusinessId(dto.getBusinessId());
+            if (existing != null) {
+                String status = workflowService.getBusinessStatus(dto.getBusinessId());
+                if (BusinessStatusEnum.DRAFT.getStatus().equals(status)
+                    || BusinessStatusEnum.WAITING.getStatus().equals(status)) {
+                    StartProcessReturnDTO reused = new StartProcessReturnDTO();
+                    reused.setProcessInstanceId(existing);
+                    return reused;
+                }
+            }
+        }
         return workflowService.startWorkFlow(dto);
     }
 }

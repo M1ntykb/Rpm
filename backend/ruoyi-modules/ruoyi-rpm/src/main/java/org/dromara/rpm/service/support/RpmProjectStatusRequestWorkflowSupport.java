@@ -21,7 +21,7 @@ public class RpmProjectStatusRequestWorkflowSupport {
 
     public StartProcessDTO buildStartProcessDto(RpmProjectStatusRequest row, RpmProject project) {
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(row.getRequestId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getRequestId(), RpmProjectStatusRequestWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
         return dto;

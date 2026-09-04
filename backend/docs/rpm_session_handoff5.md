@@ -4735,3 +4735,79 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 
 **建议下一窗口第一动作：**确认上述未提交变更是否入库；5.5 若要真 OCR，给 400001 换一份 `.doc/.docx/.pdf` 申报表（或同意用测试夹具，不要用假 `recordApply` 污染演示履历）。
 
+---
+
+## 2026-09-04 晚间：架构评审 S1/P0 整改落地（handoff5 续）
+
+> 依据 [`backend_architecture_review_2026-09-04.md`](./backend_architecture_review_2026-09-04.md)。相对同日上午日终：**后端 Java 为大改主线**；主题/语言/工作台已在 **`86b5135`**。本窗口按报告推荐顺序做完「异常脱敏 → 测试门禁 → 流程幂等与补偿 → 批量审批下沉 → 仪表盘绞杀第一刀」，并补 traceId / DP ignore 审计 / 状态常量首刀。
+
+### 一、按 FIND 落地（台账编号）
+
+| ID | 做了什么 | 关键落点 | 状态 |
+|----|----------|----------|------|
+| FIND-01 | MyBatis 未知异常不再回显 `e.getMessage()` | `MybatisExceptionHandler` + `DbAccessErrorMessages`（`ACCESS_ERROR` / `UNAVAILABLE` / `DATASOURCE_NOT_FOUND` / `DUPLICATE_KEY`） | 已修复待验收 |
+| FIND-09 | 申报表解析失败对外固定文案 | `RpmProjectApplyFormParseServiceImpl`、`RpmApplyFormParseException.parseFailed`、OCR `failTask` | 已修复待验收 |
+| FIND-05 | 五处批量审批下沉；Controller 去掉循环与 `catch(Exception)+ex.getMessage()` | `RpmBatchApprovalApplicationService`（**无 `@Transactional`**）+ `RpmBatchApproveExecutor`；`FailItem.errorCode`；未知异常统一 `ITEM_FAILED` | 已修复待验收 |
+| FIND-10 | 概览批量最多 100；导出先 `selectCount`，超 2000 拒绝 | `CODE_OVERVIEW_BATCH_LIMIT=520837` / `CODE_EXPORT_LIST_LIMIT=520838` | 已修复待验收（异步导出未做） |
+| FIND-04 | 测试门禁可完整执行 | 父 POM 去掉 Surefire `groups`/`excludedGroups`；`argLine` 含 `@{argLine}`、UTF-8、`EnableDynamicAgentLoading`、Windows `disableClassPathURLCheck`；RPM 模块 Mockito `-javaagent` + 显式 `mockito-core` | **已验收**（见第三节命令） |
+| FIND-03 | 状态/终止/变更/验收等起流失败不再静默降级手工审批 | 非 `ServiceException` 转为稳定 `*FlowStartFailed` 并回滚 | 已修复待验收 |
+| FIND-02 | 流程幂等键 + 主库已有 DRAFT/WAITING 则复用 instanceId + 孤儿巡检 | `RpmWorkflowBusinessKeys`：`entityId:flowCode[:version]`，兼容历史纯数字 `businessId`；预/正式申报 `compose(projectId, flowCode, submitCount)`；`RpmWorkflowOrphanInspectorScheduler` cron 默认 `0 20 8 * * ?` | 已修复待验收（**Outbox 未做**） |
+| FIND-11 | 项目编号唯一冲突重试 | `RpmProjectNoConflict` DuplicateKey 最多 8 次；SQL `backend/script/sql/update/update_rpm_project_no_unique.sql`（`uk_rpm_project_no (tenant_id, project_no)`） | 已修复待验收；**从库 DDL 本窗口未执行** |
+| FIND-14 | 变更快照差异解析失败可观测 | `RpmProjectChangeVo.snapshotDiffsDegraded`；`fillSnapshotDiffs` 打 warn，不再 `catch ignored` | 已修复待验收 |
+| FIND-06 | 仪表盘抽出（绞杀第一刀） | `IRpmProjectDashboardService` + `RpmProjectDashboardServiceImpl`（`@DS("slave")`）；`RpmProjectServiceImpl` 门面转发 `getDashboardSummary/Todos/Trends`。**不要再引入第二套 QueryService** | 已修复待验收（Trace/Export/Workflow 仍待拆） |
+| FIND-16 | 错误响应带 traceId | `R.traceId` ← `TraceIdHolder`；`TraceIdFilter` 最高优先级，认 `X-Trace-Id` / `X-Request-Id`；前端 `axios.d.ts` 可选 `traceId`。HTTP 状态映射仍未统一 | 已修复待验收 |
+| FIND-17 | `DataPermissionHelper.ignore` 收口 | 唯一入口 `RpmDataPermissionIgnores`（白名单前缀 `handler.` / `job.` / `service.`，info 审计）。**不要再引入第二套 Ignore API**；测试类若在 `org.dromara.rpm` 且不在白名单会被拒绝 | 已修复待验收 |
+| FIND-18 | 状态常量首刀 | `RpmProjectStatus`（PREPARING…HISTORICAL_DRAFT；`IN_RESEARCH_BUSINESS_READ` / `TERMINAL_FOR_BUSINESS_WRITE`）。主 Service 散落字符串 **未全量替换** | 已修复待验收 |
+| FIND-15 | 根 POM 仍默认 `skipTests=true` | CI 已 `-DskipTests=false`；打包默认跳过保留 | **挂起** |
+| FIND-07/08/12/13 | BO/VO 大拆、system/workflow API 抽取 | — | **待认领，本窗口不做** |
+
+前端配套（契约对齐，无页面改版）：`plus-ui-ts/src/types/axios.d.ts` 增加 `traceId?`；`BatchApproveResultVO.failures[].errorCode?`；`ProjectChangeRequestVO.snapshotDiffsDegraded?`。
+
+同日另有运维文档 [`gitea_act_runner_playbook.md`](./gitea_act_runner_playbook.md)：内网 `origin` + GitHub `github` 双远程、两台自托管 Runner 标签、以及 **`backend/.github/workflows/rpm-p0-guard.yml` 不会被 Gitea/GitHub 拾取**（只扫仓库根 `.github/workflows/`）。
+
+### 二、实现约束（续接必读，踩过的坑）
+
+1. **批量循环不能放在带 `@Transactional` 的方法里**；应用服务只做逐条调用，事务在已有单项 Service。
+2. Warm-Flow `startWorkFlow` 按 **businessId 唯一**；WAITING 会抛「正在审批中」，Helper 在 DRAFT/WAITING 时必须复用 instanceId，不能再 start。
+3. 预申报通过后 `flow_instance_id` 清空、`apply_status` 仍为预申报——孤儿巡检**不能**把「预申报且无 flow」当异常。
+4. `uk_rpm_project_no` 建表脚本可能已有；补丁给旧库。已有重复编号则 `ALTER` 失败，需先清洗。`likeRight` 取最大流水仍保留。
+5. IDEA 用模块 classpath；`mvn -pl ruoyi-admin spring-boot:run` 用的是 **已 install 的 jar**。改 `ruoyi-common-*` / `ruoyi-rpm` 后先 `mvn -pl ruoyi-admin -am -Pdev -DskipTests install`，或 IDEA Rebuild。
+6. `RpmProjectServiceImpl` 构造新增 `IRpmProjectDashboardService`，InjectMocks 测试漏 `@Mock` 会失败（已补 ManageOverviewBatch / WritePathLock / EnsureEligible / SubmitApplyIdempotent / TraceFilter / LifecycleValidation）。
+7. `RpmDataPermissionIgnores.callerClassName()` 用 StackWalker，取第一个 `org.dromara.rpm.*` 且非自身。
+8. 申报表单测纠偏（为门禁可绿）：`resolveContentStart` 先处理紧跟的「（说明）」括号；成员标题行当噪声；Tesseract 显式路径不存在则**不回落**仓库 tessdata；扫描件 `MIN_MEANINGFUL_CHARS=80`；缺 `%TEMP%/rpm_apply_text.txt` 用 `assumeTrue` 跳过。
+
+### 三、验证证据（本窗口实测，不得用评审当日 185 Error 口径）
+
+工作目录：`backend/`。根 POM 默认 `skipTests=true`，门禁必须带 `-DskipTests=false`。
+
+| 命令 | 结果 |
+|------|------|
+| `mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false` | **BUILD SUCCESS**。`Tests run: 364, Failures: 0, Errors: 0, Skipped: 6` |
+| `mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false` | **BUILD SUCCESS**（约 01:39）。reactor 全部 SUCCESS，含 `ruoyi-common-mybatis` 5、`ruoyi-common-encrypt` 2、`ruoyi-common-web` 9、`ruoyi-system` 22、`ruoyi-workflow` 30、`ruoyi-rpm` 364/0/0/6 |
+
+Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测试编译找不到符号」；`clean test-compile` 后恢复。若再遇到 encrypt `Unable to create test class` / Boot Manifest-JAR `'other' has different root`，确认父 POM 与 RPM Surefire `argLine` 含 `-Djdk.net.URLClassPath.disableClassPathURLCheck=true`。
+
+本窗口**未**再做：IDEA `dev` 启动冒烟、浏览器 UI、从库执行 `update_rpm_project_no_unique.sql`。
+
+### 四、刻意未做 / 建议下一窗口
+
+1. [ ] **从库执行** `script/sql/update/update_rpm_project_no_unique.sql`（本机 `127.0.0.1` + 远程 `172.16.17.102`）；有重复 `project_no` 先清洗。
+2. [ ] FIND-02 中期 **Transactional Outbox**（`rpm_workflow_outbox`）。
+3. [ ] FIND-06 继续拆 Trace / Export / WorkflowCoordinator。
+4. [ ] FIND-18 把 `RpmProjectServiceImpl` 内散落状态字符串换成 `RpmProjectStatus`。
+5. [ ] FIND-07/08 BO·VO 拆分；FIND-12/13 API 抽取。
+6. [ ] FIND-15 默认 `skipTests=false`（现挂起，避免拖慢日常 `package`）。
+7. [ ] FIND-16 统一 HTTP 状态与业务码映射。
+8. [ ] 5.5 真 OCR 仍 BLOCKED（草稿 400001 附件是 `.txt`），与本轮架构整改无关。
+
+### 五、Git / 工作区（本窗口结束时）
+
+| 项 | 说明 |
+|----|------|
+| 基线 HEAD | `86b5135` `feat(ui): 顶栏主题切换与工作台改版，并补齐 09-04 未决抽验` |
+| 本包内容 | 架构评审整改 Java/测试 + 前端契约类型 + `backend_architecture_review_2026-09-04.md` + 本 handoff + `gitea_act_runner_playbook.md` + 项目编号唯一约束 SQL |
+| 推送 | `origin`（内网 `172.16.17.101:8418/...`）+ `github`（`M1ntykb/Rpm`） |
+| 不要提交 | `backend/docs/_ui_verify/` |
+
+**建议下一窗口第一动作：**在从库跑 `uk_rpm_project_no` 补丁；需要的话再拆 Trace/Export 或上 Outbox。改 common/rpm 后若用 `spring-boot:run`，先 install 或 IDEA Rebuild。
+

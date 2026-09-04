@@ -63,6 +63,11 @@ public class RpmProjectChangeVo implements Serializable {
      */
     private List<ChangeDiffItemVo> snapshotDiffs;
 
+    /**
+     * 快照差异解析降级：true 表示 diffs 不可用，勿当作「无变更」。
+     */
+    private Boolean snapshotDiffsDegraded;
+
     @Data
     public static class ChangeDiffItemVo implements Serializable {
         @Serial

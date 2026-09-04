@@ -18,6 +18,8 @@ export interface ProjectChangeRequestVO {
   overdueReason?: string;
   flowInstanceId?: string | number;
   snapshotDiffs?: ProjectChangeDiffItemVO[];
+  /** 快照差异解析降级，勿把空 diffs 当作无变更 */
+  snapshotDiffsDegraded?: boolean;
 }
 
 export interface ProjectMemberRow {

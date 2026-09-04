@@ -9,6 +9,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.service.IRpmProjectUpgradeService;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -40,10 +41,8 @@ public class RpmProjectUpgradeWorkflowHandler {
         if (StringUtils.isBlank(bizId)) {
             return;
         }
-        Long upgradeId;
-        try {
-            upgradeId = Long.valueOf(bizId);
-        } catch (NumberFormatException e) {
+        Long upgradeId = RpmWorkflowBusinessKeys.parseEntityIdOrNull(bizId);
+        if (upgradeId == null) {
             log.warn("升级申报流程业务主键非法: {}", bizId);
             return;
         }

@@ -534,10 +534,7 @@ public final class RpmApplyFormTemplateParser {
         if (text.charAt(i) == '：' || text.charAt(i) == ':') {
             return i + 1;
         }
-        int earlyColon = indexColon(text, from, Math.min(from + 50, text.length()));
-        if (earlyColon >= 0) {
-            return earlyColon + 1;
-        }
+        // 先消化紧跟的「（说明）」括号，避免 50 字窗口误吃到下一节标题后的冒号。
         if (text.charAt(i) == '（' || text.charAt(i) == '(') {
             int close = findLabelCloseParen(text, i);
             if (close > i) {
@@ -550,6 +547,10 @@ public final class RpmApplyFormTemplateParser {
                 }
                 return i >= text.length() ? -1 : i;
             }
+        }
+        int earlyColon = indexColon(text, from, Math.min(from + 50, text.length()));
+        if (earlyColon >= 0) {
+            return earlyColon + 1;
         }
         return i;
     }

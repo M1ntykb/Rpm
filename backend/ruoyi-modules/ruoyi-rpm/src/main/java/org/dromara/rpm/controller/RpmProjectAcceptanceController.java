@@ -18,7 +18,7 @@ import org.dromara.rpm.domain.bo.RpmProjectAcceptanceBo;
 import org.dromara.rpm.domain.vo.RpmBatchApproveResultVo;
 import org.dromara.rpm.domain.vo.RpmProjectAcceptanceVo;
 import org.dromara.rpm.service.IRpmProjectAcceptanceService;
-import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.RpmBatchApprovalApplicationService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 public class RpmProjectAcceptanceController extends BaseController {
 
     private final IRpmProjectAcceptanceService acceptanceService;
+    private final RpmBatchApprovalApplicationService batchApprovalApplicationService;
 
     @SaCheckPermission("rpm:acceptance:list")
     @GetMapping("/list")
@@ -69,27 +70,12 @@ public class RpmProjectAcceptanceController extends BaseController {
     }
 
     /**
-     * 批量审批（逐条容错：单条失败不影响其余；Controller 层循环调用使每条走独立事务）
+     * 批量审批（逐条容错：单条失败不影响其余；由应用服务逐条调用独立事务）
      */
     @SaCheckPermission("rpm:acceptance:approve")
     @Log(title = "项目验收评审批量审批", businessType = BusinessType.UPDATE)
     @PutMapping("/batchApprove")
     public R<RpmBatchApproveResultVo> batchApprove(@Validated @RequestBody RpmBatchApproveBo bo) {
-        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
-        RpmBatchApproveResultVo result = new RpmBatchApproveResultVo();
-        result.setTotalCount(bo.getIds().size());
-        for (Long id : bo.getIds()) {
-            try {
-                RpmProjectAcceptanceApproveBo single = new RpmProjectAcceptanceApproveBo();
-                single.setAcceptanceId(id);
-                single.setApproved(bo.getApproved());
-                single.setApproveRemark(bo.getApproveRemark());
-                acceptanceService.approveByBo(single);
-                result.addSuccess();
-            } catch (Exception ex) {
-                result.addFailure(id, ex.getMessage());
-            }
-        }
-        return R.ok(result);
+        return R.ok(batchApprovalApplicationService.batchApproveAcceptance(bo));
     }
 }

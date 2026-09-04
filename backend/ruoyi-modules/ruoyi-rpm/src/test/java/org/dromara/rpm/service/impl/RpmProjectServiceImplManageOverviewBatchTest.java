@@ -1,6 +1,8 @@
 package org.dromara.rpm.service.impl;
 
+import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
+import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
@@ -32,10 +34,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -50,6 +54,8 @@ class RpmProjectServiceImplManageOverviewBatchTest {
     private RpmProjectMapper baseMapper;
     @Mock
     private RpmApplyPlanMapper applyPlanMapper;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
     @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
@@ -154,5 +160,15 @@ class RpmProjectServiceImplManageOverviewBatchTest {
     void getManageOverviewBatch_emptyInput_shouldReturnEmptyMap() {
         Map<Long, RpmProjectManageOverviewVo> result = projectService.getManageOverviewBatch(List.of());
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getManageOverviewBatch_overLimit_shouldThrow() {
+        List<Long> ids = new ArrayList<>();
+        for (long i = 1; i <= 101; i++) {
+            ids.add(i);
+        }
+        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.getManageOverviewBatch(ids));
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_OVERVIEW_BATCH_LIMIT, ex.getCode());
     }
 }

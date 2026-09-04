@@ -21,7 +21,7 @@ public class RpmProjectAcceptanceWorkflowSupport {
 
     public StartProcessDTO buildStartProcessDto(RpmProjectAcceptance row, RpmProject project) {
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(row.getAcceptanceId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getAcceptanceId(), RpmProjectAcceptanceWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
         return dto;

@@ -3,7 +3,7 @@ package org.dromara.rpm.job;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectMember;
 import org.dromara.rpm.domain.RpmProjectPeriodRemindLog;
@@ -90,7 +90,7 @@ public class RpmProjectPeriodReminderScheduler {
         // 1) 找出目标状态下的在研项目
         // 定时任务执行时没有登录态，项目 mapper 上的 @DataPermission 可能导致过滤/异常
         // 因此这里显式忽略数据权限，确保全量扫描。
-        List<RpmProject> projects = DataPermissionHelper.ignore(() ->
+        List<RpmProject> projects = RpmDataPermissionIgnores.ignore(() ->
             projectMapper.selectList(
                 Wrappers.<RpmProject>lambdaQuery()
                     .in(RpmProject::getProjectStatus, statuses)));

@@ -3,7 +3,7 @@ package org.dromara.rpm.service.impl;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.domain.RpmProjectClosureRequest;
 import org.dromara.rpm.domain.constant.RpmProjectClosureRequestStatus;
 import org.dromara.rpm.domain.vo.RpmProjectClosureRequestVo;
@@ -49,7 +49,7 @@ public class RpmProjectClosureRequestServiceImpl implements IRpmProjectClosureRe
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long requestId, Boolean approved, String message, Long operatorId) {
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore(() -> {
             RpmProjectClosureRequest req = mustGetForUpdate(requestId);
             if (!RpmProjectClosureRequestStatus.isSubmitted(req.getRequestStatus())) {
                 return true;

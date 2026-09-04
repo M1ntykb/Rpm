@@ -12,7 +12,7 @@ import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectTerminate;
@@ -111,17 +111,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            try {
-                startTerminateFlow(add, project);
-            } catch (Exception ex) {
-                if (ex instanceof ServiceException se && se.getCode() != null) {
-                    log.warn("项目终止审批流程发起失败，已降级为手工审批: terminateId={}, projectId={}, errMsg={}",
-                        add.getTerminateId(), bo.getProjectId(), se.getMessage());
-                } else {
-                    log.warn("项目终止审批流程发起失败，已降级为手工审批: terminateId={}, projectId={}, error={}",
-                        add.getTerminateId(), bo.getProjectId(), ex.getMessage());
-                }
-            }
+            startTerminateFlow(add, project);
         }
         return true;
     }
@@ -143,7 +133,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long terminateId, Boolean approved, String message, Long operatorId) {
         // 流程办结忽略 DP：审批人数据范围未必覆盖目标项目/申请行
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore(() -> {
             RpmProjectTerminate req = mustGetForUpdate(terminateId);
             if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {
                 return true;
@@ -238,12 +228,22 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     }
 
     private void startTerminateFlow(RpmProjectTerminate row, RpmProject project) {
-        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
+        if (row.getFlowInstanceId() != null) {
+            return;
+        }
+        try {
+            StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+            if (ret == null || ret.getProcessInstanceId() == null) {
+                throw RpmApprovalErrorMessages.terminateFlowStartFailed(RpmProjectTerminateWorkflowHandler.FLOW_CODE);
+            }
+            row.setFlowInstanceId(ret.getProcessInstanceId());
+            terminateMapper.updateById(row);
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("项目终止审批流程发起失败: terminateId={}, projectId={}", row.getTerminateId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.terminateFlowStartFailed(RpmProjectTerminateWorkflowHandler.FLOW_CODE);
         }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        terminateMapper.updateById(row);
     }
 }

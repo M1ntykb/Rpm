@@ -10,6 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class RpmApplyFormMemberParserTest {
 
@@ -25,6 +26,7 @@ class RpmApplyFormMemberParserTest {
     @Test
     void parseMemberBlock_realDocText_shouldMatchNamesAndRoles() throws Exception {
         Path sample = Path.of(System.getenv("TEMP"), "rpm_apply_text.txt");
+        assumeTrue(Files.exists(sample), "本地夹具 %TEMP%/rpm_apply_text.txt 不存在，跳过实表回归");
         String text = Files.readString(sample, StandardCharsets.UTF_8);
         int start = text.indexOf("项目组主要成员情况");
         int end = text.indexOf("科研项目费用预算表", start);

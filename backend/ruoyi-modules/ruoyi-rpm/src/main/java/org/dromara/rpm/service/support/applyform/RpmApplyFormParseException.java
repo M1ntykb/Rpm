@@ -46,6 +46,6 @@ public class RpmApplyFormParseException extends RuntimeException {
     }
 
     public static RpmApplyFormParseException parseFailed(String reason, String parseNotes) {
-        return new RpmApplyFormParseException(CODE_PARSE_FAILED, "申报表解析失败：" + reason, parseNotes);
+        return new RpmApplyFormParseException(CODE_PARSE_FAILED, "申报表解析失败", parseNotes);
     }
 }

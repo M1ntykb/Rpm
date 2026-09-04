@@ -27,7 +27,7 @@ public class MybatisExceptionHandler {
     public R<Void> handleDuplicateKeyException(DuplicateKeyException e, HttpServletRequest request) {
         String requestURI = request.getRequestURI();
         log.error("请求地址'{}',数据库中已存在记录'{}'", requestURI, e.getMessage());
-        return R.fail(HttpStatus.HTTP_CONFLICT, "数据库中已存在该记录，请联系管理员确认");
+        return R.fail(HttpStatus.HTTP_CONFLICT, DbAccessErrorMessages.DUPLICATE_KEY);
     }
 
     /**
@@ -43,10 +43,28 @@ public class MybatisExceptionHandler {
         }
         if (root instanceof CannotFindDataSourceException) {
             log.error("请求地址'{}', 未找到数据源", requestURI);
-            return R.fail(HttpStatus.HTTP_INTERNAL_ERROR, "未找到数据源，请联系管理员确认");
+            return R.fail(HttpStatus.HTTP_INTERNAL_ERROR, DbAccessErrorMessages.DATASOURCE_NOT_FOUND);
         }
         log.error("请求地址'{}', Mybatis系统异常", requestURI, e);
-        return R.fail(HttpStatus.HTTP_INTERNAL_ERROR, e.getMessage());
+        if (isUnavailable(root)) {
+            return R.fail(HttpStatus.HTTP_INTERNAL_ERROR, DbAccessErrorMessages.UNAVAILABLE);
+        }
+        return R.fail(HttpStatus.HTTP_INTERNAL_ERROR, DbAccessErrorMessages.ACCESS_ERROR);
+    }
+
+    /**
+     * 连接失败等视为库不可用；其余未知 MyBatis 异常统一 ACCESS_ERROR，禁止回显原文。
+     */
+    static boolean isUnavailable(Throwable root) {
+        if (root == null) {
+            return false;
+        }
+        String msg = String.valueOf(root.getMessage()).toLowerCase();
+        return msg.contains("communications link failure")
+            || msg.contains("could not get jdbc connection")
+            || msg.contains("cannot get jdbc connection")
+            || msg.contains("connection refused")
+            || msg.contains("failed to obtain jdbc connection");
     }
 
     /**

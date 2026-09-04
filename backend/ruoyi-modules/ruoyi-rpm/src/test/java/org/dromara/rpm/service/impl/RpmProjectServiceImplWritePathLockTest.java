@@ -64,6 +64,8 @@ class RpmProjectServiceImplWritePathLockTest {
     @Mock
     private RpmApplyPlanMapper applyPlanMapper;
     @Mock
+    private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
+    @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
     private RpmProjectStatusLogService projectStatusLogService;

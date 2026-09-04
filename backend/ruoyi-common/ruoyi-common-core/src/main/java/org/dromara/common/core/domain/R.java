@@ -3,6 +3,7 @@ package org.dromara.common.core.domain;
 import org.dromara.common.core.constant.HttpStatus;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.dromara.common.core.utils.TraceIdHolder;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -34,6 +35,11 @@ public class R<T> implements Serializable {
     private String msg;
 
     private T data;
+
+    /**
+     * 请求追踪号（来自 MDC / X-Trace-Id），便于网关与客户端关联服务端日志。
+     */
+    private String traceId;
 
     public static <T> R<T> ok() {
         return restResult(null, SUCCESS, "操作成功");
@@ -97,6 +103,7 @@ public class R<T> implements Serializable {
         r.setCode(code);
         r.setData(data);
         r.setMsg(msg);
+        r.setTraceId(TraceIdHolder.get());
         return r;
     }
 

@@ -21,7 +21,7 @@ public class RpmProjectUpgradeWorkflowSupport {
 
     public StartProcessDTO buildStartProcessDto(RpmProjectUpgrade row, RpmProject project) {
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(row.getUpgradeId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getUpgradeId(), RpmProjectUpgradeWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectUpgradeWorkflowHandler.FLOW_CODE);
         Map<String, Object> vars = new HashMap<>(16);
         vars.put("ignore", true);

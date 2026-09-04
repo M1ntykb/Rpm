@@ -21,7 +21,7 @@ public class RpmProjectClosureWorkflowSupport {
 
     public StartProcessDTO buildStartProcessDto(RpmProjectClosureRequest row, RpmProject project) {
         StartProcessDTO dto = new StartProcessDTO();
-        dto.setBusinessId(String.valueOf(row.getRequestId()));
+        dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getRequestId(), RpmProjectClosureWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectClosureWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
         return dto;

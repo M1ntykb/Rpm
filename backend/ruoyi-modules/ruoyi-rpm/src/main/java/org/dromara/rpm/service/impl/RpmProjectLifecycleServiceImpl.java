@@ -4,7 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectStatusLog;
 import org.dromara.rpm.domain.vo.RpmProjectLifecycleNodeVo;
@@ -43,11 +43,11 @@ public class RpmProjectLifecycleServiceImpl implements IRpmProjectLifecycleServi
     @Override
     public List<RpmProjectLifecycleNodeVo> listLifecycleNodes(Long projectId) {
         projectService.ensureProjectAffiliated(projectId);
-        RpmProject project = DataPermissionHelper.ignore(() -> projectMapper.selectById(projectId));
+        RpmProject project = RpmDataPermissionIgnores.ignore(() -> projectMapper.selectById(projectId));
         if (project == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
-        List<RpmProjectStatusLog> statusLogs = DataPermissionHelper.ignore(() -> statusLogMapper.selectList(
+        List<RpmProjectStatusLog> statusLogs = RpmDataPermissionIgnores.ignore(() -> statusLogMapper.selectList(
             Wrappers.<RpmProjectStatusLog>lambdaQuery()
                 .eq(RpmProjectStatusLog::getProjectId, projectId)
                 .eq(RpmProjectStatusLog::getChangeType, CHANGE_TYPE_PROJECT_STATUS)

@@ -24,10 +24,8 @@ final class RpmApplyFormTesseractSupport {
 
     static String resolveDatapath(String configured) {
         if (StringUtils.isNotBlank(configured) && !AUTO.equalsIgnoreCase(configured.trim())) {
-            String resolved = normalizeExistingDir(configured.trim());
-            if (resolved != null) {
-                return resolved;
-            }
+            // 显式路径不存在时不回落到仓库/系统 tessdata，避免配错路径却静默成功。
+            return normalizeExistingDir(configured.trim());
         }
         String fromEnv = System.getenv("TESSDATA_PREFIX");
         if (StringUtils.isNotBlank(fromEnv)) {

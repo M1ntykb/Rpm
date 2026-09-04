@@ -9,6 +9,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.service.IRpmProjectClosureRequestService;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -40,10 +41,8 @@ public class RpmProjectClosureWorkflowHandler {
         if (StringUtils.isBlank(bizId)) {
             return;
         }
-        Long requestId;
-        try {
-            requestId = Long.valueOf(bizId);
-        } catch (NumberFormatException e) {
+        Long requestId = RpmWorkflowBusinessKeys.parseEntityIdOrNull(bizId);
+        if (requestId == null) {
             log.warn("结题完结流程业务主键非法: {}", bizId);
             return;
         }

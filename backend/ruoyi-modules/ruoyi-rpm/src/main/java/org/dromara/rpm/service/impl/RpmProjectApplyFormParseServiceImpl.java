@@ -164,7 +164,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             log.warn("applyForm parse unexpected projectId={} ossId={} msg={}", projectId, bo.getOssId(), ex.getMessage());
 
-            throw new ServiceException("申报表解析失败：" + ex.getMessage());
+            throw new ServiceException("申报表解析失败，请检查文件后重试");
 
         } finally {
 
@@ -274,7 +274,9 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
                 projectId, ossId, ex.getCode(), ex.getParseNotes());
 
-            String userMsg = StringUtils.isNotBlank(ex.getParseNotes()) ? ex.getParseNotes() : ex.getMessage();
+            String userMsg = StringUtils.isNotBlank(ex.getParseNotes())
+                ? ex.getParseNotes()
+                : "申报表解析失败，请检查文件后重试";
             ServiceException se = new ServiceException(userMsg, ex.getCode());
             se.setDetailMessage(ex.getParseNotes());
             throw se;
@@ -283,7 +285,7 @@ public class RpmProjectApplyFormParseServiceImpl implements IRpmProjectApplyForm
 
             log.warn("applyForm parse unexpected projectId={} ossId={}", projectId, ossId, ex);
 
-            throw new ServiceException("申报表解析失败：" + ex.getMessage());
+            throw new ServiceException("申报表解析失败，请检查文件后重试");
 
         }
 

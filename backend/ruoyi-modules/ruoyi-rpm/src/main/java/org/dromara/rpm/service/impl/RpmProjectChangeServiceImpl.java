@@ -13,7 +13,7 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
@@ -144,17 +144,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            try {
-                startChangeFlow(add, project);
-            } catch (Exception ex) {
-                if (ex instanceof ServiceException se && se.getCode() != null) {
-                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, errCode={}, errMsg={}",
-                        add.getChangeId(), bo.getProjectId(), se.getCode(), se.getMessage());
-                } else {
-                    log.warn("字段变更审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, error={}",
-                        add.getChangeId(), bo.getProjectId(), ex.getMessage());
-                }
-            }
+            startChangeFlow(add, project);
         }
         return true;
     }
@@ -203,12 +193,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            try {
-                startCollectionFlow(add, project);
-            } catch (Exception ex) {
-                log.warn("归集报批审批流程发起失败，已降级为手工审批: changeId={}, projectId={}, error={}",
-                    add.getChangeId(), bo.getProjectId(), ex.getMessage());
-            }
+            startCollectionFlow(add, project);
         }
         return true;
     }
@@ -229,7 +214,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long changeId, Boolean approved, String message, Long operatorId) {
         // 流程办结忽略 DP：审批人数据范围未必覆盖目标项目/申请行
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore(() -> {
             RpmProjectChange req = mustGetForUpdate(changeId);
             if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
                 return true;
@@ -264,8 +249,11 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
                 RpmProjectChangeSnapshotHelper.Snapshot before = snapshotHelper.parseSnapshot(vo.getBeforeSnapshot(), "变更前快照解析失败");
                 RpmProjectChangeSnapshotHelper.Snapshot after = snapshotHelper.parseSnapshot(vo.getAfterSnapshot(), "变更后快照解析失败");
                 vo.setSnapshotDiffs(snapshotHelper.collectChangedItems(before, after));
-            } catch (Exception ignored) {
+                vo.setSnapshotDiffsDegraded(false);
+            } catch (Exception ex) {
+                log.warn("change snapshot diff degraded changeId={} projectId={}", vo.getChangeId(), vo.getProjectId(), ex);
                 vo.setSnapshotDiffs(List.of());
+                vo.setSnapshotDiffsDegraded(true);
             }
         }
     }
@@ -389,23 +377,43 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     }
 
     private void startChangeFlow(RpmProjectChange row, RpmProject project) {
-        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
+        if (row.getFlowInstanceId() != null) {
+            return;
+        }
+        try {
+            StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+            if (ret == null || ret.getProcessInstanceId() == null) {
+                throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
+            }
+            row.setFlowInstanceId(ret.getProcessInstanceId());
+            changeMapper.updateById(row);
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("字段变更审批流程发起失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
         }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        changeMapper.updateById(row);
     }
 
     private void startCollectionFlow(RpmProjectChange row, RpmProject project) {
-        StartProcessDTO dto = workflowSupport.buildCollectionStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
+        if (row.getFlowInstanceId() != null) {
+            return;
+        }
+        try {
+            StartProcessDTO dto = workflowSupport.buildCollectionStartProcessDto(row, project);
+            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+            if (ret == null || ret.getProcessInstanceId() == null) {
+                throw RpmApprovalErrorMessages.collectionFlowStartFailed(RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
+            }
+            row.setFlowInstanceId(ret.getProcessInstanceId());
+            changeMapper.updateById(row);
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("归集报批审批流程发起失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.collectionFlowStartFailed(RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
         }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        changeMapper.updateById(row);
     }
 
 }

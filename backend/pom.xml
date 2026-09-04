@@ -63,8 +63,10 @@
         <maven-surefire-plugin.version>3.5.3</maven-surefire-plugin.version>
         <flatten-maven-plugin.version>1.3.0</flatten-maven-plugin.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
-        <!-- 打包默认跳过测试 -->
+        <!-- 打包默认跳过测试；CI / 本地门禁请显式 -DskipTests=false -->
         <skipTests>true</skipTests>
+        <!-- JaCoCo 等插件可覆盖；空默认避免 @{argLine} 未定义 -->
+        <argLine></argLine>
     </properties>
 
     <profiles>
@@ -472,11 +474,8 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${maven-surefire-plugin.version}</version>
                 <configuration>
-                    <argLine>-Dfile.encoding=UTF-8</argLine>
-                    <!-- 根据打包环境执行对应的@Tag测试方法 -->
-                    <groups>${profiles.active}</groups>
-                    <!-- 排除标签 -->
-                    <excludedGroups>exclude</excludedGroups>
+                    <argLine>@{argLine} -Dfile.encoding=UTF-8 -XX:+EnableDynamicAgentLoading -Djdk.net.URLClassPath.disableClassPathURLCheck=true</argLine>
+                    <!-- groups/excludedGroups 不在父 POM 继承：无 JUnit 5 引擎的模块会直接失败 -->
                 </configuration>
             </plugin>
             <!-- 统一版本号管理 -->

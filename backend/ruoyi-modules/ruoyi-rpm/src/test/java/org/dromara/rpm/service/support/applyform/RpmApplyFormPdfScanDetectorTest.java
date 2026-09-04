@@ -20,7 +20,9 @@ class RpmApplyFormPdfScanDetectorTest {
 
     @Test
     void normalApplyFormText_shouldNotBeScanned() {
-        String sample = "填报单位：技术创新中心 2026年2月26日 项目名称 测试 项目组主要成员情况 研究目标";
+        String sample = "填报单位：技术创新中心 2026年2月26日 项目名称 科研项目管理系统 "
+            + "项目负责人 袁恺擘 项目组主要成员情况 研究目标 主要研究开发内容 "
+            + "项目创新点及拟解决的关键技术问题 科研项目费用预算表";
         assertFalse(RpmApplyFormPdfScanDetector.isLikelyScanned(sample));
     }
 }

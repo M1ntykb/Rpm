@@ -112,17 +112,7 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            try {
-                startAcceptanceFlow(add, project);
-            } catch (Exception ex) {
-                if (ex instanceof ServiceException se && se.getCode() != null) {
-                    log.warn("验收评审审批流程发起失败，已降级为手工审批: acceptanceId={}, projectId={}, errMsg={}",
-                        add.getAcceptanceId(), bo.getProjectId(), se.getMessage());
-                } else {
-                    log.warn("验收评审审批流程发起失败，已降级为手工审批: acceptanceId={}, projectId={}, error={}",
-                        add.getAcceptanceId(), bo.getProjectId(), ex.getMessage());
-                }
-            }
+            startAcceptanceFlow(add, project);
         }
         return true;
     }
@@ -253,12 +243,22 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
     }
 
     private void startAcceptanceFlow(RpmProjectAcceptance row, RpmProject project) {
-        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
+        if (row.getFlowInstanceId() != null) {
+            return;
+        }
+        try {
+            StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+            if (ret == null || ret.getProcessInstanceId() == null) {
+                throw RpmApprovalErrorMessages.acceptanceFlowStartFailed(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
+            }
+            row.setFlowInstanceId(ret.getProcessInstanceId());
+            acceptanceMapper.updateById(row);
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("验收评审审批流程发起失败: acceptanceId={}, projectId={}", row.getAcceptanceId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.acceptanceFlowStartFailed(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
         }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        acceptanceMapper.updateById(row);
     }
 }

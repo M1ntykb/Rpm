@@ -28,6 +28,16 @@ class IApplyFormParserTest {
     }
 
     @Test
+    void parseFailed_shouldKeepStableMessageWithoutRawReason() {
+        RpmApplyFormParseException ex = RpmApplyFormParseException.parseFailed(
+            "C:\\secret\\file.docx POI parse error", "请确认文件未损坏，或改用手工录入");
+        assertEquals(RpmApplyFormParseException.CODE_PARSE_FAILED, ex.getCode());
+        assertEquals("申报表解析失败", ex.getMessage());
+        assertTrue(ex.getParseNotes().contains("手工录入"));
+        assertTrue(ex.getMessage() == null || !ex.getMessage().contains("C:\\secret"));
+    }
+
+    @Test
     void parserSupport_matrix() {
         RpmApplyFormDocParser doc = new RpmApplyFormDocParser();
         RpmApplyFormDocxParser docx = new RpmApplyFormDocxParser();

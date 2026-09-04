@@ -31,10 +31,18 @@ public class RpmBatchApproveResultVo implements Serializable {
 
         private Long id;
 
+        /** 稳定错误码：业务码或 ITEM_FAILED */
+        private String errorCode;
+
         private String reason;
 
         public FailItem(Long id, String reason) {
+            this(id, null, reason);
+        }
+
+        public FailItem(Long id, String errorCode, String reason) {
             this.id = id;
+            this.errorCode = errorCode;
             this.reason = reason;
         }
     }
@@ -44,7 +52,11 @@ public class RpmBatchApproveResultVo implements Serializable {
     }
 
     public void addFailure(Long id, String reason) {
+        addFailure(id, null, reason);
+    }
+
+    public void addFailure(Long id, String errorCode, String reason) {
         this.failCount++;
-        this.failures.add(new FailItem(id, reason));
+        this.failures.add(new FailItem(id, errorCode, reason));
     }
 }

@@ -1309,7 +1309,8 @@ final class RpmApplyFormMemberParser {
         if (StringUtils.isBlank(major)) {
             return null;
         }
-        String normalized = stripEmbeddedTitlePositionTokens(normalizeMajorText(major));
+        String strippedHeader = StringUtils.trim(major).replaceFirst("^项目组主要成员情况\\s*", "");
+        String normalized = stripEmbeddedTitlePositionTokens(normalizeMajorText(strippedHeader));
         if (!isLikelyMajorValue(normalized)) {
             return null;
         }
@@ -1450,7 +1451,8 @@ final class RpmApplyFormMemberParser {
             return true;
         }
         return line.contains("在本项目中所") || line.contains("起的主要作用")
-            || line.contains("一般项目人数");
+            || line.contains("一般项目人数")
+            || (line.contains("项目组主要成员情况") && !hasValidMemberLineHead(line, false));
     }
 
     private static boolean isMemberHeaderLine(String line) {

@@ -3,7 +3,7 @@ package org.dromara.rpm.job;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.config.RpmApprovalUrgeProperties;
 import org.dromara.rpm.constant.RpmMessageBizTypes;
 import org.dromara.rpm.domain.RpmApprovalUrgeLog;
@@ -99,7 +99,7 @@ public class RpmApprovalUrgeScheduler {
     }
 
     private int urgeTerminate(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProjectTerminate> rows = DataPermissionHelper.ignore(() -> terminateMapper.selectList(
+        List<RpmProjectTerminate> rows = RpmDataPermissionIgnores.ignore(() -> terminateMapper.selectList(
             Wrappers.<RpmProjectTerminate>lambdaQuery()
                 .eq(RpmProjectTerminate::getTerminateStatus, RpmProjectTerminateStatus.SUBMITTED)
                 .lt(RpmProjectTerminate::getSubmitTime, threshold)));
@@ -112,7 +112,7 @@ public class RpmApprovalUrgeScheduler {
     }
 
     private int urgeChange(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProjectChange> rows = DataPermissionHelper.ignore(() -> changeMapper.selectList(
+        List<RpmProjectChange> rows = RpmDataPermissionIgnores.ignore(() -> changeMapper.selectList(
             Wrappers.<RpmProjectChange>lambdaQuery()
                 .eq(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.APPROVING)
                 .lt(RpmProjectChange::getApplyTime, threshold)));
@@ -125,7 +125,7 @@ public class RpmApprovalUrgeScheduler {
     }
 
     private int urgeStatusRequest(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProjectStatusRequest> rows = DataPermissionHelper.ignore(() -> statusRequestMapper.selectList(
+        List<RpmProjectStatusRequest> rows = RpmDataPermissionIgnores.ignore(() -> statusRequestMapper.selectList(
             Wrappers.<RpmProjectStatusRequest>lambdaQuery()
                 .eq(RpmProjectStatusRequest::getRequestStatus, RpmProjectStatusRequestStatus.SUBMITTED)
                 .lt(RpmProjectStatusRequest::getSubmitTime, threshold)));
@@ -138,7 +138,7 @@ public class RpmApprovalUrgeScheduler {
     }
 
     private int urgeAcceptance(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProjectAcceptance> rows = DataPermissionHelper.ignore(() -> acceptanceMapper.selectList(
+        List<RpmProjectAcceptance> rows = RpmDataPermissionIgnores.ignore(() -> acceptanceMapper.selectList(
             Wrappers.<RpmProjectAcceptance>lambdaQuery()
                 .eq(RpmProjectAcceptance::getAcceptanceStatus, RpmProjectAcceptanceStatus.SUBMITTED)
                 .lt(RpmProjectAcceptance::getSubmitTime, threshold)));
@@ -151,7 +151,7 @@ public class RpmApprovalUrgeScheduler {
     }
 
     private int urgeClosureRequest(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProjectClosureRequest> rows = DataPermissionHelper.ignore(() -> closureRequestMapper.selectList(
+        List<RpmProjectClosureRequest> rows = RpmDataPermissionIgnores.ignore(() -> closureRequestMapper.selectList(
             Wrappers.<RpmProjectClosureRequest>lambdaQuery()
                 .eq(RpmProjectClosureRequest::getRequestStatus, RpmProjectClosureRequestStatus.SUBMITTED)
                 .lt(RpmProjectClosureRequest::getSubmitTime, threshold)));
@@ -165,7 +165,7 @@ public class RpmApprovalUrgeScheduler {
 
     /** 申报审批待办：预申报/正式申报停留超阈值（审批管理页或流程中心办理）。 */
     private int urgeProjectApply(Date threshold, String urgeDate, Set<Long> approverUserIds) {
-        List<RpmProject> rows = DataPermissionHelper.ignore(() -> projectMapper.selectList(
+        List<RpmProject> rows = RpmDataPermissionIgnores.ignore(() -> projectMapper.selectList(
             Wrappers.<RpmProject>lambdaQuery()
                 .in(RpmProject::getApplyStatus, APPLY_PRE, APPLY_FORMAL)
                 .lt(RpmProject::getUpdateTime, threshold)));

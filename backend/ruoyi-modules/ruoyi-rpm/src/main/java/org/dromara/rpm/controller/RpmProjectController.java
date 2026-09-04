@@ -2,6 +2,7 @@ package org.dromara.rpm.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
 import org.dromara.common.core.validate.AddGroup;
@@ -61,7 +62,7 @@ public class RpmProjectController extends BaseController {
     }
 
     /**
-     * 导出项目申报列表（与列表相同的查询条件，无分页上限；数据权限同 list）
+     * 导出项目申报列表（与列表相同的查询条件；超过上限请缩小筛选）
      */
     @SaCheckPermission("rpm:project:export")
     @Log(title = "科研项目申报", businessType = BusinessType.EXPORT)
@@ -176,7 +177,8 @@ public class RpmProjectController extends BaseController {
 
     @SaCheckPermission("rpm:project:query")
     @GetMapping("/manage/overview/batch")
-    public R<Map<Long, RpmProjectManageOverviewVo>> manageOverviewBatch(@RequestParam("projectIds") List<Long> projectIds) {
+    public R<Map<Long, RpmProjectManageOverviewVo>> manageOverviewBatch(
+        @RequestParam("projectIds") @Size(max = 100, message = "批量概览一次最多 100 个项目") List<Long> projectIds) {
         return R.ok(rpmProjectService.getManageOverviewBatch(projectIds));
     }
 

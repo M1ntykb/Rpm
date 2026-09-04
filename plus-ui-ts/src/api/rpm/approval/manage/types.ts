@@ -70,5 +70,5 @@ export interface BatchApproveResultVO {
   totalCount: number;
   successCount: number;
   failCount: number;
-  failures: { id: string | number; reason: string }[];
+  failures: { id: string | number; reason: string; errorCode?: string }[];
 }

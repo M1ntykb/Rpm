@@ -124,17 +124,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         }
         boolean startFlow = bo.getStartWorkflow() == null || Boolean.TRUE.equals(bo.getStartWorkflow());
         if (startFlow) {
-            try {
-                startStatusRequestFlow(add, project);
-            } catch (Exception ex) {
-                if (ex instanceof ServiceException se && se.getCode() != null) {
-                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, errMsg={}",
-                        add.getRequestId(), bo.getProjectId(), se.getMessage());
-                } else {
-                    log.warn("状态变更审批流程发起失败，已降级为手工审批: requestId={}, projectId={}, error={}",
-                        add.getRequestId(), bo.getProjectId(), ex.getMessage());
-                }
-            }
+            startStatusRequestFlow(add, project);
         }
         return true;
     }
@@ -285,12 +275,22 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
     }
 
     private void startStatusRequestFlow(RpmProjectStatusRequest row, RpmProject project) {
-        StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
+        if (row.getFlowInstanceId() != null) {
+            return;
+        }
+        try {
+            StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
+            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
+            if (ret == null || ret.getProcessInstanceId() == null) {
+                throw RpmApprovalErrorMessages.statusFlowStartFailed(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
+            }
+            row.setFlowInstanceId(ret.getProcessInstanceId());
+            requestMapper.updateById(row);
+        } catch (ServiceException se) {
+            throw se;
+        } catch (Exception ex) {
+            log.warn("状态变更审批流程发起失败: requestId={}, projectId={}", row.getRequestId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.statusFlowStartFailed(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        requestMapper.updateById(row);
     }
 }

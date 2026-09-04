@@ -5,5 +5,6 @@ declare module 'axios' {
     msg: string;
     rows: T;
     total: number;
+    traceId?: string;
   }
 }

@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.rpm.domain.RpmApplyFormParseTask;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
@@ -22,7 +22,7 @@ import java.util.Date;
  * 申报表 OCR 异步执行器。
  * <p>由 {@link org.dromara.rpm.service.impl.RpmApplyFormParseTaskServiceImpl#submitTask} 调用，
  * 在 {@code ocrAsyncPool} 线程池中执行；通过 {@link TenantHelper#dynamic} 恢复租户上下文，
- * 通过 {@link DataPermissionHelper#ignore} 跳过数据权限（提交线程已完成项目/附件鉴权，
+ * 通过 {@link RpmDataPermissionIgnores#ignore} 跳过数据权限（提交线程已完成项目/附件鉴权，
  * 异步线程无 Sa-Token 请求上下文，否则 {@code RpmProjectMapper#selectById} 会抛 SaTokenContextException），
  * 通过 {@link ParseProgressCallback} 在每个阶段回写 stage/progress 并检查取消标志。
  * <p>取消语义：RUNNING 任务被标 CANCELED 后，回调在下个 stage 检查点抛出
@@ -63,7 +63,7 @@ public class RpmApplyFormOcrAsyncExecutor {
         try {
             // 2. 租户上下文 + 忽略数据权限：下载 → MD5 → 缓存命中判断 → 解析（或复用缓存）→ 回写缓存
             // submitTask 已在 HTTP 线程完成项目可见性与附件归属校验；此处勿再走需登录态的 DataPermission
-            RpmApplyFormParseVo vo = TenantHelper.dynamic(tenantId, () -> DataPermissionHelper.ignore(() -> {
+            RpmApplyFormParseVo vo = TenantHelper.dynamic(tenantId, () -> RpmDataPermissionIgnores.ignore(() -> {
                 ParseProgressCallback callback = new TaskProgressCallback(taskId);
                 callback.update(RpmApplyFormParseTask.STAGE_DOWNLOAD, 5);
                 byte[] bytes = parseService.downloadOssBytesForAsync(ossId);
@@ -119,7 +119,7 @@ public class RpmApplyFormOcrAsyncExecutor {
 
         } catch (Exception ex) {
             failTask(taskId, projectId, ossId, startTs, "PARSE_FAILED",
-                "申报表解析失败：" + ex.getMessage());
+                "申报表解析失败，请检查文件后重试");
             log.warn("applyForm parse task FAILED(unexpected) taskId={} projectId={}",
                 taskId, projectId, ex);
         }

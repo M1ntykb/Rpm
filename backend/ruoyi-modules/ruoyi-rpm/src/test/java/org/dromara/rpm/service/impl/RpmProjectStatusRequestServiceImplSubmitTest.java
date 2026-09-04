@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.impl;
 
+import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
@@ -237,6 +238,37 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
             ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
             assertEquals(RpmApprovalErrorMessages.STATUS_SUBMITTER_FORBIDDEN, ex.getMessage());
             assertEquals(RpmApprovalErrorMessages.CODE_STATUS_SUBMITTER_FORBIDDEN, ex.getCode());
+        }
+    }
+
+    @Test
+    void submitByBo_whenFlowStartFails_shouldThrowAndNotDegrade() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(PID);
+        project.setProjectStatus("IN_PROGRESS");
+        project.setLeaderUserId(9L);
+
+        doNothing().when(projectService).ensureEligibleForStatusRequest(PID);
+        doNothing().when(projectService).ensureNotCompleted(PID);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(project);
+        when(requestMapper.selectCount(any())).thenReturn(0L);
+        when(requestMapper.insert(any(RpmProjectStatusRequest.class))).thenReturn(1);
+        when(workflowSupport.buildStartProcessDto(any(), any())).thenReturn(new StartProcessDTO());
+        when(workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(any()))
+            .thenThrow(new IllegalStateException("SQL: SELECT * FROM flow_instance"));
+
+        RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
+        bo.setProjectId(PID);
+        bo.setToProjectStatus("SUSPENDED");
+        bo.setApplyReason("unit");
+        bo.setStartWorkflow(true);
+
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
+            login.when(LoginHelper::getUserId).thenReturn(9L);
+            ServiceException ex = assertThrows(ServiceException.class, () -> statusRequestService.submitByBo(bo));
+            assertEquals(RpmApprovalErrorMessages.CODE_STATUS_FLOW_START_FAILED, ex.getCode());
+            assertTrue(ex.getMessage() == null || !ex.getMessage().contains("SELECT"));
         }
     }
 }

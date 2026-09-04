@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.core.utils.file.FileUtils;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.domain.RpmAchievement;
 import org.dromara.rpm.domain.RpmBudgetExecution;
 import org.dromara.rpm.domain.RpmInvoiceRecord;
@@ -68,12 +68,12 @@ public class RpmProjectReportServiceImpl implements IRpmProjectReportService {
     public void exportComprehensiveReport(Long projectId, HttpServletResponse response) {
         // 归属校验（IDOR 防线）；随后读取忽略数据权限（成员可见项目但未必落在 DP 的负责人/部门列上）
         projectService.ensureProjectAffiliated(projectId);
-        RpmProjectVo project = DataPermissionHelper.ignore(() -> projectMapper.selectVoById(projectId));
+        RpmProjectVo project = RpmDataPermissionIgnores.ignore(() -> projectMapper.selectVoById(projectId));
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
 
-        RpmProjectBudget lockedBudget = DataPermissionHelper.ignore(() -> budgetMapper.selectOne(
+        RpmProjectBudget lockedBudget = RpmDataPermissionIgnores.ignore(() -> budgetMapper.selectOne(
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmProjectBudget>lambdaQuery()
                 .eq(RpmProjectBudget::getProjectId, projectId)
                 .eq(RpmProjectBudget::getBudgetStatus, BUDGET_STATUS_LOCKED)
@@ -81,7 +81,7 @@ public class RpmProjectReportServiceImpl implements IRpmProjectReportService {
                 .last("limit 1")));
         // 预算明细挂在 budgetId 下（主键 itemId），执行记录的 budgetItemId 与之对应
         List<RpmProjectBudgetItem> budgetItems = lockedBudget == null ? List.of()
-            : DataPermissionHelper.ignore(() -> budgetItemMapper.selectList(
+            : RpmDataPermissionIgnores.ignore(() -> budgetItemMapper.selectList(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmProjectBudgetItem>lambdaQuery()
                     .eq(RpmProjectBudgetItem::getBudgetId, lockedBudget.getBudgetId())
                     .orderByAsc(RpmProjectBudgetItem::getItemId)));
@@ -95,15 +95,15 @@ public class RpmProjectReportServiceImpl implements IRpmProjectReportService {
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmAchievement>lambdaQuery()
                 .eq(RpmAchievement::getProjectId, projectId)
                 .orderByDesc(RpmAchievement::getPublishDate));
-        List<RpmProjectContract> contracts = DataPermissionHelper.ignore(() -> contractMapper.selectList(
+        List<RpmProjectContract> contracts = RpmDataPermissionIgnores.ignore(() -> contractMapper.selectList(
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmProjectContract>lambdaQuery()
                 .eq(RpmProjectContract::getProjectId, projectId)
                 .orderByDesc(RpmProjectContract::getSignDate)));
-        List<RpmInvoiceRecord> invoices = DataPermissionHelper.ignore(() -> invoiceRecordMapper.selectList(
+        List<RpmInvoiceRecord> invoices = RpmDataPermissionIgnores.ignore(() -> invoiceRecordMapper.selectList(
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmInvoiceRecord>lambdaQuery()
                 .eq(RpmInvoiceRecord::getProjectId, projectId)
                 .orderByDesc(RpmInvoiceRecord::getInvoiceDate)));
-        List<RpmProjectStatusLog> statusLogs = DataPermissionHelper.ignore(() -> statusLogMapper.selectList(
+        List<RpmProjectStatusLog> statusLogs = RpmDataPermissionIgnores.ignore(() -> statusLogMapper.selectList(
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmProjectStatusLog>lambdaQuery()
                 .eq(RpmProjectStatusLog::getProjectId, projectId)
                 .orderByDesc(RpmProjectStatusLog::getOperateTime)));
@@ -257,7 +257,7 @@ public class RpmProjectReportServiceImpl implements IRpmProjectReportService {
     }
 
     private Map<Long, BigDecimal> sumExecutionByBudgetItem(Long projectId) {
-        List<RpmBudgetExecution> executions = DataPermissionHelper.ignore(() -> executionMapper.selectList(
+        List<RpmBudgetExecution> executions = RpmDataPermissionIgnores.ignore(() -> executionMapper.selectList(
             com.baomidou.mybatisplus.core.toolkit.Wrappers.<RpmBudgetExecution>lambdaQuery()
                 .eq(RpmBudgetExecution::getProjectId, projectId)));
         return executions.stream()

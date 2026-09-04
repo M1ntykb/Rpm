@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.utils.StringUtils;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
 import org.dromara.rpm.domain.constant.RpmProjectStatusRequestStatus;
@@ -14,6 +14,7 @@ import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -43,7 +44,7 @@ public class RpmProjectStatusRequestWorkflowHandler {
 
     private void handleProcessEvent(ProcessEvent processEvent) {
         // 办结回写忽略数据权限，避免审批人范围外导致申请/项目行读不到、业务表未更新
-        DataPermissionHelper.ignore(() -> doHandleProcessEvent(processEvent));
+        RpmDataPermissionIgnores.ignore(() -> doHandleProcessEvent(processEvent));
     }
 
     private void doHandleProcessEvent(ProcessEvent processEvent) {
@@ -54,10 +55,8 @@ public class RpmProjectStatusRequestWorkflowHandler {
         if (StringUtils.isBlank(bizId)) {
             return;
         }
-        Long requestId;
-        try {
-            requestId = Long.valueOf(bizId);
-        } catch (NumberFormatException e) {
+        Long requestId = RpmWorkflowBusinessKeys.parseEntityIdOrNull(bizId);
+        if (requestId == null) {
             log.warn("状态变更流程业务主键非法: {}", bizId);
             return;
         }

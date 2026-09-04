@@ -12,7 +12,7 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmApplyPlan;
 import org.dromara.rpm.domain.RpmProject;
@@ -186,7 +186,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean finishByWorkflow(Long upgradeId, boolean approved, String message, Long operatorId) {
-        return DataPermissionHelper.ignore(() -> {
+        return RpmDataPermissionIgnores.ignore(() -> {
             RpmProjectUpgrade row = mustGetForUpdate(upgradeId);
             if (!RpmProjectUpgradeStatus.isApproving(row.getUpgradeStatus())) {
                 return true;

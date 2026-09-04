@@ -18,9 +18,9 @@ import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
 import org.dromara.rpm.domain.bo.RpmProjectTerminateRestoreBo;
 import org.dromara.rpm.domain.vo.RpmBatchApproveResultVo;
 import org.dromara.rpm.domain.vo.RpmProjectTerminateVo;
-import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectTerminateService;
+import org.dromara.rpm.service.RpmBatchApprovalApplicationService;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +44,7 @@ public class RpmProjectTerminateController extends BaseController {
 
     private final IRpmProjectTerminateService terminateService;
     private final IRpmProjectService projectService;
+    private final RpmBatchApprovalApplicationService batchApprovalApplicationService;
 
     @SaCheckPermission("rpm:terminate:list")
     @GetMapping("/list")
@@ -73,28 +74,13 @@ public class RpmProjectTerminateController extends BaseController {
     }
 
     /**
-     * 批量审批（逐条容错：单条失败不影响其余；Controller 层循环调用使每条走独立事务）
+     * 批量审批（逐条容错：单条失败不影响其余；由应用服务逐条调用独立事务）
      */
     @SaCheckPermission("rpm:terminate:approve")
     @Log(title = "项目终止批量审批", businessType = BusinessType.UPDATE)
     @PutMapping("/batchApprove")
     public R<RpmBatchApproveResultVo> batchApprove(@Validated @RequestBody RpmBatchApproveBo bo) {
-        RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
-        RpmBatchApproveResultVo result = new RpmBatchApproveResultVo();
-        result.setTotalCount(bo.getIds().size());
-        for (Long id : bo.getIds()) {
-            try {
-                RpmProjectTerminateApproveBo single = new RpmProjectTerminateApproveBo();
-                single.setTerminateId(id);
-                single.setApproved(bo.getApproved());
-                single.setApproveRemark(bo.getApproveRemark());
-                terminateService.approveByBo(single);
-                result.addSuccess();
-            } catch (Exception ex) {
-                result.addFailure(id, ex.getMessage());
-            }
-        }
-        return R.ok(result);
+        return R.ok(batchApprovalApplicationService.batchApproveTerminate(bo));
     }
 
     /**

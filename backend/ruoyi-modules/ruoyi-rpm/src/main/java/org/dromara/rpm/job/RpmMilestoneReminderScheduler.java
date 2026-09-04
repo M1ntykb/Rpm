@@ -3,7 +3,7 @@ package org.dromara.rpm.job;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.constant.RpmMessageBizTypes;
 import org.dromara.rpm.domain.RpmMilestoneRemindLog;
 import org.dromara.rpm.domain.RpmProject;
@@ -65,7 +65,7 @@ public class RpmMilestoneReminderScheduler {
         List<String> projectStatuses = List.of(
             STATUS_IN_PROGRESS, STATUS_SUSPENDED, STATUS_PENDING_ACCEPTANCE);
 
-        List<RpmProject> projects = DataPermissionHelper.ignore(() ->
+        List<RpmProject> projects = RpmDataPermissionIgnores.ignore(() ->
             projectMapper.selectList(
                 Wrappers.<RpmProject>lambdaQuery()
                     .in(RpmProject::getProjectStatus, projectStatuses)));

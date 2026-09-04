@@ -26,10 +26,12 @@ import org.dromara.rpm.service.IRpmApprovalManageService;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
+import org.dromara.rpm.service.support.RpmProjectNoConflict;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -205,7 +207,21 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
                 project.setFlowInstanceId(null);
             }
         }
-        return projectMapper.updateById(project) > 0;
+        return updateProjectAssigningNo(project);
+    }
+
+    private boolean updateProjectAssigningNo(RpmProject project) {
+        int retry = 0;
+        while (true) {
+            try {
+                return projectMapper.updateById(project) > 0;
+            } catch (DuplicateKeyException ex) {
+                if (!RpmProjectNoConflict.isProjectNoUniqueViolation(ex) || ++retry >= 8) {
+                    throw RpmApprovalErrorMessages.projectNoGenerateFailed();
+                }
+                project.setProjectNo(generateProjectNo(project.getProjectCategory()));
+            }
+        }
     }
 
     /**

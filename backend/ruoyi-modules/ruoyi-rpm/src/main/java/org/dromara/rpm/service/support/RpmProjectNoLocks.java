@@ -2,9 +2,8 @@ package org.dromara.rpm.service.support;
 
 /**
  * 项目编号生成锁公共常量。
- * <p>仅用于单实例 JVM 内串行化 {@code project_no} 生成（避免并发下重复编号）。
- * <b>多实例部署须知</b>：单机锁跨实例互不可见，需补库表唯一约束 + 重试或序列表，否则会重复生成 project_no。
- * 当前为技术债：暂保留单机锁，待多实例部署方案确认后再升级为 Redisson 分布式锁或 DB 序列表。
+ * <p>单实例 JVM 内串行化 {@code project_no} 生成。多实例以库表 {@code uk_rpm_project_no}
+ * 唯一约束 + 冲突重试兜底（见 {@link RpmProjectNoConflict}）。</p>
  */
 public final class RpmProjectNoLocks {
 

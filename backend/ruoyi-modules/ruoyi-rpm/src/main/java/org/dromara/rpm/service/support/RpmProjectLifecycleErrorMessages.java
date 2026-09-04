@@ -84,6 +84,10 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final int CODE_PROJECT_KIND_INVALID = 520835;
     /** 项目成员所在部门不存在。 */
     public static final int CODE_MEMBER_DEPT_NOT_FOUND = 520836;
+    /** 批量概览一次超过上限。 */
+    public static final int CODE_OVERVIEW_BATCH_LIMIT = 520837;
+    /** 项目列表导出超过上限。 */
+    public static final int CODE_EXPORT_LIST_LIMIT = 520838;
 
     public static final String CLOSURE_SUBMITTER_FORBIDDEN =
         "仅项目负责人、项目创建人、部门负责人或科研管理员可提交结题申请";
@@ -132,6 +136,8 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final String NEW_STANDARD_APPLY_MUST_BE_C = "标准项目新报仅允许 C 类，A/B 类请走升类申报";
     public static final String PROJECT_KIND_INVALID = "项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD";
     public static final String MEMBER_DEPT_NOT_FOUND = "项目成员所在部门不存在，请重新选择";
+    public static final String OVERVIEW_BATCH_LIMIT = "批量概览一次最多 {} 个项目";
+    public static final String EXPORT_LIST_LIMIT = "导出条数超过 {}，请缩小筛选范围后重试";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -285,5 +291,13 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException memberDeptNotFound() {
         return new ServiceException(MEMBER_DEPT_NOT_FOUND, CODE_MEMBER_DEPT_NOT_FOUND);
+    }
+
+    public static ServiceException overviewBatchLimit(int max) {
+        return new ServiceException(OVERVIEW_BATCH_LIMIT.replace("{}", String.valueOf(max)), CODE_OVERVIEW_BATCH_LIMIT);
+    }
+
+    public static ServiceException exportListLimit(int max) {
+        return new ServiceException(EXPORT_LIST_LIMIT.replace("{}", String.valueOf(max)), CODE_EXPORT_LIST_LIMIT);
     }
 }

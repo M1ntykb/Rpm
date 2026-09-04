@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.dromara.common.mybatis.helper.DataPermissionHelper;
+import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.config.RpmBudgetWarnProperties;
 import org.dromara.rpm.constant.RpmMessageBizTypes;
 import org.dromara.rpm.domain.RpmBudgetExecution;
@@ -72,7 +72,7 @@ public class RpmBudgetReminderScheduler {
             return;
         }
 
-        List<RpmProject> projects = DataPermissionHelper.ignore(() ->
+        List<RpmProject> projects = RpmDataPermissionIgnores.ignore(() ->
             projectMapper.selectList(Wrappers.<RpmProject>lambdaQuery()
                 .eq(RpmProject::getProjectStatus, STATUS_IN_PROGRESS)));
         if (projects.isEmpty()) {
@@ -207,7 +207,7 @@ public class RpmBudgetReminderScheduler {
     }
 
     private Map<Long, BigDecimal> sumLockedBudgetByProject(List<Long> projectIds) {
-        List<RpmProjectBudget> budgets = DataPermissionHelper.ignore(() ->
+        List<RpmProjectBudget> budgets = RpmDataPermissionIgnores.ignore(() ->
             budgetMapper.selectList(Wrappers.<RpmProjectBudget>lambdaQuery()
                 .in(RpmProjectBudget::getProjectId, projectIds)
                 .eq(RpmProjectBudget::getBudgetStatus, BUDGET_STATUS_LOCKED)));
@@ -230,7 +230,7 @@ public class RpmBudgetReminderScheduler {
             qw.ge("occur_date", java.sql.Date.valueOf(windowStart));
         }
         qw.groupBy("project_id");
-        List<Map<String, Object>> rows = DataPermissionHelper.ignore(() -> executionMapper.selectMaps(qw));
+        List<Map<String, Object>> rows = RpmDataPermissionIgnores.ignore(() -> executionMapper.selectMaps(qw));
         Map<Long, BigDecimal> result = new HashMap<>();
         for (Map<String, Object> row : rows) {
             Object pid = row.get("projectId");
