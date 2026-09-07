@@ -10,6 +10,8 @@ import org.dromara.rpm.domain.RpmWorkflowOutbox;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
+import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,11 @@ class RpmWorkflowOutboxConsumerTest {
     private RpmWorkflowMasterTransactionHelper helper;
     private RpmWorkflowOutboxConsumer consumer;
     private RpmWorkflowOutboxPublisher publisher;
+
+    @BeforeAll
+    static void initLambdaCache() {
+        RpmMybatisPlusLambdaTestSupport.init(RpmWorkflowOutbox.class);
+    }
 
     @BeforeEach
     void setUp() {

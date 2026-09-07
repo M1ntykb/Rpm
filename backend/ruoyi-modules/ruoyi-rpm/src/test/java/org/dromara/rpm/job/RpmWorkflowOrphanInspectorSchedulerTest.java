@@ -4,6 +4,8 @@ import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmWorkflowOutbox;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
+import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +30,11 @@ class RpmWorkflowOrphanInspectorSchedulerTest {
 
     @InjectMocks
     private RpmWorkflowOrphanInspectorScheduler inspector;
+
+    @BeforeAll
+    static void initLambdaCache() {
+        RpmMybatisPlusLambdaTestSupport.init(RpmProject.class, RpmWorkflowOutbox.class);
+    }
 
     @Test
     void inspectNow_excludesApprovingProjectsWithOpenOutbox() {

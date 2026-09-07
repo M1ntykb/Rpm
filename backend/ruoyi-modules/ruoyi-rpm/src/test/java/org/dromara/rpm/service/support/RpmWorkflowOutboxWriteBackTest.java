@@ -10,6 +10,8 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
 import org.dromara.rpm.mapper.RpmProjectUpgradeMapper;
+import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -44,6 +46,11 @@ class RpmWorkflowOutboxWriteBackTest {
     private RpmProjectUpgradeMapper upgradeMapper;
 
     private RpmWorkflowOutboxWriteBack writeBack;
+
+    @BeforeAll
+    static void initLambdaCache() {
+        RpmMybatisPlusLambdaTestSupport.init(RpmProject.class);
+    }
 
     @BeforeEach
     void setUp() {

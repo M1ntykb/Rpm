@@ -7,6 +7,8 @@ import org.dromara.rpm.domain.RpmWorkflowOutbox;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
+import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +38,11 @@ class RpmWorkflowOutboxPublisherTest {
 
     private RpmWorkflowOutboxPublisher publisher;
 
+    @BeforeAll
+    static void initLambdaCache() {
+        RpmMybatisPlusLambdaTestSupport.init(RpmWorkflowOutbox.class);
+    }
+
     @BeforeEach
     void setUp() {
         publisher = new RpmWorkflowOutboxPublisher(outboxMapper, new RpmWorkflowOutboxProperties(), consumer);
@@ -49,7 +55,7 @@ class RpmWorkflowOutboxPublisherTest {
             row.setOutboxId(42L);
             return 1;
         });
-        doNothing().when(consumer).processById(42L);
+        when(consumer.processById(42L)).thenReturn(true);
 
         Long id = publisher.enqueue(command());
 
@@ -70,7 +76,7 @@ class RpmWorkflowOutboxPublisherTest {
         existing.setOutboxId(7L);
         existing.setStatus(RpmWorkflowOutboxStatus.PENDING);
         when(outboxMapper.selectOne(any())).thenReturn(existing);
-        doNothing().when(consumer).processById(7L);
+        when(consumer.processById(7L)).thenReturn(true);
 
         assertEquals(7L, publisher.enqueue(command()));
         verify(consumer).processById(7L);
