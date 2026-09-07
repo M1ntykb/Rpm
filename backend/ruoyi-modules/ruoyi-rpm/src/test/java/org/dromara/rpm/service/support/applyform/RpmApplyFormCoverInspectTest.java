@@ -11,8 +11,8 @@ class RpmApplyFormCoverInspectTest {
 
     @Test
     void dumpCoverFields() throws Exception {
-        Path docx = Path.of(System.getenv("TEMP"), "rpm_apply_sample.docx");
-        Path pdf = Path.of(System.getenv("TEMP"), "test-download.pdf");
+        Path docx = RpmApplyFormTestPaths.tempFile("rpm_apply_sample.docx");
+        Path pdf = RpmApplyFormTestPaths.tempFile("test-download.pdf");
         if (Files.exists(docx)) {
             String text = RpmApplyFormDocxTextExtractor.extractText(Files.readAllBytes(docx));
             System.out.println("textLen=" + text.length());

@@ -14,7 +14,7 @@ class RpmApplyFormPdfBudgetInspectTest {
 
     @Test
     void dumpPdfBudgetLines() throws Exception {
-        Path pdf = Path.of(System.getenv("TEMP"), "test-download.pdf");
+        Path pdf = RpmApplyFormTestPaths.tempFile("test-download.pdf");
         if (!Files.exists(pdf)) {
             return;
         }

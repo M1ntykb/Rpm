@@ -11,7 +11,7 @@ import java.util.List;
 public final class RpmApplyFormDocxDebug {
 
     public static void main(String[] args) throws Exception {
-        Path docx = Path.of(System.getenv("TEMP"), "rpm_apply_sample.docx");
+        Path docx = RpmApplyFormTestPaths.tempFile("rpm_apply_sample.docx");
         if (!Files.exists(docx)) {
             System.err.println("missing " + docx);
             return;

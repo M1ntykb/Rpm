@@ -27,8 +27,8 @@ class RpmApplyFormPdfBudgetReaderTest {
 
     @Test
     void parseSamplePdf_shouldMatchDocxBudgetLines() throws Exception {
-        Path docx = Path.of(System.getenv("TEMP"), "rpm_apply_sample.docx");
-        Path pdf = Path.of(System.getenv("TEMP"), "test-download.pdf");
+        Path docx = RpmApplyFormTestPaths.tempFile("rpm_apply_sample.docx");
+        Path pdf = RpmApplyFormTestPaths.tempFile("test-download.pdf");
         if (!Files.exists(docx) || !Files.exists(pdf)) {
             return;
         }

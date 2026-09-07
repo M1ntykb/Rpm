@@ -16,7 +16,7 @@ class RpmApplyFormTemplateParserTest {
 
     @Test
     void parse_sampleDocxText_shouldExtractCoreFields() throws Exception {
-        Path sample = Path.of(System.getenv("TEMP"), "rpm_apply_text.txt");
+        Path sample = RpmApplyFormTestPaths.tempFile("rpm_apply_text.txt");
         String text;
         if (Files.exists(sample)) {
             text = Files.readString(sample, StandardCharsets.UTF_8);

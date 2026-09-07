@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RpmApplyFormDocRegressionTest {
 
     private static Path kanukaDoc() {
-        return Path.of(System.getenv("TEMP"), "rpm_kanuka_sample.doc");
+        return RpmApplyFormTestPaths.tempFile("rpm_kanuka_sample.doc");
     }
 
     private static Path applySampleDoc() {

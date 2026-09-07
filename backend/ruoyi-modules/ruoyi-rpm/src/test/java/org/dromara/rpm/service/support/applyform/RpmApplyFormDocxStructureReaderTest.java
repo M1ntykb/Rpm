@@ -41,7 +41,7 @@ class RpmApplyFormDocxStructureReaderTest {
             }
         }
         // 回退本地 TEMP（兼容旧调试习惯）
-        Path tempDocx = Path.of(System.getenv("TEMP"), "rpm_apply_sample.docx");
+        Path tempDocx = RpmApplyFormTestPaths.tempFile("rpm_apply_sample.docx");
         if (Files.exists(tempDocx)) {
             return Files.readAllBytes(tempDocx);
         }

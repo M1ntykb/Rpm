@@ -107,7 +107,7 @@ class RpmApplyFormSectionBoundaryTest {
 
     @Test
     void parseKanukaSampleDoc_shouldMapEachSectionCorrectly() throws Exception {
-        Path doc = Path.of(System.getenv("TEMP"), "rpm_kanuka_sample.doc");
+        Path doc = RpmApplyFormTestPaths.tempFile("rpm_kanuka_sample.doc");
         if (!Files.exists(doc)) {
             return;
         }

@@ -36,7 +36,7 @@ class RpmApplyFormBackgroundNecessityParseTest {
 
     @Test
     void parseSampleDocx_shouldExtractBackgroundNecessity() throws Exception {
-        Path docx = Path.of(System.getenv("TEMP"), "rpm_apply_sample.docx");
+        Path docx = RpmApplyFormTestPaths.tempFile("rpm_apply_sample.docx");
         if (!Files.exists(docx)) {
             return;
         }
