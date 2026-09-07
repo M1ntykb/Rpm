@@ -69,6 +69,7 @@
   --glass-border: #{$glass-border};
 
   --font-family: #{$font-family};
+  --el-font-family: var(--font-family);
   --font-size-xs: #{$font-size-xs};
   --font-size-sm: #{$font-size-sm};
   --font-size-base: #{$font-size-base};
@@ -263,4 +264,5 @@ $base-sidebar-width: $sidebar-width;
   tableRowHeight: $table-row-height;
   tableRowHeightCompact: $table-row-height-compact;
   bgPage: $bg-page;
+  fontFamily: $font-family;
 }

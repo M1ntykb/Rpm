@@ -37,6 +37,10 @@ describe('design tokens: page bg / padding / table header', () => {
     expect(tokenValue(source, 'table-row-height-compact')).toBe('40px');
     expect(tokenValue(source, 'table-header-bg')).toBe('$bg-elevated');
     expect(tokenValue(source, 'table-header-text')).toBe('$text-secondary');
+    expect(tokenValue(source, 'font-family')).toContain('Inter');
+    expect(tokenValue(source, 'font-family')).toContain('PingFang SC');
+    expect(tokenValue(source, 'font-family')).not.toContain('HarmonyOS');
+    expect(tokenValue(source, 'font-family')).not.toContain('MiSans');
   });
 
   it('wires CSS vars and page-container padding to the same tokens', () => {
@@ -48,9 +52,21 @@ describe('design tokens: page bg / padding / table header', () => {
     expect(cssVars).toContain('--tableHeaderBg: #{$table-header-bg}');
     expect(cssVars).toContain('--tableHeaderTextColor: #{$table-header-text}');
     expect(cssVars).toContain('--brder-color: var(--border-color)');
+    expect(cssVars).toContain('--font-family: #{$font-family}');
+    expect(cssVars).toContain('--el-font-family: var(--font-family)');
     expect(pageCss).toContain('.page-container,\n.app-container');
     expect(pageCss).toContain('padding: var(--page-padding, #{$page-padding})');
     expect(pageCss).not.toContain('padding: 20px');
+  });
+
+  it('keeps dashboard and uno on the same Inter + CJK stack', () => {
+    const dashboard = readFileSync(resolve(__dirname, '../views/index.vue'), 'utf8');
+    const uno = readFileSync(resolve(__dirname, '../../uno.config.ts'), 'utf8');
+    const globalCss = readFileSync(resolve(__dirname, '../assets/styles/index.scss'), 'utf8');
+    expect(dashboard).not.toContain('HarmonyOS');
+    expect(dashboard).not.toContain('MiSans');
+    expect(globalCss).toContain('font-family: var(--font-family, #{$font-family})');
+    expect(uno).toContain("sans: 'Inter:400,500,600,700'");
   });
 });
 

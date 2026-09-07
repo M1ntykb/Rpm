@@ -422,7 +422,7 @@ watch(
   width: 100%;
   text-align: center;
   color: #fff;
-  font-family: Arial, serif;
+  font-family: var(--font-family, #{$font-family});
   font-size: 12px;
   letter-spacing: 1px;
 }

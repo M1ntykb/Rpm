@@ -95,7 +95,7 @@ const sideTheme = computed(() => settingsStore.sideTheme);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--font-family, 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif);
+    font-family: var(--font-family, #{$font-family});
   }
 
   &.collapse {

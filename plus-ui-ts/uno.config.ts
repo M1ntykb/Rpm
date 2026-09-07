@@ -26,7 +26,11 @@ export default defineConfig({
     presetIcons(),
     presetTypography(),
     presetWebFonts({
-      fonts: {}
+      // Latin：Inter；中文仍走 $font-family 的 PingFang SC / Microsoft YaHei 系统回退
+      provider: 'bunny',
+      fonts: {
+        sans: 'Inter:400,500,600,700'
+      }
     })
   ],
   transformers: [transformerDirectives(), transformerVariantGroup()]

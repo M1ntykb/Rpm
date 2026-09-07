@@ -81,7 +81,8 @@ $glass-dark-bg: rgba(30, 41, 59, 0.72);
 $glass-dark-bg-strong: rgba(30, 41, 59, 0.88);
 $glass-dark-border: rgba(148, 163, 184, 0.14);
 
-// 字体
+// 全站 UI 字体：Inter（Uno presetWebFonts 加载 Latin）+ 系统 CJK。
+// Dashboard 曾写 HarmonyOS Sans SC / MiSans 但从未 @font-face，不作为产品字体。
 $font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 $font-size-xs: 12px;
 $font-size-sm: 13px;
