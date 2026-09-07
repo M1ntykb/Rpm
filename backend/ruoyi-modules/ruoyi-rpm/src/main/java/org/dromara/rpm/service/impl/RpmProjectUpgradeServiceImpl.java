@@ -16,7 +16,7 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmApplyPlan;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectUpgrade;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectUpgradeBo;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.domain.constant.RpmProjectUpgradeStatus;
@@ -102,7 +102,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         if (from == null) {
             throw RpmApprovalErrorMessages.upgradePathInvalid();
         }
-        RpmProjectBo query = new RpmProjectBo();
+        RpmProjectQueryBo query = new RpmProjectQueryBo();
         query.setProjectKind(RpmProjectKind.STANDARD);
         query.setProjectCategory(from);
         query.setApplyStatusEq("2");

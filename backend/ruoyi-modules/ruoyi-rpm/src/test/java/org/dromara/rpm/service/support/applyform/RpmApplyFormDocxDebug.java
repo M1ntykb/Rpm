@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support.applyform;
 
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormMemberVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 
 import java.nio.file.Files;
@@ -24,7 +25,7 @@ public final class RpmApplyFormDocxDebug {
         RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(text, tableMembers);
         System.out.println("reportingUnit=" + vo.getReportingUnit());
         System.out.println("applyFillDate=" + vo.getApplyFillDate());
-        for (RpmProjectMemberBo row : vo.getMemberList()) {
+        for (RpmApplyFormMemberVo row : vo.getMemberList()) {
             System.out.printf("%s|%s|%s|%s|%s|%s%n",
                 row.getName(), row.getMajor(), row.getTitle(), row.getPosition(), row.getProjectRole(), row.getEducation());
         }

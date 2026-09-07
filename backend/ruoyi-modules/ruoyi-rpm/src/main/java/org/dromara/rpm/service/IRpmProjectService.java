@@ -4,7 +4,8 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
+import org.dromara.rpm.domain.bo.RpmProjectSaveBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
@@ -56,23 +57,23 @@ public interface IRpmProjectService {
      */
     void exportProcessTrace(RpmProjectTraceQueryBo bo, HttpServletResponse response);
 
-    TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery);
+    TableDataInfo<RpmProjectVo> queryPageList(RpmProjectQueryBo bo, PageQuery pageQuery);
 
-    List<RpmProjectVo> queryList(RpmProjectBo bo);
+    List<RpmProjectVo> queryList(RpmProjectQueryBo bo);
 
     /**
      * 与 {@link #queryList} 同一筛选口径的计数（导出上限检查，避免先加载再截断）。
      */
-    long countQueryList(RpmProjectBo bo);
+    long countQueryList(RpmProjectQueryBo bo);
 
     /**
      * 导出项目申报列表（按查询条件全量，与列表筛选一致）
      */
-    void exportProjectList(RpmProjectBo bo, HttpServletResponse response);
+    void exportProjectList(RpmProjectQueryBo bo, HttpServletResponse response);
 
-    Boolean insertByBo(RpmProjectBo bo);
+    Boolean insertByBo(RpmProjectSaveBo bo);
 
-    Boolean updateByBo(RpmProjectBo bo);
+    Boolean updateByBo(RpmProjectSaveBo bo);
 
     /**
      * 按当前项目主表的承担部门/负责人，刷新关联子表冗余列（与列表数据权限口径一致）。

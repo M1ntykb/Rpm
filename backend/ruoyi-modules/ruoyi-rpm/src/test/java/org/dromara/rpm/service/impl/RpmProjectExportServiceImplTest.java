@@ -3,7 +3,7 @@ package org.dromara.rpm.service.impl;
 import jakarta.servlet.http.HttpServletResponse;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.excel.utils.ExcelUtil;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogExportVo;
@@ -68,7 +68,7 @@ class RpmProjectExportServiceImplTest {
 
     @Test
     void exportProjectList_whenOverLimit_shouldRejectBeforeLoadingRows() {
-        RpmProjectBo bo = new RpmProjectBo();
+        RpmProjectQueryBo bo = new RpmProjectQueryBo();
         when(projectService.countQueryList(bo)).thenReturn((long) IRpmProjectExportService.EXPORT_PROJECT_LIST_MAX_ROWS + 1);
         ServiceException ex = assertThrows(ServiceException.class, () -> exportService.exportProjectList(bo, response));
         assertEquals(RpmProjectLifecycleErrorMessages.CODE_EXPORT_LIST_LIMIT, ex.getCode());

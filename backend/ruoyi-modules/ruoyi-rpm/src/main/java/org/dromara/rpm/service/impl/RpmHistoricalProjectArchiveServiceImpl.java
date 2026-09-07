@@ -280,9 +280,6 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
         if (StringUtils.isNotBlank(bo.getApplicantName())) {
             target.setApplicantName(bo.getApplicantName());
         }
-        if (bo.getApplicantUserId() != null) {
-            target.setApplicantUserId(bo.getApplicantUserId());
-        }
         if (bo.getPlanStartDate() != null) {
             target.setPlanStartDate(bo.getPlanStartDate());
         }
