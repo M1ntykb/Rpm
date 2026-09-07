@@ -53,6 +53,12 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
     @Mock
     private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
     @Mock
+    private org.dromara.rpm.service.IRpmProjectTraceService traceQueryService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectExportService exportService;
+    @Mock
+    private org.dromara.rpm.service.support.RpmProjectWorkflowCoordinator workflowCoordinator;
+    @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
     private RpmProjectStatusLogService projectStatusLogService;

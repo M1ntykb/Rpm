@@ -10,8 +10,8 @@
 | 重点对象 | `ruoyi-modules/ruoyi-rpm`（项目自身定制业务模块）及其与框架代码的交互 |
 | 评审方式 | 只读静态审查 + 构建/测试实证；2026-09-04 已按 S1/P0 启动整改 |
 | 基线版本 | pom `<revision>5.5.2`；本文行号以评审当日代码为准，后续可能漂移 |
-| 总体结论 | 基础质量良好；首要剩余风险为**跨库原子性（Outbox 未做）、核心类/BO 膨胀**；测试门禁已可执行 |
-| 本轮整改 | 2026-09-04：S1/P0（FIND-01/03/04/05/09/10/11/14 与 FIND-02 短中期）已落地；同日续做 FIND-06 仪表盘抽出、FIND-16 traceId、FIND-17 ignore 审计入口、FIND-18 状态常量首刀。FIND-04 两条门禁命令已实证 GREEN。Outbox / BO·VO 全拆 / API 抽取 / 默认 skipTests=false 未做 |
+| 总体结论 | 基础质量良好；跨库原子性已有最小 Outbox（须执行 DDL 后联调）；核心类/BO 已绞杀拆分但仍膨胀；测试门禁可执行 |
+| 本轮整改 | 2026-09-04：S1/P0 落地。2026-09-07：FIND-18 主 Service 状态常量、FIND-02 Outbox 最小实现、FIND-06 Trace/Export/Coordinator、FIND-07/08 查询与解析 VO 切片、FIND-12/13 API/事务增量、FIND-16 HTTP/body.code 对照表。FIND-15 **保持**默认 skipTests=true，新增 `-Pci-tests`。 |
 
 ---
 
@@ -90,7 +90,7 @@
 | ID | 风险 | 关键证据 | 建议修复 | 状态 |
 |---|---|---|---|---|
 | FIND-01 | MyBatis 未知异常回显 `e.getMessage()`，可能泄露 SQL/表/驱动信息 | `ruoyi-common-mybatis/.../MybatisExceptionHandler.java:36-50`（对比 `GlobalExceptionHandler.java:150-169` 固定文案策略） | 固定安全文案 + 服务端记录堆栈与 traceId；按稳定错误码区分 DB 异常 | 已修复待验收 |
-| FIND-02 | RPM(`slave`) 与工作流(`master`) 跨库操作非原子：`REQUIRES_NEW` 仅隔离连接，不提供原子性；存在"有流程、项目旧状态"孤儿窗口与重复建流 | `RpmProjectServiceImpl.java:2250-2292`（先起流后更新）；`RpmWorkflowMasterTransactionHelper.java:27-30` | 见 6.2：业务幂等键 + 补偿/巡检，中期上 outbox | 已修复待验收（幂等键/复用实例/巡检；Outbox 挂起） |
+| FIND-02 | RPM(`slave`) 与工作流(`master`) 跨库操作非原子：`REQUIRES_NEW` 仅隔离连接，不提供原子性；存在"有流程、项目旧状态"孤儿窗口与重复建流 | `RpmProjectServiceImpl.java:2250-2292`（先起流后更新）；`RpmWorkflowMasterTransactionHelper.java:27-30` | 见 6.2：业务幂等键 + 补偿/巡检，中期上 outbox | 已修复待验收（幂等键/复用/巡检 + 最小 Outbox；非生产完备，DDL 未在 live 执行） |
 | FIND-03 | 流程启动失败降级策略不一致：部分路径已回滚（预/正式申报），`状态变更申请`仍静默降级为手工审批，造成流程与业务脱钩且不可见 | `RpmProjectStatusRequestServiceImpl.java:125-138`（catch 后仅 log.warn 降级）；对照 `RpmProjectServiceImpl.java:2236-2247,2275-2291`（throw 回滚） | 统一"失败即回滚/登记补偿任务"策略，禁止无痕降级 | 已修复待验收 |
 | FIND-04 | 测试门禁不可完整执行：reactor 聚合测试在 `ruoyi-common-mybatis` 因 Surefire `groups` 配置失败；RPM 直接执行 185/307 因 Mockito Byte Buddy self-attach 失败 | 根 `pom.xml:469-480`；附录 A 命令与输出 | 见 6.4：分组配置收口 + Mockito `-javaagent` argLine + 修复 CI | 已验收（2026-09-04：`-am test` GREEN；RPM 364/0/0/6） |
 
@@ -99,9 +99,9 @@
 | ID | 风险 | 关键证据 | 建议修复 |
 |---|---|---|---|
 | FIND-05 | 批量审批等 5 处 Controller 承担循环/事务/异常编排，并把任意 `ex.getMessage()` 放入响应 | `RpmApprovalManageController.java:64-85`；同模式 `RpmProjectAcceptanceController.java:90`、`RpmProjectChangeController.java:99`、`RpmProjectStatusRequestController.java:90`、`RpmProjectTerminateController.java:94` | 抽取批量应用服务 + 单项 `REQUIRES_NEW`/`TransactionTemplate`，返回稳定 `errorCode` 与安全文案 | 已修复待验收 |
-| FIND-06 | `RpmProjectServiceImpl` 约 3000 行：CRUD、查询、仪表盘、流痕、状态机、工作流编排、导出、子表冗余同步集中 | `RpmProjectServiceImpl.java`（常量区 134-213；命令 1586-1694；状态机/工作流 2218-2508） | 按职责拆 Query/Dashboard/Trace/Export/WorkflowCoordinator；绞杀式逐步抽取 | 已修复待验收（Dashboard 抽出并门面转发；Trace/Export/Workflow 仍待） |
-| FIND-07 | `RpmProjectBo` 同时承载写命令、查询条件、跨聚合子对象与服务端字段（状态/流程/审计），mass-assignment 风险依赖"记得清洗" | `RpmProjectBo.java:38-40,84-92,103-130,137-143` | 拆 Create/Update/Query/生命周期命令 DTO，白名单映射 | 待认领 |
-| FIND-08 | VO 反向依赖 BO，输出契约随写模型漂移 | `RpmApplyFormParseVo.java:66-69`（`List<RpmProjectMemberBo>`/`List<RpmApplyFormBudgetLineBo>`） | 定义独立输出 VO/中性 DTO，显式转换 | 待认领 |
+| FIND-06 | `RpmProjectServiceImpl` 约 3000 行：CRUD、查询、仪表盘、流痕、状态机、工作流编排、导出、子表冗余同步集中 | `RpmProjectServiceImpl.java`（常量区 134-213；命令 1586-1694；状态机/工作流 2218-2508） | 按职责拆 Query/Dashboard/Trace/Export/WorkflowCoordinator；绞杀式逐步抽取 | 已修复待验收（Dashboard + Trace + Export + WorkflowCoordinator 抽出并门面转发） |
+| FIND-07 | `RpmProjectBo` 同时承载写命令、查询条件、跨聚合子对象与服务端字段（状态/流程/审计），mass-assignment 风险依赖"记得清洗" | `RpmProjectBo.java:38-40,84-92,103-130,137-143` | 拆 Create/Update/Query/生命周期命令 DTO，白名单映射 | 增量落地（QueryBo + 列表/导出 API；Create/Update 未拆） |
+| FIND-08 | VO 反向依赖 BO，输出契约随写模型漂移 | `RpmApplyFormParseVo.java:66-69`（`List<RpmProjectMemberBo>`/`List<RpmApplyFormBudgetLineBo>`） | 定义独立输出 VO/中性 DTO，显式转换 | 增量落地（ParseVo 成员/预算行改 VO） |
 | FIND-09 | 解析异常把底层 `ex.getMessage()` 拼入 `ServiceException`（会原样回显），可能泄露文件路径/解析库细节 | `RpmProjectApplyFormParseServiceImpl.java:163-167,286` | 固定业务错误码与文案；`log.warn` 保留明细 | 已修复待验收 |
 | FIND-10 | 批量/导出缺少边界上限与流控（概览批量接口、导出"无分页上限"） | `RpmProjectController.java:177-180`（批量）；`RpmProjectController.java:63-70`（导出注释） | 上限校验（如 100/200）、超限异步导出、单用户并发限制 | 已修复待验收（上限；异步导出未做） |
 | FIND-11 | 项目编号生成仅 JVM 内 `synchronized` + 无唯一约束兜底，多实例部署存在同号竞态 | `RpmApprovalManageServiceImpl.java:496-523`（`synchronized` + `likeRight` + `selectCount` 探测） | DB 唯一索引 + 冲突重试，或 Redis/DB 序列；去掉 `likeRight` 全表扫描式探测 | 已修复待验收（唯一约束+冲突重试；likeRight 仍用于取最大流水） |
@@ -110,18 +110,18 @@
 
 | ID | 风险 | 关键证据 | 建议修复 | 状态 |
 |---|---|---|---|---|
-| FIND-12 | RPM 直接依赖 system/workflow **实现**模块，实体与内部服务横向可见 | `ruoyi-modules/ruoyi-rpm/pom.xml:69-73,106-110`；`ruoyi-admin/pom.xml` 装配 | 抽 `ruoyi-system-api` / `ruoyi-workflow-api`（接口+DTO+事件），适配器放装配层 | 待认领 |
-| FIND-13 | 工作流 Controller 标事务并直接暴露第三方 Warm-Flow 类型，HTTP/事务/第三方契约耦合 | `ruoyi-modules/ruoyi-workflow/.../controller/FlwDefinitionController.java`（如 75-109、212-218） | 事务下沉 Service；自有 Command/VO 隔离第三方类型 | 待认领 |
+| FIND-12 | RPM 直接依赖 system/workflow **实现**模块，实体与内部服务横向可见 | `ruoyi-modules/ruoyi-rpm/pom.xml:69-73,106-110`；`ruoyi-admin/pom.xml` 装配 | 抽 `ruoyi-system-api` / `ruoyi-workflow-api`（接口+DTO+事件），适配器放装配层 | 增量（审批终止走 `WorkflowService`；仍依赖 workflow 实现模块） |
+| FIND-13 | 工作流 Controller 标事务并直接暴露第三方 Warm-Flow 类型，HTTP/事务/第三方契约耦合 | `ruoyi-modules/ruoyi-workflow/.../controller/FlwDefinitionController.java`（如 75-109、212-218） | 事务下沉 Service；自有 Command/VO 隔离第三方类型 | 增量（事务已下沉；HTTP 仍暴露 Warm-Flow 类型） |
 | FIND-14 | 静默吞异常降级，历史数据损坏被伪装成"无变更" | `RpmProjectChangeServiceImpl.java:258-269`（`catch ignored` 返回空差异） | 至少 warn + changeId/traceId，VO 带 degraded 标记 | 已修复待验收 |
-| FIND-15 | 根 POM 默认 `skipTests=true`，全仓构建可能跳过测试；虽有 RPM 局部覆盖 | `backend/pom.xml:66-68`；`ruoyi-rpm/pom.xml:17-20` | 默认执行测试；仅快速打包 profile 跳过；CI 显式 `verify -DskipTests=false` | 挂起(保留打包默认 skipTests，CI 已 -DskipTests=false) |
-| FIND-16 | HTTP 状态与业务错误码语义不统一，错误响应缺少 traceId，网关/监控难以统计 | `GlobalExceptionHandler.java` 各 handler（部分 `@ResponseStatus`、部分仅 body code） | 统一错误契约（code/message/traceId/details）与 HTTP 映射，渐进迁移 | 已修复待验收（R.traceId + TraceIdFilter；HTTP 映射未统一） |
+| FIND-15 | 根 POM 默认 `skipTests=true`，全仓构建可能跳过测试；虽有 RPM 局部覆盖 | `backend/pom.xml:66-68`；`ruoyi-rpm/pom.xml:17-20` | 默认执行测试；仅快速打包 profile 跳过；CI 显式 `verify -DskipTests=false` | 已决策：保持默认 skipTests=true；CI 用 `-DskipTests=false` 或 `-Pci-tests` |
+| FIND-16 | HTTP 状态与业务错误码语义不统一，错误响应缺少 traceId，网关/监控难以统计 | `GlobalExceptionHandler.java` 各 handler（部分 `@ResponseStatus`、部分仅 body code） | 统一错误契约（code/message/traceId/details）与 HTTP 映射，渐进迁移 | 已修复待验收（R.traceId + `ErrorHttpMapping`；JSON API 保持 HTTP 200，校验失败 body.code 仍 500） |
 
 ### P3（持续改进）
 
 | ID | 风险 | 关键证据 | 建议修复 | 状态 |
 |---|---|---|---|---|
 | FIND-17 | `DataPermissionHelper.ignore` 属高敏能力，缺少白名单与审计 | `RpmProjectServiceImpl.java:2392-2425` 等（工作流回调场景合理使用） | 白名单包 + 使用审计；禁止普通查询随意绕过 | 已修复待验收（`RpmDataPermissionIgnores` 覆盖 Service/handler/job；Controller 不在白名单） |
-| FIND-18 | 状态字符串散落（"PREPARING/APPROVING/IN_PROGRESS..."）以 `String` 常量拼接判断 | `RpmProjectServiceImpl.java:143-198` 等多处 | 收敛为枚举/值对象 + 集中转换规则表 | 已修复待验收（`RpmProjectStatus` 常量类；主 Service 散落字符串仍待替换） |
+| FIND-18 | 状态字符串散落（"PREPARING/APPROVING/IN_PROGRESS..."）以 `String` 常量拼接判断 | `RpmProjectServiceImpl.java:143-198` 等多处 | 收敛为枚举/值对象 + 集中转换规则表 | 已修复待验收（主 Service + 孤儿巡检已换 `RpmProjectStatus`；其它类仍有字面量） |
 
 ---
 

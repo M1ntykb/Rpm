@@ -267,4 +267,34 @@ public class FlwDefinitionServiceImpl implements IFlwDefinitionService {
             }
         }
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean checkAndSave(FlowDefinition flowDefinition) {
+        return defService.checkAndSave(flowDefinition);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateDefinition(FlowDefinition flowDefinition) {
+        return defService.updateById(flowDefinition);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean unPublish(Long id) {
+        return defService.unPublish(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean copyDef(Long id) {
+        return defService.copyDef(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean changeActive(Long id, boolean active) {
+        return active ? defService.active(id) : defService.unActive(id);
+    }
 }

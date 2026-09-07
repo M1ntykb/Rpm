@@ -1,7 +1,7 @@
 package org.dromara.rpm.service.support.applyform;
 
-import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +21,7 @@ class RpmApplyFormParseSupportTest {
     void applyMemberListHints_exceedsMax_shouldAddNote() {
         RpmApplyFormParseVo vo = new RpmApplyFormParseVo();
         for (int i = 0; i < 11; i++) {
-            RpmProjectMemberBo row = new RpmProjectMemberBo();
+            RpmProjectMemberVo row = new RpmProjectMemberVo();
             row.setName("成员" + i);
             vo.getMemberList().add(row);
         }

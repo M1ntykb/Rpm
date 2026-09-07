@@ -16,6 +16,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
@@ -54,7 +55,7 @@ public class RpmProjectController extends BaseController {
 
     @SaCheckPermission("rpm:project:list")
     @GetMapping("/list")
-    public TableDataInfo<RpmProjectVo> list(@Validated(QueryGroup.class) RpmProjectBo bo, PageQuery pageQuery) {
+    public TableDataInfo<RpmProjectVo> list(@Validated(QueryGroup.class) RpmProjectQueryBo bo, PageQuery pageQuery) {
         if (bo.getExcludeHistoricalDraft() == null) {
             bo.setExcludeHistoricalDraft(true);
         }
@@ -67,7 +68,7 @@ public class RpmProjectController extends BaseController {
     @SaCheckPermission("rpm:project:export")
     @Log(title = "科研项目申报", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
-    public void export(@Validated(QueryGroup.class) RpmProjectBo bo, HttpServletResponse response) {
+    public void export(@Validated(QueryGroup.class) RpmProjectQueryBo bo, HttpServletResponse response) {
         rpmProjectService.exportProjectList(bo, response);
     }
 

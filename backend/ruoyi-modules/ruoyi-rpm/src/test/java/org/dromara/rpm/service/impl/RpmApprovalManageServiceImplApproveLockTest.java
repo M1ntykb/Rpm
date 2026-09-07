@@ -3,12 +3,12 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.service.WorkflowService;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmApprovalSubmitBo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
-import org.dromara.workflow.service.IFlwInstanceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -50,16 +50,16 @@ class RpmApprovalManageServiceImplApproveLockTest {
     @Mock
     private RpmProjectApprovalMapper approvalMapper;
     @Mock
-    private ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
+    private ObjectProvider<WorkflowService> workflowServiceProvider;
     @Mock
-    private IFlwInstanceService flwInstanceService;
+    private WorkflowService workflowService;
 
     @InjectMocks
     private RpmApprovalManageServiceImpl approvalManageService;
 
     @BeforeEach
     void setupDefaultWorkflowProvider() {
-        lenient().when(flwInstanceServiceProvider.getIfAvailable()).thenReturn(null);
+        lenient().when(workflowServiceProvider.getIfAvailable()).thenReturn(null);
     }
 
     @Test
@@ -159,7 +159,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
         p.setFlowInstanceId(9001L);
         when(projectMapper.selectByIdForUpdate(PID)).thenReturn(p);
         when(projectMapper.updateById(any(RpmProject.class))).thenReturn(1);
-        when(flwInstanceServiceProvider.getIfAvailable()).thenReturn(flwInstanceService);
+        when(workflowServiceProvider.getIfAvailable()).thenReturn(workflowService);
 
         RpmApprovalSubmitBo bo = new RpmApprovalSubmitBo();
         bo.setProjectId(PID);
@@ -172,7 +172,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService).terminateInstanceInternal(eq(9001L), anyString());
+        verify(workflowService).terminateInstanceInternal(eq(9001L), anyString());
 
         ArgumentCaptor<RpmProject> projectCaptor = ArgumentCaptor.forClass(RpmProject.class);
         verify(projectMapper).updateById(projectCaptor.capture());
@@ -191,7 +191,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
         p.setFlowInstanceId(777L);
         when(projectMapper.selectByIdForUpdate(PID)).thenReturn(p);
         when(projectMapper.updateById(any(RpmProject.class))).thenReturn(1);
-        when(flwInstanceServiceProvider.getIfAvailable()).thenReturn(flwInstanceService);
+        when(workflowServiceProvider.getIfAvailable()).thenReturn(workflowService);
 
         RpmApprovalSubmitBo bo = new RpmApprovalSubmitBo();
         bo.setProjectId(PID);
@@ -207,7 +207,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService).terminateInstanceInternal(eq(777L), contains("备注"));
+        verify(workflowService).terminateInstanceInternal(eq(777L), contains("备注"));
     }
 
     @Test
@@ -231,7 +231,7 @@ class RpmApprovalManageServiceImplApproveLockTest {
             assertTrue(approvalManageService.approve(bo));
         }
 
-        verify(flwInstanceService, never()).terminateInstanceInternal(any(), anyString());
+        verify(workflowService, never()).terminateInstanceInternal(any(), anyString());
 
         ArgumentCaptor<RpmProject> projectCaptor = ArgumentCaptor.forClass(RpmProject.class);
         verify(projectMapper).updateById(projectCaptor.capture());

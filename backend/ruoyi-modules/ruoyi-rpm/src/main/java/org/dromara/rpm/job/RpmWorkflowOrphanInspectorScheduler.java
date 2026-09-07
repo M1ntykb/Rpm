@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.constant.RpmProjectStatus;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -21,7 +22,6 @@ import java.util.List;
 public class RpmWorkflowOrphanInspectorScheduler {
 
     private static final String APPLY_DRAFT = "0";
-    private static final String STATUS_APPROVING = "APPROVING";
     private static final int SAMPLE_LIMIT = 200;
 
     private final RpmProjectMapper projectMapper;
@@ -35,7 +35,7 @@ public class RpmWorkflowOrphanInspectorScheduler {
         List<RpmProject> missingLink = projectMapper.selectList(
             Wrappers.<RpmProject>lambdaQuery()
                 .select(RpmProject::getProjectId, RpmProject::getApplyStatus, RpmProject::getProjectStatus)
-                .eq(RpmProject::getProjectStatus, STATUS_APPROVING)
+                .eq(RpmProject::getProjectStatus, RpmProjectStatus.APPROVING)
                 .isNull(RpmProject::getFlowInstanceId)
                 .last("LIMIT " + SAMPLE_LIMIT));
         if (!missingLink.isEmpty()) {

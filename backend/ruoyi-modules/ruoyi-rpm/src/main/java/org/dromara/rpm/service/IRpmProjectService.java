@@ -5,6 +5,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
@@ -58,12 +59,22 @@ public interface IRpmProjectService {
 
     TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery);
 
+    /**
+     * 列表查询（FIND-07 QueryBo；HTTP 查询参数名与历史一致）。
+     */
+    TableDataInfo<RpmProjectVo> queryPageList(RpmProjectQueryBo bo, PageQuery pageQuery);
+
     List<RpmProjectVo> queryList(RpmProjectBo bo);
 
     /**
      * 导出项目申报列表（按查询条件全量，与列表筛选一致）
      */
     void exportProjectList(RpmProjectBo bo, HttpServletResponse response);
+
+    /**
+     * 导出项目申报列表（QueryBo）。
+     */
+    void exportProjectList(RpmProjectQueryBo bo, HttpServletResponse response);
 
     Boolean insertByBo(RpmProjectBo bo);
 

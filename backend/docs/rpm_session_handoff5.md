@@ -1,7 +1,7 @@
 # RPM 会话交接摘要（handoff5 · 2026-06-01 起）
 
 > 历史：见 [handoff1](./rpm_session_handoff1.md)（~~4-29）、 [handoff2~~4](./rpm_session_handoff2.md)（5 月）。
-> **新会话请优先阅读本文件环境与文本，续接口在文末。**
+> **2026-09-07 续接请先读 [handoff6](./rpm_session_handoff6.md)**；本文件保留 6 月以来环境与日更。
 
 ---
 
@@ -4751,15 +4751,15 @@ OWASP dependency-check 全量 NVD 同步需要 **NIST NVD API Key**（免费申�
 | FIND-10 | 概览批量最多 100；导出先 `selectCount`，超 2000 拒绝 | `CODE_OVERVIEW_BATCH_LIMIT=520837` / `CODE_EXPORT_LIST_LIMIT=520838` | 已修复待验收（异步导出未做） |
 | FIND-04 | 测试门禁可完整执行 | 父 POM 去掉 Surefire `groups`/`excludedGroups`；`argLine` 含 `@{argLine}`、UTF-8、`EnableDynamicAgentLoading`、Windows `disableClassPathURLCheck`；RPM 模块 Mockito `-javaagent` + 显式 `mockito-core` | **已验收**（见第三节命令） |
 | FIND-03 | 状态/终止/变更/验收等起流失败不再静默降级手工审批 | 非 `ServiceException` 转为稳定 `*FlowStartFailed` 并回滚 | 已修复待验收 |
-| FIND-02 | 流程幂等键 + 主库已有 DRAFT/WAITING 则复用 instanceId + 孤儿巡检 | `RpmWorkflowBusinessKeys`：`entityId:flowCode[:version]`，兼容历史纯数字 `businessId`；预/正式申报 `compose(projectId, flowCode, submitCount)`；`RpmWorkflowOrphanInspectorScheduler` cron 默认 `0 20 8 * * ?` | 已修复待验收（**Outbox 未做**） |
+| FIND-02 | 流程幂等键 + 主库已有 DRAFT/WAITING 则复用 instanceId + 孤儿巡检 | `RpmWorkflowBusinessKeys`：`entityId:flowCode[:version]`，兼容历史纯数字 `businessId`；预/正式申报 `compose(projectId, flowCode, submitCount)`；`RpmWorkflowOrphanInspectorScheduler` cron 默认 `0 20 8 * * ?` | 已修复待验收；**Outbox 见 2026-09-07 / handoff6** |
 | FIND-11 | 项目编号唯一冲突重试 | `RpmProjectNoConflict` DuplicateKey 最多 8 次；SQL `backend/script/sql/update/update_rpm_project_no_unique.sql`（`uk_rpm_project_no (tenant_id, project_no)`） | 已修复待验收；**从库 DDL 本窗口未执行** |
 | FIND-14 | 变更快照差异解析失败可观测 | `RpmProjectChangeVo.snapshotDiffsDegraded`；`fillSnapshotDiffs` 打 warn，不再 `catch ignored` | 已修复待验收 |
-| FIND-06 | 仪表盘抽出（绞杀第一刀） | `IRpmProjectDashboardService` + `RpmProjectDashboardServiceImpl`（`@DS("slave")`）；`RpmProjectServiceImpl` 门面转发 `getDashboardSummary/Todos/Trends`。**不要再引入第二套 QueryService** | 已修复待验收（Trace/Export/Workflow 仍待拆） |
-| FIND-16 | 错误响应带 traceId | `R.traceId` ← `TraceIdHolder`；`TraceIdFilter` 最高优先级，认 `X-Trace-Id` / `X-Request-Id`；前端 `axios.d.ts` 可选 `traceId`。HTTP 状态映射仍未统一 | 已修复待验收 |
+| FIND-06 | 仪表盘抽出（绞杀第一刀） | `IRpmProjectDashboardService` + `RpmProjectDashboardServiceImpl`（`@DS("slave")`）；`RpmProjectServiceImpl` 门面转发 `getDashboardSummary/Todos/Trends`。**不要再引入第二套 QueryService** | 已修复待验收；Trace/Export/WorkflowCoordinator 见 handoff6 |
+| FIND-16 | 错误响应带 traceId | `R.traceId` ← `TraceIdHolder`；`TraceIdFilter` 最高优先级，认 `X-Trace-Id` / `X-Request-Id`；前端 `axios.d.ts` 可选 `traceId`。HTTP 状态映射见 `ErrorHttpMapping` / handoff6 | 已修复待验收 |
 | FIND-17 | `DataPermissionHelper.ignore` 收口 | 唯一入口 `RpmDataPermissionIgnores`（白名单前缀 `handler.` / `job.` / `service.`，info 审计）。**不要再引入第二套 Ignore API**；测试类若在 `org.dromara.rpm` 且不在白名单会被拒绝 | 已修复待验收 |
-| FIND-18 | 状态常量首刀 | `RpmProjectStatus`（PREPARING…HISTORICAL_DRAFT；`IN_RESEARCH_BUSINESS_READ` / `TERMINAL_FOR_BUSINESS_WRITE`）。主 Service 散落字符串 **未全量替换** | 已修复待验收 |
-| FIND-15 | 根 POM 仍默认 `skipTests=true` | CI 已 `-DskipTests=false`；打包默认跳过保留 | **挂起** |
-| FIND-07/08/12/13 | BO/VO 大拆、system/workflow API 抽取 | — | **待认领，本窗口不做** |
+| FIND-18 | 状态常量首刀 | `RpmProjectStatus`（PREPARING…HISTORICAL_DRAFT；`IN_RESEARCH_BUSINESS_READ` / `TERMINAL_FOR_BUSINESS_WRITE`）。主 Service 散落字符串已换成常量（见 handoff6） | 已修复待验收 |
+| FIND-15 | 根 POM 仍默认 `skipTests=true` | CI 已 `-DskipTests=false`；新增 `-Pci-tests`；打包默认跳过保留（不翻转默认以免拖慢 package） | **已决策保留** |
+| FIND-07/08/12/13 | BO/VO 大拆、system/workflow API 抽取 | 高价值切片见 [handoff6](./rpm_session_handoff6.md) | **增量落地，未全量** |
 
 前端配套（契约对齐，无页面改版）：`plus-ui-ts/src/types/axios.d.ts` 增加 `traceId?`；`BatchApproveResultVO.failures[].errorCode?`；`ProjectChangeRequestVO.snapshotDiffsDegraded?`。
 
@@ -4791,14 +4791,16 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 
 ### 四、刻意未做 / 建议下一窗口
 
-1. [ ] **从库执行** `script/sql/update/update_rpm_project_no_unique.sql`（本机 `127.0.0.1` + 远程 `172.16.17.102`）；有重复 `project_no` 先清洗。
-2. [ ] FIND-02 中期 **Transactional Outbox**（`rpm_workflow_outbox`）。
-3. [ ] FIND-06 继续拆 Trace / Export / WorkflowCoordinator。
-4. [ ] FIND-18 把 `RpmProjectServiceImpl` 内散落状态字符串换成 `RpmProjectStatus`。
-5. [ ] FIND-07/08 BO·VO 拆分；FIND-12/13 API 抽取。
-6. [ ] FIND-15 默认 `skipTests=false`（现挂起，避免拖慢日常 `package`）。
-7. [ ] FIND-16 统一 HTTP 状态与业务码映射。
+1. [ ] **从库执行** `script/sql/update/update_rpm_project_no_unique.sql`（本机 `127.0.0.1` + 远程 `172.16.17.102`）；有重复 `project_no` 先清洗。本地 MySQL 已有 `uk_rpm_project_no` 时跳过。
+2. [x] FIND-02 中期 **Transactional Outbox**（`rpm_workflow_outbox`）— 最小实现已落地，缺口见 handoff6（未对 live DB 执行 DDL）。
+3. [x] FIND-06 继续拆 Trace / Export / WorkflowCoordinator。
+4. [x] FIND-18 把 `RpmProjectServiceImpl` 内散落状态字符串换成 `RpmProjectStatus`。
+5. [x] FIND-07/08 BO·VO 拆分；FIND-12/13 API 抽取（高价值切片；未抽独立 api 模块 / 未隔离 Warm-Flow HTTP 类型）。
+6. [x] FIND-15：**不**默认 `skipTests=false`；用 `-DskipTests=false` 或 `-Pci-tests`。
+7. [x] FIND-16 统一 HTTP 状态与业务码映射（JSON API 仍 HTTP 200，语义在 body.code）。
 8. [ ] 5.5 真 OCR 仍 BLOCKED（草稿 400001 附件是 `.txt`），与本轮架构整改无关。
+9. [ ] Outbox 生产化：跨实例锁、指标、人工补偿台；执行 `update_rpm_workflow_outbox.sql`。
+10. [ ] FIND-07 继续拆 Create/Update DTO；FIND-12 抽 `ruoyi-workflow-api`。
 
 ### 五、Git / 工作区（本窗口结束时）
 
@@ -4809,5 +4811,11 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 | 推送 | `origin`（内网 `172.16.17.101:8418/...`）+ `github`（`M1ntykb/Rpm`） |
 | 不要提交 | `backend/docs/_ui_verify/` |
 
-**建议下一窗口第一动作：**在从库跑 `uk_rpm_project_no` 补丁；需要的话再拆 Trace/Export 或上 Outbox。改 common/rpm 后若用 `spring-boot:run`，先 install 或 IDEA Rebuild。
+**建议下一窗口第一动作：**在从库跑 `uk_rpm_project_no` 补丁（若尚未执行）；改 common/rpm 后若用 `spring-boot:run`，先 install 或 IDEA Rebuild。
+
+---
+
+## 2026-09-07：架构评审 CODE 待办（handoff5 续 → [handoff6](./rpm_session_handoff6.md)）
+
+相对基线 `9ca339c`（S1/P0）。本窗口落地 FIND-18/02/06/07/08/12/13/16，FIND-15 **不**翻转默认 `skipTests`。明细、Outbox 缺口与测试命令见 **handoff6**。本窗口**未**对 `127.0.0.1` / `172.16.17.102` 执行 SQL，**未**做 OCR，**未**提交 `_ui_verify/`。
 

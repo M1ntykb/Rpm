@@ -1,9 +1,12 @@
 package org.dromara.rpm.domain.vo;
 
 import lombok.Data;
+import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 项目成员（申报表行）视图，字段名与前端表格一致
@@ -37,4 +40,35 @@ public class RpmProjectMemberVo implements Serializable {
 
     /** 部门名称（展示） */
     private String deptName;
+
+    public static RpmProjectMemberVo fromBo(RpmProjectMemberBo bo) {
+        if (bo == null) {
+            return null;
+        }
+        RpmProjectMemberVo vo = new RpmProjectMemberVo();
+        vo.setName(bo.getName());
+        vo.setGender(bo.getGender());
+        vo.setAge(bo.getAge());
+        vo.setEducation(bo.getEducation());
+        vo.setMajor(bo.getMajor());
+        vo.setTitle(bo.getTitle());
+        vo.setPosition(bo.getPosition());
+        vo.setProjectRole(bo.getProjectRole());
+        vo.setDeptId(bo.getDeptId());
+        return vo;
+    }
+
+    public static List<RpmProjectMemberVo> fromBos(List<RpmProjectMemberBo> bos) {
+        if (bos == null || bos.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<RpmProjectMemberVo> rows = new ArrayList<>(bos.size());
+        for (RpmProjectMemberBo bo : bos) {
+            RpmProjectMemberVo vo = fromBo(bo);
+            if (vo != null) {
+                rows.add(vo);
+            }
+        }
+        return rows;
+    }
 }

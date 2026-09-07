@@ -75,4 +75,29 @@ public interface IFlwDefinitionService {
      * @param tenantId 租户id
      */
     void syncDef(String tenantId);
+
+    /**
+     * 新增流程定义（事务在服务层）
+     */
+    boolean checkAndSave(FlowDefinition flowDefinition);
+
+    /**
+     * 修改流程定义（事务在服务层）
+     */
+    boolean updateDefinition(FlowDefinition flowDefinition);
+
+    /**
+     * 取消发布（事务在服务层）
+     */
+    boolean unPublish(Long id);
+
+    /**
+     * 复制流程定义（事务在服务层）
+     */
+    boolean copyDef(Long id);
+
+    /**
+     * 激活/挂起（事务在服务层）
+     */
+    boolean changeActive(Long id, boolean active);
 }

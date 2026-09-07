@@ -1,8 +1,8 @@
 package org.dromara.rpm.domain.vo;
 
 import lombok.Data;
-import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
-import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.vo.RpmApplyFormBudgetLineVo;
+import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 科研项目申报表（docx）识别结果，字段与 {@link org.dromara.rpm.domain.bo.RpmProjectBo} 对齐。
+ * 科研项目申报表（docx）识别结果，字段与申报写模型对齐；成员/预算行使用独立输出 VO（FIND-08）。
  */
 @Data
 public class RpmApplyFormParseVo implements Serializable {
@@ -63,10 +63,10 @@ public class RpmApplyFormParseVo implements Serializable {
 
     private String expectedBenefits;
 
-    private List<RpmProjectMemberBo> memberList = new ArrayList<>();
+    private List<RpmProjectMemberVo> memberList = new ArrayList<>();
 
     /** 科研项目费用预算表明细（万元，与前端 ApplyBudgetLine 一致） */
-    private List<RpmApplyFormBudgetLineBo> budgetLines = new ArrayList<>();
+    private List<RpmApplyFormBudgetLineVo> budgetLines = new ArrayList<>();
 
     /** 字段名 -> 是否识别到非空值（供前端展示勾选） */
     private Map<String, Boolean> recognizedFields = new LinkedHashMap<>();

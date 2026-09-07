@@ -7,10 +7,10 @@ import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectStatusLog;
-import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
-import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormAccuracyStatsVo;
+import org.dromara.rpm.domain.vo.RpmApplyFormBudgetLineVo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.springframework.stereotype.Component;
@@ -245,7 +245,7 @@ public class RpmApplyFormDataQualitySupport {
         };
     }
 
-    private static String memberDigest(List<RpmProjectMemberBo> list) {
+    private static String memberDigest(List<RpmProjectMemberVo> list) {
         if (list == null || list.isEmpty()) {
             return "";
         }
@@ -254,7 +254,7 @@ public class RpmApplyFormDataQualitySupport {
             .collect(Collectors.joining(","));
     }
 
-    private static String budgetDigest(List<RpmApplyFormBudgetLineBo> list) {
+    private static String budgetDigest(List<RpmApplyFormBudgetLineVo> list) {
         if (list == null || list.isEmpty()) {
             return "";
         }

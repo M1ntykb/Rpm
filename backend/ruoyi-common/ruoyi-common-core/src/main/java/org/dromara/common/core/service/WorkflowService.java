@@ -102,4 +102,17 @@ public interface WorkflowService {
      * @return 结果
      */
     boolean startCompleteTask(StartProcessDTO startProcess);
+
+    /**
+     * 按实例终止（内部通道，无归属校验）。
+     *
+     * <p>仅供已自行完成业务授权校验的模块调用；面向用户的 HTTP 入口不得使用本方法。</p>
+     *
+     * @param instanceId 流程实例 ID
+     * @param comment    终止说明
+     * @return 是否调用成功；未装配工作流实现时返回 false
+     */
+    default boolean terminateInstanceInternal(Long instanceId, String comment) {
+        return false;
+    }
 }

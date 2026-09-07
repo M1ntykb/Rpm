@@ -24,7 +24,7 @@ public final class RpmApplyFormDocxDebug {
         RpmApplyFormParseVo vo = RpmApplyFormTemplateParser.parse(text, tableMembers);
         System.out.println("reportingUnit=" + vo.getReportingUnit());
         System.out.println("applyFillDate=" + vo.getApplyFillDate());
-        for (RpmProjectMemberBo row : vo.getMemberList()) {
+        for (var row : vo.getMemberList()) {
             System.out.printf("%s|%s|%s|%s|%s|%s%n",
                 row.getName(), row.getMajor(), row.getTitle(), row.getPosition(), row.getProjectRole(), row.getEducation());
         }

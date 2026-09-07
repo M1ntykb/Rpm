@@ -3,6 +3,7 @@ package org.dromara.rpm.service.support.applyform;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
+import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -142,7 +143,7 @@ public final class RpmApplyFormTemplateParser {
         }
 
         if (tableMembers != null && !tableMembers.isEmpty()) {
-            vo.setMemberList(tableMembers);
+            vo.setMemberList(RpmProjectMemberVo.fromBos(tableMembers));
         } else {
             parseMembers(text, vo, ocrMode);
         }
@@ -641,7 +642,7 @@ public final class RpmApplyFormTemplateParser {
         }
         String block = text.substring(start, end);
         List<RpmProjectMemberBo> members = RpmApplyFormMemberParser.parseMemberBlock(block);
-        vo.setMemberList(members);
+        vo.setMemberList(RpmProjectMemberVo.fromBos(members));
         if (members.isEmpty()) {
             vo.getParseNotes().add("未解析到项目组成员行，请手工核对成员表");
         }

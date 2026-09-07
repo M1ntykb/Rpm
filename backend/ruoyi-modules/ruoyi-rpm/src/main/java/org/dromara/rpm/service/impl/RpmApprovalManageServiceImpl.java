@@ -11,6 +11,7 @@ import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
@@ -29,7 +30,6 @@ import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmProjectNoConflict;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
-import org.dromara.workflow.service.IFlwInstanceService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -69,7 +69,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
 
     private final RpmProjectMapper projectMapper;
     private final RpmProjectApprovalMapper approvalMapper;
-    private final ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
+    private final ObjectProvider<WorkflowService> workflowServiceProvider;
 
     @Override
     public TableDataInfo<RpmApprovalManageVo> queryPageList(RpmApprovalManageBo bo, PageQuery pageQuery) {
@@ -228,9 +228,9 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
      * 正式申报驳回：终止 Warm-Flow 中与该项目关联的那一条实例（按实例 ID），不写库删其他业务表。
      */
     private void terminateFormalWorkflowForReject(Long flowInstanceId, RpmApprovalSubmitBo bo) {
-        IFlwInstanceService svc = flwInstanceServiceProvider.getIfAvailable();
+        WorkflowService svc = workflowServiceProvider.getIfAvailable();
         if (svc == null) {
-            log.warn("未装配流程实例服务（例如 warm-flow.enabled=false），跳过实例终止，仍清空项目 flow_instance_id，instanceId={}", flowInstanceId);
+            log.warn("未装配流程服务（例如 warm-flow.enabled=false），跳过实例终止，仍清空项目 flow_instance_id，instanceId={}", flowInstanceId);
             return;
         }
         String comment = RpmApprovalCommonSupport.clipOpinion(joinOpinions(bo));

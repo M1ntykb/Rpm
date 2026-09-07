@@ -63,7 +63,8 @@
         <maven-surefire-plugin.version>3.5.3</maven-surefire-plugin.version>
         <flatten-maven-plugin.version>1.3.0</flatten-maven-plugin.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
-        <!-- 打包默认跳过测试；CI / 本地门禁请显式 -DskipTests=false -->
+        <!-- 打包默认跳过测试，避免拖慢日常 package（FIND-15：不把默认 skipTests 改成 false）。
+             CI / 本地门禁请显式 -DskipTests=false，或使用 -Pci-tests。 -->
         <skipTests>true</skipTests>
         <!-- JaCoCo 等插件可覆盖；空默认避免 @{argLine} 未定义 -->
         <argLine></argLine>
@@ -96,6 +97,13 @@
             <properties>
                 <profiles.active>prod</profiles.active>
                 <logging.level>warn</logging.level>
+            </properties>
+        </profile>
+        <profile>
+            <!-- FIND-15：门禁打开测试，不改变默认 skipTests=true。用法：mvn -Pci-tests test -->
+            <id>ci-tests</id>
+            <properties>
+                <skipTests>false</skipTests>
             </properties>
         </profile>
     </profiles>

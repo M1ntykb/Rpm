@@ -175,4 +175,9 @@ public class WorkflowServiceImpl implements WorkflowService {
         taskBo.setHandler(startProcess.getHandler());
         return flwTaskService.completeTask(taskBo);
     }
+
+    @Override
+    public boolean terminateInstanceInternal(Long instanceId, String comment) {
+        return flwInstanceService.terminateInstanceInternal(instanceId, comment);
+    }
 }
