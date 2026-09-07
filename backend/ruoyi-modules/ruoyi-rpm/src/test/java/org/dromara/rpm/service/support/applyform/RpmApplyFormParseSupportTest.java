@@ -1,5 +1,6 @@
 package org.dromara.rpm.service.support.applyform;
 
+import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.dromara.rpm.domain.vo.RpmProjectMemberVo;
 import org.junit.jupiter.api.AfterEach;

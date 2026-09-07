@@ -70,8 +70,8 @@ class RpmWorkflowOutboxWriterTest {
 
         assertSame(existing, row);
         assertEquals(9001L, row.getFlowInstanceId());
-        verify(outboxMapper, never()).insert(any());
-        verify(outboxMapper, never()).updateById(any());
+        verify(outboxMapper, never()).insert(any(RpmWorkflowOutbox.class));
+        verify(outboxMapper, never()).updateById(any(RpmWorkflowOutbox.class));
     }
 
     @Test
@@ -95,6 +95,6 @@ class RpmWorkflowOutboxWriterTest {
         ArgumentCaptor<RpmWorkflowOutbox> captor = ArgumentCaptor.forClass(RpmWorkflowOutbox.class);
         verify(outboxMapper).updateById(captor.capture());
         assertEquals(RpmWorkflowOutboxStatus.PENDING, captor.getValue().getOutboxStatus());
-        verify(outboxMapper, never()).insert(any());
+        verify(outboxMapper, never()).insert(any(RpmWorkflowOutbox.class));
     }
 }
