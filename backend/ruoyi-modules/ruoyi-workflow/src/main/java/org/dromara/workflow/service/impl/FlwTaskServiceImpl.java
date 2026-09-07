@@ -114,10 +114,17 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
 
         // 启动流程实例（提交申请）
         Map<String, Object> variables = startProcessBo.getVariables();
-        // 流程发起人
-        variables.put(INITIATOR, LoginHelper.getUserIdStr());
-        // 发起人部门id
-        variables.put(INITIATOR_DEPT_ID, LoginHelper.getDeptId());
+        // 流程发起人：登录上下文优先；Outbox 补偿调度无登录时沿用变量中预置的 initiator
+        String initiator = LoginHelper.getUserIdStr();
+        if (StringUtils.isBlank(initiator) && variables.get(INITIATOR) != null) {
+            initiator = String.valueOf(variables.get(INITIATOR));
+        }
+        variables.put(INITIATOR, initiator);
+        Long initiatorDeptId = LoginHelper.getDeptId();
+        if (initiatorDeptId == null && variables.get(INITIATOR_DEPT_ID) != null) {
+            initiatorDeptId = Convert.toLong(variables.get(INITIATOR_DEPT_ID));
+        }
+        variables.put(INITIATOR_DEPT_ID, initiatorDeptId);
         // 业务id
         variables.put(BUSINESS_ID, businessId);
         FlowInstanceBizExt bizExt = startProcessBo.getBizExt();

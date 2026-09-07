@@ -1,10 +1,8 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
-import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
-import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
@@ -20,6 +18,9 @@ import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
+import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
+import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -75,7 +76,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     @Mock
     private RpmWorkflowVariableSupport workflowVariableSupport;
     @Mock
@@ -135,5 +136,18 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
 
         assertEquals(RpmProjectLifecycleErrorMessages.CODE_FORMAL_APPLY_COMPLETED, ex.getCode());
         verify(baseMapper).selectByIdForUpdate(PID);
+    }
+
+    @Test
+    void submitFormalApply_whenPreApplyOutboxUnresolved_shouldReject() {
+        RpmProject p = new RpmProject();
+        p.setApplyStatus("1");
+        p.setProjectStatus("PREPARING");
+        when(baseMapper.selectByIdForUpdate(PID)).thenReturn(p);
+        when(workflowOutboxPublisher.hasUnresolvedCommand(RpmWorkflowOutboxEntityType.PROJECT, PID)).thenReturn(true);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitFormalApply(PID));
+
+        assertEquals(RpmProjectLifecycleErrorMessages.CODE_PRE_APPLY_STILL_APPROVING, ex.getCode());
     }
 }

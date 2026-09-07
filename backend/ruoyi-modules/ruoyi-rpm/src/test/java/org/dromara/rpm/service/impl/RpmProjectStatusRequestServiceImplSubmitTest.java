@@ -3,7 +3,7 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.domain.model.LoginUser;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectStatusRequest;
@@ -51,7 +51,7 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
     @Mock
     private IRpmProjectService projectService;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @InjectMocks
     private RpmProjectStatusRequestServiceImpl statusRequestService;
@@ -254,8 +254,8 @@ class RpmProjectStatusRequestServiceImplSubmitTest {
         when(requestMapper.selectCount(any())).thenReturn(0L);
         when(requestMapper.insert(any(RpmProjectStatusRequest.class))).thenReturn(1);
         when(workflowSupport.buildStartProcessDto(any(), any())).thenReturn(new StartProcessDTO());
-        when(workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(any()))
-            .thenThrow(new IllegalStateException("SQL: SELECT * FROM flow_instance"));
+        org.mockito.Mockito.doThrow(new IllegalStateException("SQL: SELECT * FROM flow_instance"))
+            .when(workflowOutboxPublisher).enqueue(any());
 
         RpmProjectStatusRequestBo bo = new RpmProjectStatusRequestBo();
         bo.setProjectId(PID);

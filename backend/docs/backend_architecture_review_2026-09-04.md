@@ -10,8 +10,8 @@
 | 重点对象 | `ruoyi-modules/ruoyi-rpm`（项目自身定制业务模块）及其与框架代码的交互 |
 | 评审方式 | 只读静态审查 + 构建/测试实证；2026-09-04 已按 S1/P0 启动整改 |
 | 基线版本 | pom `<revision>5.5.2`；本文行号以评审当日代码为准，后续可能漂移 |
-| 总体结论 | 基础质量良好；首要剩余风险为**跨库原子性（Outbox 未做）、核心类/BO 膨胀**；测试门禁已可执行 |
-| 本轮整改 | 2026-09-04：S1/P0（FIND-01/03/04/05/09/10/11/14 与 FIND-02 短中期）已落地；同日续做 FIND-06 仪表盘抽出、FIND-16 traceId、FIND-17 ignore 审计入口、FIND-18 状态常量首刀。FIND-04 两条门禁命令已实证 GREEN。Outbox / BO·VO 全拆 / API 抽取 / 默认 skipTests=false 未做 |
+| 总体结论 | 基础质量良好；首要剩余风险为**核心类/BO 膨胀**；跨库起流已用 Outbox 收敛；测试门禁已可执行 |
+| 本轮整改 | 2026-09-04：S1/P0（FIND-01/03/04/05/09/10/11/14 与 FIND-02 短中期）已落地；同日续做 FIND-06 仪表盘抽出、FIND-16 traceId、FIND-17 ignore 审计入口、FIND-18 状态常量首刀。FIND-04 两条门禁命令已实证 GREEN。**2026-09-07：FIND-02 Transactional Outbox 落地**。BO·VO 全拆 / API 抽取 / 默认 skipTests=false 未做 |
 
 ---
 
@@ -20,7 +20,7 @@
 后端整体不是"基础薄弱"，而是已经具备较完整的安全、权限、并发与测试意识。评审未发现测试通过率方面的虚假保证之外的系统性崩溃，但存在若干必须尽快处理的工程风险：
 
 1. **P0 安全**：`MybatisExceptionHandler` 对未知 `MyBatisSystemException` 直接回显 `e.getMessage()`，可能向客户端暴露 SQL、表名、驱动与拓扑信息，与全局异常"不回显内部明细"策略矛盾。
-2. **P0 正确性**：RPM（`slave` 库）与 Warm-Flow 工作流（`master` 库）之间依赖 `REQUIRES_NEW` 隔离事务，**不是跨库原子性**；正式申报等路径存在"流程已建、业务未更新"的孤儿窗口与重复建流风险。
+2. **P0 正确性（已用 Outbox 收敛）**：RPM（`slave` 库）与 Warm-Flow 工作流（`master` 库）之间不再在业务事务内同步起流；提交路径写 `rpm_workflow_outbox`，消费者幂等起流并回写 `flowInstanceId`。
 3. **P0 工程（评审当日）**：本地与 CI 的测试门禁当时不可完整执行——reactor 聚合测试在 `ruoyi-common-mybatis` 因 Surefire `groups` 配置失败；RPM 直接执行时 307 个用例中 185 个因 Mockito Byte Buddy self-attach 失败。**2026-09-04 晚间复测**：两条门禁命令均 GREEN（见附录 A）。
 4. **P1 结构**：批量审批等五处 Controller 承担业务编排并把任意 `ex.getMessage()` 返回客户端；`RpmProjectServiceImpl` 约 3000 行；`RpmProjectBo` 同时承载写命令、查询条件与跨聚合子对象。
 
@@ -90,7 +90,7 @@
 | ID | 风险 | 关键证据 | 建议修复 | 状态 |
 |---|---|---|---|---|
 | FIND-01 | MyBatis 未知异常回显 `e.getMessage()`，可能泄露 SQL/表/驱动信息 | `ruoyi-common-mybatis/.../MybatisExceptionHandler.java:36-50`（对比 `GlobalExceptionHandler.java:150-169` 固定文案策略） | 固定安全文案 + 服务端记录堆栈与 traceId；按稳定错误码区分 DB 异常 | 已修复待验收 |
-| FIND-02 | RPM(`slave`) 与工作流(`master`) 跨库操作非原子：`REQUIRES_NEW` 仅隔离连接，不提供原子性；存在"有流程、项目旧状态"孤儿窗口与重复建流 | `RpmProjectServiceImpl.java:2250-2292`（先起流后更新）；`RpmWorkflowMasterTransactionHelper.java:27-30` | 见 6.2：业务幂等键 + 补偿/巡检，中期上 outbox | 已修复待验收（幂等键/复用实例/巡检；Outbox 挂起） |
+| FIND-02 | RPM(`slave`) 与工作流(`master`) 跨库操作非原子：`REQUIRES_NEW` 仅隔离连接，不提供原子性；存在"有流程、项目旧状态"孤儿窗口与重复建流 | `RpmProjectServiceImpl` 提交路径；`RpmWorkflowMasterTransactionHelper` | 见 6.2：业务幂等键 + 补偿/巡检 + **Transactional Outbox** | 已修复待验收（幂等键/复用实例/巡检 + Outbox） |
 | FIND-03 | 流程启动失败降级策略不一致：部分路径已回滚（预/正式申报），`状态变更申请`仍静默降级为手工审批，造成流程与业务脱钩且不可见 | `RpmProjectStatusRequestServiceImpl.java:125-138`（catch 后仅 log.warn 降级）；对照 `RpmProjectServiceImpl.java:2236-2247,2275-2291`（throw 回滚） | 统一"失败即回滚/登记补偿任务"策略，禁止无痕降级 | 已修复待验收 |
 | FIND-04 | 测试门禁不可完整执行：reactor 聚合测试在 `ruoyi-common-mybatis` 因 Surefire `groups` 配置失败；RPM 直接执行 185/307 因 Mockito Byte Buddy self-attach 失败 | 根 `pom.xml:469-480`；附录 A 命令与输出 | 见 6.4：分组配置收口 + Mockito `-javaagent` argLine + 修复 CI | 已验收（2026-09-04：`-am test` GREEN；RPM 364/0/0/6） |
 
@@ -151,27 +151,80 @@ public R<Void> handleCannotFindDataSourceException(MyBatisSystemException e, Htt
 
 ### 6.2 FIND-02 / FIND-03 跨库一致性
 
-**证据链**：
+**证据链（整改前）**：
 
-- RPM 业务/Mapper 默认 `@DS("slave")`（`RpmProjectServiceImpl.java:137-141`、`RpmProjectMapper.java:22-23`）；
-- 工作流启动被放入 `@DS("master")` + `REQUIRES_NEW` 新事务（`RpmWorkflowMasterTransactionHelper.java:27-30`）；
-- 正式申报 `submitFormalApply` 先 `startProjectApprovalFlow(p)` 后 `updateById`（`RpmProjectServiceImpl.java:2275-2283`）；
-- 状态变更申请 `submitByBo` 在工作流启动失败时**仅降级手工审批**（`RpmProjectStatusRequestServiceImpl.java:125-138`）；
-- 预/正式申报路径已改为失败回滚（`RpmProjectServiceImpl.java:2236-2247, 2277-2282`）——三种路径三种策略。
+- RPM 业务/Mapper 默认 `@DS("slave")`（`RpmProjectServiceImpl`、`RpmProjectMapper`）；
+- 工作流启动被放入 `@DS("master")` + `REQUIRES_NEW` 新事务（`RpmWorkflowMasterTransactionHelper`）；
+- 正式申报曾先起流后 `updateById`；状态变更曾静默降级（FIND-03 已改为失败回滚）。
 
-**短中期方案（建议按序落地）**：
+**已落地（2026-09-07 Outbox；同日评审整改：死信恢复 / claim token / 异步起流）**：
 
-1. 流程启动定义业务幂等键：`tenantId + projectId + flowCode + applyStage + businessVersion`；
-2. 统一降级策略：**失败即回滚并登记补偿任务**，禁止无痕手工降级（除非业务显式声明双轨模式）；
-3. 对"已建流但业务未关联/重复流"增加定时巡检与告警；
-4. 中期引入 **Transactional Outbox**：
-   - RPM 本地事务写 `rpm_workflow_outbox`；
-   - 消费者幂等起流；
-   - 成功回写 `flowInstanceId`；失败指数退避重试；超阈值人工补偿。
+1. 流程启动业务幂等键：`RpmWorkflowBusinessKeys` = `entityId:flowCode[:version]`（预/正式申报 version=`submitCount`）；Outbox 唯一键再叠租户：`tenantId|businessId`。
+2. 写路径改为同一从库事务登记 `rpm_workflow_outbox`（`RpmWorkflowOutboxPublisher`），不再在业务事务内跨库 `startWorkFlow`。
+3. 事务提交后 **异步线程池** `workflowOutboxAsyncPool` 投递（不占用 Tomcat 请求线程）；`RpmWorkflowOutboxScheduler`（默认 30s，`rpm.workflow-outbox.cron`）作慢路径兜底。`RpmWorkflowMasterTransactionHelper` 仅作为消费者的主库幂等起流（DRAFT/WAITING 复用 instanceId）。
+4. 成功回写 `flowInstanceId`；失败指数退避；达到 `maxAttempts`（默认 8）标记 `DEAD` 并打 **`workflow_outbox_dead_total`**（打开失败计数仍为 `workflow_outbox_failed_total`）。
+5. 孤儿巡检按 `projectId`/`outboxId` 分页加载打开态 Outbox（不再用 LIMIT 200 截断全集）；排除打开 Outbox 的项目。额外巡检带：`apply_status=1`（预申报）且 `flowInstanceId` 为空 → `pre_apply_link_missing_total`。
+6. 覆盖的起流点：预申报、正式申报、结题、状态变更、字段变更、归集报批、验收、终止、升类。升类 `submit` 与变更/状态/验收/终止手工审批一样拦截打开 Outbox。
+7. 领取使用 `claim_token`；`markSucceeded`/`markFailed` 必须带同一 token。已有 `flow_instance_id` 的陈旧 PROCESSING 只完成写回、不再 `startWorkFlow`。长 PROCESSING 打 `workflow_outbox_stale_processing_total`。
+8. DuplicateKey：`SUCCEEDED` 幂等返回不重开；`OPEN` 触发处理；`DEAD`/`REVERTED` 拒绝并要求走重放/回退 API。
 
-**验收标准（故障注入集成测试）**：工作流成功后 RPM 更新失败 → 不产生孤儿流；同一命令重复投递 → 不产生第二条流；回写失败 → 可重试收敛。
+**表与运维**：从库脚本 `script/sql/rpm_workflow_outbox_module.sql`（已列入 `rpm_slave_safe_patches_order.sql` 第 9 项，并入 `rpm_research_project.sql`）。已建库补列：`script/sql/rpm_workflow_outbox_claim_token_patch.sql`（第 10 项）。配置前缀 `rpm.workflow-outbox.*`（`enabled`/`cron`/`maxAttempts`/`initialBackoffMs`/`maxBackoffMs`/`processingTimeoutMs`/`batchSize`）。
 
-**建议监控指标**：`workflow_outbox_pending_total` / `failed_total` / `start_retry_total` / `orphan_instance_total` / `business_link_missing_total`。
+**监控日志关键字**：`workflow_outbox_pending_total` / `workflow_outbox_failed_total` / **`workflow_outbox_dead_total`** / `workflow_outbox_stale_processing_total` / `workflow_outbox_start_retry_total` / `business_link_missing_total` / `pre_apply_link_missing_total` / `leftover_flow_on_draft_total`。
+
+**死信补偿手册（API + SQL）**：
+
+权限：超级管理员 **或** 角色 `rpm_admin`。接口带 `@Log` 审计。运维 JSON **不返回** `last_error` / `payload_json`（查库可见）。
+
+| 场景 | API | 效果 |
+|---|---|---|
+| 列出死信 | `GET /rpm/workflow/outbox/dead` | 分页 DEAD 行（无内部异常字段） |
+| 原快照重放 | `POST /rpm/workflow/outbox/{outboxId}/replay?resetAttemptCount=true` | `DEAD→PENDING`，默认 `attempt_count=0`、清空 `claim_token`，异步起流 |
+| 业务可再提交 | `POST /rpm/workflow/outbox/{outboxId}/revert-business` | 仅 `DEAD` 且 `flow_instance_id IS NULL`：预申报 `apply_status 1→0`；正式申报 `2+APPROVING → 1+PREPARING`；升类 `APPROVING→DRAFT`。Outbox → `REVERTED`，幂等键改为 `reverted:{outboxId}` |
+
+重放 **不刷新 payload**。业务字段已变应先 revert 再走业务提交。已有主库实例（`flow_instance_id` 非空）禁止 revert，应 replay 完成写回，或先核对主库。
+
+等价 SQL（先备份行；在从库 `rpm_research_project` 执行）：
+
+```sql
+-- 1) 确认死信（不要把 last_error 贴进工单对用户展示）
+SELECT outbox_id, entity_type, entity_id, project_id, status, attempt_count,
+       flow_instance_id, business_id, update_time
+FROM rpm_workflow_outbox WHERE status = 'DEAD';
+
+-- 2) 重放（对应 replay API）
+UPDATE rpm_workflow_outbox
+SET status = 'PENDING', attempt_count = 0, next_retry_time = NOW(),
+    claim_token = NULL, processed_time = NULL
+WHERE outbox_id = ? AND status = 'DEAD';
+
+-- 3a) 预申报回草稿（对应 revert-business，PROJECT + apply_status=1）
+UPDATE rpm_project SET apply_status = '0' WHERE project_id = ? AND apply_status = '1' AND flow_instance_id IS NULL;
+UPDATE rpm_workflow_outbox
+SET status = 'REVERTED', idempotency_key = CONCAT('reverted:', outbox_id),
+    claim_token = NULL, next_retry_time = NULL
+WHERE outbox_id = ? AND status = 'DEAD' AND flow_instance_id IS NULL;
+
+-- 3b) 正式申报回预申报+筹备（PROJECT + apply_status=2 + project_status=APPROVING）
+UPDATE rpm_project SET apply_status = '1', project_status = 'PREPARING'
+WHERE project_id = ? AND apply_status = '2' AND project_status = 'APPROVING' AND flow_instance_id IS NULL;
+
+-- 3c) 升类回草稿
+UPDATE rpm_project_upgrade SET upgrade_status = 'DRAFT'
+WHERE upgrade_id = ? AND upgrade_status = 'APPROVING' AND flow_instance_id IS NULL;
+```
+
+**剩余缺口（仍接受）**：
+
+- Outbox **只覆盖起流**，不覆盖办结回写（master→slave 仍走 `RpmSlaveTransactionHelper`）。
+- 提交 API 在本地事务提交后即返回成功；起流失败改为 Outbox 重试/死信，而不再回滚已提交的业务行。客户端若立即读 `flowInstanceId` 可能仍为空，由 after-commit 异步池与定时扫描收敛。
+- 正式申报会拦截同一项目上未解决的 PROJECT Outbox（含 `DEAD`），避免预申报尚未挂流就提交正式申报；DEAD 预申报请 replay 或 revert。
+- 手工审批对 `DEAD` 不拦截（只拦 OPEN），便于补偿；升类无手工审批，DEAD+APPROVING 须 replay 或 revert 后才能再 `submit`。
+- 结题/变更/验收/终止等实体的自动业务回退未做，DEAD 请 replay；或人工改业务状态后 SQL 释放幂等键。
+- 需对从库执行 `rpm_workflow_outbox_module.sql`；已有库另执行 `rpm_workflow_outbox_claim_token_patch.sql`。DDL 未在本环境真实从库执行。
+- after-commit 队列满（AbortPolicy）时请求线程不阻塞，改由 30s 调度器引流。
+
+**验收标准（故障注入）**：工作流成功后 RPM 回写失败 → Outbox 重试收敛、Helper 复用实例不产生第二条流；同一命令重复投递 → OPEN 复用 / SUCCEEDED 幂等 / DEAD 拒绝；超限 → `DEAD` + `workflow_outbox_dead_total`；DEAD 后 replay 可再起流，revert 后业务可再提交。单测见 `RpmWorkflowOutboxConsumerTest` / `RpmWorkflowOutboxPublisherTest` / `RpmWorkflowOutboxOpsServiceImplTest`。
 
 ---
 
@@ -243,7 +296,7 @@ ServiceImpl 依赖数量/行数超限报警
 
 当前代码最值得肯定的是：权限控制不只在 Controller；关键写路径已考虑事务与行锁；生产密钥、CSRF、SSRF、上传、测试均有实质投入；RPM 并非简单 CRUD，业务规则成熟。
 
-真正的首要剩余风险不是代码风格，而是：**跨库仍非原子（幂等键/巡检已落地，Outbox 未做）；核心 Service/BO 职责仍然膨胀；BO/VO 未拆、system/workflow API 未抽。** 异常回显与测试门禁已在本轮处理，证据见附录 A。
+真正的首要剩余风险不是代码风格，而是：**核心 Service/BO 职责仍然膨胀；BO/VO 未拆、system/workflow API 未抽**。跨库起流已用 Transactional Outbox 收敛（FIND-02）；异常回显与测试门禁已在前轮处理，证据见附录 A。
 
 ---
 
@@ -304,7 +357,7 @@ ServiceImpl 依赖数量/行数超限报警
 ## 附录 D：通用后端审查检查清单（可移植到其他 Java/Spring 项目）
 
 - [ ] 全局异常不回显内部明细（SQL/类名/物理路径/驱动），统一安全文案 + traceId
-- [ ] 跨库/跨服务写操作有一致性方案（幂等键/outbox/补偿），而非仅"隔离事务"
+- [x] 跨库/跨服务写操作有一致性方案（幂等键/outbox/补偿），而非仅"隔离事务"（起流 Outbox 已落地；办结回写仍为独立从库事务）
 - [ ] 流程/长事务失败策略统一（回滚 vs 降级显式声明），禁止无痕降级
 - [ ] Controller 不含业务循环/事务/`catch(Exception)` 拼异常文案
 - [ ] 命令模型与查询模型分离；服务端状态/审计字段不可由请求体写入

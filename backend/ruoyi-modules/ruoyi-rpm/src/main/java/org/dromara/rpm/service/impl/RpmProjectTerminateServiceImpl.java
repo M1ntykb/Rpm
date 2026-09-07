@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
-import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -19,6 +18,7 @@ import org.dromara.rpm.domain.RpmProjectTerminate;
 import org.dromara.rpm.domain.bo.RpmProjectTerminateApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
 import org.dromara.rpm.domain.constant.RpmProjectTerminateStatus;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.vo.RpmProjectTerminateVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.handler.RpmProjectTerminateWorkflowHandler;
@@ -31,7 +31,8 @@ import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectTerminateWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,7 +58,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
     private final RpmProjectMapper projectMapper;
     private final RpmProjectTerminateWorkflowSupport workflowSupport;
     private final IRpmProjectService projectService;
-    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @Override
     public TableDataInfo<RpmProjectTerminateVo> queryPageList(RpmProjectTerminateBo bo, PageQuery pageQuery) {
@@ -123,6 +124,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
         RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectTerminate req = mustGetForUpdate(bo.getTerminateId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
+        workflowOutboxPublisher.assertNoOpenCommand(RpmWorkflowOutboxEntityType.TERMINATE, req.getTerminateId());
         if (!RpmProjectTerminateStatus.isSubmitted(req.getTerminateStatus())) {
             throw RpmApprovalErrorMessages.onlySubmittedCanApprove();
         }
@@ -233,16 +235,12 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
         }
         try {
             StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-            if (ret == null || ret.getProcessInstanceId() == null) {
-                throw RpmApprovalErrorMessages.terminateFlowStartFailed(RpmProjectTerminateWorkflowHandler.FLOW_CODE);
-            }
-            row.setFlowInstanceId(ret.getProcessInstanceId());
-            terminateMapper.updateById(row);
+            workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
+                RpmWorkflowOutboxEntityType.TERMINATE, row.getTerminateId(), project, dto));
         } catch (ServiceException se) {
             throw se;
         } catch (Exception ex) {
-            log.warn("项目终止审批流程发起失败: terminateId={}, projectId={}", row.getTerminateId(), project.getProjectId(), ex);
+            log.warn("项目终止审批流程 Outbox 登记失败: terminateId={}, projectId={}", row.getTerminateId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.terminateFlowStartFailed(RpmProjectTerminateWorkflowHandler.FLOW_CODE);
         }
     }

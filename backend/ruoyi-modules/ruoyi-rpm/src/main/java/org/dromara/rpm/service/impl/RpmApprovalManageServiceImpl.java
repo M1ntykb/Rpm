@@ -29,6 +29,8 @@ import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmProjectNoConflict;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
@@ -70,6 +72,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     private final RpmProjectMapper projectMapper;
     private final RpmProjectApprovalMapper approvalMapper;
     private final ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @Override
     public TableDataInfo<RpmApprovalManageVo> queryPageList(RpmApprovalManageBo bo, PageQuery pageQuery) {
@@ -153,6 +156,9 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         // 预申报/正式申报已挂流程时：非超管禁止审批页手工「通过」（应走流程中心）
         if (APPLY_PRE.equals(project.getApplyStatus()) || APPLY_FORMAL.equals(project.getApplyStatus())) {
             RpmApprovalCommonSupport.assertManualPassAllowedWhenFlowLinked(project.getFlowInstanceId(), result);
+            if ("PASS".equals(result)) {
+                workflowOutboxPublisher.assertNoOpenCommand(RpmWorkflowOutboxEntityType.PROJECT, project.getProjectId());
+            }
         }
         String stage = stageByApplyStatus(project.getApplyStatus());
 

@@ -8,6 +8,7 @@ import org.dromara.rpm.domain.RpmProjectUpgrade;
 import org.dromara.rpm.domain.bo.RpmProjectUpgradeBo;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.domain.constant.RpmProjectUpgradeStatus;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectUpgradeMapper;
@@ -16,7 +17,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectUpgradeWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,8 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,7 +58,7 @@ class RpmProjectUpgradeServiceImplTest {
     @Mock
     private RpmProjectUpgradeWorkflowSupport workflowSupport;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     @Mock
     private RpmProjectStatusLogService projectStatusLogService;
 
@@ -157,6 +160,20 @@ class RpmProjectUpgradeServiceImplTest {
         verify(projectMapper).updateById(captor.capture());
         assertEquals("C", captor.getValue().getProjectCategory());
         assertEquals("2", captor.getValue().getApplyStatus());
+    }
+
+    @Test
+    void submit_whenOpenOutbox_throwsBeforeEnqueue() {
+        RpmProjectUpgrade row = new RpmProjectUpgrade();
+        row.setUpgradeId(11L);
+        row.setUpgradeStatus(RpmProjectUpgradeStatus.DRAFT);
+        when(upgradeMapper.selectByIdForUpdate(11L)).thenReturn(row);
+        doThrow(RpmApprovalErrorMessages.manualApprovalForbiddenByFlow())
+            .when(workflowOutboxPublisher).assertNoOpenCommand(RpmWorkflowOutboxEntityType.UPGRADE, 11L);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> upgradeService.submit(11L));
+        assertEquals(RpmApprovalErrorMessages.CODE_MANUAL_APPROVAL_FORBIDDEN_BY_FLOW, ex.getCode());
+        verify(workflowOutboxPublisher, never()).enqueue(any());
     }
 
     private static RpmProject eligibleC() {
