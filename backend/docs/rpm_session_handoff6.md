@@ -22,13 +22,17 @@
 
 ## 验证
 
-工作目录：`backend/`。
+工作目录：`backend/`。本窗口实测（2026-09-07）：
 
 ```bash
-mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false
+mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false
 ```
 
-可选：`mvn -pl ruoyi-common/ruoyi-common-web test -DskipTests=false`（FIND-16 `GlobalExceptionHandlerTest`）。
+**BUILD SUCCESS**。`ruoyi-rpm`：`Tests run: 376, Failures: 0, Errors: 0, Skipped: 6`。`ruoyi-common-web`：17（含 `GlobalExceptionHandlerTest` 8）。
+
+仅 `-pl ruoyi-modules/ruoyi-rpm`（无 `-am`）在未 install 父 BOM 时会解析失败；门禁请带 `-am`，或先 `install` 再单模块测。
+
+Linux/CI 下申报表样表路径不再依赖 Windows `TEMP`（`RpmApplyFormTestPaths`）。
 
 ## Outbox 启用（下一窗口，仍不要在本 agent 对 live 库执行）
 

@@ -257,12 +257,11 @@ ServiceImpl 依赖数量/行数超限报警
 
 > 结论口径：本次**未出现断言失败**，但 185 个 Mockito 用例未完成初始化，**不得据此声称测试通过**。
 
-**复测（2026-09-04 晚间，整改后；工作目录 `backend/`）**
+**复测（2026-09-07，FIND 待办落地后；工作目录 `backend/`）**
 
 | 命令 | 结果 | 说明 |
 |---|---|---|
-| `mvn -pl ruoyi-modules/ruoyi-rpm test -DskipTests=false` | **BUILD SUCCESS** | `Tests run: 364, Failures: 0, Errors: 0, Skipped: 6`（跳过为申报表/OCR 环境假设，非失败） |
-| `mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false` | **BUILD SUCCESS**（01:39） | reactor 全部 SUCCESS。关键模块：`ruoyi-common-mybatis` 5；`ruoyi-common-web` 9（含 TraceIdFilter 2）；`ruoyi-common-encrypt` 2；`ruoyi-system` 22；`ruoyi-workflow` 30；`ruoyi-rpm` 364/0/0/6。父 POM 已去掉 `groups`；RPM 以 Mockito `-javaagent` 加载；Windows 另加 `-Djdk.net.URLClassPath.disableClassPathURLCheck=true`（否则 encrypt 测试类可能 `ClassNotFoundException`） |
+| `mvn -pl ruoyi-modules/ruoyi-rpm -am test -DskipTests=false` | **BUILD SUCCESS** | `ruoyi-rpm` `Tests run: 376, Failures: 0, Errors: 0, Skipped: 6`；`ruoyi-common-web` 17（含 GlobalExceptionHandler 8） |
 
 ---
 
