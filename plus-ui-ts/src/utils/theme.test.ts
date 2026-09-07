@@ -68,6 +68,24 @@ describe('design tokens: page bg / padding / table header', () => {
     expect(globalCss).toContain('font-family: var(--font-family, #{$font-family})');
     expect(uno).toContain("sans: 'Inter:400,500,600,700'");
   });
+
+  it('adopts Page primitives on the two benchmark CRUD pages', () => {
+    const userPage = readFileSync(resolve(__dirname, '../views/system/user/index.vue'), 'utf8');
+    const planPage = readFileSync(resolve(__dirname, '../views/rpm/apply/plan/index.vue'), 'utf8');
+    for (const source of [userPage, planPage]) {
+      expect(source).toContain('<page-container>');
+      expect(source).toContain('<search-panel');
+      expect(source).toContain('<action-bar>');
+      expect(source).toContain('<empty-state');
+      expect(source).not.toContain('queryFormRef');
+      expect(source).not.toContain('<el-form ref="queryFormRef"');
+    }
+    expect(userPage).toContain('v-has-permi="[\'system:user:add\']"');
+    expect(planPage).toContain('v-hasPermi="[\'rpm:plan:add\']"');
+    expect(planPage).toContain('<feature-hint');
+    expect(userPage).toContain('MobileDataCard');
+    expect(planPage).toContain('MobileDataCard');
+  });
 });
 
 describe('applyAppearance', () => {
