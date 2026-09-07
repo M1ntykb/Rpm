@@ -1,3 +1,5 @@
+// 由 index.scss @use 间接编译，不会吃到 vite additionalData，需显式引入 tokens
+@use './tokens' as *;
 @use './variables.module.scss' as *;
 
 // ============================================================
