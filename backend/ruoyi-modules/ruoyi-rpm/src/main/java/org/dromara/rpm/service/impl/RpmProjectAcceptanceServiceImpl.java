@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
-import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
@@ -17,6 +16,7 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectAcceptance;
 import org.dromara.rpm.domain.constant.RpmProjectAcceptanceStatus;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.bo.RpmProjectAcceptanceApproveBo;
 import org.dromara.rpm.domain.bo.RpmProjectAcceptanceBo;
 import org.dromara.rpm.domain.vo.RpmProjectAcceptanceVo;
@@ -31,7 +31,8 @@ import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectAcceptanceWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,7 +59,7 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
     private final RpmProjectMapper projectMapper;
     private final RpmProjectAcceptanceWorkflowSupport workflowSupport;
     private final IRpmProjectService projectService;
-    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @Override
     public TableDataInfo<RpmProjectAcceptanceVo> queryPageList(RpmProjectAcceptanceBo bo, PageQuery pageQuery) {
@@ -124,6 +125,7 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
         RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectAcceptance req = mustGetForUpdate(bo.getAcceptanceId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
+        workflowOutboxPublisher.assertNoOpenCommand(RpmWorkflowOutboxEntityType.ACCEPTANCE, req.getAcceptanceId());
         if (!RpmProjectAcceptanceStatus.isSubmitted(req.getAcceptanceStatus())) {
             throw RpmApprovalErrorMessages.onlySubmittedCanApprove();
         }
@@ -248,16 +250,12 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
         }
         try {
             StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-            if (ret == null || ret.getProcessInstanceId() == null) {
-                throw RpmApprovalErrorMessages.acceptanceFlowStartFailed(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
-            }
-            row.setFlowInstanceId(ret.getProcessInstanceId());
-            acceptanceMapper.updateById(row);
+            workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
+                RpmWorkflowOutboxEntityType.ACCEPTANCE, row.getAcceptanceId(), project, dto));
         } catch (ServiceException se) {
             throw se;
         } catch (Exception ex) {
-            log.warn("验收评审审批流程发起失败: acceptanceId={}, projectId={}", row.getAcceptanceId(), project.getProjectId(), ex);
+            log.warn("验收评审审批流程 Outbox 登记失败: acceptanceId={}, projectId={}", row.getAcceptanceId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.acceptanceFlowStartFailed(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
         }
     }

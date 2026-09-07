@@ -3,7 +3,7 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
 import org.dromara.rpm.domain.RpmProjectMilestone;
@@ -91,7 +91,7 @@ class RpmProjectServiceImplTraceFilterTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     @Mock
     private RpmWorkflowVariableSupport workflowVariableSupport;
     @Mock

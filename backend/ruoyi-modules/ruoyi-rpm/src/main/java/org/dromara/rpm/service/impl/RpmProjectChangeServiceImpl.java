@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
-import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.json.utils.JsonUtils;
@@ -19,6 +18,7 @@ import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
 import org.dromara.rpm.domain.constant.RpmProjectChangeKind;
 import org.dromara.rpm.domain.constant.RpmProjectChangeStatus;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.handler.RpmCollectionSubmitWorkflowHandler;
 import org.dromara.rpm.handler.RpmProjectChangeWorkflowHandler;
 import org.dromara.rpm.domain.bo.RpmProjectChangeApproveBo;
@@ -38,7 +38,8 @@ import org.dromara.rpm.service.support.RpmProjectChangeDecisionService;
 import org.dromara.rpm.service.support.RpmProjectChangeSnapshotHelper;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectChangeWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,7 +70,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
     private final RpmProjectChangeWorkflowSupport workflowSupport;
     private final RpmCollectionSubmitSnapshotHelper collectionSnapshotHelper;
     private final IRpmProjectService projectService;
-    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @Override
     public TableDataInfo<RpmProjectChangeVo> queryPageList(RpmProjectChangeBo bo, PageQuery pageQuery) {
@@ -205,6 +206,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         RpmApprovalCommonSupport.assertRejectRemarkRequired(bo.getApproved(), bo.getApproveRemark());
         RpmProjectChange req = mustGetForUpdate(bo.getChangeId());
         RpmApprovalCommonSupport.assertManualApprovalAllowed(req.getFlowInstanceId());
+        workflowOutboxPublisher.assertNoOpenCommand(RpmWorkflowOutboxEntityType.CHANGE, req.getChangeId());
         if (!RpmProjectChangeStatus.isApproving(req.getChangeStatus())) {
             throw RpmApprovalErrorMessages.onlySubmittedCanApprove();
         }
@@ -382,16 +384,12 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         try {
             StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-            if (ret == null || ret.getProcessInstanceId() == null) {
-                throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
-            }
-            row.setFlowInstanceId(ret.getProcessInstanceId());
-            changeMapper.updateById(row);
+            workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
+                RpmWorkflowOutboxEntityType.CHANGE, row.getChangeId(), project, dto));
         } catch (ServiceException se) {
             throw se;
         } catch (Exception ex) {
-            log.warn("字段变更审批流程发起失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
+            log.warn("字段变更审批流程 Outbox 登记失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.changeFlowStartFailed(RpmProjectChangeWorkflowHandler.FLOW_CODE);
         }
     }
@@ -402,16 +400,12 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         }
         try {
             StartProcessDTO dto = workflowSupport.buildCollectionStartProcessDto(row, project);
-            StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-            if (ret == null || ret.getProcessInstanceId() == null) {
-                throw RpmApprovalErrorMessages.collectionFlowStartFailed(RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
-            }
-            row.setFlowInstanceId(ret.getProcessInstanceId());
-            changeMapper.updateById(row);
+            workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
+                RpmWorkflowOutboxEntityType.CHANGE, row.getChangeId(), project, dto));
         } catch (ServiceException se) {
             throw se;
         } catch (Exception ex) {
-            log.warn("归集报批审批流程发起失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
+            log.warn("归集报批审批流程 Outbox 登记失败: changeId={}, projectId={}", row.getChangeId(), project.getProjectId(), ex);
             throw RpmApprovalErrorMessages.collectionFlowStartFailed(RpmCollectionSubmitWorkflowHandler.FLOW_CODE);
         }
     }

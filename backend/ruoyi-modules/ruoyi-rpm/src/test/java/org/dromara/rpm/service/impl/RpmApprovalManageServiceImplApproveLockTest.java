@@ -8,6 +8,7 @@ import org.dromara.rpm.domain.bo.RpmApprovalSubmitBo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -53,6 +54,8 @@ class RpmApprovalManageServiceImplApproveLockTest {
     private ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
     @Mock
     private IFlwInstanceService flwInstanceService;
+    @Mock
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @InjectMocks
     private RpmApprovalManageServiceImpl approvalManageService;

@@ -7,16 +7,19 @@ import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.workflow.common.constant.FlowConstant;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * 将 Warm-Flow 起流固定到主库并在<strong>新事务</strong>中执行，避免与 {@code @DS("slave")} 科研业务方法的外层事务绑在同一连接上。
  *
- * <p>若在外层从库事务中直接调用 {@link WorkflowService#startWorkFlow}，动态数据源仍可能沿用从库连接参与 Spring 事务同步，
- * 主库写失败或回滚时会将外层标为 {@code rollback-only}，客户端表现为：
- * {@code Transaction rolled back because it has been marked as rollback-only}。</p>
+ * <p>写路径请优先通过 {@link RpmWorkflowOutboxPublisher} 登记 Outbox；本 Helper 供 Outbox 消费者
+ * 以及历史兼容调用在主库幂等起流（已有 DRAFT/WAITING 则复用 instanceId）。</p>
  *
  * <p>流程办结回写科研从库请使用 {@link RpmSlaveTransactionHelper}。</p>
  */
@@ -29,6 +32,22 @@ public class RpmWorkflowMasterTransactionHelper {
     @DS("master")
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public StartProcessReturnDTO startWorkFlowInNewMasterTransaction(StartProcessDTO dto) {
+        return doStart(dto, null, null);
+    }
+
+    /**
+     * 调度补偿起流：无登录上下文时回放 Outbox 中保存的发起人。
+     */
+    @DS("master")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public StartProcessReturnDTO startWorkFlowInNewMasterTransaction(StartProcessDTO dto,
+                                                                     Long initiatorUserId,
+                                                                     Long initiatorDeptId) {
+        return doStart(dto, initiatorUserId, initiatorDeptId);
+    }
+
+    private StartProcessReturnDTO doStart(StartProcessDTO dto, Long initiatorUserId, Long initiatorDeptId) {
+        applyStoredInitiator(dto, initiatorUserId, initiatorDeptId);
         if (dto != null && StringUtils.isNotBlank(dto.getBusinessId())) {
             Long existing = workflowService.getInstanceIdByBusinessId(dto.getBusinessId());
             if (existing != null) {
@@ -42,5 +61,22 @@ public class RpmWorkflowMasterTransactionHelper {
             }
         }
         return workflowService.startWorkFlow(dto);
+    }
+
+    private static void applyStoredInitiator(StartProcessDTO dto, Long initiatorUserId, Long initiatorDeptId) {
+        if (dto == null) {
+            return;
+        }
+        Map<String, Object> vars = dto.getVariables() == null ? new HashMap<>() : new HashMap<>(dto.getVariables());
+        if (initiatorUserId != null) {
+            vars.putIfAbsent(FlowConstant.INITIATOR, String.valueOf(initiatorUserId));
+            if (StringUtils.isBlank(dto.getHandler())) {
+                dto.setHandler(String.valueOf(initiatorUserId));
+            }
+        }
+        if (initiatorDeptId != null) {
+            vars.putIfAbsent(FlowConstant.INITIATOR_DEPT_ID, initiatorDeptId);
+        }
+        dto.setVariables(vars);
     }
 }

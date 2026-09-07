@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
-import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.event.ProcessEvent;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.StringUtils;
@@ -97,8 +96,10 @@ import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
 import org.dromara.rpm.service.support.RpmSysUserDeptMasterHelper;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
@@ -236,7 +237,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmProjectPeriodRecordMapper periodRecordMapper;
     private final RpmProjectDocTypeMapper projectDocTypeMapper;
     private final IRpmApplyValidationService applyValidationService;
-    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     private final RpmWorkflowVariableSupport workflowVariableSupport;
     private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
@@ -2244,7 +2245,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         try {
             startPreApplyFlow(p);
         } catch (Exception ex) {
-            log.warn("预申报审批流程发起失败，将回滚预申报事务: projectId={}, error={}", projectId, ex.getMessage());
+            log.warn("预申报 Outbox 登记失败，将回滚预申报事务: projectId={}, error={}", projectId, ex.getMessage());
             throw RpmProjectLifecycleErrorMessages.preApplyFlowStartFailed();
         }
         baseMapper.updateById(p);
@@ -2268,7 +2269,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (!APPLY_PRE.equals(p.getApplyStatus())) {
             throw RpmProjectLifecycleErrorMessages.formalApplyPreRequired();
         }
-        if (p.getFlowInstanceId() != null) {
+        if (p.getFlowInstanceId() != null
+            || workflowOutboxPublisher.hasUnresolvedCommand(RpmWorkflowOutboxEntityType.PROJECT, projectId)) {
             throw RpmProjectLifecycleErrorMessages.preApplyStillApproving();
         }
         // 仅项目负责人/创建人/申报人可提交正式申报（科研管理员 rpm_admin 与超管不受限）
@@ -2283,9 +2285,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         try {
             startProjectApprovalFlow(p);
         } catch (Exception ex) {
-            // 流程发起失败：抛异常触发 @Transactional 回滚，避免项目卡在 APPROVING 但无 flowInstanceId 的孤儿状态。
-            // 经 Grep 确认 RpmApprovalManageServiceImpl 无「手工审批兜底」补偿路径，原 log.warn 降级会导致状态与流程脱钩。
-            log.warn("立项审批流程发起失败，将回滚正式申报事务: projectId={}, error={}", projectId, ex.getMessage());
+            // Outbox 登记失败：回滚从库事务，避免 APPROVING 且无待处理 Outbox。
+            log.warn("立项审批 Outbox 登记失败，将回滚正式申报事务: projectId={}, error={}", projectId, ex.getMessage());
             throw RpmProjectLifecycleErrorMessages.approvalFlowStartFailed();
         }
         baseMapper.updateById(p);
@@ -2383,7 +2384,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         try {
             startClosureFlow(req, p);
         } catch (Exception ex) {
-            log.warn("结题完结审批流程发起失败，将回滚结题申请事务: projectId={}, error={}", projectId, ex.getMessage());
+            log.warn("结题完结 Outbox 登记失败，将回滚结题申请事务: projectId={}, error={}", projectId, ex.getMessage());
             throw RpmProjectLifecycleErrorMessages.closureFlowStartFailed();
         }
 
@@ -2646,11 +2647,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
         workflowVariableSupport.putDeptRouteVars(vars, project);
         dto.setVariables(vars);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
-            throw RpmProjectLifecycleErrorMessages.approvalFlowStartFailed();
-        }
-        project.setFlowInstanceId(ret.getProcessInstanceId());
+        enqueueWorkflow(RpmWorkflowOutboxEntityType.PROJECT, project.getProjectId(), project, dto);
     }
 
     private void startPreApplyFlow(RpmProject project) {
@@ -2670,21 +2667,17 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
         workflowVariableSupport.putDeptRouteVars(vars, project);
         dto.setVariables(vars);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
-            throw RpmProjectLifecycleErrorMessages.preApplyFlowStartFailed();
-        }
-        project.setFlowInstanceId(ret.getProcessInstanceId());
+        enqueueWorkflow(RpmWorkflowOutboxEntityType.PROJECT, project.getProjectId(), project, dto);
     }
 
     private void startClosureFlow(RpmProjectClosureRequest row, RpmProject project) {
         StartProcessDTO dto = closureWorkflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
-            throw RpmProjectLifecycleErrorMessages.closureFlowStartFailed();
-        }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
-        projectClosureRequestMapper.updateById(row);
+        enqueueWorkflow(RpmWorkflowOutboxEntityType.CLOSURE_REQUEST, row.getRequestId(), project, dto);
+    }
+
+    private void enqueueWorkflow(RpmWorkflowOutboxEntityType entityType, Long entityId,
+                                 RpmProject project, StartProcessDTO dto) {
+        workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(entityType, entityId, project, dto));
     }
 
     private void saveOrUpdateProjectApply(Long projectId, Long planId) {

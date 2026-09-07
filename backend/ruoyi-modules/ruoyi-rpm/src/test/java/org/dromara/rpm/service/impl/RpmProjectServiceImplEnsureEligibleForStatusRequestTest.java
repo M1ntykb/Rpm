@@ -5,7 +5,7 @@ import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
 import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
@@ -79,7 +79,7 @@ class RpmProjectServiceImplEnsureEligibleForStatusRequestTest {
     @Mock
     private IRpmApplyValidationService applyValidationService;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     @Mock
     private RpmWorkflowVariableSupport workflowVariableSupport;
     @Mock

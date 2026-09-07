@@ -6,7 +6,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
-import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.json.utils.JsonUtils;
@@ -21,9 +20,9 @@ import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.bo.RpmProjectUpgradeBo;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.domain.constant.RpmProjectUpgradeStatus;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.vo.RpmProjectUpgradeVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
-import org.dromara.rpm.handler.RpmProjectUpgradeWorkflowHandler;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectUpgradeMapper;
@@ -36,7 +35,8 @@ import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectUpgradeRules;
 import org.dromara.rpm.service.support.RpmProjectUpgradeWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,7 +67,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
     private final IRpmProjectService projectService;
     private final IRpmApplyValidationService applyValidationService;
     private final RpmProjectUpgradeWorkflowSupport workflowSupport;
-    private final RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     private final RpmProjectStatusLogService projectStatusLogService;
 
     @Override
@@ -175,11 +175,8 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         row.setOldProjectNo(project.getProjectNo());
         RpmProjectDataScopeSync.fromProject(project, row);
         StartProcessDTO dto = workflowSupport.buildStartProcessDto(row, project);
-        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(dto);
-        if (ret == null || ret.getProcessInstanceId() == null) {
-            throw RpmApprovalErrorMessages.upgradeFlowStartFailed(RpmProjectUpgradeWorkflowHandler.FLOW_CODE);
-        }
-        row.setFlowInstanceId(ret.getProcessInstanceId());
+        workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
+            RpmWorkflowOutboxEntityType.UPGRADE, row.getUpgradeId(), project, dto));
         return upgradeMapper.updateById(row) > 0;
     }
 

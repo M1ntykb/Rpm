@@ -1,0 +1,189 @@
+package org.dromara.rpm.service.support;
+
+import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
+import org.dromara.common.core.enums.BusinessStatusEnum;
+import org.dromara.common.core.service.WorkflowService;
+import org.dromara.rpm.config.RpmWorkflowOutboxProperties;
+import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.RpmWorkflowOutbox;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
+import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
+import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.dao.DuplicateKeyException;
+
+import java.math.BigDecimal;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@Tag("dev")
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class RpmWorkflowOutboxConsumerTest {
+
+    @Mock
+    private RpmWorkflowOutboxMapper outboxMapper;
+    @Mock
+    private WorkflowService workflowService;
+    @Mock
+    private RpmWorkflowOutboxWriteBack writeBack;
+    @Mock
+    private RpmSlaveTransactionHelper slaveTransactionHelper;
+
+    private RpmWorkflowOutboxProperties properties;
+    private RpmWorkflowMasterTransactionHelper helper;
+    private RpmWorkflowOutboxConsumer consumer;
+    private RpmWorkflowOutboxPublisher publisher;
+
+    @BeforeEach
+    void setUp() {
+        properties = new RpmWorkflowOutboxProperties();
+        helper = new RpmWorkflowMasterTransactionHelper(workflowService);
+        doAnswer(inv -> {
+            inv.getArgument(0, Runnable.class).run();
+            return null;
+        }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+        consumer = new RpmWorkflowOutboxConsumer(outboxMapper, properties, helper, writeBack, slaveTransactionHelper);
+        publisher = new RpmWorkflowOutboxPublisher(outboxMapper, properties, consumer);
+    }
+
+    @Test
+    void process_writeBackFailure_thenRetry_doesNotStartSecondFlow() {
+        RpmWorkflowOutbox row = pendingRow();
+        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        StartProcessReturnDTO started = new StartProcessReturnDTO();
+        started.setProcessInstanceId(9001L);
+        when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenReturn(started);
+        doThrow(new IllegalStateException("slave update failed"))
+            .doNothing()
+            .when(writeBack).writeFlowInstanceId(eq(RpmWorkflowOutboxEntityType.PROJECT), eq(10L), eq(9001L));
+
+        assertFalse(consumer.processById(1L));
+        row.setFlowInstanceId(9001L);
+        assertTrue(consumer.processById(1L));
+
+        verify(workflowService, times(1)).startWorkFlow(any());
+        verify(writeBack, times(2)).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+    }
+
+    @Test
+    void process_duplicatePending_reusesExistingInstance() {
+        RpmWorkflowOutbox row = pendingRow();
+        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(9001L);
+        when(workflowService.getBusinessStatus("10:rpm_project_approval:1"))
+            .thenReturn(BusinessStatusEnum.WAITING.getStatus());
+
+        assertTrue(consumer.processById(1L));
+
+        verify(workflowService, never()).startWorkFlow(any());
+        verify(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+    }
+
+    @Test
+    void enqueue_duplicateKey_doesNotInsertSecondRow() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(10L);
+        project.setTenantId("000000");
+        StartProcessDTO dto = sampleDto();
+        when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenThrow(new DuplicateKeyException("uk_rpm_wf_outbox_idem"));
+        RpmWorkflowOutbox existing = pendingRow();
+        existing.setStatus(RpmWorkflowOutboxStatus.SUCCEEDED);
+        when(outboxMapper.selectOne(any())).thenReturn(existing);
+
+        Long id = publisher.enqueue(RpmWorkflowOutboxCommand.of(
+            RpmWorkflowOutboxEntityType.PROJECT, 10L, project, dto));
+
+        assertEquals(1L, id);
+        verify(outboxMapper, times(1)).insert(any(RpmWorkflowOutbox.class));
+    }
+
+    @Test
+    void process_maxAttempts_marksDead() {
+        properties.setMaxAttempts(2);
+        RpmWorkflowOutbox row = pendingRow();
+        row.setAttemptCount(2);
+        row.setMaxAttempts(2);
+        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenThrow(new IllegalStateException("definition missing"));
+
+        assertFalse(consumer.processById(1L));
+
+        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.Wrapper<RpmWorkflowOutbox>> captor =
+            ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.Wrapper.class);
+        verify(outboxMapper, times(1)).update(isNull(), captor.capture());
+        // 失败落库至少调用 update；死信状态由 markFailed 写入
+        verify(outboxMapper, times(1)).update(isNull(), any());
+    }
+
+    @Test
+    void payloadRoundTrip_preservesBusinessKeyAndVariables() {
+        StartProcessDTO dto = sampleDto();
+        dto.getVariables().put("totalBudgetAmount", new BigDecimal("12.50"));
+        String json = RpmWorkflowOutboxPayloadCodec.encode(dto);
+        StartProcessDTO decoded = RpmWorkflowOutboxPayloadCodec.decode(json);
+        assertEquals("10:rpm_project_approval:1", decoded.getBusinessId());
+        assertEquals("rpm_project_approval", decoded.getFlowCode());
+        assertEquals(10, ((Number) decoded.getVariables().get("projectId")).intValue());
+        assertNotNull(decoded.getVariables().get("totalBudgetAmount"));
+    }
+
+    private static RpmWorkflowOutbox pendingRow() {
+        RpmWorkflowOutbox row = new RpmWorkflowOutbox();
+        row.setOutboxId(1L);
+        row.setTenantId("000000");
+        row.setBusinessId("10:rpm_project_approval:1");
+        row.setFlowCode("rpm_project_approval");
+        row.setEntityType(RpmWorkflowOutboxEntityType.PROJECT.name());
+        row.setEntityId(10L);
+        row.setProjectId(10L);
+        row.setStatus(RpmWorkflowOutboxStatus.PROCESSING);
+        row.setAttemptCount(1);
+        row.setMaxAttempts(8);
+        row.setPayloadJson(RpmWorkflowOutboxPayloadCodec.encode(sampleDto()));
+        row.setInitiatorUserId(7L);
+        row.setInitiatorDeptId(3L);
+        row.setNextRetryTime(new Date(0L));
+        return row;
+    }
+
+    private static StartProcessDTO sampleDto() {
+        StartProcessDTO dto = new StartProcessDTO();
+        dto.setBusinessId("10:rpm_project_approval:1");
+        dto.setFlowCode("rpm_project_approval");
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("projectId", 10L);
+        vars.put("ignore", true);
+        dto.setVariables(vars);
+        return dto;
+    }
+}

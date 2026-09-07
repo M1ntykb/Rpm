@@ -16,7 +16,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectUpgradeWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,7 +55,7 @@ class RpmProjectUpgradeServiceImplTest {
     @Mock
     private RpmProjectUpgradeWorkflowSupport workflowSupport;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
     @Mock
     private RpmProjectStatusLogService projectStatusLogService;
 

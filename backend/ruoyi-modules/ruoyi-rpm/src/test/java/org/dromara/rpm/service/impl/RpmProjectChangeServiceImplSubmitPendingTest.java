@@ -2,7 +2,7 @@ package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.domain.model.LoginUser;
-import org.dromara.rpm.service.support.RpmWorkflowMasterTransactionHelper;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectChange;
@@ -56,7 +56,7 @@ class RpmProjectChangeServiceImplSubmitPendingTest {
     @Mock
     private IRpmProjectService projectService;
     @Mock
-    private RpmWorkflowMasterTransactionHelper workflowMasterTransactionHelper;
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @InjectMocks
     private RpmProjectChangeServiceImpl changeService;

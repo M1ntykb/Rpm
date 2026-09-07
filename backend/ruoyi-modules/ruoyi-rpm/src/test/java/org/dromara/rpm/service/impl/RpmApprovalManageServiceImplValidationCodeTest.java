@@ -9,6 +9,7 @@ import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,8 @@ class RpmApprovalManageServiceImplValidationCodeTest {
     private RpmProjectMapper projectMapper;
     @Mock
     private RpmProjectApprovalMapper approvalMapper;
+    @Mock
+    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
 
     @InjectMocks
     private RpmApprovalManageServiceImpl approvalManageService;
