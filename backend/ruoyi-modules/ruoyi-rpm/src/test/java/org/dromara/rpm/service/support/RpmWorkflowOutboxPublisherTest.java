@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support;
 
 import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.config.RpmWorkflowOutboxProperties;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmWorkflowOutbox;
@@ -24,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,7 +37,7 @@ class RpmWorkflowOutboxPublisherTest {
     @Mock
     private RpmWorkflowOutboxMapper outboxMapper;
     @Mock
-    private RpmWorkflowOutboxConsumer consumer;
+    private RpmWorkflowOutboxDispatcher dispatcher;
 
     private RpmWorkflowOutboxPublisher publisher;
 
@@ -45,17 +48,16 @@ class RpmWorkflowOutboxPublisherTest {
 
     @BeforeEach
     void setUp() {
-        publisher = new RpmWorkflowOutboxPublisher(outboxMapper, new RpmWorkflowOutboxProperties(), consumer);
+        publisher = new RpmWorkflowOutboxPublisher(outboxMapper, new RpmWorkflowOutboxProperties(), dispatcher);
     }
 
     @Test
-    void enqueue_insertsPendingAndTriggersConsumer() {
+    void enqueue_insertsPendingAndTriggersDispatcher() {
         when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenAnswer(inv -> {
             RpmWorkflowOutbox row = inv.getArgument(0);
             row.setOutboxId(42L);
             return 1;
         });
-        when(consumer.processById(42L)).thenReturn(true);
 
         Long id = publisher.enqueue(command());
 
@@ -66,20 +68,44 @@ class RpmWorkflowOutboxPublisherTest {
         assertEquals(RpmWorkflowOutboxStatus.PENDING, saved.getStatus());
         assertEquals("000000|88:rpm_project_pre_apply:0", saved.getIdempotencyKey());
         assertEquals(RpmWorkflowOutboxEntityType.PROJECT.name(), saved.getEntityType());
-        verify(consumer).processById(42L);
+        verify(dispatcher).processAfterCommit(42L);
     }
 
     @Test
-    void enqueue_duplicateCommand_reusesExistingAndDoesNotFail() {
+    void enqueue_duplicateOpen_reusesAndSchedulesProcess() {
         when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenThrow(new DuplicateKeyException("duplicate"));
         RpmWorkflowOutbox existing = new RpmWorkflowOutbox();
         existing.setOutboxId(7L);
         existing.setStatus(RpmWorkflowOutboxStatus.PENDING);
         when(outboxMapper.selectOne(any())).thenReturn(existing);
-        when(consumer.processById(7L)).thenReturn(true);
 
         assertEquals(7L, publisher.enqueue(command()));
-        verify(consumer).processById(7L);
+        verify(dispatcher).processAfterCommit(7L);
+    }
+
+    @Test
+    void enqueue_duplicateSucceeded_returnsIdempotentWithoutReopen() {
+        when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenThrow(new DuplicateKeyException("duplicate"));
+        RpmWorkflowOutbox existing = new RpmWorkflowOutbox();
+        existing.setOutboxId(7L);
+        existing.setStatus(RpmWorkflowOutboxStatus.SUCCEEDED);
+        when(outboxMapper.selectOne(any())).thenReturn(existing);
+
+        assertEquals(7L, publisher.enqueue(command()));
+        verify(dispatcher, never()).processAfterCommit(anyLong());
+    }
+
+    @Test
+    void enqueue_duplicateDead_rejectsAndRequiresReplayApi() {
+        when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenThrow(new DuplicateKeyException("duplicate"));
+        RpmWorkflowOutbox existing = new RpmWorkflowOutbox();
+        existing.setOutboxId(7L);
+        existing.setStatus(RpmWorkflowOutboxStatus.DEAD);
+        when(outboxMapper.selectOne(any())).thenReturn(existing);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> publisher.enqueue(command()));
+        assertEquals(RpmApprovalErrorMessages.CODE_OUTBOX_DEAD_NEEDS_REPLAY, ex.getCode());
+        verify(dispatcher, never()).processAfterCommit(anyLong());
     }
 
     @Test
@@ -108,6 +134,11 @@ class RpmWorkflowOutboxPublisherTest {
         assertEquals(t0 + 5_000L, RpmWorkflowOutboxBackoff.nextRetryTime(1, 5_000L, 20_000L, t0).getTime());
         assertEquals(t0 + 10_000L, RpmWorkflowOutboxBackoff.nextRetryTime(2, 5_000L, 20_000L, t0).getTime());
         assertEquals(t0 + 20_000L, RpmWorkflowOutboxBackoff.nextRetryTime(4, 5_000L, 20_000L, t0).getTime());
+    }
+
+    @Test
+    void properties_cronMatchesSchedulerPlaceholder() {
+        assertEquals("0/30 * * * * ?", new RpmWorkflowOutboxProperties().getCron());
     }
 
     private static RpmWorkflowOutboxCommand command() {

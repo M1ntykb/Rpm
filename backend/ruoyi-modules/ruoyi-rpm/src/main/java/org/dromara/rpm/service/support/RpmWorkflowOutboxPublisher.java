@@ -20,9 +20,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.Date;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
- * 在 RPM 从库事务中写入起流 Outbox，提交后再由消费者在主库幂等起流。
+ * 在 RPM 从库事务中写入起流 Outbox，提交后再异步由消费者在主库幂等起流。
  */
 @Slf4j
 @DS("slave")
@@ -31,14 +32,14 @@ public class RpmWorkflowOutboxPublisher {
 
     private final RpmWorkflowOutboxMapper outboxMapper;
     private final RpmWorkflowOutboxProperties properties;
-    private final RpmWorkflowOutboxConsumer consumer;
+    private final RpmWorkflowOutboxDispatcher dispatcher;
 
     public RpmWorkflowOutboxPublisher(RpmWorkflowOutboxMapper outboxMapper,
                                       RpmWorkflowOutboxProperties properties,
-                                      @Lazy RpmWorkflowOutboxConsumer consumer) {
+                                      @Lazy RpmWorkflowOutboxDispatcher dispatcher) {
         this.outboxMapper = outboxMapper;
         this.properties = properties;
-        this.consumer = consumer;
+        this.dispatcher = dispatcher;
     }
 
     public Long enqueue(RpmWorkflowOutboxCommand command) {
@@ -70,15 +71,7 @@ public class RpmWorkflowOutboxPublisher {
         try {
             outboxMapper.insert(row);
         } catch (DuplicateKeyException ex) {
-            RpmWorkflowOutbox existing = outboxMapper.selectOne(Wrappers.<RpmWorkflowOutbox>lambdaQuery()
-                .eq(RpmWorkflowOutbox::getIdempotencyKey, idempotencyKey));
-            if (existing == null) {
-                throw ex;
-            }
-            log.info("[workflow-outbox] duplicate command reused outboxId={} key={}",
-                existing.getOutboxId(), idempotencyKey);
-            scheduleProcess(existing.getOutboxId());
-            return existing.getOutboxId();
+            return handleDuplicate(idempotencyKey, ex);
         }
         scheduleProcess(row.getOutboxId());
         return row.getOutboxId();
@@ -92,6 +85,30 @@ public class RpmWorkflowOutboxPublisher {
 
     public boolean hasUnresolvedCommand(RpmWorkflowOutboxEntityType entityType, Long entityId) {
         return hasCommandIn(entityType, entityId, RpmWorkflowOutboxStatus.UNRESOLVED);
+    }
+
+    private Long handleDuplicate(String idempotencyKey, DuplicateKeyException ex) {
+        RpmWorkflowOutbox existing = outboxMapper.selectOne(Wrappers.<RpmWorkflowOutbox>lambdaQuery()
+            .eq(RpmWorkflowOutbox::getIdempotencyKey, idempotencyKey));
+        if (existing == null) {
+            throw ex;
+        }
+        String status = existing.getStatus();
+        if (RpmWorkflowOutboxStatus.SUCCEEDED.equals(status)) {
+            log.info("[workflow-outbox] duplicate command already succeeded outboxId={} key={}",
+                existing.getOutboxId(), idempotencyKey);
+            return existing.getOutboxId();
+        }
+        if (RpmWorkflowOutboxStatus.DEAD.equals(status) || RpmWorkflowOutboxStatus.REVERTED.equals(status)) {
+            throw RpmApprovalErrorMessages.outboxDeadNeedsReplay();
+        }
+        if (RpmWorkflowOutboxStatus.OPEN.contains(status)) {
+            log.info("[workflow-outbox] duplicate open command reused outboxId={} status={} key={}",
+                existing.getOutboxId(), status, idempotencyKey);
+            scheduleProcess(existing.getOutboxId());
+            return existing.getOutboxId();
+        }
+        throw RpmApprovalErrorMessages.outboxDeadNeedsReplay();
     }
 
     private boolean hasCommandIn(RpmWorkflowOutboxEntityType entityType, Long entityId, Set<String> statuses) {
@@ -123,9 +140,11 @@ public class RpmWorkflowOutboxPublisher {
         }
         Runnable task = () -> {
             try {
-                consumer.processById(outboxId);
+                dispatcher.processAfterCommit(outboxId);
+            } catch (RejectedExecutionException ex) {
+                log.warn("[workflow-outbox] async queue full, scheduler will drain outboxId={}", outboxId);
             } catch (Exception ex) {
-                log.warn("[workflow-outbox] after-commit process failed outboxId={}", outboxId, ex);
+                log.warn("[workflow-outbox] after-commit dispatch failed outboxId={}", outboxId, ex);
             }
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()

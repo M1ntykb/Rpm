@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -62,7 +63,8 @@ public class RpmWorkflowOutboxConsumer {
 
     private boolean doProcess(Long outboxId) {
         Date now = new Date();
-        int claimed = outboxMapper.claim(outboxId, now, staleBefore(now));
+        String claimToken = UUID.randomUUID().toString();
+        int claimed = outboxMapper.claim(outboxId, now, staleBefore(now), claimToken);
         if (claimed <= 0) {
             return false;
         }
@@ -70,6 +72,7 @@ public class RpmWorkflowOutboxConsumer {
         if (row == null) {
             return false;
         }
+        row.setClaimToken(claimToken);
         Long startedInstanceId = row.getFlowInstanceId();
         try {
             if (startedInstanceId == null) {
@@ -114,14 +117,18 @@ public class RpmWorkflowOutboxConsumer {
 
     private void markSucceeded(RpmWorkflowOutbox row, Long flowInstanceId) {
         Date now = new Date();
-        slaveTransactionHelper.runInNewSlaveTransaction(() ->
+        int n = slaveUpdate(() ->
             outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
                 .set(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.SUCCEEDED)
                 .set(RpmWorkflowOutbox::getFlowInstanceId, flowInstanceId)
                 .set(RpmWorkflowOutbox::getProcessedTime, now)
                 .set(RpmWorkflowOutbox::getLastError, null)
                 .set(RpmWorkflowOutbox::getNextRetryTime, null)
-                .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())));
+                .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())
+                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken())));
+        if (n <= 0) {
+            log.warn("[workflow-outbox] markSucceeded skipped claim-token mismatch outboxId={}", row.getOutboxId());
+        }
     }
 
     private void markFailed(RpmWorkflowOutbox row, Long startedInstanceId, Exception ex) {
@@ -132,26 +139,41 @@ public class RpmWorkflowOutboxConsumer {
         Date next = dead ? null : RpmWorkflowOutboxBackoff.nextRetryTime(
             attempts, properties.getInitialBackoffMs(), properties.getMaxBackoffMs(), System.currentTimeMillis());
         String err = clipError(ex);
-        slaveTransactionHelper.runInNewSlaveTransaction(() ->
+        int n = slaveUpdate(() ->
             outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
                 .set(RpmWorkflowOutbox::getStatus, status)
                 .set(RpmWorkflowOutbox::getLastError, err)
                 .set(RpmWorkflowOutbox::getNextRetryTime, next)
                 .set(startedInstanceId != null, RpmWorkflowOutbox::getFlowInstanceId, startedInstanceId)
-                .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())));
-        if (dead) {
-            log.error("[workflow-outbox] workflow_outbox_failed_total outboxId={} businessId={} attempts={} error={}",
-                row.getOutboxId(), row.getBusinessId(), attempts, err);
+                .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())
+                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken())));
+        if (n <= 0) {
+            log.warn("[workflow-outbox] markFailed skipped claim-token mismatch outboxId={}", row.getOutboxId());
+            return;
         }
+        if (dead) {
+            log.error("[workflow-outbox] workflow_outbox_dead_total outboxId={} businessId={} attempts={}",
+                row.getOutboxId(), row.getBusinessId(), attempts);
+        }
+    }
+
+    private int slaveUpdate(java.util.function.IntSupplier action) {
+        int[] affected = {0};
+        slaveTransactionHelper.runInNewSlaveTransaction(() -> affected[0] = action.getAsInt());
+        return affected[0];
     }
 
     public RpmWorkflowOutboxMetrics snapshotMetrics() {
         return TenantHelper.ignore(() -> RpmDataPermissionIgnores.ignore("workflow-outbox:metrics", () -> {
             long pending = countStatus(RpmWorkflowOutboxStatus.PENDING)
-                + countStatus(RpmWorkflowOutboxStatus.PROCESSING)
-                + countStatus(RpmWorkflowOutboxStatus.FAILED);
+                + countStatus(RpmWorkflowOutboxStatus.PROCESSING);
+            long failed = countStatus(RpmWorkflowOutboxStatus.FAILED);
             long dead = countStatus(RpmWorkflowOutboxStatus.DEAD);
-            return new RpmWorkflowOutboxMetrics(pending, dead);
+            Date staleBefore = staleBefore(new Date());
+            Long stale = outboxMapper.selectCount(Wrappers.<RpmWorkflowOutbox>lambdaQuery()
+                .eq(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.PROCESSING)
+                .le(RpmWorkflowOutbox::getUpdateTime, staleBefore));
+            return new RpmWorkflowOutboxMetrics(pending, failed, dead, stale == null ? 0L : stale);
         }));
     }
 
@@ -200,6 +222,6 @@ public class RpmWorkflowOutboxConsumer {
         }
     }
 
-    public record RpmWorkflowOutboxMetrics(long pendingOpenTotal, long deadTotal) {
+    public record RpmWorkflowOutboxMetrics(long pendingOpenTotal, long failedTotal, long deadTotal, long staleProcessingTotal) {
     }
 }

@@ -42,9 +42,10 @@ class RpmWorkflowOrphanInspectorSchedulerTest {
         missingButPending.setProjectId(1L);
         RpmProject trueMissing = new RpmProject();
         trueMissing.setProjectId(2L);
-        when(projectMapper.selectList(any())).thenReturn(List.of(missingButPending, trueMissing), List.of());
+        when(projectMapper.selectList(any())).thenReturn(List.of(missingButPending, trueMissing), List.of(), List.of());
         RpmWorkflowOutbox open = new RpmWorkflowOutbox();
         open.setProjectId(1L);
+        open.setOutboxId(100L);
         when(outboxMapper.selectList(any())).thenReturn(List.of(open));
 
         RpmWorkflowOrphanInspectorScheduler.RpmWorkflowOrphanInspectStats stats = inspector.inspectNow();
@@ -52,5 +53,19 @@ class RpmWorkflowOrphanInspectorSchedulerTest {
         assertEquals(1, stats.businessLinkMissing());
         assertEquals(0, stats.leftoverOnDraft());
         assertEquals(1, stats.pendingOutboxProjects());
+        assertEquals(0, stats.preApplyLinkMissing());
+    }
+
+    @Test
+    void inspectNow_countsPreApplyMissingWhenNoOpenOutbox() {
+        RpmProject pre = new RpmProject();
+        pre.setProjectId(3L);
+        when(projectMapper.selectList(any())).thenReturn(List.of(), List.of(), List.of(pre));
+        when(outboxMapper.selectList(any())).thenReturn(List.of());
+
+        RpmWorkflowOrphanInspectorScheduler.RpmWorkflowOrphanInspectStats stats = inspector.inspectNow();
+
+        assertEquals(0, stats.businessLinkMissing());
+        assertEquals(1, stats.preApplyLinkMissing());
     }
 }

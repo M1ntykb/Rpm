@@ -1,16 +1,18 @@
 package org.dromara.rpm.service.support;
 
+import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.service.WorkflowService;
 import org.dromara.rpm.config.RpmWorkflowOutboxProperties;
-import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmWorkflowOutbox;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
 import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
+import org.dromara.workflow.common.constant.FlowConstant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -21,11 +23,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -57,9 +60,7 @@ class RpmWorkflowOutboxConsumerTest {
     private RpmSlaveTransactionHelper slaveTransactionHelper;
 
     private RpmWorkflowOutboxProperties properties;
-    private RpmWorkflowMasterTransactionHelper helper;
     private RpmWorkflowOutboxConsumer consumer;
-    private RpmWorkflowOutboxPublisher publisher;
 
     @BeforeAll
     static void initLambdaCache() {
@@ -69,22 +70,21 @@ class RpmWorkflowOutboxConsumerTest {
     @BeforeEach
     void setUp() {
         properties = new RpmWorkflowOutboxProperties();
-        helper = new RpmWorkflowMasterTransactionHelper(workflowService);
+        RpmWorkflowMasterTransactionHelper helper = new RpmWorkflowMasterTransactionHelper(workflowService);
         doAnswer(inv -> {
             inv.getArgument(0, Runnable.class).run();
             return null;
         }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
         consumer = new RpmWorkflowOutboxConsumer(outboxMapper, properties, helper, writeBack, slaveTransactionHelper);
-        publisher = new RpmWorkflowOutboxPublisher(outboxMapper, properties, consumer);
+        when(outboxMapper.update(isNull(), any())).thenReturn(1);
     }
 
     @Test
     void process_writeBackFailure_thenRetry_doesNotStartSecondFlow() {
         RpmWorkflowOutbox row = pendingRow();
-        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
-        StartProcessReturnDTO started = new StartProcessReturnDTO();
-        started.setProcessInstanceId(9001L);
+        StartProcessReturnDTO started = started(9001L);
         when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(null);
         when(workflowService.startWorkFlow(any())).thenReturn(started);
         doThrow(new IllegalStateException("slave update failed"))
@@ -102,7 +102,7 @@ class RpmWorkflowOutboxConsumerTest {
     @Test
     void process_duplicatePending_reusesExistingInstance() {
         RpmWorkflowOutbox row = pendingRow();
-        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(9001L);
         when(workflowService.getBusinessStatus("10:rpm_project_approval:1"))
@@ -115,41 +115,110 @@ class RpmWorkflowOutboxConsumerTest {
     }
 
     @Test
-    void enqueue_duplicateKey_doesNotInsertSecondRow() {
-        RpmProject project = new RpmProject();
-        project.setProjectId(10L);
-        project.setTenantId("000000");
-        StartProcessDTO dto = sampleDto();
-        when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenThrow(new DuplicateKeyException("uk_rpm_wf_outbox_idem"));
-        RpmWorkflowOutbox existing = pendingRow();
-        existing.setStatus(RpmWorkflowOutboxStatus.SUCCEEDED);
-        when(outboxMapper.selectOne(any())).thenReturn(existing);
+    void process_existingFlowInstanceId_skipsStartAndOnlyWritesBack() {
+        RpmWorkflowOutbox row = pendingRow();
+        row.setFlowInstanceId(9001L);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
 
-        Long id = publisher.enqueue(RpmWorkflowOutboxCommand.of(
-            RpmWorkflowOutboxEntityType.PROJECT, 10L, project, dto));
+        assertTrue(consumer.processById(1L));
 
-        assertEquals(1L, id);
-        verify(outboxMapper, times(1)).insert(any(RpmWorkflowOutbox.class));
+        verify(workflowService, never()).startWorkFlow(any());
+        verify(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+        assertTrue(lastUpdateSets(RpmWorkflowOutboxStatus.SUCCEEDED));
     }
 
     @Test
-    void process_maxAttempts_marksDead() {
-        properties.setMaxAttempts(2);
+    void process_secondClaimReturnsZero_doesNotStartAgain() {
+        RpmWorkflowOutbox row = pendingRow();
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1, 0);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+
+        assertTrue(consumer.processById(1L));
+        assertFalse(consumer.processById(1L));
+
+        verify(workflowService, times(1)).startWorkFlow(any());
+    }
+
+    @Test
+    void process_markSucceededAndFailed_includeClaimToken() {
+        RpmWorkflowOutbox row = pendingRow();
+        ArgumentCaptor<String> tokenCaptor = ArgumentCaptor.forClass(String.class);
+        when(outboxMapper.claim(eq(1L), any(), any(), tokenCaptor.capture())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+
+        assertTrue(consumer.processById(1L));
+
+        String token = tokenCaptor.getValue();
+        assertNotNull(token);
+        Wrapper<RpmWorkflowOutbox> succeeded = lastUpdate();
+        assertTrue(wrapperValues(succeeded).containsValue(token));
+        assertTrue(wrapperValues(succeeded).containsValue(RpmWorkflowOutboxStatus.SUCCEEDED));
+    }
+
+    @Test
+    void process_beforeMaxAttempts_marksFailedWithBackoff() {
+        properties.setMaxAttempts(3);
         RpmWorkflowOutbox row = pendingRow();
         row.setAttemptCount(2);
-        row.setMaxAttempts(2);
-        when(outboxMapper.claim(eq(1L), any(), any())).thenReturn(1);
+        row.setMaxAttempts(3);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
         when(workflowService.startWorkFlow(any())).thenThrow(new IllegalStateException("definition missing"));
 
         assertFalse(consumer.processById(1L));
 
-        ArgumentCaptor<com.baomidou.mybatisplus.core.conditions.Wrapper<RpmWorkflowOutbox>> captor =
-            ArgumentCaptor.forClass(com.baomidou.mybatisplus.core.conditions.Wrapper.class);
-        verify(outboxMapper, times(1)).update(isNull(), captor.capture());
-        // 失败落库至少调用 update；死信状态由 markFailed 写入
-        verify(outboxMapper, times(1)).update(isNull(), any());
+        Wrapper<RpmWorkflowOutbox> failed = lastUpdate();
+        Map<String, Object> params = wrapperValues(failed);
+        assertTrue(params.containsValue(RpmWorkflowOutboxStatus.FAILED));
+        assertFalse(params.containsValue(RpmWorkflowOutboxStatus.DEAD));
+        assertTrue(params.values().stream().anyMatch(Date.class::isInstance));
+        assertFalse(sqlSet(failed).contains("next_retry_time=null"));
+    }
+
+    @Test
+    void process_maxAttempts_marksDeadAndClearsNextRetry() {
+        properties.setMaxAttempts(2);
+        RpmWorkflowOutbox row = pendingRow();
+        row.setAttemptCount(2);
+        row.setMaxAttempts(2);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenThrow(new IllegalStateException("definition missing"));
+
+        assertFalse(consumer.processById(1L));
+
+        Wrapper<RpmWorkflowOutbox> dead = lastUpdate();
+        Map<String, Object> params = wrapperValues(dead);
+        assertTrue(params.containsValue(RpmWorkflowOutboxStatus.DEAD));
+        assertFalse(params.containsValue(RpmWorkflowOutboxStatus.FAILED));
+        assertTrue(params.containsValue(null));
+        assertFalse(params.values().stream().anyMatch(Date.class::isInstance));
+        assertTrue(sqlSet(dead).contains("next_retry_time"));
+    }
+
+    @Test
+    void process_appliesStoredInitiatorWhenStartingFlow() {
+        RpmWorkflowOutbox row = pendingRow();
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+
+        assertTrue(consumer.processById(1L));
+
+        ArgumentCaptor<StartProcessDTO> captor = ArgumentCaptor.forClass(StartProcessDTO.class);
+        verify(workflowService).startWorkFlow(captor.capture());
+        StartProcessDTO dto = captor.getValue();
+        assertEquals("7", dto.getVariables().get(FlowConstant.INITIATOR));
+        assertEquals(3L, dto.getVariables().get(FlowConstant.INITIATOR_DEPT_ID));
+        assertEquals("7", dto.getHandler());
     }
 
     @Test
@@ -162,6 +231,33 @@ class RpmWorkflowOutboxConsumerTest {
         assertEquals("rpm_project_approval", decoded.getFlowCode());
         assertEquals(10, ((Number) decoded.getVariables().get("projectId")).intValue());
         assertNotNull(decoded.getVariables().get("totalBudgetAmount"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Wrapper<RpmWorkflowOutbox> lastUpdate() {
+        ArgumentCaptor<Wrapper<RpmWorkflowOutbox>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(outboxMapper, atLeastOnce()).update(isNull(), captor.capture());
+        List<Wrapper<RpmWorkflowOutbox>> all = captor.getAllValues();
+        return all.get(all.size() - 1);
+    }
+
+    private boolean lastUpdateSets(String status) {
+        return wrapperValues(lastUpdate()).containsValue(status);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> wrapperValues(Wrapper<?> wrapper) {
+        return ((AbstractWrapper<?, ?, ?>) wrapper).getParamNameValuePairs();
+    }
+
+    private static String sqlSet(Wrapper<?> wrapper) {
+        return ((AbstractWrapper<?, ?, ?>) wrapper).getSqlSet();
+    }
+
+    private static StartProcessReturnDTO started(long instanceId) {
+        StartProcessReturnDTO started = new StartProcessReturnDTO();
+        started.setProcessInstanceId(instanceId);
+        return started;
     }
 
     private static RpmWorkflowOutbox pendingRow() {

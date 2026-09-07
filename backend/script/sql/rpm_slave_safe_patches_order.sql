@@ -14,6 +14,7 @@
 -- 7. rpm_project_file_module.sql 仅第 9–60 行 — doc_type + project_file 表与默认类型种子（首次部署）
 -- 8. rpm_project_doc_type_design_supplement_patch.sql — 仅当 7 未包含三类新类型时补 INSERT IGNORE
 -- 9. rpm_workflow_outbox_module.sql             — FIND-02 工作流起流 Outbox（CREATE IF NOT EXISTS）
+-- 10. rpm_workflow_outbox_claim_token_patch.sql — 已建库补 claim_token（领取令牌）
 --
 -- 「表完整性」核对：与当前 ruoyi-rpm 实体 + 预留表共 24 张（见 docs/rpm_session_handoff.md）
 -- 主库菜单 / 工作流 / 角色绑定建议顺序见同目录 rpm_main_safe_bootstrap_order.sql

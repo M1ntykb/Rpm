@@ -158,6 +158,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         if (!RpmProjectUpgradeStatus.isDraft(row.getUpgradeStatus())) {
             throw RpmApprovalErrorMessages.upgradeDraftOnly();
         }
+        workflowOutboxPublisher.assertNoOpenCommand(RpmWorkflowOutboxEntityType.UPGRADE, row.getUpgradeId());
         RpmProject project = mustLockProject(row.getProjectId());
         assertUpgradeSubmitter(project);
         RpmProjectUpgradeBo bo = new RpmProjectUpgradeBo();

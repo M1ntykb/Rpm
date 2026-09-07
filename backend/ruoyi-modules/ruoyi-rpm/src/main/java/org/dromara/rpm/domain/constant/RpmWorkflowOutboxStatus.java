@@ -12,6 +12,8 @@ public final class RpmWorkflowOutboxStatus {
     public static final String FAILED = "FAILED";
     public static final String SUCCEEDED = "SUCCEEDED";
     public static final String DEAD = "DEAD";
+    /** 死信后已回退业务、释放幂等键，允许重新提交。 */
+    public static final String REVERTED = "REVERTED";
 
     /** 仍需消费者处理的打开态（不含成功、不含死信）。死信留给人工补偿。 */
     public static final Set<String> OPEN = Set.of(PENDING, PROCESSING, FAILED);

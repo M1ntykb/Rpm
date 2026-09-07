@@ -15,6 +15,9 @@ public class RpmWorkflowOutboxProperties {
     /** 是否启用提交后立即处理与定时扫描 */
     private boolean enabled = true;
 
+    /** 定时扫描 cron（与 {@code @Scheduled} 默认值一致） */
+    private String cron = "0/30 * * * * ?";
+
     /** 单行最大尝试次数（含首次） */
     private int maxAttempts = 8;
 

@@ -117,6 +117,18 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_UPGRADE_DRAFT_ONLY = 520156;
     public static final int CODE_UPGRADE_PLAN_PURPOSE_INVALID = 520157;
     public static final int CODE_UPGRADE_CATEGORY_MISMATCH = 520158;
+    /** Outbox 运维：记录不存在。 */
+    public static final int CODE_OUTBOX_NOT_FOUND = 520159;
+    /** Outbox 运维：当前不是 DEAD，不能重放/回退。 */
+    public static final int CODE_OUTBOX_NOT_DEAD = 520160;
+    /** DuplicateKey 撞上 DEAD/REVERTED，或业务侧需走重放接口。 */
+    public static final int CODE_OUTBOX_DEAD_NEEDS_REPLAY = 520161;
+    /** 该实体类型不支持业务回退，或当前业务状态不允许回退。 */
+    public static final int CODE_OUTBOX_REVERT_UNSUPPORTED = 520162;
+    /** 已有 flowInstanceId，禁止业务回退（应走重放写回或人工核对主库）。 */
+    public static final int CODE_OUTBOX_HAS_FLOW_INSTANCE = 520163;
+    /** 非超管且无 rpm_admin。 */
+    public static final int CODE_OUTBOX_OPS_FORBIDDEN = 520164;
 
     public static final String ONLY_SUBMITTED_CAN_APPROVE = "仅待审批的申请可办理";
     public static final String STATUS_SNAPSHOT_MISMATCH = "项目当前状态与申请快照不一致，无法审批，请先撤销或等待业务处理完成";
@@ -170,6 +182,15 @@ public final class RpmApprovalErrorMessages {
     public static final String UPGRADE_DRAFT_ONLY = "仅草稿状态的升类申报可修改或提交";
     public static final String UPGRADE_PLAN_PURPOSE_INVALID = "升级须选择用途为「升级窗口」的申报计划";
     public static final String UPGRADE_CATEGORY_MISMATCH = "升级目标类别与申报计划类别不匹配";
+    public static final String OUTBOX_NOT_FOUND = "工作流 Outbox 记录不存在";
+    public static final String OUTBOX_NOT_DEAD = "仅死信（DEAD）记录可重放或回退业务";
+    public static final String OUTBOX_DEAD_NEEDS_REPLAY =
+        "该起流命令已死信或已回退，请由科研管理员使用 Outbox 重放接口，或先回退业务后再提交";
+    public static final String OUTBOX_REVERT_UNSUPPORTED =
+        "当前业务类型或状态不支持自动回退，请使用重放接口或按文档执行 SQL 补偿";
+    public static final String OUTBOX_HAS_FLOW_INSTANCE =
+        "Outbox 已记录流程实例，禁止回退业务；请重放以完成写回，或先核对主库实例";
+    public static final String OUTBOX_OPS_FORBIDDEN = "仅超级管理员或科研管理员可执行 Outbox 运维操作";
 
     public static ServiceException onlySubmittedCanApprove() {
         return new ServiceException(ONLY_SUBMITTED_CAN_APPROVE, CODE_ONLY_SUBMITTED_CAN_APPROVE);
@@ -375,5 +396,29 @@ public final class RpmApprovalErrorMessages {
 
     public static ServiceException upgradeCategoryMismatch() {
         return new ServiceException(UPGRADE_CATEGORY_MISMATCH, CODE_UPGRADE_CATEGORY_MISMATCH);
+    }
+
+    public static ServiceException outboxNotFound() {
+        return new ServiceException(OUTBOX_NOT_FOUND, CODE_OUTBOX_NOT_FOUND);
+    }
+
+    public static ServiceException outboxNotDead() {
+        return new ServiceException(OUTBOX_NOT_DEAD, CODE_OUTBOX_NOT_DEAD);
+    }
+
+    public static ServiceException outboxDeadNeedsReplay() {
+        return new ServiceException(OUTBOX_DEAD_NEEDS_REPLAY, CODE_OUTBOX_DEAD_NEEDS_REPLAY);
+    }
+
+    public static ServiceException outboxRevertUnsupported() {
+        return new ServiceException(OUTBOX_REVERT_UNSUPPORTED, CODE_OUTBOX_REVERT_UNSUPPORTED);
+    }
+
+    public static ServiceException outboxHasFlowInstance() {
+        return new ServiceException(OUTBOX_HAS_FLOW_INSTANCE, CODE_OUTBOX_HAS_FLOW_INSTANCE);
+    }
+
+    public static ServiceException outboxOpsForbidden() {
+        return new ServiceException(OUTBOX_OPS_FORBIDDEN, CODE_OUTBOX_OPS_FORBIDDEN);
     }
 }

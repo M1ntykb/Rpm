@@ -2,6 +2,7 @@ package org.dromara.rpm.service.support;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.RpmProjectChange;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.mapper.RpmProjectAcceptanceMapper;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
@@ -49,7 +50,7 @@ class RpmWorkflowOutboxWriteBackTest {
 
     @BeforeAll
     static void initLambdaCache() {
-        RpmMybatisPlusLambdaTestSupport.init(RpmProject.class);
+        RpmMybatisPlusLambdaTestSupport.init(RpmProject.class, RpmProjectChange.class);
     }
 
     @BeforeEach
@@ -91,5 +92,17 @@ class RpmWorkflowOutboxWriteBackTest {
 
         assertThrows(IllegalStateException.class,
             () -> writeBack.writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 99L));
+    }
+
+    @Test
+    void writeChange_whenUnlinked_updatesFlowInstanceId() {
+        RpmProjectChange change = new RpmProjectChange();
+        change.setChangeId(5L);
+        when(changeMapper.selectById(5L)).thenReturn(change);
+        when(changeMapper.update(isNull(), any(Wrapper.class))).thenReturn(1);
+
+        writeBack.writeFlowInstanceId(RpmWorkflowOutboxEntityType.CHANGE, 5L, 77L);
+
+        verify(changeMapper).update(isNull(), any(Wrapper.class));
     }
 }

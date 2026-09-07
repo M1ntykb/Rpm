@@ -157,28 +157,74 @@ public R<Void> handleCannotFindDataSourceException(MyBatisSystemException e, Htt
 - 工作流启动被放入 `@DS("master")` + `REQUIRES_NEW` 新事务（`RpmWorkflowMasterTransactionHelper`）；
 - 正式申报曾先起流后 `updateById`；状态变更曾静默降级（FIND-03 已改为失败回滚）。
 
-**已落地（2026-09-07 Outbox）**：
+**已落地（2026-09-07 Outbox；同日评审整改：死信恢复 / claim token / 异步起流）**：
 
 1. 流程启动业务幂等键：`RpmWorkflowBusinessKeys` = `entityId:flowCode[:version]`（预/正式申报 version=`submitCount`）；Outbox 唯一键再叠租户：`tenantId|businessId`。
 2. 写路径改为同一从库事务登记 `rpm_workflow_outbox`（`RpmWorkflowOutboxPublisher`），不再在业务事务内跨库 `startWorkFlow`。
-3. 事务提交后立即处理 + `RpmWorkflowOutboxScheduler`（默认 30s）扫描；`RpmWorkflowMasterTransactionHelper` 仅作为消费者的主库幂等起流（DRAFT/WAITING 复用 instanceId）。
-4. 成功回写 `flowInstanceId`；失败指数退避；达到 `maxAttempts`（默认 8）标记 `DEAD` 并打 `workflow_outbox_failed_total`。
-5. 孤儿巡检排除仍有打开 Outbox 的项目；手工审批在存在打开 Outbox 时禁止（与已挂实例同口径）。
-6. 覆盖的起流点：预申报、正式申报、结题、状态变更、字段变更、归集报批、验收、终止、升类。
+3. 事务提交后 **异步线程池** `workflowOutboxAsyncPool` 投递（不占用 Tomcat 请求线程）；`RpmWorkflowOutboxScheduler`（默认 30s，`rpm.workflow-outbox.cron`）作慢路径兜底。`RpmWorkflowMasterTransactionHelper` 仅作为消费者的主库幂等起流（DRAFT/WAITING 复用 instanceId）。
+4. 成功回写 `flowInstanceId`；失败指数退避；达到 `maxAttempts`（默认 8）标记 `DEAD` 并打 **`workflow_outbox_dead_total`**（打开失败计数仍为 `workflow_outbox_failed_total`）。
+5. 孤儿巡检按 `projectId`/`outboxId` 分页加载打开态 Outbox（不再用 LIMIT 200 截断全集）；排除打开 Outbox 的项目。额外巡检带：`apply_status=1`（预申报）且 `flowInstanceId` 为空 → `pre_apply_link_missing_total`。
+6. 覆盖的起流点：预申报、正式申报、结题、状态变更、字段变更、归集报批、验收、终止、升类。升类 `submit` 与变更/状态/验收/终止手工审批一样拦截打开 Outbox。
+7. 领取使用 `claim_token`；`markSucceeded`/`markFailed` 必须带同一 token。已有 `flow_instance_id` 的陈旧 PROCESSING 只完成写回、不再 `startWorkFlow`。长 PROCESSING 打 `workflow_outbox_stale_processing_total`。
+8. DuplicateKey：`SUCCEEDED` 幂等返回不重开；`OPEN` 触发处理；`DEAD`/`REVERTED` 拒绝并要求走重放/回退 API。
 
-**表与运维**：从库脚本 `script/sql/rpm_workflow_outbox_module.sql`（已列入 `rpm_slave_safe_patches_order.sql`，并入 `rpm_research_project.sql`）。配置前缀 `rpm.workflow-outbox.*`（`enabled`/`cron`/`maxAttempts`/`initialBackoffMs`/`maxBackoffMs`/`processingTimeoutMs`/`batchSize`）。
+**表与运维**：从库脚本 `script/sql/rpm_workflow_outbox_module.sql`（已列入 `rpm_slave_safe_patches_order.sql` 第 9 项，并入 `rpm_research_project.sql`）。已建库补列：`script/sql/rpm_workflow_outbox_claim_token_patch.sql`（第 10 项）。配置前缀 `rpm.workflow-outbox.*`（`enabled`/`cron`/`maxAttempts`/`initialBackoffMs`/`maxBackoffMs`/`processingTimeoutMs`/`batchSize`）。
 
-**监控日志关键字**：`workflow_outbox_pending_total` / `workflow_outbox_failed_total` / `workflow_outbox_start_retry_total` / `business_link_missing_total` / `leftover_flow_on_draft_total`。
+**监控日志关键字**：`workflow_outbox_pending_total` / `workflow_outbox_failed_total` / **`workflow_outbox_dead_total`** / `workflow_outbox_stale_processing_total` / `workflow_outbox_start_retry_total` / `business_link_missing_total` / `pre_apply_link_missing_total` / `leftover_flow_on_draft_total`。
 
-**剩余缺口**：
+**死信补偿手册（API + SQL）**：
+
+权限：超级管理员 **或** 角色 `rpm_admin`。接口带 `@Log` 审计。运维 JSON **不返回** `last_error` / `payload_json`（查库可见）。
+
+| 场景 | API | 效果 |
+|---|---|---|
+| 列出死信 | `GET /rpm/workflow/outbox/dead` | 分页 DEAD 行（无内部异常字段） |
+| 原快照重放 | `POST /rpm/workflow/outbox/{outboxId}/replay?resetAttemptCount=true` | `DEAD→PENDING`，默认 `attempt_count=0`、清空 `claim_token`，异步起流 |
+| 业务可再提交 | `POST /rpm/workflow/outbox/{outboxId}/revert-business` | 仅 `DEAD` 且 `flow_instance_id IS NULL`：预申报 `apply_status 1→0`；正式申报 `2+APPROVING → 1+PREPARING`；升类 `APPROVING→DRAFT`。Outbox → `REVERTED`，幂等键改为 `reverted:{outboxId}` |
+
+重放 **不刷新 payload**。业务字段已变应先 revert 再走业务提交。已有主库实例（`flow_instance_id` 非空）禁止 revert，应 replay 完成写回，或先核对主库。
+
+等价 SQL（先备份行；在从库 `rpm_research_project` 执行）：
+
+```sql
+-- 1) 确认死信（不要把 last_error 贴进工单对用户展示）
+SELECT outbox_id, entity_type, entity_id, project_id, status, attempt_count,
+       flow_instance_id, business_id, update_time
+FROM rpm_workflow_outbox WHERE status = 'DEAD';
+
+-- 2) 重放（对应 replay API）
+UPDATE rpm_workflow_outbox
+SET status = 'PENDING', attempt_count = 0, next_retry_time = NOW(),
+    claim_token = NULL, processed_time = NULL
+WHERE outbox_id = ? AND status = 'DEAD';
+
+-- 3a) 预申报回草稿（对应 revert-business，PROJECT + apply_status=1）
+UPDATE rpm_project SET apply_status = '0' WHERE project_id = ? AND apply_status = '1' AND flow_instance_id IS NULL;
+UPDATE rpm_workflow_outbox
+SET status = 'REVERTED', idempotency_key = CONCAT('reverted:', outbox_id),
+    claim_token = NULL, next_retry_time = NULL
+WHERE outbox_id = ? AND status = 'DEAD' AND flow_instance_id IS NULL;
+
+-- 3b) 正式申报回预申报+筹备（PROJECT + apply_status=2 + project_status=APPROVING）
+UPDATE rpm_project SET apply_status = '1', project_status = 'PREPARING'
+WHERE project_id = ? AND apply_status = '2' AND project_status = 'APPROVING' AND flow_instance_id IS NULL;
+
+-- 3c) 升类回草稿
+UPDATE rpm_project_upgrade SET upgrade_status = 'DRAFT'
+WHERE upgrade_id = ? AND upgrade_status = 'APPROVING' AND flow_instance_id IS NULL;
+```
+
+**剩余缺口（仍接受）**：
 
 - Outbox **只覆盖起流**，不覆盖办结回写（master→slave 仍走 `RpmSlaveTransactionHelper`）。
-- 提交 API 在本地事务提交后即返回成功；起流失败改为 Outbox 重试/死信，而不再回滚已提交的业务行。客户端若立即读 `flowInstanceId` 可能仍为空，由 after-commit 与定时扫描收敛。
-- 正式申报会拦截同一项目上未解决的 PROJECT Outbox（含 `DEAD`），避免预申报尚未挂流就提交正式申报。
-- 死信需人工：查 `rpm_workflow_outbox.status=DEAD`，核对主库实例后补偿；手工审批对 `DEAD` 不拦截，便于补偿。
-- 需对从库 `rpm_research_project` 执行 `rpm_workflow_outbox_module.sql`。
+- 提交 API 在本地事务提交后即返回成功；起流失败改为 Outbox 重试/死信，而不再回滚已提交的业务行。客户端若立即读 `flowInstanceId` 可能仍为空，由 after-commit 异步池与定时扫描收敛。
+- 正式申报会拦截同一项目上未解决的 PROJECT Outbox（含 `DEAD`），避免预申报尚未挂流就提交正式申报；DEAD 预申报请 replay 或 revert。
+- 手工审批对 `DEAD` 不拦截（只拦 OPEN），便于补偿；升类无手工审批，DEAD+APPROVING 须 replay 或 revert 后才能再 `submit`。
+- 结题/变更/验收/终止等实体的自动业务回退未做，DEAD 请 replay；或人工改业务状态后 SQL 释放幂等键。
+- 需对从库执行 `rpm_workflow_outbox_module.sql`；已有库另执行 `rpm_workflow_outbox_claim_token_patch.sql`。DDL 未在本环境真实从库执行。
+- after-commit 队列满（AbortPolicy）时请求线程不阻塞，改由 30s 调度器引流。
 
-**验收标准（故障注入）**：工作流成功后 RPM 回写失败 → Outbox 重试收敛、Helper 复用实例不产生第二条流；同一命令重复投递 → 唯一键复用同一 Outbox 行；超限 → `DEAD` 告警。单测见 `RpmWorkflowOutboxConsumerTest` / `RpmWorkflowOutboxPublisherTest`。
+**验收标准（故障注入）**：工作流成功后 RPM 回写失败 → Outbox 重试收敛、Helper 复用实例不产生第二条流；同一命令重复投递 → OPEN 复用 / SUCCEEDED 幂等 / DEAD 拒绝；超限 → `DEAD` + `workflow_outbox_dead_total`；DEAD 后 replay 可再起流，revert 后业务可再提交。单测见 `RpmWorkflowOutboxConsumerTest` / `RpmWorkflowOutboxPublisherTest` / `RpmWorkflowOutboxOpsServiceImplTest`。
 
 ---
 

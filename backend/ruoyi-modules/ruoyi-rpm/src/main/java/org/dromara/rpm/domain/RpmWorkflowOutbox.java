@@ -54,4 +54,7 @@ public class RpmWorkflowOutbox extends TenantEntity {
     private Long initiatorDeptId;
 
     private Date processedTime;
+
+    /** 本次领取令牌，markSucceeded/markFailed 必须带同一 token，避免多节点陈旧 PROCESSING 互相覆盖。 */
+    private String claimToken;
 }
