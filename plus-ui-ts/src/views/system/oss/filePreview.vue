@@ -145,7 +145,7 @@ watch(
 <style scoped lang="scss">
 .oss-file-preview-page {
   min-height: 100vh;
-  background: var(--bg-page, #e8e8e8);
+  background: var(--bg-page, #{$bg-page});
 }
 
 .oss-file-preview-header {

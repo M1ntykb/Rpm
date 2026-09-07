@@ -1,3 +1,5 @@
+import styleTokens from '@/assets/styles/variables.module.scss';
+
 // 项目语义调色板，与 styles/_tokens.scss 语义色保持一致
 // 品牌色切换时同步覆盖 Element Plus 默认语义色，保证全站语义色唯一来源
 const SEMANTIC_COLORS = [
@@ -8,6 +10,12 @@ const SEMANTIC_COLORS = [
   { name: 'error', color: '#ef4444' },
   { name: 'info', color: '#6366f1' }
 ] as const;
+
+// 间距/行高与 _tokens.scss :export 对齐（CSS 模块编译期取值，避免再写 20px 回退）
+const PAGE_PADDING = styleTokens.pagePadding || '24px';
+const PAGE_PADDING_COMPACT = styleTokens.pagePaddingCompact || '12px';
+const TABLE_ROW_HEIGHT = styleTokens.tableRowHeight || '48px';
+const TABLE_ROW_HEIGHT_COMPACT = styleTokens.tableRowHeightCompact || '40px';
 
 // 处理主题样式：同步 Element Plus 主色、语义色与品牌 Token
 export const handleThemeStyle = (theme: string) => {
@@ -59,8 +67,8 @@ export const applyAppearance = (radiusLevel: RadiusLevel = 'default', compactMod
   root.setProperty('--card-radius', radius.card);
   root.setProperty('--btn-radius', radius.btn);
   root.setProperty('--input-radius', radius.input);
-  root.setProperty('--page-padding', compactMode ? '12px' : '20px');
-  root.setProperty('--table-row-height', compactMode ? '40px' : '48px');
+  root.setProperty('--page-padding', compactMode ? PAGE_PADDING_COMPACT : PAGE_PADDING);
+  root.setProperty('--table-row-height', compactMode ? TABLE_ROW_HEIGHT_COMPACT : TABLE_ROW_HEIGHT);
 };
 
 // hex颜色转rgb颜色

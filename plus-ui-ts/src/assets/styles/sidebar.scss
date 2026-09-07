@@ -11,7 +11,7 @@
     transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     margin-left: $base-sidebar-width;
     position: relative;
-    background: var(--bg-page, #f0f2f5);
+    background: var(--bg-page, #{$bg-page});
   }
 
   .sidebarHide {

@@ -59,7 +59,7 @@ function addIframe() {
   width: 100%;
   position: relative;
   overflow: hidden;
-  background: var(--bg-page, #f0f2f5);
+  background: var(--bg-page, #{$bg-page});
 }
 
 .fixed-header + .app-main {

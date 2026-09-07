@@ -1,15 +1,21 @@
 // 页面容器与表格全局增强
 @use './variables.module.scss' as *;
 
-.page-container {
-  padding: var(--page-padding, 20px);
-  background: transparent;
-  min-height: 100%;
+.page-container,
+.app-container {
+  padding: var(--page-padding, #{$page-padding});
 
   @media (max-width: 991px) {
-    padding: 12px;
+    padding: var(--page-padding-compact, #{$page-padding-compact});
   }
 }
+
+.page-container {
+  background: transparent;
+  min-height: 100%;
+}
+
+// .app-container：已弃用，与 .page-container 共用 token 化 padding，避免 20px/24px 双轨。新页面请用 .page-container。
 
 .page-container--flush {
   padding: 0;
@@ -17,20 +23,20 @@
 
 // el-table 行高与 hover（方案 B：去边框/斑马纹、表头去底色弱化、仅行 hover 高亮）
 .el-table {
-  --el-table-row-hover-bg-color: var(--bg-elevated, #f8fafc);
+  --el-table-row-hover-bg-color: var(--bg-elevated, #{$bg-elevated});
   --el-table-header-bg-color: transparent;
   --el-table-striped-bg-color: transparent;
-  --el-table-border-color: var(--border-light, #e2e8f0);
+  --el-table-border-color: var(--border-light, #{$border-light});
 
   .el-table__header th {
     background-color: transparent !important;
-    color: var(--text-secondary, #64748b);
+    color: var(--text-secondary, #{$text-secondary});
     font-size: 12px;
     font-weight: 500;
   }
 
   .el-table__row {
-    height: var(--table-row-height, 48px);
+    height: var(--table-row-height, #{$table-row-height});
   }
 
   .el-table__empty-block {
@@ -58,8 +64,8 @@
 .el-button--warning.is-plain,
 .el-button--info.is-plain {
   --el-button-bg-color: transparent;
-  --el-button-border-color: var(--border-light, #e2e8f0);
-  --el-button-text-color: var(--text-secondary, #64748b);
+  --el-button-border-color: var(--border-light, #{$border-light});
+  --el-button-text-color: var(--text-secondary, #{$text-secondary});
   --el-button-hover-bg-color: transparent;
   --el-button-hover-border-color: var(--el-color-primary);
   --el-button-hover-text-color: var(--el-color-primary);
@@ -67,14 +73,14 @@
   --el-button-active-border-color: var(--el-color-primary);
   --el-button-active-text-color: var(--el-color-primary);
   --el-button-disabled-bg-color: transparent;
-  --el-button-disabled-border-color: var(--border-light, #e2e8f0);
-  --el-button-disabled-text-color: var(--text-muted, #94a3b8);
+  --el-button-disabled-border-color: var(--border-light, #{$border-light});
+  --el-button-disabled-text-color: var(--text-muted, #{$text-muted});
 }
 
 // 卡片统一圆角 + 细边框 + 柔和阴影（替代 Element 默认厚阴影）
 .el-card {
-  border-radius: var(--card-radius, 12px);
-  border-color: var(--border-light, #e2e8f0);
+  border-radius: var(--card-radius, #{$card-radius});
+  border-color: var(--border-light, #{$border-light});
   box-shadow: var(--shadow-sm);
 
   &.is-hover-shadow:hover,
@@ -84,7 +90,7 @@
 }
 
 .el-button {
-  border-radius: var(--btn-radius, 8px);
+  border-radius: var(--btn-radius, #{$btn-radius});
 }
 
 // 主按钮品牌渐变（布局设置抽屉「渐变按钮」开关控制）
@@ -105,7 +111,7 @@ body.gradient-btn {
 
 .el-input__wrapper,
 .el-select__wrapper {
-  border-radius: var(--input-radius, 6px);
+  border-radius: var(--input-radius, #{$input-radius});
 }
 
 // 卡片 hover 上浮
