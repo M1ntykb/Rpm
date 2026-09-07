@@ -11,7 +11,7 @@
 | 评审方式 | 只读静态审查 + 构建/测试实证；2026-09-04 已按 S1/P0 启动整改 |
 | 基线版本 | pom `<revision>5.5.2`；本文行号以评审当日代码为准，后续可能漂移 |
 | 总体结论 | 基础质量良好；首要剩余风险为**核心类/BO 膨胀**；跨库起流已用 Outbox 收敛；测试门禁已可执行 |
-| 本轮整改 | 2026-09-04：S1/P0（FIND-01/03/04/05/09/10/11/14 与 FIND-02 短中期）已落地；同日续做 FIND-06 仪表盘抽出、FIND-16 traceId、FIND-17 ignore 审计入口、FIND-18 状态常量首刀。FIND-04 两条门禁命令已实证 GREEN。**2026-09-07：FIND-02 Transactional Outbox 落地**。BO·VO 全拆 / API 抽取 / 默认 skipTests=false 未做 |
+| 本轮整改 | 2026-09-04：S1/P0（FIND-01/03/04/05/09/10/11/14 与 FIND-02 短中期）已落地；同日续做 FIND-06 仪表盘抽出、FIND-16 traceId、FIND-17 ignore 审计入口、FIND-18 状态常量首刀。FIND-04 两条门禁命令已实证 GREEN。**2026-09-07：FIND-02 Transactional Outbox 落地；FIND-06 续抽 Trace / Export / WorkflowCoordinator**。BO·VO 全拆 / API 抽取 / 默认 skipTests=false 未做 |
 
 ---
 
@@ -22,7 +22,7 @@
 1. **P0 安全**：`MybatisExceptionHandler` 对未知 `MyBatisSystemException` 直接回显 `e.getMessage()`，可能向客户端暴露 SQL、表名、驱动与拓扑信息，与全局异常"不回显内部明细"策略矛盾。
 2. **P0 正确性（已用 Outbox 收敛）**：RPM（`slave` 库）与 Warm-Flow 工作流（`master` 库）之间不再在业务事务内同步起流；提交路径写 `rpm_workflow_outbox`，消费者幂等起流并回写 `flowInstanceId`。
 3. **P0 工程（评审当日）**：本地与 CI 的测试门禁当时不可完整执行——reactor 聚合测试在 `ruoyi-common-mybatis` 因 Surefire `groups` 配置失败；RPM 直接执行时 307 个用例中 185 个因 Mockito Byte Buddy self-attach 失败。**2026-09-04 晚间复测**：两条门禁命令均 GREEN（见附录 A）。
-4. **P1 结构**：批量审批等五处 Controller 承担业务编排并把任意 `ex.getMessage()` 返回客户端；`RpmProjectServiceImpl` 约 3000 行；`RpmProjectBo` 同时承载写命令、查询条件与跨聚合子对象。
+4. **P1 结构**：批量审批等五处 Controller 承担业务编排并把任意 `ex.getMessage()` 返回客户端；`RpmProjectServiceImpl` 已按绞杀拆出 Dashboard/Trace/Export/WorkflowCoordinator，主类仍承担 Query/CRUD/状态机/办结回写；`RpmProjectBo` 同时承载写命令、查询条件与跨聚合子对象。
 
 **投入产出比最高的动作顺序**：异常脱敏 → 修复测试基础设施 → 流程幂等与补偿 → 批量审批下沉 → 拆分核心 Service。
 
@@ -99,7 +99,7 @@
 | ID | 风险 | 关键证据 | 建议修复 |
 |---|---|---|---|
 | FIND-05 | 批量审批等 5 处 Controller 承担循环/事务/异常编排，并把任意 `ex.getMessage()` 放入响应 | `RpmApprovalManageController.java:64-85`；同模式 `RpmProjectAcceptanceController.java:90`、`RpmProjectChangeController.java:99`、`RpmProjectStatusRequestController.java:90`、`RpmProjectTerminateController.java:94` | 抽取批量应用服务 + 单项 `REQUIRES_NEW`/`TransactionTemplate`，返回稳定 `errorCode` 与安全文案 | 已修复待验收 |
-| FIND-06 | `RpmProjectServiceImpl` 约 3000 行：CRUD、查询、仪表盘、流痕、状态机、工作流编排、导出、子表冗余同步集中 | `RpmProjectServiceImpl.java`（常量区 134-213；命令 1586-1694；状态机/工作流 2218-2508） | 按职责拆 Query/Dashboard/Trace/Export/WorkflowCoordinator；绞杀式逐步抽取 | 已修复待验收（Dashboard 抽出并门面转发；Trace/Export/Workflow 仍待） |
+| FIND-06 | `RpmProjectServiceImpl` 约 3000 行：CRUD、查询、仪表盘、流痕、状态机、工作流编排、导出、子表冗余同步集中 | `RpmProjectServiceImpl.java`（评审当日；2026-09-07 续拆后主类 1842 行） | 按职责拆 Query/Dashboard/Trace/Export/WorkflowCoordinator；绞杀式逐步抽取 | 已修复待验收（Dashboard/Trace/Export/WorkflowCoordinator 已抽出并门面转发；Query/CRUD/状态机/办结回写仍在主服务） |
 | FIND-07 | `RpmProjectBo` 同时承载写命令、查询条件、跨聚合子对象与服务端字段（状态/流程/审计），mass-assignment 风险依赖"记得清洗" | `RpmProjectBo.java:38-40,84-92,103-130,137-143` | 拆 Create/Update/Query/生命周期命令 DTO，白名单映射 | 待认领 |
 | FIND-08 | VO 反向依赖 BO，输出契约随写模型漂移 | `RpmApplyFormParseVo.java:66-69`（`List<RpmProjectMemberBo>`/`List<RpmApplyFormBudgetLineBo>`） | 定义独立输出 VO/中性 DTO，显式转换 | 待认领 |
 | FIND-09 | 解析异常把底层 `ex.getMessage()` 拼入 `ServiceException`（会原样回显），可能泄露文件路径/解析库细节 | `RpmProjectApplyFormParseServiceImpl.java:163-167,286` | 固定业务错误码与文案；`log.warn` 保留明细 | 已修复待验收 |
@@ -267,7 +267,20 @@ Controller（鉴权 + 协议转换）
 
 ### 6.5 FIND-06/07/08 结构拆分（Service / BO / VO）
 
-按"抽一块、测一块、接口兼容"的绞杀式方法推进，先抽边界最清晰的 Query 类，再拆工作流协调与聚合写入。DTO 方向见台账；同时引入架构守护规则（P2，可选 ArchUnit）：
+按"抽一块、测一块、接口兼容"的绞杀式方法推进。**FIND-06 2026-09-07 续拆**：
+
+| 协作服务 | 接口 / 实现 | 门面 |
+|---|---|---|
+| Dashboard | `IRpmProjectDashboardService` / `RpmProjectDashboardServiceImpl` | `getDashboardSummary/Todos/Trends` |
+| Trace | `IRpmProjectTraceService` / `RpmProjectTraceServiceImpl` | `listProjectStatusLogs`、`listProcessTrace` |
+| Export | `IRpmProjectExportService` / `RpmProjectExportServiceImpl` | `exportProjectStatusLogs`、`exportProcessTrace`、`exportProjectList` |
+| WorkflowCoordinator | `IRpmProjectWorkflowCoordinator` / `RpmProjectWorkflowCoordinatorImpl` | `submitPreApply/Formal/Complete` 内调用 `start*Flow` + Outbox enqueue；`hasUnresolvedProjectCommand` |
+
+主服务 `IRpmProjectService` / Controller 契约保持兼容。Coordinator **不**复制 Outbox 消费/写回（仍在 `RpmWorkflowOutboxConsumer`）；起流仍走 `RpmWorkflowOutboxPublisher.enqueue`，加入调用方从库事务。
+
+**仍留在 `RpmProjectServiceImpl` 的职责（未本轮抽取）**：列表/分页 Query 与 `buildQueryWrapper`、管理概览、CRUD 与成员/子表数据权限同步、生命周期状态机（submit/terminate/restore/status change）、工作流办结回写（`@EventListener` / `finish*FromWorkflow` / 审批留痕写入）、守卫方法、项目编号生成。Query 与 BO/VO 拆分见 FIND-07/08。
+
+DTO 方向见台账；同时引入架构守护规则（P2，可选 ArchUnit）：
 
 ```text
 Controller 不得依赖 Mapper
@@ -296,7 +309,7 @@ ServiceImpl 依赖数量/行数超限报警
 
 当前代码最值得肯定的是：权限控制不只在 Controller；关键写路径已考虑事务与行锁；生产密钥、CSRF、SSRF、上传、测试均有实质投入；RPM 并非简单 CRUD，业务规则成熟。
 
-真正的首要剩余风险不是代码风格，而是：**核心 Service/BO 职责仍然膨胀；BO/VO 未拆、system/workflow API 未抽**。跨库起流已用 Transactional Outbox 收敛（FIND-02）；异常回显与测试门禁已在前轮处理，证据见附录 A。
+真正的首要剩余风险不是代码风格，而是：**核心 Service 仍含 Query/CRUD/状态机；BO/VO 未拆、system/workflow API 未抽**。FIND-06 仪表盘/流痕/导出/起流编排已绞杀抽出；跨库起流已用 Transactional Outbox 收敛（FIND-02）；异常回显与测试门禁已在前轮处理，证据见附录 A。
 
 ---
 

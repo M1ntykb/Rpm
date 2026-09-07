@@ -61,6 +61,11 @@ public interface IRpmProjectService {
     List<RpmProjectVo> queryList(RpmProjectBo bo);
 
     /**
+     * 与 {@link #queryList} 同一筛选口径的计数（导出上限检查，避免先加载再截断）。
+     */
+    long countQueryList(RpmProjectBo bo);
+
+    /**
      * 导出项目申报列表（按查询条件全量，与列表筛选一致）
      */
     void exportProjectList(RpmProjectBo bo, HttpServletResponse response);

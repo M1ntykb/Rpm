@@ -57,6 +57,12 @@ class RpmProjectServiceImplManageOverviewBatchTest {
     @Mock
     private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
     @Mock
+    private org.dromara.rpm.service.IRpmProjectTraceService projectTraceService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectExportService projectExportService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectWorkflowCoordinator projectWorkflowCoordinator;
+    @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
     private RpmProjectStatusLogService projectStatusLogService;

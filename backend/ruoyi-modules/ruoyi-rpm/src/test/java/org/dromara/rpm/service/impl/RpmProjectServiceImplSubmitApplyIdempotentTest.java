@@ -2,7 +2,6 @@ package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.domain.RpmProject;
-import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
@@ -53,6 +52,12 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
     private RpmApplyPlanMapper applyPlanMapper;
     @Mock
     private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectTraceService projectTraceService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectExportService projectExportService;
+    @Mock
+    private org.dromara.rpm.service.IRpmProjectWorkflowCoordinator projectWorkflowCoordinator;
     @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
@@ -144,7 +149,7 @@ class RpmProjectServiceImplSubmitApplyIdempotentTest {
         p.setApplyStatus("1");
         p.setProjectStatus("PREPARING");
         when(baseMapper.selectByIdForUpdate(PID)).thenReturn(p);
-        when(workflowOutboxPublisher.hasUnresolvedCommand(RpmWorkflowOutboxEntityType.PROJECT, PID)).thenReturn(true);
+        when(projectWorkflowCoordinator.hasUnresolvedProjectCommand(PID)).thenReturn(true);
 
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitFormalApply(PID));
 
