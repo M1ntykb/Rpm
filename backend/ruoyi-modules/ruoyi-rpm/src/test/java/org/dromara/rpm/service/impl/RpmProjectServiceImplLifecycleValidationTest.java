@@ -2,7 +2,7 @@ package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.domain.RpmProject;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectSaveBo;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
@@ -115,7 +115,7 @@ class RpmProjectServiceImplLifecycleValidationTest {
 
     @Test
     void insertByBo_standardA_shouldThrow520834() {
-        RpmProjectBo bo = new RpmProjectBo();
+        RpmProjectSaveBo bo = new RpmProjectSaveBo();
         bo.setProjectName("非法A类新报");
         bo.setProjectCategory("A");
         bo.setProjectKind(RpmProjectKind.STANDARD);

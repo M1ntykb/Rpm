@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class RpmHistoricalArchiveQueryBo extends RpmProjectBo {
+public class RpmHistoricalArchiveQueryBo extends RpmProjectQueryBo {
 
     /** draft=补录草稿 archived=已归档历史项目 */
     private String archiveTab;

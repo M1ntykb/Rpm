@@ -15,8 +15,10 @@ import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectCreateBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTerminateBo;
+import org.dromara.rpm.domain.bo.RpmProjectUpdateBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
@@ -54,7 +56,7 @@ public class RpmProjectController extends BaseController {
 
     @SaCheckPermission("rpm:project:list")
     @GetMapping("/list")
-    public TableDataInfo<RpmProjectVo> list(@Validated(QueryGroup.class) RpmProjectBo bo, PageQuery pageQuery) {
+    public TableDataInfo<RpmProjectVo> list(@Validated(QueryGroup.class) RpmProjectQueryBo bo, PageQuery pageQuery) {
         if (bo.getExcludeHistoricalDraft() == null) {
             bo.setExcludeHistoricalDraft(true);
         }
@@ -67,7 +69,7 @@ public class RpmProjectController extends BaseController {
     @SaCheckPermission("rpm:project:export")
     @Log(title = "科研项目申报", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
-    public void export(@Validated(QueryGroup.class) RpmProjectBo bo, HttpServletResponse response) {
+    public void export(@Validated(QueryGroup.class) RpmProjectQueryBo bo, HttpServletResponse response) {
         rpmProjectService.exportProjectList(bo, response);
     }
 
@@ -90,7 +92,7 @@ public class RpmProjectController extends BaseController {
     @Log(title = "科研项目申报", businessType = BusinessType.INSERT)
     @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS, message = "{repeat.submit.message}")
     @PostMapping
-    public R<Long> add(@Validated(AddGroup.class) @RequestBody RpmProjectBo bo) {
+    public R<Long> add(@Validated(AddGroup.class) @RequestBody RpmProjectCreateBo bo) {
         boolean ok = rpmProjectService.insertByBo(bo);
         return ok ? R.ok(bo.getProjectId()) : R.fail();
     }
@@ -99,7 +101,7 @@ public class RpmProjectController extends BaseController {
     @Log(title = "科研项目申报", businessType = BusinessType.UPDATE)
     @RepeatSubmit
     @PutMapping
-    public R<Void> edit(@Validated(EditGroup.class) @RequestBody RpmProjectBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody RpmProjectUpdateBo bo) {
         return toAjax(rpmProjectService.updateByBo(bo));
     }
 

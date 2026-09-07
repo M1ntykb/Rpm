@@ -1,29 +1,33 @@
 package org.dromara.rpm.domain.bo;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import org.dromara.common.core.validate.EditGroup;
-import org.dromara.common.mybatis.core.domain.BaseEntity;
 import org.dromara.rpm.domain.RpmProject;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
 
 /**
- * 科研项目业务对象
+ * 科研项目写命令白名单（FIND-07）：仅客户端可写字段。
+ * <p>不含申报/项目状态、流程实例、审批时间、录入来源、归档确认、审计字段。
+ * 创建/更新共用本类型字段集，校验分组见 {@link RpmProjectCreateBo} / {@link RpmProjectUpdateBo}。
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
+@JsonIgnoreProperties(ignoreUnknown = true)
 @AutoMapper(target = RpmProject.class, reverseConvertGenerate = false)
-public class RpmProjectBo extends BaseEntity {
+public class RpmProjectSaveBo implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     @NotNull(message = "项目主键不能为空", groups = {EditGroup.class})
     private Long projectId;
-
-    private String projectNo;
 
     /** 草稿阶段允许为空，提交预/正式申报时由 {@link org.dromara.rpm.service.IRpmApplyValidationService} 校验 */
     private String projectName;
@@ -35,13 +39,7 @@ public class RpmProjectBo extends BaseEntity {
 
     private String subjectAttribute;
 
-    private String applyStatus;
-
-    private String projectStatus;
-
     private Long leaderUserId;
-
-    private Long applicantUserId;
 
     private String applicantName;
 
@@ -81,16 +79,6 @@ public class RpmProjectBo extends BaseEntity {
 
     private BigDecimal appliedBudgetAmount;
 
-    private Long flowInstanceId;
-
-    private Date preApplyTime;
-
-    private Date formalApplyTime;
-
-    private Date approvePassTime;
-
-    private Integer version;
-
     private String remark;
 
     private String applyAttachmentOssIds;
@@ -99,39 +87,6 @@ public class RpmProjectBo extends BaseEntity {
      * 申报计划ID（仅存于 rpm_project_apply，不写入 rpm_project）
      */
     private Long planId;
-
-    /** 查询：申报阶段 */
-    private String applyStatusEq;
-
-    /** 查询：排除指定申报阶段（如传 "0" 排除草稿） */
-    private String applyStatusNe;
-
-    /** 查询：项目状态 */
-    private String projectStatusEq;
-
-    /**
-     * 查询：项目状态多选（逗号分隔），如 CLOSED,ARCHIVED；与 {@link #projectStatusEq} 互斥，设置后不走默认排除结题归档
-     */
-    private String projectStatusIn;
-
-    /** 查询：审批通过开始时间（结题归档筛选） */
-    private Date approvePassTimeBegin;
-
-    /** 查询：审批通过结束时间（结题归档筛选） */
-    private Date approvePassTimeEnd;
-
-    /** 录入来源 SYSTEM / HISTORICAL */
-    private String entrySource;
-
-    /** 查询：录入来源 */
-    private String entrySourceEq;
-
-    /** 查询：默认排除历史补录草稿（true 时排除 HISTORICAL_DRAFT） */
-    private Boolean excludeHistoricalDraft;
-
-    private Date archiveConfirmTime;
-
-    private Long archiveConfirmBy;
 
     /**
      * 项目组主要成员（申报表，持久化至 rpm_project_member）

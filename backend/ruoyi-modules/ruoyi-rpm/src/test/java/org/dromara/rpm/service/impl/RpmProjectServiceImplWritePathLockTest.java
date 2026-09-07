@@ -8,7 +8,7 @@ import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectSaveBo;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
@@ -119,7 +119,7 @@ class RpmProjectServiceImplWritePathLockTest {
 
     @Test
     void updateByBo_missingProject_shouldRejectAndUseLockedSelect() {
-        RpmProjectBo bo = new RpmProjectBo();
+        RpmProjectSaveBo bo = new RpmProjectSaveBo();
         bo.setProjectId(PID);
         when(baseMapper.selectByIdForUpdate(PID)).thenReturn(null);
 

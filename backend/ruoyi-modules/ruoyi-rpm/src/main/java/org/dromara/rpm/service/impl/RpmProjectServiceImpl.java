@@ -35,8 +35,10 @@ import org.dromara.rpm.domain.RpmProjectFile;
 import org.dromara.rpm.domain.RpmProjectMember;
 import org.dromara.rpm.domain.RpmProjectMilestone;
 import org.dromara.rpm.domain.bo.RpmProjectMemberBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
+import org.dromara.rpm.domain.bo.RpmProjectSaveBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.convert.RpmProjectCommandMapper;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTodoVo;
 import org.dromara.rpm.domain.vo.RpmDashboardTrendVo;
@@ -333,7 +335,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @Override
-    public TableDataInfo<RpmProjectVo> queryPageList(RpmProjectBo bo, PageQuery pageQuery) {
+    public TableDataInfo<RpmProjectVo> queryPageList(RpmProjectQueryBo bo, PageQuery pageQuery) {
         LambdaQueryWrapper<RpmProject> lqw = buildQueryWrapper(bo);
         Page<RpmProjectVo> page = baseMapper.selectVoPage(pageQuery.build(), lqw);
         List<RpmProjectVo> rows = page.getRecords();
@@ -346,73 +348,28 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     @Override
-    public List<RpmProjectVo> queryList(RpmProjectBo bo) {
+    public List<RpmProjectVo> queryList(RpmProjectQueryBo bo) {
         return baseMapper.selectVoList(buildQueryWrapper(bo));
     }
 
     @Override
-    public long countQueryList(RpmProjectBo bo) {
+    public long countQueryList(RpmProjectQueryBo bo) {
         return baseMapper.selectCount(buildQueryWrapper(bo));
     }
 
     @Override
-    public void exportProjectList(RpmProjectBo bo, HttpServletResponse response) {
+    public void exportProjectList(RpmProjectQueryBo bo, HttpServletResponse response) {
         projectExportService.exportProjectList(bo, response);
     }
 
     /**
-     * 与 {@link RpmProjectBo} 上 {@code @AutoMapper(target = RpmProject.class)} 对齐；无 {@code MapstructUtils} 静态依赖。
+     * 写命令白名单映射，见 {@link RpmProjectCommandMapper}。
      */
-    private static RpmProject projectFromBo(RpmProjectBo bo) {
-        RpmProject p = new RpmProject();
-        p.setProjectId(bo.getProjectId());
-        p.setProjectNo(bo.getProjectNo());
-        p.setProjectName(bo.getProjectName());
-        p.setProjectCategory(bo.getProjectCategory());
-        p.setProjectKind(bo.getProjectKind());
-        p.setSubjectAttribute(bo.getSubjectAttribute());
-        p.setApplyStatus(bo.getApplyStatus());
-        p.setProjectStatus(bo.getProjectStatus());
-        p.setLeaderUserId(bo.getLeaderUserId());
-        p.setApplicantUserId(bo.getApplicantUserId());
-        p.setApplicantName(bo.getApplicantName());
-        p.setUndertakingDeptId(bo.getUndertakingDeptId());
-        p.setReportingUnit(bo.getReportingUnit());
-        p.setPlanStartDate(bo.getPlanStartDate());
-        p.setPlanEndDate(bo.getPlanEndDate());
-        p.setApplyFillDate(bo.getApplyFillDate());
-        p.setActualStartDate(bo.getActualStartDate());
-        p.setActualEndDate(bo.getActualEndDate());
-        p.setResearchSummary(bo.getResearchSummary());
-        p.setBackgroundNecessity(bo.getBackgroundNecessity());
-        p.setResearchFoundation(bo.getResearchFoundation());
-        p.setProgressPlan(bo.getProgressPlan());
-        p.setExpectedTarget(bo.getExpectedTarget());
-        p.setTechnicalRoute(bo.getTechnicalRoute());
-        p.setInnovationPoints(bo.getInnovationPoints());
-        p.setExpectedBenefits(bo.getExpectedBenefits());
-        p.setKeywords(bo.getKeywords());
-        p.setTotalBudgetAmount(bo.getTotalBudgetAmount());
-        p.setAppliedBudgetAmount(bo.getAppliedBudgetAmount());
-        p.setFlowInstanceId(bo.getFlowInstanceId());
-        p.setPreApplyTime(bo.getPreApplyTime());
-        p.setFormalApplyTime(bo.getFormalApplyTime());
-        p.setApprovePassTime(bo.getApprovePassTime());
-        p.setVersion(bo.getVersion());
-        p.setRemark(bo.getRemark());
-        p.setApplyAttachmentOssIds(bo.getApplyAttachmentOssIds());
-        p.setEntrySource(bo.getEntrySource());
-        p.setArchiveConfirmTime(bo.getArchiveConfirmTime());
-        p.setArchiveConfirmBy(bo.getArchiveConfirmBy());
-        p.setCreateDept(bo.getCreateDept());
-        p.setCreateBy(bo.getCreateBy());
-        p.setCreateTime(bo.getCreateTime());
-        p.setUpdateBy(bo.getUpdateBy());
-        p.setUpdateTime(bo.getUpdateTime());
-        return p;
+    private static RpmProject projectFromBo(RpmProjectSaveBo bo) {
+        return RpmProjectCommandMapper.toEntity(bo);
     }
 
-    private LambdaQueryWrapper<RpmProject> buildQueryWrapper(RpmProjectBo bo) {
+    private LambdaQueryWrapper<RpmProject> buildQueryWrapper(RpmProjectQueryBo bo) {
         LambdaQueryWrapper<RpmProject> lqw = Wrappers.lambdaQuery();
         lqw.like(StringUtils.isNotBlank(bo.getProjectNo()), RpmProject::getProjectNo, bo.getProjectNo());
         lqw.like(StringUtils.isNotBlank(bo.getProjectName()), RpmProject::getProjectName, bo.getProjectName());
@@ -464,7 +421,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Boolean insertByBo(RpmProjectBo bo) {
+    public Boolean insertByBo(RpmProjectSaveBo bo) {
         RpmProject add = projectFromBo(bo);
         normalizeDraftApplyFields(add);
         validEntityBeforeSave(add, true);
@@ -506,7 +463,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Boolean updateByBo(RpmProjectBo bo) {
+    public Boolean updateByBo(RpmProjectSaveBo bo) {
         RpmProject exist = baseMapper.selectByIdForUpdate(bo.getProjectId());
         if (exist == null) {
             throw RpmApprovalErrorMessages.projectNotFound();

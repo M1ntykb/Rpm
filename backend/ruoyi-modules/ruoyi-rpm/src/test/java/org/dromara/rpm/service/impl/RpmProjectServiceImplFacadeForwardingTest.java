@@ -1,7 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import jakarta.servlet.http.HttpServletResponse;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.vo.RpmDashboardSummaryVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
@@ -57,7 +57,7 @@ class RpmProjectServiceImplFacadeForwardingTest {
         HttpServletResponse response = Mockito.mock(HttpServletResponse.class);
         projectService.exportProcessTrace(bo, response);
         projectService.exportProjectStatusLogs(bo, response);
-        RpmProjectBo listBo = new RpmProjectBo();
+        RpmProjectQueryBo listBo = new RpmProjectQueryBo();
         projectService.exportProjectList(listBo, response);
 
         verify(projectExportService).exportProcessTrace(bo, response);

@@ -16,7 +16,6 @@ import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
 import org.dromara.rpm.domain.bo.RpmApprovalManageBo;
 import org.dromara.rpm.domain.bo.RpmApprovalSubmitBo;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
 import org.dromara.rpm.domain.vo.RpmApprovalManageVo;
 import org.dromara.rpm.domain.vo.RpmProjectApprovalVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
@@ -81,14 +80,13 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
             return new TableDataInfo<>(List.of(), 0);
         }
 
-        RpmProjectBo projectBo = new RpmProjectBo();
-        projectBo.setProjectName(bo.getProjectName());
-        projectBo.setApplyStatusEq(applyStatusForQuery.isEmpty() ? null : applyStatusForQuery);
+        String projectName = bo.getProjectName();
+        String applyStatusEq = applyStatusForQuery.isEmpty() ? null : applyStatusForQuery;
 
         LambdaQueryWrapper<RpmProject> lqw = Wrappers.lambdaQuery();
-        lqw.like(StringUtils.isNotBlank(projectBo.getProjectName()), RpmProject::getProjectName, projectBo.getProjectName());
-        lqw.eq(StringUtils.isNotBlank(projectBo.getApplyStatusEq()), RpmProject::getApplyStatus, projectBo.getApplyStatusEq());
-        lqw.in(StringUtils.isBlank(projectBo.getApplyStatusEq()), RpmProject::getApplyStatus, APPLY_PRE, APPLY_FORMAL);
+        lqw.like(StringUtils.isNotBlank(projectName), RpmProject::getProjectName, projectName);
+        lqw.eq(StringUtils.isNotBlank(applyStatusEq), RpmProject::getApplyStatus, applyStatusEq);
+        lqw.in(StringUtils.isBlank(applyStatusEq), RpmProject::getApplyStatus, APPLY_PRE, APPLY_FORMAL);
         lqw.notIn(RpmProject::getProjectStatus, "CLOSED", "ARCHIVED");
         applyApproveStatusSqlFilter(lqw, bo.getApproveStatusEq());
         lqw.orderByDesc(RpmProject::getFormalApplyTime).orderByDesc(RpmProject::getCreateTime);

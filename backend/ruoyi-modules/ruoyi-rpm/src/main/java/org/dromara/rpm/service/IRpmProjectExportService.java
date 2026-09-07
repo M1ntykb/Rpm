@@ -1,7 +1,7 @@
 package org.dromara.rpm.service;
 
 import jakarta.servlet.http.HttpServletResponse;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 
 /**
@@ -28,5 +28,5 @@ public interface IRpmProjectExportService {
     /**
      * 导出项目申报列表（按查询条件全量，与列表筛选一致）
      */
-    void exportProjectList(RpmProjectBo bo, HttpServletResponse response);
+    void exportProjectList(RpmProjectQueryBo bo, HttpServletResponse response);
 }

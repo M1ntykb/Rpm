@@ -4,7 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import jakarta.servlet.http.HttpServletResponse;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.excel.utils.ExcelUtil;
-import org.dromara.rpm.domain.bo.RpmProjectBo;
+import org.dromara.rpm.domain.bo.RpmProjectQueryBo;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectExportVo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceExportVo;
@@ -86,7 +86,7 @@ public class RpmProjectExportServiceImpl implements IRpmProjectExportService {
     }
 
     @Override
-    public void exportProjectList(RpmProjectBo bo, HttpServletResponse response) {
+    public void exportProjectList(RpmProjectQueryBo bo, HttpServletResponse response) {
         long count = projectService.countQueryList(bo);
         if (count > EXPORT_PROJECT_LIST_MAX_ROWS) {
             throw RpmProjectLifecycleErrorMessages.exportListLimit(EXPORT_PROJECT_LIST_MAX_ROWS);

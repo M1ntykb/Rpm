@@ -2,6 +2,7 @@ package org.dromara.rpm.service.support.applyform;
 
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.bo.RpmApplyFormBudgetLineBo;
+import org.dromara.rpm.domain.convert.RpmApplyFormParseConvert;
 import org.dromara.rpm.domain.vo.RpmApplyFormParseVo;
 import org.dromara.rpm.service.support.RpmApplyBudgetSubjectRules;
 
@@ -27,7 +28,7 @@ final class RpmApplyFormBudgetParseSupport {
             vo.getParseNotes().add("预算表未识别到有效金额，请手工填写科研项目费用预算表");
             return;
         }
-        vo.setBudgetLines(parsed);
+        vo.setBudgetLines(RpmApplyFormParseConvert.toBudgetLineVos(parsed));
         vo.getRecognizedFields().put("budgetLines", true);
         long filled = parsed.stream()
             .filter(l -> l.getAmountWan() != null && l.getAmountWan().compareTo(BigDecimal.ZERO) > 0)
