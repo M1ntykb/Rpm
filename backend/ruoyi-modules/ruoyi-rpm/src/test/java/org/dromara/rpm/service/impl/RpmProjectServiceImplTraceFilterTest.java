@@ -1,9 +1,8 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.RpmProcessTraceWorkflowSupport;
-import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
-import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApproval;
 import org.dromara.rpm.domain.RpmProjectMilestone;
@@ -16,27 +15,19 @@ import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.domain.bo.RpmProjectTraceQueryBo;
 import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
-import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
-import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectChangeMapper;
-import org.dromara.rpm.mapper.RpmProjectClosureRequestMapper;
 import org.dromara.rpm.mapper.RpmProjectDocTypeMapper;
 import org.dromara.rpm.mapper.RpmProjectFileMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
-import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectPeriodRecordMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
 import org.dromara.rpm.mapper.RpmProjectAcceptanceMapper;
-import org.dromara.rpm.service.IRpmApplyValidationService;
-import org.dromara.rpm.service.RpmProjectStatusLogService;
-import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
-import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -52,7 +43,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -61,45 +51,15 @@ import static org.mockito.Mockito.when;
 class RpmProjectServiceImplTraceFilterTest {
 
     @Mock
+    private IRpmProjectService projectService;
+    @Mock
     private RpmProjectMapper baseMapper;
-    @Mock
-    private RpmApplyPlanMapper applyPlanMapper;
-    @Mock
-    private org.dromara.rpm.service.IRpmProjectDashboardService dashboardQueryService;
     @Mock
     private RpmProjectStatusLogMapper statusLogMapper;
     @Mock
-    private RpmProjectStatusLogService projectStatusLogService;
-    @Mock
     private RpmProjectApprovalMapper projectApprovalMapper;
     @Mock
-    private RpmProjectApplyMapper projectApplyMapper;
-    @Mock
     private RpmBudgetExecutionMapper budgetExecutionMapper;
-    @Mock
-    private RpmAchievementMapper achievementMapper;
-    @Mock
-    private RpmProjectMilestoneMapper milestoneMapper;
-    @Mock
-    private RpmProjectMemberMapper projectMemberMapper;
-    @Mock
-    private RpmProjectFileMapper projectFileMapper;
-    @Mock
-    private RpmProjectPeriodRecordMapper periodRecordMapper;
-    @Mock
-    private RpmProjectDocTypeMapper projectDocTypeMapper;
-    @Mock
-    private IRpmApplyValidationService applyValidationService;
-    @Mock
-    private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
-    @Mock
-    private RpmWorkflowVariableSupport workflowVariableSupport;
-    @Mock
-    private RpmProjectClosureRequestMapper projectClosureRequestMapper;
-    @Mock
-    private RpmProjectClosureWorkflowSupport closureWorkflowSupport;
-    @Mock
-    private RpmSlaveTransactionHelper slaveTransactionHelper;
     @Mock
     private RpmProjectBudgetMapper projectBudgetMapper;
     @Mock
@@ -111,19 +71,23 @@ class RpmProjectServiceImplTraceFilterTest {
     @Mock
     private RpmProjectAcceptanceMapper projectAcceptanceMapper;
     @Mock
-    private ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
+    private RpmAchievementMapper achievementMapper;
     @Mock
-    private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
+    private RpmProjectMilestoneMapper milestoneMapper;
+    @Mock
+    private RpmProjectFileMapper projectFileMapper;
+    @Mock
+    private RpmProjectPeriodRecordMapper periodRecordMapper;
+    @Mock
+    private RpmProjectDocTypeMapper projectDocTypeMapper;
+    @Mock
+    private ObjectProvider<RpmProcessTraceWorkflowSupport> processTraceWorkflowSupportProvider;
 
     @InjectMocks
-    private RpmProjectServiceImpl projectService;
+    private RpmProjectTraceServiceImpl traceService;
 
     @BeforeEach
-    void runSlaveTxInline() {
-        lenient().doAnswer(inv -> {
-            inv.getArgument(0, Runnable.class).run();
-            return null;
-        }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
+    void stubEmptyCollectors() {
         lenient().when(projectChangeMapper.selectList(any())).thenReturn(List.of());
         lenient().when(projectStatusRequestMapper.selectList(any())).thenReturn(List.of());
         lenient().when(periodRecordMapper.selectList(any())).thenReturn(List.of());
@@ -142,7 +106,7 @@ class RpmProjectServiceImplTraceFilterTest {
         RpmProjectTraceQueryBo bo = new RpmProjectTraceQueryBo();
         bo.setProjectId(1001L);
         when(baseMapper.selectById(1001L)).thenReturn(null);
-        ServiceException ex = assertThrows(ServiceException.class, () -> projectService.listProjectStatusLogs(bo));
+        ServiceException ex = assertThrows(ServiceException.class, () -> traceService.listProjectStatusLogs(bo));
         assertEquals("项目不存在", ex.getMessage());
     }
 
@@ -178,7 +142,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("STATUS_LOG");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("STATUS_LOG", traces.get(0).getTraceType());
@@ -218,7 +182,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setTraceType("STATUS_LOG");
         bo.setOperateTimeBegin(new Date(System.currentTimeMillis() - 30_000));
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals(12L, traces.get(0).getRefId());
@@ -257,7 +221,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setTraceType("STATUS_LOG");
         bo.setOperateTimeEnd(new Date(System.currentTimeMillis() - 30_000));
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals(21L, traces.get(0).getRefId());
@@ -291,7 +255,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setTraceType("STATUS_LOG");
         bo.setMaxRows(1);
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals(32L, traces.get(0).getRefId());
@@ -321,7 +285,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK);
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals(RpmProcessTraceWorkflowSupport.TRACE_TYPE_WORKFLOW_TASK, traces.get(0).getTraceType());
@@ -354,7 +318,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("MILESTONE");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(2, traces.size());
         assertEquals("MILESTONE", traces.get(0).getTraceType());
@@ -389,7 +353,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("TERMINATE_REQUEST");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(2, traces.size());
         assertEquals("项目终止审批 · 通过", traces.get(0).getTitle());
@@ -420,7 +384,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("ARCHIVE");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("ARCHIVE", traces.get(0).getTraceType());
@@ -458,7 +422,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("BUDGET_REVISION");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(3, traces.size());
         assertEquals("锁定预算版本 v2（生效）", traces.get(0).getTitle());
@@ -491,7 +455,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("CLOSURE_APPLY");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("CLOSURE_APPLY", traces.get(0).getTraceType());
@@ -523,7 +487,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("TERMINATE_RESTORE");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("TERMINATE_RESTORE", traces.get(0).getTraceType());
@@ -555,7 +519,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("TERMINATE_EFFECT");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("TERMINATE_EFFECT", traces.get(0).getTraceType());
@@ -585,7 +549,7 @@ class RpmProjectServiceImplTraceFilterTest {
         bo.setProjectId(projectId);
         bo.setTraceType("APPROVAL");
 
-        List<RpmProjectProcessTraceVo> traces = projectService.listProcessTrace(bo);
+        List<RpmProjectProcessTraceVo> traces = traceService.listProcessTrace(bo);
 
         assertEquals(1, traces.size());
         assertEquals("APPROVAL", traces.get(0).getTraceType());
