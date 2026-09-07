@@ -155,9 +155,18 @@ class RpmWorkflowOutboxConsumerTest {
 
         String token = tokenCaptor.getValue();
         assertNotNull(token);
-        Wrapper<RpmWorkflowOutbox> succeeded = lastUpdate();
-        assertTrue(wrapperValues(succeeded).containsValue(token));
-        assertTrue(wrapperValues(succeeded).containsValue(RpmWorkflowOutboxStatus.SUCCEEDED));
+        ArgumentCaptor<Wrapper<RpmWorkflowOutbox>> updateCaptor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(outboxMapper, atLeastOnce()).update(isNull(), updateCaptor.capture());
+        AbstractWrapper<?, ?, ?> succeeded = updateCaptor.getAllValues().stream()
+            .map(w -> (AbstractWrapper<?, ?, ?>) w)
+            .filter(w -> wrapperValues(w).containsValue(RpmWorkflowOutboxStatus.SUCCEEDED))
+            .findFirst()
+            .orElseThrow();
+        // WHERE 参数在 getSqlSegment 时才会写入 param map
+        String segment = succeeded.getSqlSegment();
+        assertTrue(segment.contains("claim_token"), segment);
+        assertTrue(succeeded.getParamNameValuePairs().containsValue(token),
+            String.valueOf(succeeded.getParamNameValuePairs()));
     }
 
     @Test
