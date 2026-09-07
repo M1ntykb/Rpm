@@ -228,7 +228,7 @@ class RpmWorkflowOutboxOpsServiceImplTest {
         when(outboxMapper.selectPage(any(IPage.class), any())).thenReturn(page);
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             stubAdmin(login);
-            var table = opsService.listDead(new PageQuery());
+            var table = opsService.listDead(new PageQuery(10, 1));
             assertEquals(1, table.getRows().size());
             assertEquals(9L, table.getRows().get(0).getOutboxId());
             assertNull(getFieldIfPresent(table.getRows().get(0), "lastError"));
