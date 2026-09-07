@@ -29,7 +29,8 @@ push / PR
    ├─ origin  → Gitea (172.16.17.101:8418)
    │              └─ 仅「在线 + 标签与 runs-on 一致」的 Runner 领任务
    │                    mint-win-runner（组织级，标签 ubuntu-latest / java-maven，本机，现离线）
-   │                    ykb（仓库级，标签 kby，现空闲在线）
+   │                    ykb（仓库级，标签 kby:host，172.16.17.102 Docker，现空闲）
+   │                    actTest（用户 guantao，标签 Gt:host，同机 Docker，非本仓库）
    └─ github  → GitHub Actions 托管 runner（需能访问 github.com）
 ```
 
@@ -44,7 +45,8 @@ Gitea 按 **实例 / 组织 / 仓库** 三级注册 Runner。仓库级只服务�
 | 名称 | ID | 类型 | 版本 | 标签 | 2026-09-04 状态 | 能否领现行 YAML |
 |------|----|------|------|------|-----------------|-----------------|
 | `mint-win-runner` | 1 | 组织 | v3.3.1 | `ubuntu-latest`, `java-maven` | **离线** | 能（标签匹配），但进程未在跑 |
-| `ykb` | 3 | **仓库** | v0.6.1 | **`kby`** | **空闲 / 刚才在线** | **不能**（现行 job 全是 `ubuntu-latest` / `windows-latest`） |
+| `ykb` | 3 | **仓库** | v0.6.1 | **`kby`（实为 `kby:host`）** | **空闲 / 在线**（`172.16.17.102` Docker） | **不能**（现行 job 全是 `ubuntu-latest` / `windows-latest`） |
+| `actTest` | 2 | 用户（`guantao`） | v0.6.1 | `Gt`（实为 `Gt:host`） | 空闲 / 在线（同机 Docker） | 不能（与本仓库 YAML 无关） |
 
 ### 2.1 `mint-win-runner`（组织级，id=1）
 
@@ -77,36 +79,66 @@ Gitea 按 **实例 / 组织 / 仓库** 三级注册 Runner。仓库级只服务�
 
 ### 2.2 `ykb`（仓库级，id=3）
 
-2026-09-04 用当时 Gitea 仓库 Runners 页的 **Registration Token** 新注册（令牌明文不入库；用过后请在 UI 再点一次「重置注册令牌」）。
+2026-09-04 16:30 用仓库 Runners 页 Registration Token，经 **1Panel 应用商店** 在 **`172.16.17.102`** 上拉起（令牌明文不入库；`.env` 里仍保存着登记码，用过后请在 Gitea UI 重置，并考虑从 compose 环境变量里拿掉）。
 
-| 项 | 值 | 来源 |
-|----|-----|------|
-| 名称 | `ykb` | Gitea 仓库 Runners 表 |
-| Gitea Runner ID | `3` | 同上 |
-| 类型 | **仓库**（仅 `Research_projectmanagement`） | 同上 |
-| 程序版本 | **v0.6.1**（与本机 `gitea-runner` v3.3.1 不是同一条发行线） | 同上 |
-| 标签 | **`kby`**（仅此一个） | 同上 |
-| 上次在线 | 注册当日截图为「现在」 | 同上 |
-| 状态 | **空闲**（在线、未接任务） | 同上 |
-| 宿主 / 安装目录 / `config.yaml` / 并发 | **待确认**（未提供机器路径） | — |
-| 是否 Docker | **待确认** | — |
+2026-09-04 16:44 已 SSH 登录 `root@172.16.17.102` 核实（口令不入库）。
 
-管理入口：仓库 `Research_projectmanagement` → **设置 → Actions → Runners**（仓库级列表；组织级 `mint-win-runner` 不一定出现在这一页）。
+| 项 | 核实值 |
+|----|--------|
+| 名称 | `ykb` |
+| Gitea Runner ID | `3` |
+| UUID | `f6171ac3-bbed-427a-a704-a8871998ae92` |
+| 类型 | **仓库**（`repo_id=16` → `HK_developers/Research_projectmanagement`） |
+| 程序 | 官方镜像 **`gitea/act_runner:0.6.1`**（容器内 `/usr/local/bin/act_runner daemon`） |
+| 宿主 | **`172.16.17.102`**（hostname `CentOS7`，系统 **openEuler 24.03 LTS**，内核 6.6；与 MySQL/Redis/Nacos/MinIO 等同机） |
+| 容器名 | `kb`（`RestartPolicy=always`） |
+| 安装 / compose | `/home/1panal/1panel/apps/act_runner/act_runner_kb/`（路径是 `1panal`，少一个 e） |
+| 数据目录 | `.../act_runner_kb/data/data/` 挂到容器 `/data`（仅有 `.runner`，**没有**自定义 `config.yaml`） |
+| 身份文件 | `/data/.runner`（宿主机同上 data 目录） |
+| 实例地址 | `http://172.16.17.101:8418` |
+| 标签（UI） | `kby` |
+| 标签（`.runner`） | **`kby:host`**（未写 `docker://...` 时 act_runner 默认 **host 执行器**：job 在 Runner 容器内直接跑，不另起 job 容器） |
+| 是否 Docker | **是**：容器跑 daemon，并挂载 **`/var/run/docker.sock`**（具备调用宿主机 Docker 的能力） |
+| 并发 | **`capacity: 1`**（镜像默认；无自定义 config） |
+| 超时 | **3h**（镜像默认） |
+| compose 资源上限 | `CPUS=0`、`MEMORY_LIMIT=0`（**未限制** CPU/内存） |
+| 网络 | 加入 1Panel 外部网络 `1panel-network` |
+| 空闲占用（16:44） | CPU ≈ 0.1%，内存 ≈ **12 MiB**（宿主机 62 GiB / 24 核，当时 load ≈ 0.13） |
+| `last_active` | 从未跑过任务（Gitea 库为 epoch） |
 
-**标签不匹配（必读）：** 仓库根工作流现行 `runs-on` 是 `ubuntu-latest`（以及 P0 全量的 `windows-latest`）。`ykb` 只有 `kby`，**不会领取** Security Regression / P0 DryRun / SCA。任务会继续 Waiting，除非：
+管理入口：仓库 `Research_projectmanagement` → **设置 → Actions → Runners**。1Panel：应用 `act_runner` 实例目录 `act_runner_kb`。
 
-1. 在 `ykb` 侧增加标签 `ubuntu-latest`（并保证该机真能跑 Linux 容器/对应 job），或  
-2. 另写只给内网用的工作流，`runs-on: kby`（GitHub 镜像上会因没有 `kby` 而永久排队，一般不推荐改根 YAML）。
+启停（在 `102` 上）：
 
-版本 **v0.6.1** 偏旧。若后续 job 用到较新的 `actions/checkout@v4` / `upload-artifact@v4`，先在该 Runner 上做一次冒烟，不要假设与 v3.3.1 行为一致。
+```bash
+cd /home/1panal/1panel/apps/act_runner/act_runner_kb
+docker compose ps
+docker compose restart    # 或 docker restart kb
+docker compose down       # 停止并删除容器（数据目录仍在）
+docker compose up -d      # 再拉起
+```
+
+**标签不匹配（必读）：** 仓库根工作流现行 `runs-on` 是 `ubuntu-latest`（以及 P0 全量的 `windows-latest`）。`ykb` 只有 `kby:host`，**不会领取** Security Regression / P0 DryRun / SCA。空闲是正常的。
+
+若要让它跑现行 YAML，不要只在 UI 加一个光秃秃的 `ubuntu-latest`（仍会变成 `:host`，Maven/Node 会挤在这个小容器里，并且打在 **生产同机** 上）。应改成类似：
+
+`ubuntu-latest:docker://docker.gitea.com/runner-images:ubuntu-latest`
+
+即便如此，job 容器会走宿主机 `docker.sock`，和 `102` 上的 MySQL/Redis 等抢 CPU/内存/磁盘。本仓库 CI 不适合长期跑在这台业务机上。
+
+版本 **v0.6.1** 偏旧。若后续真接到 `actions/checkout@v4`，先单独冒烟。
+
+同机还有 **`actTest`**（容器 `1Panel-act_runner-759j`，目录 `.../act_runner/act_runner/`，标签 `Gt:host`，Gitea id=2，属用户 `guantao`）。两台都挂了 `docker.sock`，排障时不要当成一台。
 
 ### 2.3 2026-09-04 对照
 
 | 项 | `mint-win-runner` | `ykb` |
 |----|-------------------|-------|
 | 作用域 | 组织 `HK_developers` | 仓库 `Research_projectmanagement` |
-| 能否跑现行 `ubuntu-latest` job | 能（标签有），但当天离线 | 否（标签是 `kby`） |
-| 当天已执行任务 | 0 | 0（空闲，且领不到现行 job） |
+| 宿主 | 开发者 Windows | **`172.16.17.102`（业务机）** |
+| 能否跑现行 `ubuntu-latest` job | 能（标签有），但当天离线 | 否（`kby:host`） |
+| 当天已执行任务 | 0 | 0（空闲且领不到现行 job） |
+| 空闲资源 | 进程未运行 | 容器约 12 MiB，可忽略；**一旦改标签接 Maven/Docker，会打在生产同机** |
 
 ---
 
@@ -300,6 +332,15 @@ Secrets / 配套文件：
 | `D:\tools\gitea-runner\daemon.err.log` | 运行日志（stdout 可能为空，看 err） |
 | `D:\tools\gitea-runner\Dockerfile.java-maven-node` | `java-maven` 镜像 |
 
+远程 `172.16.17.102`（不在 Git）：
+
+| 路径 | 作用 |
+|------|------|
+| `/home/1panal/1panel/apps/act_runner/act_runner_kb/docker-compose.yml` | `ykb` / 容器 `kb` |
+| `/home/1panal/1panel/apps/act_runner/act_runner_kb/.env` | 实例 URL、名称、标签；含 Registration Token（勿拷贝进仓库） |
+| `/home/1panal/1panel/apps/act_runner/act_runner_kb/data/data/.runner` | `ykb` 身份（id=3，标签 `kby:host`） |
+| `/home/1panal/1panel/apps/act_runner/act_runner/` | 同机另一台 `actTest`（容器 `1Panel-act_runner-759j`） |
+
 ---
 
 ## 8. 如何查「触发了多少次」
@@ -313,6 +354,14 @@ Get-Content D:\tools\gitea-runner\daemon.err.log -Tail 40
 ```
 
 有 `task N repo is HK_developers/Research_projectmanagement` 才是领到了活。
+
+远程 `ykb`：
+
+```bash
+ssh root@172.16.17.102
+docker logs --tail 80 kb
+docker stats --no-stream kb
+```
 
 ### 8.2 Gitea 已执行任务 API
 
@@ -343,8 +392,9 @@ Gitea 该仓库 `actions/tasks` 共 **35** 条，**全部在 2026-08-28 09:58–
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| 任务一直 Waiting | 无在线 Runner，或标签与 `runs-on` 不一致 | `mint-win-runner` 按 §4.1 启动；`ykb` 仅有 `kby`，领不到 `ubuntu-latest` |
-| `ykb` 显示空闲但 Actions 仍黄灯 | 仓库级 Runner 标签 `kby` ≠ 工作流 `ubuntu-latest` | 给 `ykb` 加 `ubuntu-latest`，或不要改根 YAML 去迁就 `kby`（GitHub 会排队） |
+| 任务一直 Waiting | 无在线 Runner，或标签与 `runs-on` 不一致 | `mint-win-runner` 按 §4.1 启动；`ykb` 是 `kby:host`，领不到 `ubuntu-latest` |
+| `ykb` 显示空闲但 Actions 仍黄灯 | 仓库级 Runner 标签 `kby` ≠ 工作流 `ubuntu-latest` | 不要为迁就 `kby` 改根 YAML（GitHub 会排队）；也不要在业务机上给它加无限制的 `ubuntu-latest:docker://...` |
+| `102` 变卡 / 业务库抖动 | `ykb`/`actTest` 与 MySQL、Redis 同机，且挂了 `docker.sock` | 先 `docker stats kb`；有 job 时立刻 `docker compose down`；CI 不要放这台机器 |
 | `Unable to clone https://github.com/actions/checkout` | 任务容器出网失败 | 开 Clash:7890；确认 `config.yaml` 代理与 `NO_PROXY` |
 | `ethernets-scoped aliases are only supported for user-defined networks` | `network: bridge` | 删掉该配置，让 runner 自建网络 |
 | daemon 读 `.runner` 失败 | UTF-8 BOM | 无 BOM 重写 JSON |
@@ -361,8 +411,8 @@ Gitea 该仓库 `actions/tasks` 共 **35** 条，**全部在 2026-08-28 09:58–
 - Registration Token、各机 `.runner` token、`RPM_MYSQL_PWD`、`NVD_API_KEY` 均不得进 Git。  
 - `mint-win-runner` 会在 Docker 里跑仓库 CI（含 `npm install`、Maven 测试、下载 Gitleaks）。只信任本组织仓库工作流。  
 - 不要为了「标签叫 ubuntu-latest」就以为是 GitHub 托管机；在 Gitea 上带该标签的是 `mint-win-runner`（本机 Windows + Docker）。  
-- `ykb` 是仓库级、标签 `kby`、版本 v0.6.1。宿主未登记前，不要假设它跑在哪台机器上；若装在 Gitea/业务机上且日后改成匹配 `ubuntu-latest`，Docker/Maven job 仍可能把宿主机打满。  
-- 怀疑「Runner 打崩服务器」时：先看 §2 哪一台在线、标签能否领任务，再看 §8 当天是否有 `task N` / Docker 容器。空闲且标签不匹配的 Runner 几乎不消耗业务机 CPU。
+- `ykb` 在 **`172.16.17.102`**（业务 MySQL/Redis 同机）上以 `gitea/act_runner:0.6.1` 运行，标签 **`kby:host`**，空闲时约 12 MiB。挂了宿主机 `docker.sock` 且 compose **未限制** CPU/内存；一旦改成可领取 `ubuntu-latest` 的 Docker 标签，CI 会和业务进程抢资源。  
+- 怀疑「Runner 打崩服务器」时：先看 §2 哪一台在线、标签能否领任务；`102` 上查 `docker stats kb` / `docker logs kb`。空闲且标签不匹配时，几乎不是 CPU 杀手。
 
 ---
 
@@ -372,12 +422,12 @@ Gitea 该仓库 `actions/tasks` 共 **35** 条，**全部在 2026-08-28 09:58–
 
 1. [ ] 组织/实例 Runners：`mint-win-runner`（id=1）在线还是离线  
 2. [ ] 仓库 Runners：`ykb`（id=3）是否空闲；标签是否仍为 `kby`  
-3. [ ] 本机是否存在 `D:\tools\gitea-runner\.runner` 且 daemon 是否在跑  
-4. [ ] 需要跑现行内网 CI 时：必须有带 `ubuntu-latest` 的在线 Runner（现在只有离线的 `mint-win-runner`）；不要指望 `ykb`/`kby`  
-5. [ ] 不需要跑内网 CI 时：**不要**启动 `mint-win-runner` daemon  
-6. [ ] 改工作流后同时考虑 Gitea 自托管与 GitHub 托管两套执行环境  
-7. [ ] 查次数用 §8 API / `daemon.err.log`，不要看 Registration Token 弹窗  
-8. [ ] （待补）`ykb` 的宿主 IP、安装目录、是否 Docker、capacity  
+3. [ ] `102` 上 `docker ps` 是否有容器 `kb`；目录 `/home/1panal/1panel/apps/act_runner/act_runner_kb`  
+4. [ ] 本机是否存在 `D:\tools\gitea-runner\.runner` 且 daemon 是否在跑  
+5. [ ] 需要跑现行内网 CI 时：必须有带 `ubuntu-latest` 的在线 Runner（现在只有离线的 `mint-win-runner`）；不要指望 `ykb`/`kby`，也**不要**把本仓库 Maven job 放到 `102`  
+6. [ ] 不需要跑内网 CI 时：**不要**启动 `mint-win-runner` daemon  
+7. [ ] 改工作流后同时考虑 Gitea 自托管与 GitHub 托管两套执行环境  
+8. [ ] 查次数用 §8 API；`ykb` 用 `docker logs kb`  
 
 ---
 
@@ -386,4 +436,5 @@ Gitea 该仓库 `actions/tasks` 共 **35** 条，**全部在 2026-08-28 09:58–
 | 日期 | 说明 |
 |------|------|
 | 2026-09-04 | 首版：登记 mint-win-runner、三份根工作流、令牌模型、启停与 8 月 28 日 35 次任务史 |
-| 2026-09-04 | 增补仓库级 Runner `ykb`（id=3，v0.6.1，标签 `kby`，空闲）；标明与现行 `ubuntu-latest` 不匹配 |
+| 2026-09-04 | 增补仓库级 Runner `ykb`（id=3，v0.6.1，标签 `kby`） |
+| 2026-09-04 | SSH 核实 `ykb` 在 `172.16.17.102`：1Panel 容器 `kb`、`kby:host`、capacity=1、挂 docker.sock；同机还有 `actTest` |

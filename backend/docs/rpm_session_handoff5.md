@@ -4811,3 +4811,48 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 
 **建议下一窗口第一动作：**在从库跑 `uk_rpm_project_no` 补丁；需要的话再拆 Trace/Export 或上 Outbox。改 common/rpm 后若用 `spring-boot:run`，先 install 或 IDEA Rebuild。
 
+
+## 2026-09-07 当日工作量总览（handoff5 日终）
+
+> 本日为 Grok Bot 多角色首日：mint / M1nt / m1NT / iHateCoward 建档并接活。相对 09-04 晚间架构包：后端 FIND-02/06/07/08 已由 M1nt 经 PR 合入 `master`；前端 UI 三步计划在 PR #2；mint 另开 PR #1（与已合入 FIND 有重叠，合前需核对）并在本机/远程执行 Outbox DDL。OCR 仍 BLOCKED。细节以各 bot 会话与 GitHub PR 为准。
+
+### 一、按线汇总
+
+| 线 | 负责人 | 主题 | 状态 |
+|----|--------|------|------|
+| A | M1nt | FIND-02 Transactional Outbox | **已合 master** squash `a96ed49`（PR #3）。深审后补 DEAD replay/revert、claim token、after-commit 异步等。上线前从库：`rpm_workflow_outbox_module.sql` + `claim_token` 补丁 |
+| B | M1nt | FIND-06 拆 RpmProjectServiceImpl | **已合 master** squash `21fcf99`（PR #4）。Trace / Export / WorkflowCoordinator 抽出；主类约 3034→1842；深审无 must-fix |
+| C | M1nt | FIND-07/08 拆 BO/VO | **已合 master** squash `0168904`（PR #5）。Query/Save/Create/Update Bo + ParseVo 去 BO；深审无 must-fix，仅 nits |
+| D | mint | handoff5 待办统筹 + Outbox DDL | 跳过 OCR；确认本机+`172.16.17.102` 已有 `uk_rpm_project_no`；两边执行 `update_rpm_workflow_outbox.sql` → `rpm_workflow_outbox`。另开 **PR #1**（FIND 大包，与 A/B/C 重叠，**勿盲目合**） |
+| E | m1NT | UI 三步：token → 字体 → 标杆 CRUD | **PR #2 已开未合**（约 +501/−406，18 files）。`system/user`、`rpm/apply/plan` 接 Page 组件；Canvas `rpm-pr2-ui-review` |
+| F | iHateCoward | 日报/杂务建档 | 约定汇总全部 bot → 追加本文件；不定时、喊到再写。本日无独立开发交付 |
+| G | — | New Bot b3238a4c | **无活动**（无 transcript） |
+
+### 二、Git / PR（收工时口径）
+
+| 项 | 说明 |
+|----|------|
+| 已合入 `master` | PR #3 `a96ed49`（Outbox）；PR #4 `21fcf99`（FIND-06）；PR #5 `0168904`（FIND-07/08） |
+| 仍 open | PR #2（UI，m1NT）；PR #1（mint FIND 大包，**与 #3/#4/#5 重叠，需 rebase/拆掉已合入部分再审**） |
+| 库 DDL | mint：本机+远程已有 `rpm_workflow_outbox`。M1nt 合并说明仍强调 module SQL + claim_token 补丁——合入代码前再核一次从库是否缺列/缺脚本版本 |
+| 未做 | FIND-12/13 system/workflow API；5.5 真 OCR；PR #2 / #1 合并决策 |
+
+### 三、验证证据（当日，来自 bot 报告）
+
+| 项 | 结果 |
+|----|------|
+| Outbox / 拆分 / BO·VO | 云端/本地单测口径：PR #3 约 399 绿；#4 约 409 绿；#5 约 415 绿；相关 CI（安全 FE/BE、Gitleaks、P0 DryRun 等）报告为绿 |
+| mint PR #1 | 报告 `ruoyi-rpm` 376 通过 / 0 失败；另写 `rpm_session_handoff6.md` |
+| 前端 PR #2 | lint/编译过；本机未登录点真列表；有 Review Canvas |
+| OCR | 仍 BLOCKED（沿用既有口径） |
+
+### 四、未决 / 建议下一窗口
+
+1. [ ] **审合 PR #2**（UI token/字体/标杆页），合后本机 `F:\` pull 验收。
+2. [ ] **处理 PR #1**：相对已合 `a96ed49`/`21fcf99`/`0168904` rebase 或关闭，避免重复落地 FIND-02/06/07/08。
+3. [ ] **从库再核** Outbox：`rpm_workflow_outbox_module.sql` / `claim_token` 补丁是否与 mint 已跑的 `update_rpm_workflow_outbox.sql` 一致、有无缺列。
+4. [ ] FIND-12/13（system/workflow API 抽取）— 用户今日明确可暂缓。
+5. [ ] 5.5 真 OCR：给草稿换 `.doc/.docx/.pdf`（或测试夹具），勿假 `recordApply`。
+6. [ ] iHateCoward：本段追加确认后即完成本日「喊到再写」任务。
+
+---
