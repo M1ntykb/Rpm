@@ -54,7 +54,7 @@ describe('design tokens: page bg / padding / table header', () => {
     expect(cssVars).toContain('--brder-color: var(--border-color)');
     expect(cssVars).toContain('--font-family: #{$font-family}');
     expect(cssVars).toContain('--el-font-family: var(--font-family)');
-    expect(pageCss).toContain('.page-container,\n.app-container');
+    expect(pageCss.replace(/\r\n/g, '\n')).toContain('.page-container,\n.app-container');
     expect(pageCss).toContain('padding: var(--page-padding, #{$page-padding})');
     expect(pageCss).not.toContain('padding: 20px');
   });
