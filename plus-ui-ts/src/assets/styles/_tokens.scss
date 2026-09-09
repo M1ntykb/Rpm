@@ -27,8 +27,15 @@ $bg-card: #ffffff;
 $bg-elevated: #f8fafc;
 $bg-tooltip: #1e293b;
 
+// 暗色覆写（variables.module.scss html.dark 消费）
+$bg-page-dark: #0f172a;
+
 $border-light: #e2e8f0;
 $border-medium: #cbd5e1;
+
+// 表头（遗留 --tableHeaderBg 对齐 slate，不再使用 #f8f8f9 / #515a6e）
+$table-header-bg: $bg-elevated;
+$table-header-text: $text-secondary;
 
 // 尺寸与间距
 $sidebar-width: 200px;
@@ -39,7 +46,9 @@ $card-radius: 12px;
 $btn-radius: 8px;
 $input-radius: 6px;
 $page-padding: 24px;
+$page-padding-compact: 12px;
 $table-row-height: 48px;
+$table-row-height-compact: 40px;
 
 // 间距标尺
 $spacing-xs: 4px;
@@ -72,7 +81,8 @@ $glass-dark-bg: rgba(30, 41, 59, 0.72);
 $glass-dark-bg-strong: rgba(30, 41, 59, 0.88);
 $glass-dark-border: rgba(148, 163, 184, 0.14);
 
-// 字体
+// 全站 UI 字体：Inter（Uno presetWebFonts 加载 Latin）+ 系统 CJK。
+// Dashboard 曾写 HarmonyOS Sans SC / MiSans 但从未 @font-face，不作为产品字体。
 $font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 $font-size-xs: 12px;
 $font-size-sm: 13px;

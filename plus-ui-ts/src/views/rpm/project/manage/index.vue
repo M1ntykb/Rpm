@@ -626,7 +626,7 @@ onMounted(() => {
 }
 
 :deep(.project-detail-drawer .el-drawer__body) {
-  background: var(--bg-page, #f0f2f5);
+  background: var(--bg-page, #{$bg-page});
 }
 
 :deep(.el-button.is-plain) {

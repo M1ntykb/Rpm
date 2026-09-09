@@ -21,19 +21,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-family: var(
-    --font-family,
-    'Inter',
-    'PingFang SC',
-    'Microsoft YaHei',
-    'Helvetica Neue',
-    Helvetica,
-    Arial,
-    sans-serif
-  );
+  font-family: var(--font-family, #{$font-family});
   font-size: var(--font-size-base, 14px);
-  color: var(--text-primary, #1e293b);
-  background-color: var(--bg-page, #f0f2f5);
+  color: var(--text-primary, #{$text-primary});
+  background-color: var(--bg-page, #{$bg-page});
 }
 
 label {
@@ -122,11 +113,6 @@ div:focus {
     clear: both;
     height: 0;
   }
-}
-
-//main-container全局样式
-.app-container {
-  padding: 20px;
 }
 
 // search面板样式

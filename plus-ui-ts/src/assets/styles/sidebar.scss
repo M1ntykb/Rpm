@@ -1,3 +1,5 @@
+// 由 index.scss @use 间接编译，不会吃到 vite additionalData，需显式引入 tokens
+@use './tokens' as *;
 @use './variables.module.scss' as *;
 
 // ============================================================
@@ -11,7 +13,7 @@
     transition: margin-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     margin-left: $base-sidebar-width;
     position: relative;
-    background: var(--bg-page, #f0f2f5);
+    background: var(--bg-page, #{$bg-page});
   }
 
   .sidebarHide {

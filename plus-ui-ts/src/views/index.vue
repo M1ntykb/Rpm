@@ -689,7 +689,6 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   display: grid;
   gap: 18px;
-  font-family: 'HarmonyOS Sans SC', 'MiSans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 .workspace-header {

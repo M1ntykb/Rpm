@@ -1,5 +1,5 @@
 <template>
-  <div class="page-container">
+  <page-container>
     <el-row :gutter="20">
       <!-- 部门树 -->
       <el-col :lg="4" :xs="24" style="">
@@ -29,142 +29,110 @@
       </el-col>
       <el-col :lg="20" :xs="24">
         <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-          <div v-show="showSearch" class="mb-[10px]">
-            <el-card shadow="hover">
-              <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-position="top" class="search-form-top">
-                <el-form-item :label="t('sysUser.userName')" prop="userName">
-                  <el-input v-model="queryParams.userName" :placeholder="t('sysUser.userNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-                </el-form-item>
-                <el-form-item :label="t('sysUser.nickName')" prop="nickName">
-                  <el-input v-model="queryParams.nickName" :placeholder="t('sysUser.nickNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-                </el-form-item>
-                <el-form-item :label="t('sysUser.phonenumber')" prop="phonenumber">
-                  <el-input
-                    v-model="queryParams.phonenumber"
-                    :placeholder="t('sysUser.phonenumberPlaceholder')"
-                    clearable
-                    @keyup.enter="handleQuery"
-                  />
-                </el-form-item>
-
-                <el-form-item :label="t('common.status')" prop="status">
-                  <el-select v-model="queryParams.status" :placeholder="t('sysUser.userStatus')" clearable>
-                    <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item :label="t('sysUser.createTime')" style="width: 308px">
-                  <el-date-picker
-                    v-model="dateRange"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    type="daterange"
-                    range-separator="-"
-                    :start-placeholder="t('common.startDate')"
-                    :end-placeholder="t('common.endDate')"
-                    :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-                  ></el-date-picker>
-                </el-form-item>
-                <el-form-item label=" ">
-                  <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-                  <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-                </el-form-item>
-              </el-form>
-            </el-card>
-          </div>
+          <search-panel
+            v-show="showSearch"
+            ref="searchPanelRef"
+            :model="queryParams"
+            :default-collapsed="false"
+            @search="handleQuery"
+            @reset="resetQuery"
+          >
+            <el-form-item :label="t('sysUser.userName')" prop="userName">
+              <el-input v-model="queryParams.userName" :placeholder="t('sysUser.userNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item :label="t('sysUser.nickName')" prop="nickName">
+              <el-input v-model="queryParams.nickName" :placeholder="t('sysUser.nickNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item :label="t('sysUser.phonenumber')" prop="phonenumber">
+              <el-input v-model="queryParams.phonenumber" :placeholder="t('sysUser.phonenumberPlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <template #more>
+              <el-form-item :label="t('common.status')" prop="status">
+                <el-select v-model="queryParams.status" :placeholder="t('sysUser.userStatus')" clearable>
+                  <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item :label="t('sysUser.createTime')" style="width: 308px">
+                <el-date-picker
+                  v-model="dateRange"
+                  value-format="YYYY-MM-DD HH:mm:ss"
+                  type="daterange"
+                  range-separator="-"
+                  :start-placeholder="t('common.startDate')"
+                  :end-placeholder="t('common.endDate')"
+                  :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+                ></el-date-picker>
+              </el-form-item>
+            </template>
+          </search-panel>
         </transition>
 
-        <el-card shadow="hover">
-          <template #header>
-            <el-row :gutter="10">
-              <el-col :span="1.5">
-                <el-button v-has-permi="['system:user:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
-              </el-col>
-              <el-col v-if="!isMobile" :span="1.5">
-                <el-button v-has-permi="['system:user:edit']" plain :disabled="single" icon="Edit" @click="handleUpdate()">
-                  {{ t('common.edit') }}
-                </el-button>
-              </el-col>
-              <el-col v-if="!isMobile" :span="1.5">
-                <el-button v-has-permi="['system:user:remove']" plain :disabled="multiple" icon="Delete" @click="handleDelete()">
-                  {{ t('common.delete') }}
-                </el-button>
-              </el-col>
-              <el-col :span="1.5">
-                <el-dropdown class="mt-[1px]">
-                  <el-button plain>
-                    {{ t('common.more') }}
-                    <el-icon class="el-icon--right"><arrow-down /></el-icon
-                  ></el-button>
-                  <template #dropdown>
-                    <el-dropdown-menu>
-                      <el-dropdown-item icon="Download" @click="importTemplate">{{ t('sysUser.downloadTemplate') }}</el-dropdown-item>
-                      <!-- 注意 由于el-dropdown-item标签是延迟加载的 所以v-has-permi自定义标签不生效 需要使用v-if调用方法执行 -->
-                      <el-dropdown-item v-if="checkPermi(['system:user:import'])" icon="Top" @click="handleImport">{{
-                        t('sysUser.importData')
-                      }}</el-dropdown-item>
-                      <el-dropdown-item v-if="checkPermi(['system:user:export'])" icon="Download" @click="handleExport">{{
-                        t('sysUser.exportData')
-                      }}</el-dropdown-item>
-                    </el-dropdown-menu>
-                  </template>
-                </el-dropdown>
-              </el-col>
-              <right-toolbar v-model:show-search="showSearch" :columns="columns" :search="true" @query-table="getList"></right-toolbar>
-            </el-row>
-          </template>
-
-          <!-- 首次加载用骨架屏保持版式，后续刷新仍走 v-loading 避免表格重挂载闪烁 -->
-          <page-skeleton v-if="loading && !userList?.length" :search="false" :rows="8" />
-          <el-table v-else-if="!isMobile" v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
-            <template #empty>
-              <empty-state :description="t('sysUser.emptyData')" />
+        <action-bar>
+          <el-button v-has-permi="['system:user:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
+          <el-button v-if="!isMobile" v-has-permi="['system:user:edit']" plain :disabled="single" icon="Edit" @click="handleUpdate()">
+            {{ t('common.edit') }}
+          </el-button>
+          <el-button v-if="!isMobile" v-has-permi="['system:user:remove']" plain :disabled="multiple" icon="Delete" @click="handleDelete()">
+            {{ t('common.delete') }}
+          </el-button>
+          <el-dropdown>
+            <el-button plain>
+              {{ t('common.more') }}
+              <el-icon class="el-icon--right"><arrow-down /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item icon="Download" @click="importTemplate">{{ t('sysUser.downloadTemplate') }}</el-dropdown-item>
+                <!-- 注意 由于el-dropdown-item标签是延迟加载的 所以v-has-permi自定义标签不生效 需要使用v-if调用方法执行 -->
+                <el-dropdown-item v-if="checkPermi(['system:user:import'])" icon="Top" @click="handleImport">{{
+                  t('sysUser.importData')
+                }}</el-dropdown-item>
+                <el-dropdown-item v-if="checkPermi(['system:user:export'])" icon="Download" @click="handleExport">{{
+                  t('sysUser.exportData')
+                }}</el-dropdown-item>
+              </el-dropdown-menu>
             </template>
-            <el-table-column type="selection" width="50" align="center" />
-            <el-table-column v-if="columns[0].visible" key="userId" :label="t('sysUser.userId')" prop="userId" width="90" />
-            <el-table-column
-              v-if="columns[1].visible"
-              key="userName"
-              :label="t('sysUser.userName')"
-              prop="userName"
-              :show-overflow-tooltip="true"
-            />
-            <el-table-column
-              v-if="columns[2].visible"
-              key="nickName"
-              :label="t('sysUser.nickName')"
-              prop="nickName"
-              :show-overflow-tooltip="true"
-            />
-            <el-table-column
-              v-if="columns[3].visible"
-              key="deptName"
-              :label="t('sysUser.dept')"
-              prop="deptName"
-              :show-overflow-tooltip="true"
-            >
-              <template #default="scope">
-                <span>{{ scope.row.deptName || '-' }}</span>
-                <el-tag v-if="scope.row.secondaryDeptIds && scope.row.secondaryDeptIds.length" size="small" type="info" class="ml-1">
-                  {{ t('sysUser.secondaryDeptCount', { n: scope.row.secondaryDeptIds.length }) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column v-if="columns[4].visible" key="phonenumber" :label="t('sysUser.phonenumber')" prop="phonenumber" width="130" />
-            <el-table-column v-if="columns[5].visible" key="status" :label="t('common.status')" align="center">
-              <template #default="scope">
-                <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
-              </template>
-            </el-table-column>
+          </el-dropdown>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" :columns="columns" :search="true" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
 
-            <el-table-column v-if="columns[6].visible" :label="t('sysUser.createTime')" align="center" prop="createTime" width="160">
-              <template #default="scope">
-                <span>{{ scope.row.createTime }}</span>
-              </template>
-            </el-table-column>
+        <!-- 首次加载用骨架屏保持版式，后续刷新仍走 v-loading 避免表格重挂载闪烁 -->
+        <page-skeleton v-if="loading && !userList?.length" :search="false" :rows="8" />
+        <el-table v-else-if="!isMobile" v-loading="loading" :data="userList" @selection-change="handleSelectionChange">
+          <template #empty>
+            <empty-state :description="t('sysUser.emptyData')" />
+          </template>
+          <el-table-column type="selection" width="50" align="center" />
+          <el-table-column v-if="columns[0].visible" key="userId" :label="t('sysUser.userId')" prop="userId" width="90" />
+          <el-table-column v-if="columns[1].visible" key="userName" :label="t('sysUser.userName')" prop="userName" :show-overflow-tooltip="true" />
+          <el-table-column v-if="columns[2].visible" key="nickName" :label="t('sysUser.nickName')" prop="nickName" :show-overflow-tooltip="true" />
+          <el-table-column v-if="columns[3].visible" key="deptName" :label="t('sysUser.dept')" prop="deptName" :show-overflow-tooltip="true">
+            <template #default="scope">
+              <span>{{ scope.row.deptName || '-' }}</span>
+              <el-tag v-if="scope.row.secondaryDeptIds && scope.row.secondaryDeptIds.length" size="small" type="info" class="ml-1">
+                {{ t('sysUser.secondaryDeptCount', { n: scope.row.secondaryDeptIds.length }) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="columns[4].visible" key="phonenumber" :label="t('sysUser.phonenumber')" prop="phonenumber" width="130" />
+          <el-table-column v-if="columns[5].visible" key="status" :label="t('common.status')" align="center">
+            <template #default="scope">
+              <el-switch v-model="scope.row.status" active-value="0" inactive-value="1" @change="handleStatusChange(scope.row)"></el-switch>
+            </template>
+          </el-table-column>
 
-            <el-table-column :label="t('sysUser.operation')" fixed="right" align="right" width="180" class-name="small-padding fixed-width">
-              <template #default="scope">
-                <div class="table-row-actions">
-                  <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.edit')" placement="top">
+          <el-table-column v-if="columns[6].visible" :label="t('sysUser.createTime')" align="center" prop="createTime" width="160">
+            <template #default="scope">
+              <span>{{ scope.row.createTime }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column :label="t('sysUser.operation')" fixed="right" align="right" width="180" class-name="small-padding fixed-width">
+            <template #default="scope">
+              <div class="table-row-actions">
+                <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.edit')" placement="top">
                   <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
                 </el-tooltip>
                 <el-tooltip v-if="scope.row.userId !== 1" :content="t('common.delete')" placement="top">
@@ -175,56 +143,49 @@
                   <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" icon="Key" @click="handleResetPwd(scope.row)"></el-button>
                 </el-tooltip>
 
-                  <el-tooltip v-if="scope.row.userId !== 1" :content="t('sysUser.authRole')" placement="top">
-                    <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)"></el-button>
-                  </el-tooltip>
-                </div>
+                <el-tooltip v-if="scope.row.userId !== 1" :content="t('sysUser.authRole')" placement="top">
+                  <el-button v-hasPermi="['system:user:edit']" link type="primary" icon="CircleCheck" @click="handleAuthRole(scope.row)"></el-button>
+                </el-tooltip>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div v-else v-loading="loading" class="mobile-card-list">
+          <MobileDataCard
+            v-for="row in userList"
+            :key="row.userId"
+            :title="row.nickName || row.userName"
+            :subtitle="row.userName"
+            :fields="[
+              { label: t('sysUser.dept'), value: row.deptName },
+              { label: t('sysUser.phonenumber'), value: row.phonenumber },
+              { label: t('sysUser.createTime'), value: row.createTime }
+            ]"
+          >
+            <template #status>
+              <el-switch v-if="row.userId !== 1" v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
+            </template>
+            <template #actions>
+              <template v-if="row.userId !== 1">
+                <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleUpdate(row as any)">{{
+                  t('common.edit')
+                }}</el-button>
+                <el-button v-hasPermi="['system:user:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+                  t('common.delete')
+                }}</el-button>
+                <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" size="small" @click="handleResetPwd(row)">{{
+                  t('sysUser.resetPwd')
+                }}</el-button>
+                <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleAuthRole(row)">{{
+                  t('sysUser.authRole')
+                }}</el-button>
               </template>
-            </el-table-column>
-          </el-table>
-          <div v-else v-loading="loading" class="mobile-card-list">
-            <MobileDataCard
-              v-for="row in userList"
-              :key="row.userId"
-              :title="row.nickName || row.userName"
-              :subtitle="row.userName"
-              :fields="[
-                { label: t('sysUser.dept'), value: row.deptName },
-                { label: t('sysUser.phonenumber'), value: row.phonenumber },
-                { label: t('sysUser.createTime'), value: row.createTime }
-              ]"
-            >
-              <template #status>
-                <el-switch v-if="row.userId !== 1" v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
-              </template>
-              <template #actions>
-                <template v-if="row.userId !== 1">
-                  <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleUpdate(row as any)">{{
-                    t('common.edit')
-                  }}</el-button>
-                  <el-button v-hasPermi="['system:user:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
-                    t('common.delete')
-                  }}</el-button>
-                  <el-button v-hasPermi="['system:user:resetPwd']" link type="primary" size="small" @click="handleResetPwd(row)">{{
-                    t('sysUser.resetPwd')
-                  }}</el-button>
-                  <el-button v-hasPermi="['system:user:edit']" link type="primary" size="small" @click="handleAuthRole(row)">{{
-                    t('sysUser.authRole')
-                  }}</el-button>
-                </template>
-              </template>
-            </MobileDataCard>
-            <el-empty v-if="!loading && !userList?.length" :description="t('sysUser.emptyData')" />
-          </div>
+            </template>
+          </MobileDataCard>
+          <empty-state v-if="!loading && !userList?.length" :description="t('sysUser.emptyData')" />
+        </div>
 
-          <pagination
-            v-show="total > 0"
-            v-model:page="queryParams.pageNum"
-            v-model:limit="queryParams.pageSize"
-            :total="total"
-            @pagination="getList"
-          />
-        </el-card>
+        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
       </el-col>
     </el-row>
 
@@ -392,7 +353,7 @@
         </div>
       </template>
     </el-dialog>
-  </div>
+  </page-container>
 </template>
 
 <script setup name="User" lang="ts">
@@ -458,7 +419,7 @@ const columns = ref<FieldOption[]>([
 ]);
 
 const deptTreeRef = ref<ElTreeInstance>();
-const queryFormRef = ref<ElFormInstance>();
+const searchPanelRef = ref<{ resetFields: () => void }>();
 const userFormRef = ref<ElFormInstance>();
 const uploadRef = ref<ElUploadInstance>();
 const formDialogRef = ref<ElDialogInstance>();
@@ -600,7 +561,7 @@ const handleQuery = () => {
 /** 重置按钮操作 */
 const resetQuery = () => {
   dateRange.value = ['', ''];
-  queryFormRef.value?.resetFields();
+  searchPanelRef.value?.resetFields();
   queryParams.value.pageNum = 1;
   queryParams.value.deptId = undefined;
   deptTreeRef.value?.setCurrentKey(undefined);
@@ -825,19 +786,3 @@ function markPrimaryDeptDisabled(nodes: DeptTreeVO[], primaryId?: number | strin
   });
 }
 </script>
-
-<style lang="scss" scoped>
-// 方案 B 搜索区：顶部标签紧凑化，控件 min-width 自适应（全局已解除 68px/240px 写死）
-.search-form-top {
-  :deep(.el-form-item) {
-    margin-right: 16px;
-    margin-bottom: 10px;
-  }
-
-  :deep(.el-form-item__label) {
-    margin-bottom: 4px;
-    font-size: 12px;
-    color: var(--text-secondary, #64748b);
-  }
-}
-</style>

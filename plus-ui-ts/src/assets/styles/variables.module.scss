@@ -40,7 +40,9 @@
   --btn-radius: #{$btn-radius};
   --input-radius: #{$input-radius};
   --page-padding: #{$page-padding};
+  --page-padding-compact: #{$page-padding-compact};
   --table-row-height: #{$table-row-height};
+  --table-row-height-compact: #{$table-row-height-compact};
   --navbar-height: #{$navbar-height};
   --tags-view-height: #{$tags-view-height};
   --sidebar-width: #{$sidebar-width};
@@ -67,6 +69,7 @@
   --glass-border: #{$glass-border};
 
   --font-family: #{$font-family};
+  --el-font-family: var(--font-family);
   --font-size-xs: #{$font-size-xs};
   --font-size-sm: #{$font-size-sm};
   --font-size-base: #{$font-size-base};
@@ -119,11 +122,12 @@
   --el-menu-item-height: 44px;
 
   --fixedHeaderBg: #ffffff;
-  --tableHeaderBg: #f8f8f9;
-  --tableHeaderTextColor: #515a6e;
+  // 遗留表头变量：对齐 $table-header-*（slate elevated / secondary）
+  --tableHeaderBg: #{$table-header-bg};
+  --tableHeaderTextColor: #{$table-header-text};
 
   --border-color: #e8e8e8;
-  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），下个版本移除
+  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），勿删以免旧样式失效
 
   // 全屏遮罩（MegaMenu / 抽屉等）
   --overlay-mask: rgba(15, 23, 42, 0.28);
@@ -143,7 +147,7 @@ html.dark {
   --semantic-danger-light: rgba(239, 68, 68, 0.14);
   --semantic-info-light: rgba(99, 102, 241, 0.14);
 
-  --bg-page: #0f172a;
+  --bg-page: #{$bg-page-dark};
   --bg-card: #1e293b;
   --bg-elevated: #334155;
   --bg-tooltip: #0f172a;
@@ -171,8 +175,8 @@ html.dark {
   --subMenuTitleHover: rgba(148, 163, 184, 0.14);
 
   --fixedHeaderBg: #171819;
-  --tableHeaderBg: var(--el-bg-color);
-  --tableHeaderTextColor: var(--el-text-color);
+  --tableHeaderBg: var(--bg-elevated);
+  --tableHeaderTextColor: var(--text-secondary);
 
   .el-tree-node__content {
     --el-color-primary-light-9: #262727;
@@ -197,7 +201,7 @@ html.dark {
   --tags-view-active-border-color: var(--el-color-primary-light-5);
 
   --border-color: #37373a;
-  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），下个版本移除
+  --brder-color: var(--border-color); // 兼容别名（拼写错误遗留），勿删以免旧样式失效
 
   --overlay-mask: rgba(0, 0, 0, 0.55);
 }
@@ -228,8 +232,6 @@ $base-sub-menu-hover: var(--subMenuHover);
 $base-sub-menu-title-hover: var(--subMenuTitleHover);
 
 $fixed-header-bg: var(--fixedHeaderBg);
-$table-header-bg: var(--tableHeaderBg);
-$table-header-text-color: var(--tableHeaderTextColor);
 
 $--color-primary: $brand-primary;
 $--color-success: $semantic-success;
@@ -257,4 +259,10 @@ $base-sidebar-width: $sidebar-width;
   warningColor: $--color-warning;
   brandPrimary: $brand-primary;
   navbarHeight: $navbar-height;
+  pagePadding: $page-padding;
+  pagePaddingCompact: $page-padding-compact;
+  tableRowHeight: $table-row-height;
+  tableRowHeightCompact: $table-row-height-compact;
+  bgPage: $bg-page;
+  fontFamily: $font-family;
 }
