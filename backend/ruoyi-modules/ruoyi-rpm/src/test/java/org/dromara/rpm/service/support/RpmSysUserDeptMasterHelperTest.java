@@ -53,7 +53,7 @@ class RpmSysUserDeptMasterHelperTest {
         when(userDeptMapper.selectLeaderUserIdsByDeptId(10L)).thenReturn(List.of(101L, 102L));
 
         assertEquals(List.of(101L, 102L), helper.selectDeptLeaderIdsById(10L));
-        verify(deptMapper, never()).selectOne(any());
+        verify(deptMapper, never()).selectById(any());
     }
 
     @Test
@@ -62,7 +62,7 @@ class RpmSysUserDeptMasterHelperTest {
         SysDept dept = new SysDept();
         dept.setDeptId(10L);
         dept.setLeader(99L);
-        when(deptMapper.selectOne(any())).thenReturn(dept);
+        when(deptMapper.selectById(10L)).thenReturn(dept);
 
         assertEquals(List.of(99L), helper.selectDeptLeaderIdsById(10L));
     }
@@ -70,7 +70,7 @@ class RpmSysUserDeptMasterHelperTest {
     @Test
     void selectDeptLeaderIdsById_shouldReturnEmptyWhenNoLeader() {
         when(userDeptMapper.selectLeaderUserIdsByDeptId(10L)).thenReturn(List.of());
-        when(deptMapper.selectOne(any())).thenReturn(null);
+        when(deptMapper.selectById(10L)).thenReturn(null);
 
         assertEquals(List.of(), helper.selectDeptLeaderIdsById(10L));
         assertEquals(List.of(), helper.selectDeptLeaderIdsById(null));

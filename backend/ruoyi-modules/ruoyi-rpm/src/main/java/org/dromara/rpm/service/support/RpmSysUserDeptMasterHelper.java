@@ -113,9 +113,7 @@ public class RpmSysUserDeptMasterHelper {
         if (fromMembership != null && !fromMembership.isEmpty()) {
             return fromMembership;
         }
-        SysDept dept = deptMapper.selectOne(new LambdaQueryWrapper<SysDept>()
-            .select(SysDept::getDeptId, SysDept::getLeader)
-            .eq(SysDept::getDeptId, deptId));
+        SysDept dept = deptMapper.selectById(deptId);
         if (dept != null && dept.getLeader() != null) {
             return List.of(dept.getLeader());
         }
