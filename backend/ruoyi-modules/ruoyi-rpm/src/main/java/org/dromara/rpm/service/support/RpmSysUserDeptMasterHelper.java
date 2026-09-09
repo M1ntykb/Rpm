@@ -95,4 +95,28 @@ public class RpmSysUserDeptMasterHelper {
         }
         return map;
     }
+
+    /**
+     * 组织负责人：优先 {@code sys_user_dept.is_leader}，否则回退 {@code sys_dept.leader}。
+     *
+     * <p>流程变量装配（{@code putDeptRouteVars}）在 RPM 从库事务内调用，必须走主库新事务，
+     * 不可经 {@link org.dromara.common.core.service.DeptService} 以免 SQL 落到
+     * {@code rpm_research_project}（无 {@code sys_user_dept}）。</p>
+     */
+    @DS("master")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public List<Long> selectDeptLeaderIdsById(Long deptId) {
+        if (deptId == null) {
+            return List.of();
+        }
+        List<Long> fromMembership = userDeptMapper.selectLeaderUserIdsByDeptId(deptId);
+        if (fromMembership != null && !fromMembership.isEmpty()) {
+            return fromMembership;
+        }
+        SysDept dept = deptMapper.selectById(deptId);
+        if (dept != null && dept.getLeader() != null) {
+            return List.of(dept.getLeader());
+        }
+        return List.of();
+    }
 }
