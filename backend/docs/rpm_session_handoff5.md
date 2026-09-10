@@ -4856,3 +4856,62 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 6. [ ] iHateCoward：本段追加确认后即完成本日「喊到再写」任务。
 
 ---
+
+## 续接工作记录（2026-09-09，闭环 09-07 未决）
+
+> 追加时间：2026-09-09（本节于 2026-09-10 随 #7/#8 对齐一并入库）。按用户「根据 handoff5 中 9-7 日的未决项继续完成」执行。本窗口已把 PR #2 合入并 push；当时 github 与 origin HEAD 均为 `e551e03`。
+
+### 一、09-07 未决对照
+
+| # | 09-07 未决 | 本窗口结果 |
+|---|------------|------------|
+| 1 | 审合 PR #2 | **已合 GitHub**。merge commit `e551e03`（合前补 theme.test.ts CRLF 断言 `d402e04`）。本机 theme 单测 6/6。Vite/后端未起，**未做登录后用户管理/申报计划点击验收** |
+| 2 | 处理 PR #1 | **已关未合**。与 #3/#4/#5 重叠；FIND-12/13 仍暂缓，分支留作摘取 |
+| 3 | 从库再核 Outbox | **本机+远程均已对齐官方 schema**。mint 草稿列与实体不一致；空表 DROP 后按 `rpm_workflow_outbox_module.sql` 重建（含 `claim_token`） |
+| 4 | FIND-12/13 | **仍暂缓** |
+| 5 | 5.5 真 OCR | **附件已换 docx，真 parse 未跑**（未假 `recordApply`） |
+| 6 | iHateCoward 日终 | 本段即续写 |
+
+### 二、Git（收工口径 · 09-09）
+
+| 项 | 说明 |
+|----|------|
+| GitHub / Gitea `master` | 当时 tip `e551e03`（PR #2 merged；PR #1 closed not merged） |
+| Outbox 列 | 与 `RpmWorkflowOutbox` 官方 CREATE 一致 |
+
+---
+
+## 2026-09-10 当日工作量总览（handoff5 · #6/#7/#8 合入与 Outbox 活链路）
+
+> 追加时间：2026-09-10。相对 09-07～09-09：后端 FIND 留量由 mint 抽 PR 合入 GitHub `master` tip `3439d80`；本机已 ff 对齐；公司仓随本提交一并追平。细节以 GitHub PR 与本机联调为准，不编造未跑项。
+
+### 一、按线汇总
+
+| 线 | 主题 | 状态 |
+|----|------|------|
+| A | PR #2 UI token / 字体 / Page（`system/user`、`rpm/apply/plan`） | **已合** `e551e03`（09-09） |
+| B | PR #3 Outbox / #4 FIND-06 / #5 Query·Save BO·VO | **已合** `a96ed49` / `21fcf99` / `0168904` |
+| C | PR #1 megapack | **关闭不重开**；留量改抽 #7 FIND-18、#8 FIND-16（及联调修复 #6） |
+| D | Outbox 活链路 e2e | 项目 **400001** `submit`/`pre` → Outbox **SUCCEEDED** + `flow_instance_id` 回写。联调踩坑：计划需 **NEW_APPLY**；`putDeptRouteVars` 从库缺 `sys_user_dept` → **520827** |
+| E | PR #6 `putDeptRouteVars` → `RpmSysUserDeptMasterHelper`（@DS master + REQUIRES_NEW） | **已合** `0caf8bc` |
+| F | PR #7 FIND-18 状态字面量 → `RpmProjectStatus` | **已合** `9556988` |
+| G | PR #8 FIND-16 `ErrorHttpMapping` | **已合** `3439d80`（当前 tip） |
+| H | 验收口径 | API smoke **绿**；Vite 在 **:80**；**完整浏览器登录 UI 未做** |
+
+### 二、Git / PR（收工时口径）
+
+| 项 | 说明 |
+|----|------|
+| GitHub `master` tip（合入后） | `3439d80` `feat(web): FIND-16 抽出 ErrorHttpMapping … (#8)` |
+| 其上序 | `9556988` (#7) ← `0caf8bc` (#6) ← `e551e03` (#2) ← … ← `0168904` (#5) |
+| 仍暂缓 | FIND-12/13；5.5 真 OCR parse；完整浏览器登录 UI |
+| 本机对齐 | ff `github/master` → `3439d80` 后追加本节并双远程 push |
+
+### 三、未决 / 建议下一窗口
+
+1. [ ] 完整浏览器登录 UI：用户管理 / 申报计划 Page 组件与草稿 400001 真识别路径目视验收。
+2. [ ] 5.5 真 OCR：`parseTask` 跑通（勿假 `recordApply`）。
+3. [ ] FIND-12/13（若做，从已关 PR #1 分支只摘 API 层另开 PR）。
+4. [ ] 工作区残留（按需另提）：Outbox 对齐/运维脚本、e2e 临时日志与 token、`.tmp-pr2/` — **默认不入库**。
+
+---
