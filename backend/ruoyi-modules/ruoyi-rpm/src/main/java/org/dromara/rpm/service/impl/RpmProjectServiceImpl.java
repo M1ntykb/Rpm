@@ -413,7 +413,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             lqw.orderByDesc(RpmProject::getCreateTime);
         } else {
             lqw.eq(StringUtils.isNotBlank(bo.getProjectStatusEq()), RpmProject::getProjectStatus, bo.getProjectStatusEq());
-            lqw.notIn(StringUtils.isBlank(bo.getProjectStatusEq()), RpmProject::getProjectStatus, "CLOSED", "ARCHIVED");
+            lqw.notIn(StringUtils.isBlank(bo.getProjectStatusEq()), RpmProject::getProjectStatus, RpmProjectStatus.CLOSED, RpmProjectStatus.ARCHIVED);
             lqw.orderByDesc(RpmProject::getCreateTime);
         }
         return lqw;
@@ -429,7 +429,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         validateLeaderAndDept(add.getLeaderUserId(), add.getUndertakingDeptId());
         add.setApplyStatus(APPLY_DRAFT);
         if (StringUtils.isBlank(add.getProjectStatus())) {
-            add.setProjectStatus("PREPARING");
+            add.setProjectStatus(RpmProjectStatus.PREPARING);
         }
         if (add.getTotalBudgetAmount() == null) {
             add.setTotalBudgetAmount(java.math.BigDecimal.ZERO);
@@ -1108,7 +1108,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         String beforeProjectStatus = p.getProjectStatus();
         p.setApplyStatus(APPLY_FORMAL);
         p.setFormalApplyTime(new Date());
-        p.setProjectStatus("APPROVING");
+        p.setProjectStatus(RpmProjectStatus.APPROVING);
         try {
             projectWorkflowCoordinator.startProjectApprovalFlow(p);
         } catch (Exception ex) {
@@ -1121,7 +1121,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_FORMAL,
             "提交正式申报", LoginHelper.getUserId(), new Date());
         projectStatusLogService.save(
-            p, "PROJECT_STATUS", "project_status", beforeProjectStatus, "APPROVING",
+            p, "PROJECT_STATUS", "project_status", beforeProjectStatus, RpmProjectStatus.APPROVING,
             "提交正式申报进入立项审批", LoginHelper.getUserId(), new Date());
         touchProjectApply(pa, APPLY_FORMAL);
         return true;
@@ -1134,7 +1134,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
-        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+        if (!RpmProjectStatus.IN_PROGRESS.equals(p.getProjectStatus())) {
             throw RpmProjectLifecycleErrorMessages.completeInProgressOnly();
         }
         assertClosureSubmitOperator(p);
@@ -1237,7 +1237,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             }
             Date now = new Date();
             if (approved) {
-                p.setProjectStatus("PREPARING");
+                p.setProjectStatus(RpmProjectStatus.PREPARING);
                 if (StringUtils.isBlank(p.getProjectNo())) {
                     p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
                 }
@@ -1251,7 +1251,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             }
             String beforeApply = p.getApplyStatus();
             p.setApplyStatus(APPLY_DRAFT);
-            p.setProjectStatus("PREPARING");
+            p.setProjectStatus(RpmProjectStatus.PREPARING);
             p.setFlowInstanceId(null);
             baseMapper.updateById(p);
             insertPreApplyWorkflowApprovalIfAbsent(p, false, message, operatorId, flowInstanceId);
@@ -1269,17 +1269,17 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             if (p == null) {
                 throw RpmApprovalErrorMessages.projectNotFound();
             }
-            if (!PROJECT_STATUS_CLOSING.equals(p.getProjectStatus()) && !"IN_PROGRESS".equals(p.getProjectStatus())) {
+            if (!PROJECT_STATUS_CLOSING.equals(p.getProjectStatus()) && !RpmProjectStatus.IN_PROGRESS.equals(p.getProjectStatus())) {
                 return true;
             }
             String before = p.getProjectStatus();
-            p.setProjectStatus("COMPLETED");
+            p.setProjectStatus(RpmProjectStatus.COMPLETED);
             if (p.getActualEndDate() == null) {
                 p.setActualEndDate(new Date());
             }
             baseMapper.updateById(p);
             projectStatusLogService.save(
-                p, "PROJECT_STATUS", "project_status", before, "COMPLETED",
+                p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.COMPLETED,
                 "结题完结审批通过", operatorId, new Date());
             return true;
         });
@@ -1297,13 +1297,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 return true;
             }
             String before = p.getProjectStatus();
-            p.setProjectStatus("IN_PROGRESS");
+            p.setProjectStatus(RpmProjectStatus.IN_PROGRESS);
             baseMapper.updateById(p);
             String logRemark = StringUtils.isNotBlank(message)
                 ? "结题完结审批未通过：" + message.trim()
                 : "结题完结审批未通过，恢复在研";
             projectStatusLogService.save(
-                p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+                p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.IN_PROGRESS,
                 logRemark, operatorId, new Date());
             return true;
         });
@@ -1325,11 +1325,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw RpmProjectLifecycleErrorMessages.terminateAlreadyTerminal();
         }
-        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+        if (!RpmProjectStatus.IN_PROGRESS.equals(p.getProjectStatus())) {
             throw RpmProjectLifecycleErrorMessages.terminateInProgressOnly();
         }
         String before = p.getProjectStatus();
-        p.setProjectStatus("TERMINATED");
+        p.setProjectStatus(RpmProjectStatus.TERMINATED);
         if (p.getActualEndDate() == null) {
             p.setActualEndDate(new Date());
         }
@@ -1338,7 +1338,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             ? "在研项目终止：" + remark.trim()
             : "在研项目终止";
         projectStatusLogService.save(
-            p, "PROJECT_STATUS", "project_status", before, "TERMINATED",
+            p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.TERMINATED,
             logRemark, operatorId, new Date());
         return true;
     }
@@ -1351,18 +1351,18 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
-        if (!"TERMINATED".equals(p.getProjectStatus())) {
+        if (!RpmProjectStatus.TERMINATED.equals(p.getProjectStatus())) {
             throw RpmProjectLifecycleErrorMessages.restoreRequiresTerminated();
         }
         String before = p.getProjectStatus();
-        p.setProjectStatus("IN_PROGRESS");
+        p.setProjectStatus(RpmProjectStatus.IN_PROGRESS);
         p.setActualEndDate(null);
         baseMapper.updateById(p);
         String logRemark = org.dromara.common.core.utils.StringUtils.isNotBlank(restoreRemark)
             ? "恢复在研：" + restoreRemark.trim()
             : "科研管理员恢复在研";
         projectStatusLogService.save(
-            p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+            p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.IN_PROGRESS,
             logRemark, operatorId, new Date());
         return true;
     }
@@ -1373,7 +1373,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (p == null) {
             throw RpmApprovalErrorMessages.projectNotFound();
         }
-        if (!"IN_PROGRESS".equals(p.getProjectStatus())) {
+        if (!RpmProjectStatus.IN_PROGRESS.equals(p.getProjectStatus())) {
             throw RpmProjectGuardErrorMessages.notInProgress();
         }
     }
@@ -1513,7 +1513,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             String status = processEvent.getStatus();
             if ("finish".equals(status)) {
                 String before = p.getProjectStatus();
-                p.setProjectStatus("IN_PROGRESS");
+                p.setProjectStatus(RpmProjectStatus.IN_PROGRESS);
                 p.setApprovePassTime(new Date());
                 if (StringUtils.isBlank(p.getProjectNo())) {
                     p.setProjectNo(generateProjectNo(p.getProjectCategory(), p.getProjectKind()));
@@ -1521,7 +1521,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 updateByIdAssigningProjectNo(p);
                 insertFormalWorkflowApprovalPassIfAbsent(p, processEvent);
                 projectStatusLogService.save(
-                    p, "PROJECT_STATUS", "project_status", before, "IN_PROGRESS",
+                    p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.IN_PROGRESS,
                     "立项审批通过", LoginHelper.getUserId(), new Date());
                 return;
             }
@@ -1529,14 +1529,14 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 String beforeApply = p.getApplyStatus();
                 String beforeProject = p.getProjectStatus();
                 p.setApplyStatus(APPLY_PRE);
-                p.setProjectStatus("PREPARING");
+                p.setProjectStatus(RpmProjectStatus.PREPARING);
                 p.setFlowInstanceId(null);
                 baseMapper.updateById(p);
                 projectStatusLogService.save(
                     p, "APPLY_STATUS", "apply_status", beforeApply, APPLY_PRE,
                     "立项审批未通过，退回预申报", LoginHelper.getUserId(), new Date());
                 projectStatusLogService.save(
-                    p, "PROJECT_STATUS", "project_status", beforeProject, "PREPARING",
+                    p, "PROJECT_STATUS", "project_status", beforeProject, RpmProjectStatus.PREPARING,
                     "立项审批未通过，回到筹备状态", LoginHelper.getUserId(), new Date());
                 log.info("项目审批流程结束且未通过，projectId={}, processStatus={}", projectId, status);
             }
@@ -1555,8 +1555,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (isTerminalForBusinessWrite(p.getProjectStatus())) {
             throw RpmProjectGuardErrorMessages.applyBudgetReadCompleted();
         }
-        if (!"PREPARING".equals(p.getProjectStatus()) && !"APPROVING".equals(p.getProjectStatus())
-            && !"IN_PROGRESS".equals(p.getProjectStatus())) {
+        if (!RpmProjectStatus.PREPARING.equals(p.getProjectStatus()) && !RpmProjectStatus.APPROVING.equals(p.getProjectStatus())
+            && !RpmProjectStatus.IN_PROGRESS.equals(p.getProjectStatus())) {
             throw RpmProjectGuardErrorMessages.applyBudgetReadStage();
         }
     }
@@ -1586,7 +1586,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return;
         }
         String ps = p.getProjectStatus();
-        if ("CLOSED".equals(ps) || "ARCHIVED".equals(ps)) {
+        if (RpmProjectStatus.CLOSED.equals(ps) || RpmProjectStatus.ARCHIVED.equals(ps)) {
             throw RpmProjectGuardErrorMessages.projectFileWriteForbidden();
         }
     }
