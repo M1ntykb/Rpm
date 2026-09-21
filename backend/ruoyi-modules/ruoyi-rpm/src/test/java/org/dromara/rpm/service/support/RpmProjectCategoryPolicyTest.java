@@ -39,4 +39,22 @@ class RpmProjectCategoryPolicyTest {
         assertEquals("C", RpmProjectCategoryPolicy.defaultCategoryForKind(RpmProjectKind.STANDARD, null));
         assertEquals("B", RpmProjectCategoryPolicy.defaultCategoryForKind(RpmProjectKind.STANDARD, "b"));
     }
+
+    @Test
+    void lockKindOnInsert_planPurposeOverridesClient() {
+        assertEquals(RpmProjectKind.OPEN_TOPIC,
+            RpmProjectCategoryPolicy.lockKindOnInsert(RpmProjectKind.STANDARD, "OPEN_TOPIC"));
+        assertEquals(RpmProjectKind.COOP_RD,
+            RpmProjectCategoryPolicy.lockKindOnInsert(RpmProjectKind.STANDARD, "COOP_RD"));
+        assertEquals(RpmProjectKind.STANDARD,
+            RpmProjectCategoryPolicy.lockKindOnInsert(RpmProjectKind.OPEN_TOPIC, "NEW_APPLY"));
+    }
+
+    @Test
+    void lockKindOnInsert_noPlan_keepsRequested() {
+        assertEquals(RpmProjectKind.OPEN_TOPIC,
+            RpmProjectCategoryPolicy.lockKindOnInsert(RpmProjectKind.OPEN_TOPIC, null));
+        assertEquals(RpmProjectKind.STANDARD,
+            RpmProjectCategoryPolicy.lockKindOnInsert(null, null));
+    }
 }

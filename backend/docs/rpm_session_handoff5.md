@@ -4915,3 +4915,86 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 4. [ ] 工作区残留（按需另提）：Outbox 对齐/运维脚本、e2e 临时日志与 token、`.tmp-pr2/` — **默认不入库**。
 
 ---
+
+## 2026-09-21 升类闭环 + 开放/合作申报对齐验收（handoff5 · §9 落地）
+
+### 一、范围与口径
+
+- 不做降类；升类只补窗口数据与真实审批闭环（C→B 驳回回类、C→B 通过、B→A 通过）。
+- 开放/合作申报对齐标准页（预算表 + OCR 识别填充），立项后复用现有在研/结题模块，不复制菜单。
+- 专用样本：`490101`（`HKYGS2026-C-UPGE2E`），**未占用** 演示在研 `400003`；专项在研 `490201` / `490202`（编号 K/H）。
+
+### 二、已完成
+
+| 线 | 内容 | 关键落点 / 证据 |
+|----|------|----------------|
+| A 数据 | 从库补幂等窗口 `PLAN-2026-A-UPG`（`plan_id=300015`） | `script/sql/rpm_plan_purpose_project_kind_slave_patch.sql`；本机+远程从库已执行 |
+| A 体验 | 升类页空合格源提示、草稿删除、快照差异 | `upgrade/index.vue`；`RpmProjectUpgradeController` 新增 `DELETE /{id}` |
+| A 真闭环 | 跨级 `520151`、专项 `520153`、C→B 真驳（项目仍 C、单 `REJECTED`）、C→B 真过（B，编号不变，`status_log` 有 `project_category`）、B→A 真过（A，编号不变）、并行草稿 `520150` | 升级单 `2101935573298487297` / `2101942805612371970` / `2101943955501785089`；E2E 脚本 `backend/script/shell/rpm_upgrade_special_e2e.py` |
+| B 申报复用 | 抽出 `RpmProjectApplyWorkspace`；标准/专项申报页均为薄封装；专项锁定 O 类、接指南/协议附件、OCR 预览复用 | `project/index.vue` / `special/SpecialApplyPage.vue` / `components/RpmProjectApplyWorkspace.vue` |
+| B 后端收口 | 插入锁 `project_kind`（按计划用途）；提交校验 `520839` / `520840`；新草稿 kind/类别断言通过 | `RpmProjectCategoryPolicy.lockKindOnInsert`；`RpmProjectSpecialExtSupport.assertRequiredOnSubmit`；E2E 新草稿 `2101945137603452930` / `2101945150152810498` |
+| C 管理生命周期 | 专项管理检索 + 在研/结题分态 + 经费/里程碑/过程跳转；详情展示 `openExt`/`coopExt` 并继续隐藏升类入口 | `special/SpecialManagePage.vue` / `manage/components/ProjectDetailContent.vue` |
+| D 生命周期抽验 | 专项各插 1 条里程碑 + 1 条成果并回读；结题接口可访问；标准列表隔离 total=0；专员看不到他人专项草稿 | 本轮 E2E 脚本全绿（15:57） |
+| D 单测 | 25 用例全绿 | `RpmProjectCategoryPolicyTest` / `RpmProjectSpecialExtSupportTest` / `RpmProjectUpgradeServiceImplTest` / `RpmProjectServiceImplLifecycleValidationTest` / `RpmWorkflowOutboxWriteBackTest` |
+
+### 三、联调踩坑（续接勿踩）
+
+1. `GET /rpm/project/upgrade/list` 500：`MapstructUtils` 找不到 `RpmProjectUpgrade` → `RpmProjectUpgradeVo` 转换器。已在 `RpmProjectUpgradeVo` 补 `@AutoMapper(target = RpmProjectUpgrade.class)`，并把 `queryPageList` 改为先查实体再手动 `toVo`。需重启 8080 或 `mvn -pl ruoyi-modules/ruoyi-rpm -am -Pdev -DskipTests install` 后生效。
+2. 升类审批节点 `admin_approve` 权限是 `role:2003`，**驳回/通过必须用 `rpm_admin`**（或给 `ignore=true`）；`backProcess` 已补 `FlowParams.ignore(...)`（`FlwTaskServiceImpl`），否则超管也会被 Warm-Flow 权限拦截。
+3. Outbox 回写后 `flow_instance`/`flow_task`/`flow_user` 偶发 `tenant_id=NULL`，导致待办列表查不到。E2E 已用 `stamp_flow_tenant` SQL 兜底打租户；根因待查（可能 after-commit 异步起流时租户上下文未传递）。
+4. 申报预算保存必须带 **33 个固定模板科目**（`D01`–`D31` + `I01`/`I02`），否则 `520234`；E2E 已按模板造数。
+5. 本机 MinIO `/rpm/oss/upload` 500，OCR docx 真解析跳过；未用 400001 txt 作假。
+6. `mvn install` 被运行中的 `java.exe` 锁住 `ruoyi-workflow-5.5.2.jar`，本轮只 `package`。收工前需重启后端并 `install` / IDEA Rebuild。
+
+### 四、待执行（下一窗口）
+
+- [x] 重启 8080 后复跑 `python backend/script/shell/rpm_upgrade_special_e2e.py` 确认 `GET /rpm/project/upgrade/list` 不再 500（16:11 已验：`rows 3`）。
+- [x] `flow_instance.business_id` 截断修复：雪花幂等键 43 字符超 `varchar(40)`，4 单专项预申报 Outbox DEAD/FAILED。补丁 `script/sql/rpm_flow_instance_business_id_len_patch.sql`（→128）本机+远程主库已执行；DEAD 两单经 `POST /rpm/workflow/outbox/{id}/replay` 重放，4 单全 SUCCEEDED，`flow_instance_id` 已回写，死信清零。
+- [x] OCR + 附件预览全量检测（`script/shell/rpm_oss_ocr_preview_audit.py`，39/39 PASS）：MinIO 500 根因=本机 9000 未启动。**已实现 OSS 故障转移**（`OssClient` + `OssFailoverConfig`，零 DDL）：`sys_oss_config.ext1` 写 `{"failover":{endpoint,accessKey,secretKey,bucketName,...}}`，主端连接失败自动切备端并熔断 60s 回探；读操作主端 404 回源备端；`exists` 双端独立探测、全挂才报错。当前 minio/image 主端=`127.0.0.1:9000`、备端=`172.16.17.102:9994`，本机 MinIO 不启动也能上传/预览/识别。parseTask 真解析跑通：docx 夹具 SUCCESS（viaOcr=false，文本抽取 1027ms）；存量 PDF 申报表 SUCCESS 23 字段。预览矩阵全绿：office-pdf（LibreOffice）/native-image/content-text/native-pdf/as-pdf(98KB)/download(PK、%PDF、PNG 魔数)/listByIds/content 签名 URL。单测 `OssFailoverConfigTest` 4/4。
+- [x] 存量数据迁移：本机 MinIO（rpm-minio-sse 容器）已恢复；`script/shell/rpm_minio_local_to_remote_sync.py` 将本机独有的 2084 系列 `.doc/.docx` 及占位文件共 3 个对象补拷到远端（幂等，可重跑）。「头像.jpg 实为 PNG」属存量后缀误标，仅记录不修。
+- [x] warm-flow tenant_id 根治：`RpmWorkflowOutboxConsumer.processById` 的 `TenantHelper.ignore` 原来包住整个处理段（含起流），导致 flow_instance/flow_task/flow_user 的 INSERT 跳过租户插件、tenant_id 恒 NULL。已改为「仅认领/读取段忽略租户」，起流段恢复正常租户写入；验证脚本 `script/shell/rpm_flow_tenant_verify.py`：新实例 tenant_id=000000，待办列表可见（修复前查不到）。`WarmFlowConfig` 另注册 `WarmFlowTenantHandler`（warm-flow 1.8.5 该钩子空转，仅作未来兜底）。
+- [ ] 扫描件 OCR（Tesseract/unlimited）未实测：库内暂无纯扫描样本，PDF 走文本层未触发 OCR_FULL。样本生成脚本已备好 `script/shell/rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF），明日执行。
+- [ ] 恢复 Vite 做浏览器端附件预览对话框目视验收（接口已全绿）。
+
+---
+
+## 2026-09-21 当日工作量总览（handoff5 · 升类闭环 + 专项对齐 + OSS 容错 + 流程租户根治）
+
+> 主线：完成「升类闭环 + 开放/合作申报对齐」实施方案（plan 六条全收），并顺手修复四个联调中暴露的真实缺陷。全部接口级验收通过，单测 29 绿（rpm 25 + oss 4）。
+
+### 一、方案六条待办（全部完成）
+
+| 待办 | 结果 |
+|------|------|
+| 升类窗口 + 页面体验 | 从库补 `PLAN-2026-A-UPG`（300015，本机+远程）；升类页空合格源提示/草稿删除（`DELETE /rpm/project/upgrade/{id}`，菜单 2215）/快照差异表 |
+| 升类真实闭环 | 专用样本 490101（不占 400003）：跨级 520151、专项 520153、C→B **真驳**（仍 C、单 REJECTED）、C→B **真过**（B）、B→A **真过**（A）、编号不变、并行草稿 520150；升级单 2101935573298487297 / …805612371970 / …955501785089 |
+| 申报工作区复用 | 抽 `RpmProjectApplyWorkspace`（约 1900 行），标准/开放/合作三页薄封装；专项锁 O 类 + 指南/协议附件接入 + 预算表 + OCR 预览复用 |
+| 后端收口 | 插入按计划用途锁 kind（`lockKindOnInsert`）；提交校验 520839/520840；E2E 实测拦截均生效 |
+| 专项管理 | 检索 + 在研/结题分态 + 经费/里程碑/过程跳转；详情展示 openExt/coopExt，继续禁升类 |
+| E2E + 文档 | `rpm_upgrade_special_e2e.py` 全绿（真驳真过、隔离、专员不可见、生命周期冒烟）；lifecycle §9 落档 |
+
+### 二、联调暴露并修复的缺陷（均为真实 bug）
+
+| 缺陷 | 修复 | 验证 |
+|------|------|------|
+| 升类列表 500（VO 缺 MapStruct 映射） | `RpmProjectUpgradeVo` 补 `@AutoMapper`；`queryPageList` 改实体查询后手动 `toVo` | 重启后 list 200 rows=3 |
+| 升类办理被 Warm-Flow 权限拦截（超管也驳回不了） | `FlwTaskServiceImpl.backProcess` 把 `variables.ignore` 传给 `FlowParams`；办理用 `rpm_admin`（节点 role:2003） | 真驳/真过闭环 |
+| `flow_instance.business_id` varchar(40) 截断雪花幂等键（43 字符） | 补丁 `rpm_flow_instance_business_id_len_patch.sql` →128，本机+远程主库；DEAD 两单 replay 重放成功 | 4 单全 SUCCEEDED，死信清零 |
+| flow_* tenant_id 恒 NULL（Outbox 起的流程待办查不到） | `RpmWorkflowOutboxConsumer`：租户忽略收窄到认领/读取段，起流段恢复租户插件 | `rpm_flow_tenant_verify.py` PASS，待办可见 |
+
+### 三、OSS 容错与 OCR/预览全量检测
+
+- **MinIO 上传 500 根因**：本机 9000 未启动。落地 **OSS 故障转移**（`OssClient` + `OssFailoverConfig`，ext1 JSON 零 DDL）：主端连接失败自动切备端 + 60s 熔断回探；读 404 回源备端；exists 双端探测。单测 4/4。
+- **全量检测** `rpm_oss_ocr_preview_audit.py` 39/39 PASS：上传（RPM/系统两路）、parseTask docx 真解析 SUCCESS（文本抽取，非假 recordApply）、存量 PDF 申报表解析 23 字段、预览矩阵（office-pdf/native-image/content-text/native-pdf/as-pdf）、下载魔数、listByIds、签名 URL。
+- **存量迁移**：本机 MinIO 容器恢复（rpm-minio-sse），3 个本机独有对象补拷远端（`rpm_minio_local_to_remote_sync.py`，幂等）。
+
+### 四、明日待执行
+
+1. 扫描件 OCR 实测：`rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF → Tesseract OCR_FULL）。
+2. Vite 浏览器目视验收：附件预览对话框、升类页、专项申报/管理页。
+3. 视情况做本机→远端 MinIO 定期同步策略；生产口令轮换仍未做。
+
+### 五、Git
+
+- 本日改动已提交并推送 `github` 与 `origin`（公司仓）双远程，分支 master。
+

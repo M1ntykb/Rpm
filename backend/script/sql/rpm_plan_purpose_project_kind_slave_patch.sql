@@ -66,6 +66,16 @@ INSERT INTO rpm_apply_plan
 (plan_id, tenant_id, plan_name, plan_year, plan_code, project_category, plan_purpose, undertaking_dept_id,
  publish_time, apply_start_time, apply_end_time, plan_status, can_pre_apply, can_formal_apply,
  annual_budget_limit, single_budget_limit, guide_content, remark, create_dept, create_by, create_time, del_flag)
+SELECT 300015, '000000', '2026年度B升A升级窗口', 2026, 'PLAN-2026-A-UPG', 'A', 'UPGRADE', NULL,
+       NOW(), DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 365 DAY), '1', 'Y', 'Y',
+       NULL, NULL, '已立项B类升级A类', '升级改造回填', 103, 1, NOW(), '0'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM rpm_apply_plan WHERE plan_id = 300015 OR plan_code = 'PLAN-2026-A-UPG');
+
+INSERT INTO rpm_apply_plan
+(plan_id, tenant_id, plan_name, plan_year, plan_code, project_category, plan_purpose, undertaking_dept_id,
+ publish_time, apply_start_time, apply_end_time, plan_status, can_pre_apply, can_formal_apply,
+ annual_budget_limit, single_budget_limit, guide_content, remark, create_dept, create_by, create_time, del_flag)
 SELECT 300013, '000000', '2026年度开放性课题申报', 2026, 'PLAN-2026-K', 'O', 'OPEN_TOPIC', NULL,
        NOW(), DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 365 DAY), '1', 'Y', 'Y',
        NULL, NULL, '开放性课题窗口', '升级改造回填', 103, 1, NOW(), '0'

@@ -15,6 +15,7 @@ import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.rpm.domain.RpmAchievement;
 import org.dromara.rpm.domain.RpmBudgetExecution;
+import org.dromara.rpm.domain.RpmApplyPlan;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApply;
 import org.dromara.rpm.domain.RpmProjectApproval;
@@ -48,6 +49,7 @@ import org.dromara.rpm.domain.vo.RpmProjectProcessTraceVo;
 import org.dromara.rpm.domain.vo.RpmProjectStatusLogVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmAchievementMapper;
+import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
@@ -161,6 +163,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private static final String LEGACY_APPLY_REPORT_CODE = "APPLY_REPORT";
 
     private final RpmProjectMapper baseMapper;
+    private final RpmApplyPlanMapper applyPlanMapper;
     private final IRpmProjectDashboardService dashboardQueryService;
     private final IRpmProjectTraceService projectTraceService;
     private final IRpmProjectExportService projectExportService;
@@ -423,6 +426,17 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean insertByBo(RpmProjectSaveBo bo) {
         RpmProject add = projectFromBo(bo);
+        String planPurpose = null;
+        if (bo.getPlanId() != null) {
+            RpmApplyPlan plan = applyPlanMapper.selectById(bo.getPlanId());
+            if (plan != null) {
+                planPurpose = plan.getPlanPurpose();
+            }
+        }
+        add.setProjectKind(RpmProjectCategoryPolicy.lockKindOnInsert(add.getProjectKind(), planPurpose));
+        if (RpmProjectKind.isSpecial(add.getProjectKind())) {
+            add.setProjectCategory(RpmProjectCategoryPolicy.CATEGORY_O);
+        }
         normalizeDraftApplyFields(add);
         validEntityBeforeSave(add, true);
         // 安全：归属字段（数据权限过滤列）必须真实存在且一致，防伪造 leaderUserId/undertakingDeptId 污染归属与统计
@@ -1065,6 +1079,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
             throw RpmProjectLifecycleErrorMessages.preApplyDraftOnly();
         }
+        specialExtSupport.assertRequiredOnSubmit(projectId, p.getProjectKind());
         RpmProjectApply pa = applyValidationService.validatePreApply(p);
         String before = p.getApplyStatus();
         p.setApplyStatus(APPLY_PRE);
@@ -1102,6 +1117,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         // 仅项目负责人/创建人/申报人可提交正式申报（科研管理员 rpm_admin 与超管不受限）
         assertProjectOperator(p);
+        specialExtSupport.assertRequiredOnSubmit(projectId, p.getProjectKind());
         RpmProjectApply pa = applyValidationService.validateFormalApply(p);
         assertFormalApplyRequiredProjectFiles(projectId, p);
         String beforeApply = p.getApplyStatus();

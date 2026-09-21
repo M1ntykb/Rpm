@@ -479,7 +479,90 @@ cd RuoYi-Vue-Plus-5.X
 
 ---
 
+## 9. 升类闭环 + 开放/合作申报对齐（2026-09-21）
+
+本轮**不做降类**。标准新报仍只允许 C；升类仅 C→B、B→A；通过后 `project_id` / `project_no` 不变。开放/合作 `project_kind` 固定、类别锁定 `O`，**不走升类**。
+
+### 9.1 升类窗口与页面
+
+| 项 | 说明 |
+|----|------|
+| B→A 窗口 | 从库幂等种子 `PLAN-2026-A-UPG`（`plan_id=300015`），见 `script/sql/rpm_plan_purpose_project_kind_slave_patch.sql` |
+| 草稿删除 | `DELETE /rpm/project/upgrade/{id}`，仅 `DRAFT`，权限 `rpm:upgrade:remove`（菜单 2215） |
+| 前端 | `plus-ui-ts/src/views/rpm/project/upgrade/index.vue`：合格源为空提示、草稿删除、快照差异表 |
+
+**验收路径（须用专用 C 类在研样本，勿占用演示 `400003`）**
+
+已用专用样本 `490101`（`HKYGS2026-C-UPGE2E`，不走 `400003`）在本机真驳/真过：
+
+| 步骤 | 业务断言 | 数据落点 |
+|------|----------|----------|
+| 伪造跨级 C→A | `520151` | — |
+| 开放/合作走升类 | `520153` | — |
+| C→B 提交 → 办理页真驳回 | 项目仍为 C，升类单 `REJECTED`，编号不变 | `2101935573298487297`；办理账号 `rpm_admin`（`admin_approve` 节点权限 `role:2003`） |
+| 同项目再 C→B 真通过 | 类别 B，编号不变，`rpm_project_status_log` 有 `field_code=project_category` | `2101942805612371970` |
+| 该项目 B→A 真通过（依赖 `PLAN-2026-A-UPG`） | 类别 A，编号仍不变 | `2101943955501785089` |
+| 并行第二张升类草稿 | `520150` | — |
+| 一键抽验 | `backend/script/shell/rpm_upgrade_special_e2e.py` | 15:40/15:53/15:57 三轮全绿；升类草稿删除 `DELETE /rpm/project/upgrade/{id}` 可用 |
+
+### 9.2 开放/合作申报（复用，不复制）
+
+- 共用工作区：`plus-ui-ts/src/views/rpm/project/components/RpmProjectApplyWorkspace.vue`（列表检索、8 段正文、成员、预算表、OCR）
+- 标准申报页 `project/index.vue`、专项申报页 `special/SpecialApplyPage.vue` 均为薄封装
+- 专项差异：类别锁定 O、计划 `listPublishedApplyPlans(OPEN_TOPIC|COOP_RD)`、专项 Tab（指南/协议附件 `guideOssIds` / `agreementOssIds`）
+- 插入时按申报计划用途锁定 `project_kind`；提交校验开放必填年度+指南名（`520839`）、合作必填单位+方式（`520840`）
+- 正式立项编号：`HKYGS{年}-K*` / `HKYGS{年}-H*`
+
+### 9.3 专项管理与共用生命周期
+
+- `SpecialManagePage.vue`：检索 + 在研/结题分态，跳转经费/里程碑/过程记录（按 `projectId`，不复制菜单）
+- `ProjectDetailContent.vue`：展示 `openExt` / `coopExt`；`kind !== STANDARD` 继续隐藏升类入口与升类历史
+- 查询始终带 `projectKind`；标准列表强制 `STANDARD`，专项项目不得出现在标准申报/项目管理列表
+
+### 9.4 专项 E2E（每条赛道各一条真实项目）
+
+OCR 使用 docx 夹具，不要用草稿 `400001` 的 txt。
+
+已在 490201 / 490202 两条真实在研样本上抽验（`backend/script/shell/rpm_upgrade_special_e2e.py`）：
+
+1. 草稿保存扩展字段 + 33 行预算明细模板 + 成员部门 → `applyBudget` 200
+2. 附件识别：接口已挂 `/rpm/project/applyForm/parseTask`；本机 MinIO 500 导致 OCR 上传跳过（详见 9.5）
+3. 预申报 → 正式申报 → 审批通过 → 编号 `HKYGS2026-K-E2E` / `HKYGS2026-H-E2E`（历史样本，09-21 前已立项）
+4. 不出现在标准申报/项目管理列表 → 标准列表 `projectKind=STANDARD` 按编号查 `total=0`
+5. 管理页扩展信息可读（`openExt.guideName` / `coopExt.partnerOrgName`）；经费/里程碑/成果/结题接口按 `projectId` 均可访问；两条样本各新增 1 条里程碑 + 1 条成果并可列表回读
+6. 专员看不到他人专项草稿 → `rpm_specialist` 列表无 admin 草稿 `2101945137603452930` / `2101945150152810498`
+7. 开放缺 `openYear`/`guideName` → `520839`；合作缺 `partnerOrgName`/`cooperationMode` → `520840`
+
+**SQL（本机）**
+
+```powershell
+& F:\Code\mysql\bin\mysql.exe -uroot -p123456 --default-character-set=utf8mb4 rpm_research_project < backend/script/sql/rpm_plan_purpose_project_kind_slave_patch.sql
+& F:\Code\mysql\bin\mysql.exe -uroot -p123456 --default-character-set=utf8mb4 ry_vue_5.x < backend/script/sql/rpm_upgrade_special_dict_menu_master_patch.sql
+```
+
+**单测**
+
+```powershell
+$env:JAVA_HOME='D:\Jdk\graalvm-jdk-21.0.10+8.1'
+cd backend
+mvn -pl ruoyi-modules/ruoyi-rpm -Pdev test -DskipTests=false "-Dsurefire.failIfNoSpecifiedTests=false" "-Dtest=RpmProjectCategoryPolicyTest,RpmProjectSpecialExtSupportTest,RpmProjectUpgradeServiceImplTest,RpmProjectServiceImplLifecycleValidationTest,RpmWorkflowOutboxWriteBackTest"
+```
+
+**2026-09-21 实测**：25 用例全绿。
+
+### 9.5 遗留 / 已知风险
+
+- `GET /rpm/project/upgrade/list` 500 已修复：`RpmProjectUpgradeVo` 补 `@AutoMapper(target = RpmProjectUpgrade.class)` 且 `queryPageList` 先查实体再手动 `toVo`；重启后 E2E `upgrade list code 200 rows 3`。
+- **flow_instance.business_id 截断（已修）**：雪花 19 位 + `:rpm_project_pre_apply:1` 超官方 `varchar(40)`，Outbox 起流 4 单 DEAD/FAILED。补丁 `script/sql/rpm_flow_instance_business_id_len_patch.sql`（放宽到 128），本机+远程主库已执行；`POST /rpm/workflow/outbox/{id}/replay` 重放后 4 单全部 SUCCEEDED，死信清零。
+- **flow_instance/flow_task/flow_user tenant_id 恒 NULL**：warm-flow 自管 INSERT 不经租户插件补列，而 SELECT 会按租户过滤，导致 Outbox 起的待办在列表查不到；E2E 用 SQL 兜底打租户。根治需给 warm-flow 插入补租户上下文，暂列已知风险。
+- ~~本机 MinIO 上传 500~~ 已定位：本机 MinIO（127.0.0.1:9000）未启动，`Connection refused`。**已落地 OSS 故障转移**：`OssClient` 支持 `sys_oss_config.ext1` 的 `failover` 备端 JSON，主端连接失败自动切远端并熔断回探，读操作 404 回源备端。当前主端本机、备端 `172.16.17.102:9994`；本机 MinIO 起停均不影响上传/预览/OCR。OCR docx 真解析已跑通（parseTask SUCCESS；存量 PDF 23 字段）。
+- 热更已 `install` 并重启 `DromaraApplication`（16:09）。SnailJob 服务端未起，gRPC `TRANSIENT_FAILURE` 不影响 after-commit Outbox 回写。
+- Vite 前端未启动，浏览器目视验收未做；接口级断言已全部通过。
+
+---
+
 ## 8. 修订记录
+
 
 | 日期 | 说明 |
 |------|------|
@@ -501,3 +584,5 @@ cd RuoYi-Vue-Plus-5.X
 | 2026-05-19 | §4 手工验收 1～9 登记；§4.1 增补全量 API 验收、预算明细冒烟、只读链路脚本、runbook、CI workflow、权限一致性复跑 |
 | 2026-06-10 | 收尾验收：§1 过程记录权限与 traceType；§4.1 登记 integration/processRecord 冒烟与 build；§6 延期项归档 |
 | 2026-07-14 | §4.2 登记三角色 C1~C3 代码走查 + 附件预览 HTML fallback + OCR 异步 dev 灰度；工作清单见 `rpm_next_work_checklist.md` |
+| 2026-09-21 | §9 升类闭环（C→B / B→A，不做降类）+ 开放/合作申报对齐标准工作区与共用生命周期 |
+

@@ -176,6 +176,36 @@ class RpmProjectUpgradeServiceImplTest {
         verify(workflowOutboxPublisher, never()).enqueue(any());
     }
 
+    @Test
+    void deleteDraft_nonDraft_shouldThrow520156() {
+        RpmProjectUpgrade row = new RpmProjectUpgrade();
+        row.setUpgradeId(11L);
+        row.setProjectId(PID);
+        row.setUpgradeStatus(RpmProjectUpgradeStatus.APPROVING);
+        when(upgradeMapper.selectByIdForUpdate(11L)).thenReturn(row);
+        ServiceException ex = assertThrows(ServiceException.class, () -> upgradeService.deleteDraft(11L));
+        assertEquals(RpmApprovalErrorMessages.CODE_UPGRADE_DRAFT_ONLY, ex.getCode());
+        verify(upgradeMapper, never()).deleteById(11L);
+    }
+
+    @Test
+    void deleteDraft_ok_deletesRow() {
+        RpmProjectUpgrade row = new RpmProjectUpgrade();
+        row.setUpgradeId(11L);
+        row.setProjectId(PID);
+        row.setUpgradeStatus(RpmProjectUpgradeStatus.DRAFT);
+        row.setApplyUserId(UID);
+        when(upgradeMapper.selectByIdForUpdate(11L)).thenReturn(row);
+        when(projectMapper.selectByIdForUpdate(PID)).thenReturn(eligibleC());
+        when(upgradeMapper.deleteById(11L)).thenReturn(1);
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
+            login.when(LoginHelper::isLogin).thenReturn(true);
+            org.junit.jupiter.api.Assertions.assertTrue(upgradeService.deleteDraft(11L));
+        }
+        verify(upgradeMapper).deleteById(11L);
+    }
+
     private static RpmProject eligibleC() {
         RpmProject p = new RpmProject();
         p.setProjectId(PID);

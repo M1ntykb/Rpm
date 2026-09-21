@@ -36,7 +36,7 @@
           </template>
         </el-table-column>
         <el-table-column :label="t('rpmUpgrade.applyTime')" prop="applyTime" width="170" />
-        <el-table-column :label="t('workflowTaskWait.actions')" width="220" fixed="right">
+        <el-table-column :label="t('workflowTaskWait.actions')" width="280" fixed="right">
           <template #default="scope">
             <el-button v-hasPermi="['rpm:upgrade:query']" link type="primary" @click="openDetail(scope.row)">{{
               t('rpmApproval.table.detail')
@@ -56,6 +56,14 @@
               type="success"
               @click="handleSubmit(scope.row)"
               >{{ t('rpmUpgrade.actions.submit') }}</el-button
+            >
+            <el-button
+              v-if="scope.row.upgradeStatus === 'DRAFT'"
+              v-hasPermi="['rpm:upgrade:remove']"
+              link
+              type="danger"
+              @click="handleDelete(scope.row)"
+              >{{ t('rpmUpgrade.actions.remove') }}</el-button
             >
           </template>
         </el-table-column>
@@ -88,6 +96,9 @@
               :value="p.projectId"
             />
           </el-select>
+          <div v-if="eligibleLoaded && !eligibleOptions.length" class="text-gray-400 text-xs mt-1">{{
+            t('rpmUpgrade.eligibleEmpty')
+          }}</div>
         </el-form-item>
         <el-descriptions v-if="selectedSource" :column="2" border class="mb-3">
           <el-descriptions-item :label="t('rpmUpgrade.fromCategory')">{{ selectedSource.projectCategory }}</el-descriptions-item>
@@ -135,12 +146,21 @@
         <el-descriptions-item :label="t('rpmUpgrade.reason')" :span="2">{{ detailDialog.data.upgradeReason }}</el-descriptions-item>
         <el-descriptions-item :label="t('rpmUpgrade.remark')" :span="2">{{ detailDialog.data.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
+      <div v-if="detailDiffRows.length" class="mt-3">
+        <div class="mb-2 text-sm font-medium">{{ t('rpmUpgrade.snapshotDiff') }}</div>
+        <el-table :data="detailDiffRows" border size="small">
+          <el-table-column :label="t('rpmUpgrade.snapshotField')" prop="field" min-width="140" />
+          <el-table-column :label="t('rpmUpgrade.snapshotBefore')" prop="before" min-width="160" show-overflow-tooltip />
+          <el-table-column :label="t('rpmUpgrade.snapshotAfter')" prop="after" min-width="160" show-overflow-tooltip />
+        </el-table>
+      </div>
+      <el-empty v-else-if="detailDialog.data" :description="t('rpmUpgrade.snapshotEmpty')" />
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { addProjectUpgrade, getProjectUpgrade, listProjectUpgrade, listUpgradeEligible, submitProjectUpgrade, updateProjectUpgrade } from '@/api/rpm/project/upgrade';
+import { addProjectUpgrade, delProjectUpgrade, getProjectUpgrade, listProjectUpgrade, listUpgradeEligible, submitProjectUpgrade, updateProjectUpgrade } from '@/api/rpm/project/upgrade';
 import type { ProjectUpgradeForm, ProjectUpgradeVO } from '@/api/rpm/project/upgrade';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
@@ -158,6 +178,7 @@ const saving = ref(false);
 const total = ref(0);
 const dataList = ref<ProjectUpgradeVO[]>([]);
 const eligibleOptions = ref<ProjectVO[]>([]);
+const eligibleLoaded = ref(false);
 const planOptions = ref<ApplyPlanOption[]>([]);
 const formRef = ref<ElFormInstance>();
 
@@ -189,6 +210,29 @@ const upgradePlans = computed(() =>
 
 const selectedSource = computed(() => eligibleOptions.value.find((p) => String(p.projectId) === String(form.value.projectId)));
 
+const detailDiffRows = computed(() => buildSnapshotDiff(detailDialog.data?.beforeSnapshot, detailDialog.data?.afterSnapshot));
+
+const buildSnapshotDiff = (beforeRaw?: string, afterRaw?: string) => {
+  const before = parseSnapshot(beforeRaw);
+  const after = parseSnapshot(afterRaw);
+  const keys = Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).sort();
+  return keys
+    .filter((k) => String(before[k] ?? '') !== String(after[k] ?? ''))
+    .map((k) => ({ field: k, before: String(before[k] ?? '-'), after: String(after[k] ?? '-') }));
+};
+
+const parseSnapshot = (raw?: string): Record<string, unknown> => {
+  if (!raw?.trim()) {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+
 const getList = async () => {
   loading.value = true;
   try {
@@ -206,8 +250,10 @@ const loadPlans = async () => {
 };
 
 const loadEligible = async (target: string) => {
+  eligibleLoaded.value = false;
   const res = await listUpgradeEligible(target);
   eligibleOptions.value = res.data || [];
+  eligibleLoaded.value = true;
 };
 
 const onTargetChange = async () => {
@@ -286,6 +332,13 @@ const handleSubmit = async (row: ProjectUpgradeVO) => {
   await proxy?.$modal.confirm(t('rpmUpgrade.confirmSubmit', { name: row.projectName || '' }));
   await submitProjectUpgrade(row.upgradeId!);
   proxy?.$modal.msgSuccess(t('rpmUpgrade.submitSuccess'));
+  await getList();
+};
+
+const handleDelete = async (row: ProjectUpgradeVO) => {
+  await proxy?.$modal.confirm(t('rpmUpgrade.confirmDelete'));
+  await delProjectUpgrade(row.upgradeId!);
+  proxy?.$modal.msgSuccess(t('rpmUpgrade.deleteSuccess'));
   await getList();
 };
 

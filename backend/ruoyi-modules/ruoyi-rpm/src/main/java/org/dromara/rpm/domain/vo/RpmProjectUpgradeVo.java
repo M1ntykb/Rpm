@@ -1,8 +1,10 @@
 package org.dromara.rpm.domain.vo;
 
+import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 import org.dromara.common.translation.annotation.Translation;
 import org.dromara.common.translation.constant.TransConstant;
+import org.dromara.rpm.domain.RpmProjectUpgrade;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -12,6 +14,7 @@ import java.util.Date;
  * 升级申报视图
  */
 @Data
+@AutoMapper(target = RpmProjectUpgrade.class)
 public class RpmProjectUpgradeVo implements Serializable {
 
     @Serial

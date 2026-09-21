@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support;
 
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.rpm.domain.constant.RpmPlanPurpose;
 import org.dromara.rpm.domain.constant.RpmProjectKind;
 
 /**
@@ -56,5 +57,24 @@ public final class RpmProjectCategoryPolicy {
 
     public static String defaultKind(String projectKind) {
         return RpmProjectKind.normalize(projectKind);
+    }
+
+    /**
+     * 新建时锁定赛道：有申报计划则跟计划用途走，避免客户端把专项草稿写成 STANDARD。
+     */
+    public static String lockKindOnInsert(String requestedKind, String planPurpose) {
+        if (StringUtils.isNotBlank(planPurpose)) {
+            String purpose = RpmPlanPurpose.normalize(planPurpose);
+            if (RpmPlanPurpose.OPEN_TOPIC.equals(purpose)) {
+                return RpmProjectKind.OPEN_TOPIC;
+            }
+            if (RpmPlanPurpose.COOP_RD.equals(purpose)) {
+                return RpmProjectKind.COOP_RD;
+            }
+            if (RpmPlanPurpose.NEW_APPLY.equals(purpose) || RpmPlanPurpose.UPGRADE.equals(purpose)) {
+                return RpmProjectKind.STANDARD;
+            }
+        }
+        return defaultKind(requestedKind);
     }
 }

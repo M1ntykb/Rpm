@@ -78,7 +78,9 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         lqw.eq(StringUtils.isNotBlank(bo.getToCategory()), RpmProjectUpgrade::getToCategory, bo.getToCategory());
         appendUpgradeDraftVisibilityFilter(lqw);
         lqw.orderByDesc(RpmProjectUpgrade::getApplyTime).orderByDesc(RpmProjectUpgrade::getUpgradeId);
-        Page<RpmProjectUpgradeVo> page = upgradeMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<RpmProjectUpgrade> entityPage = upgradeMapper.selectPage(pageQuery.build(), lqw);
+        Page<RpmProjectUpgradeVo> page = new Page<>(entityPage.getCurrent(), entityPage.getSize(), entityPage.getTotal());
+        page.setRecords(entityPage.getRecords().stream().map(RpmProjectUpgradeServiceImpl::toVo).toList());
         fillProjectInfo(page.getRecords());
         return TableDataInfo.build(page);
     }
@@ -179,6 +181,19 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         workflowOutboxPublisher.enqueue(RpmWorkflowOutboxCommand.of(
             RpmWorkflowOutboxEntityType.UPGRADE, row.getUpgradeId(), project, dto));
         return upgradeMapper.updateById(row) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteDraft(Long upgradeId) {
+        RpmProjectUpgrade row = mustGetForUpdate(upgradeId);
+        assertUpgradeDraftAccessible(row);
+        if (!RpmProjectUpgradeStatus.isDraft(row.getUpgradeStatus())) {
+            throw RpmApprovalErrorMessages.upgradeDraftOnly();
+        }
+        RpmProject project = mustLockProject(row.getProjectId());
+        assertUpgradeSubmitter(project);
+        return upgradeMapper.deleteById(upgradeId) > 0;
     }
 
     @Override

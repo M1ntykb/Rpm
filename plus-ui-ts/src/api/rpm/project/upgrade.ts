@@ -87,3 +87,10 @@ export const submitProjectUpgrade = (upgradeId: string | number) => {
     method: 'put'
   });
 };
+
+export const delProjectUpgrade = (upgradeId: string | number) => {
+  return request({
+    url: '/rpm/project/upgrade/' + upgradeId,
+    method: 'delete'
+  });
+};

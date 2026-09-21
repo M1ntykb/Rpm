@@ -771,7 +771,15 @@ export default {
     remark: '办理意见',
     confirmSubmit: '确认提交「{name}」的升类申报？提交后进入组织负责人与科研管理员审批。',
     submitSuccess: '已提交升类申报，请在「我的待办」办理',
-    actions: { create: '发起升级', edit: '修改', submit: '提交审批' },
+    eligibleEmpty: '暂无合格源项目。须已立项且状态为在研/待验收/已完成的标准 C 类（升 B）或 B 类（升 A）项目。',
+    snapshotDiff: '意向变更',
+    snapshotField: '字段',
+    snapshotBefore: '变更前',
+    snapshotAfter: '变更后',
+    snapshotEmpty: '无字段差异',
+    confirmDelete: '确认删除该升类草稿？删除后可重新发起。',
+    deleteSuccess: '已删除升类草稿',
+    actions: { create: '发起升级', edit: '修改', submit: '提交审批', remove: '删除草稿' },
     rules: {
       toCategory: '请选择目标类别',
       projectId: '请选择源项目',
@@ -791,12 +799,23 @@ export default {
     hostUnit: '依托单位',
     applicantOrg: '申报人所在单位',
     eligibilityNote: '申报资格说明',
+    guideOssIds: '指南附件',
     partnerOrgName: '合作单位',
     partnerContact: '合作方联系人',
     cooperationMode: '合作方式',
     ipArrangement: '知识产权约定',
     selfFunding: '己方经费',
-    partnerFunding: '对方经费'
+    partnerFunding: '对方经费',
+    agreementOssIds: '协议附件',
+    specialTab: '专项信息',
+    categoryLocked: '其他科研（不占 A/B/C）',
+    categoryHelp: '开放性课题与合作研发不走 A/B/C 类别与升类申报。',
+    fundingJump: '经费',
+    milestoneJump: '里程碑',
+    processJump: '过程记录',
+    manageHint: '立项后复用现有经费、里程碑、过程填报、成果与结题页面，不另建菜单。不走升类。',
+    track: '赛道',
+    standardTrack: '标准项目'
   },
   projectApply: {
     labels: {
@@ -1971,7 +1990,9 @@ export default {
     terminateInProgressOnly: '仅在研状态项目允许申请终止',
     terminateAlreadyTerminal: '项目已完结、结题、归档或已终止，不能重复终止',
     newStandardApplyMustBeC: '标准项目新报只允许 C 类，A/B 请走升类申报',
-    projectKindInvalid: '项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD'
+    projectKindInvalid: '项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD',
+    openTopicExtRequired: '开放性课题须填写开放年度与指南名称后再提交',
+    coopRdExtRequired: '合作研发须填写合作单位与合作方式后再提交'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: '仅待审批的申请可办理',

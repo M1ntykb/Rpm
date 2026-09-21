@@ -66,4 +66,10 @@ public class OssProperties {
      */
     private Long uploadSubscribeTimeoutSeconds;
 
+    /**
+     * 扩展配置（JSON）。支持 {@code {"failover":{endpoint,accessKey,secretKey,bucketName,...}}}
+     * 故障转移备端：主端连接失败时自动切备端，读操作主端 404 时回源备端。
+     */
+    private String ext1;
+
 }

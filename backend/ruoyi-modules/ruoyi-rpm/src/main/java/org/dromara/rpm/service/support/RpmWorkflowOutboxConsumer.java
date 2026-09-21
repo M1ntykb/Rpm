@@ -57,22 +57,34 @@ public class RpmWorkflowOutboxConsumer {
         if (outboxId == null || !properties.isEnabled()) {
             return false;
         }
-        return Boolean.TRUE.equals(TenantHelper.ignore(() ->
-            RpmDataPermissionIgnores.ignore("workflow-outbox:process", () -> doProcess(outboxId))));
+        // 认领与读取在「忽略租户」下进行（调度/运维线程无租户上下文）；
+        // 起流与回写必须退出忽略，让租户插件正常写入/过滤 flow_* 的 tenant_id，
+        // 否则 flow_instance/flow_task/flow_user tenant_id 恒 NULL，待办列表按租户过滤查不到。
+        RpmWorkflowOutbox row = TenantHelper.ignore(() ->
+            RpmDataPermissionIgnores.ignore("workflow-outbox:process", () -> claimAndLoad(outboxId)));
+        if (row == null) {
+            return false;
+        }
+        return doProcess(row);
     }
 
-    private boolean doProcess(Long outboxId) {
+    /** 认领并加载 Outbox 行；认领失败或行不存在返回 null */
+    private RpmWorkflowOutbox claimAndLoad(Long outboxId) {
         Date now = new Date();
         String claimToken = UUID.randomUUID().toString();
         int claimed = outboxMapper.claim(outboxId, now, staleBefore(now), claimToken);
         if (claimed <= 0) {
-            return false;
+            return null;
         }
         RpmWorkflowOutbox row = outboxMapper.selectById(outboxId);
         if (row == null) {
-            return false;
+            return null;
         }
         row.setClaimToken(claimToken);
+        return row;
+    }
+
+    private boolean doProcess(RpmWorkflowOutbox row) {
         Long startedInstanceId = row.getFlowInstanceId();
         try {
             if (startedInstanceId == null) {

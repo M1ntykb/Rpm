@@ -90,6 +90,8 @@ class RpmProjectServiceImplLifecycleValidationTest {
     private RpmSlaveTransactionHelper slaveTransactionHelper;
     @Mock
     private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
+    @Mock
+    private org.dromara.rpm.service.support.RpmProjectSpecialExtSupport specialExtSupport;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
@@ -137,5 +139,24 @@ class RpmProjectServiceImplLifecycleValidationTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitPreApply(PID));
 
         assertEquals(RpmProjectLifecycleErrorMessages.CODE_PRE_APPLY_DRAFT_ONLY, ex.getCode());
+    }
+
+    @Test
+    void submitPreApply_openTopicMissingExt_shouldThrow520839() {
+        RpmProject p = new RpmProject();
+        p.setProjectId(PID);
+        p.setApplyStatus("0");
+        p.setProjectStatus("PREPARING");
+        p.setProjectKind(RpmProjectKind.OPEN_TOPIC);
+        when(baseMapper.selectByIdForUpdate(PID)).thenReturn(p);
+        org.mockito.Mockito.doThrow(RpmProjectLifecycleErrorMessages.openTopicExtRequired())
+            .when(specialExtSupport).assertRequiredOnSubmit(PID, RpmProjectKind.OPEN_TOPIC);
+
+        try (org.mockito.MockedStatic<org.dromara.common.satoken.utils.LoginHelper> login =
+                 org.mockito.Mockito.mockStatic(org.dromara.common.satoken.utils.LoginHelper.class)) {
+            login.when(org.dromara.common.satoken.utils.LoginHelper::isSuperAdmin).thenReturn(true);
+            ServiceException ex = assertThrows(ServiceException.class, () -> projectService.submitPreApply(PID));
+            assertEquals(RpmProjectLifecycleErrorMessages.CODE_OPEN_TOPIC_EXT_REQUIRED, ex.getCode());
+        }
     }
 }

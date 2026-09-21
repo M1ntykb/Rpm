@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support;
 
 import lombok.RequiredArgsConstructor;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.RpmProjectCoopExt;
 import org.dromara.rpm.domain.RpmProjectOpenExt;
 import org.dromara.rpm.domain.bo.RpmProjectCoopExtBo;
@@ -69,6 +70,29 @@ public class RpmProjectSpecialExtSupport {
             RpmProjectCoopExt row = coopExtMapper.selectById(vo.getProjectId());
             if (row != null) {
                 vo.setCoopExt(toCoopVo(row));
+            }
+        }
+    }
+
+    /**
+     * 预申报/正式申报：开放须有年度+指南名，合作须有单位+方式。
+     */
+    public void assertRequiredOnSubmit(Long projectId, String projectKind) {
+        if (projectId == null || !RpmProjectKind.isSpecial(projectKind)) {
+            return;
+        }
+        String kind = RpmProjectKind.normalize(projectKind);
+        if (RpmProjectKind.OPEN_TOPIC.equals(kind)) {
+            RpmProjectOpenExt row = openExtMapper.selectById(projectId);
+            if (row == null || row.getOpenYear() == null || StringUtils.isBlank(row.getGuideName())) {
+                throw RpmProjectLifecycleErrorMessages.openTopicExtRequired();
+            }
+            return;
+        }
+        if (RpmProjectKind.COOP_RD.equals(kind)) {
+            RpmProjectCoopExt row = coopExtMapper.selectById(projectId);
+            if (row == null || StringUtils.isBlank(row.getPartnerOrgName()) || StringUtils.isBlank(row.getCooperationMode())) {
+                throw RpmProjectLifecycleErrorMessages.coopRdExtRequired();
             }
         }
     }

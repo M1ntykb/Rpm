@@ -138,6 +138,12 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final String MEMBER_DEPT_NOT_FOUND = "项目成员所在部门不存在，请重新选择";
     public static final String OVERVIEW_BATCH_LIMIT = "批量概览一次最多 {} 个项目";
     public static final String EXPORT_LIST_LIMIT = "导出条数超过 {}，请缩小筛选范围后重试";
+    /** 开放性课题提交前缺少必填扩展信息。 */
+    public static final int CODE_OPEN_TOPIC_EXT_REQUIRED = 520839;
+    /** 合作研发提交前缺少必填扩展信息。 */
+    public static final int CODE_COOP_RD_EXT_REQUIRED = 520840;
+    public static final String OPEN_TOPIC_EXT_REQUIRED = "开放性课题须填写开放年度与指南名称后再提交";
+    public static final String COOP_RD_EXT_REQUIRED = "合作研发须填写合作单位与合作方式后再提交";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -299,5 +305,13 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException exportListLimit(int max) {
         return new ServiceException(EXPORT_LIST_LIMIT.replace("{}", String.valueOf(max)), CODE_EXPORT_LIST_LIMIT);
+    }
+
+    public static ServiceException openTopicExtRequired() {
+        return new ServiceException(OPEN_TOPIC_EXT_REQUIRED, CODE_OPEN_TOPIC_EXT_REQUIRED);
+    }
+
+    public static ServiceException coopRdExtRequired() {
+        return new ServiceException(COOP_RD_EXT_REQUIRED, CODE_COOP_RD_EXT_REQUIRED);
     }
 }

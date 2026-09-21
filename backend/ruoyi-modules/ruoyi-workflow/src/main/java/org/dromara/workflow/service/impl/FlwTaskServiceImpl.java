@@ -505,7 +505,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         Long definitionId = task.getDefinitionId();
         String applyNodeCode = flwCommonService.applyNodeCode(definitionId);
 
-        Map<String, Object> variable = new HashMap<>();
+        Map<String, Object> variable = bo.getVariables();
         // 消息类型
         variable.put(FlowConstant.MESSAGE_TYPE, messageType);
         // 消息通知
@@ -514,6 +514,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         FlowParams flowParams = FlowParams.build()
             .nodeCode(bo.getNodeCode())
             .variable(variable)
+            .ignore(Convert.toBool(variable.getOrDefault(VAR_IGNORE, false)))
             .message(message)
             .skipType(SkipType.REJECT.getKey())
             .flowStatus(applyNodeCode.equals(bo.getNodeCode()) ? TaskStatusEnum.BACK.getStatus() : TaskStatusEnum.WAITING.getStatus())

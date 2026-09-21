@@ -190,6 +190,38 @@
         </el-descriptions>
       </div>
 
+      <div v-if="isSpecialKind" class="drawer-section">
+        <div class="drawer-section-title">{{ t('rpmSpecial.specialTab') }}</div>
+        <el-descriptions :column="descColumns" border>
+          <el-descriptions-item :label="t('rpmSpecial.track')">{{ trackLabel }}</el-descriptions-item>
+          <template v-if="detail.projectKind === 'OPEN_TOPIC'">
+            <el-descriptions-item :label="t('rpmSpecial.openYear')">{{ formatDisplay(detail.openExt?.openYear) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.guideName')">{{ formatDisplay(detail.openExt?.guideName) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.hostUnit')">{{ formatDisplay(detail.openExt?.hostUnit) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.applicantOrg')">{{ formatDisplay(detail.openExt?.applicantOrg) }}</el-descriptions-item>
+            <el-descriptions-item :span="descSpan" :label="t('rpmSpecial.eligibilityNote')">{{
+              formatDisplay(detail.openExt?.eligibilityNote)
+            }}</el-descriptions-item>
+            <el-descriptions-item :span="descSpan" :label="t('rpmSpecial.guideOssIds')">{{
+              formatDisplay(detail.openExt?.guideOssIds)
+            }}</el-descriptions-item>
+          </template>
+          <template v-else-if="detail.projectKind === 'COOP_RD'">
+            <el-descriptions-item :label="t('rpmSpecial.partnerOrgName')">{{ formatDisplay(detail.coopExt?.partnerOrgName) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.partnerContact')">{{ formatDisplay(detail.coopExt?.partnerContact) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.cooperationMode')">{{ formatDisplay(detail.coopExt?.cooperationMode) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.selfFunding')">{{ formatAmount(detail.coopExt?.selfFunding) }}</el-descriptions-item>
+            <el-descriptions-item :label="t('rpmSpecial.partnerFunding')">{{ formatAmount(detail.coopExt?.partnerFunding) }}</el-descriptions-item>
+            <el-descriptions-item :span="descSpan" :label="t('rpmSpecial.ipArrangement')">{{
+              formatDisplay(detail.coopExt?.ipArrangement)
+            }}</el-descriptions-item>
+            <el-descriptions-item :span="descSpan" :label="t('rpmSpecial.agreementOssIds')">{{
+              formatDisplay(detail.coopExt?.agreementOssIds)
+            }}</el-descriptions-item>
+          </template>
+        </el-descriptions>
+      </div>
+
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.closureInfo') }}</div>
         <el-descriptions :column="descColumns" border>
@@ -484,6 +516,22 @@ const canStartUpgrade = computed(() => {
     return false;
   }
   return d.projectCategory === 'C' || d.projectCategory === 'B';
+});
+
+const isSpecialKind = computed(() => {
+  const kind = detail.value?.projectKind || 'STANDARD';
+  return kind === 'OPEN_TOPIC' || kind === 'COOP_RD';
+});
+
+const trackLabel = computed(() => {
+  const kind = detail.value?.projectKind;
+  if (kind === 'OPEN_TOPIC') {
+    return t('rpmSpecial.openManageTitle');
+  }
+  if (kind === 'COOP_RD') {
+    return t('rpmSpecial.coopManageTitle');
+  }
+  return t('rpmSpecial.standardTrack');
 });
 
 const showDrawerFundingMenu = computed(

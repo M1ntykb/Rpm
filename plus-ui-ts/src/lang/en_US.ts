@@ -751,7 +751,15 @@ export default {
     remark: 'Decision remark',
     confirmSubmit: 'Submit the upgrade for “{name}”? It will go to the department leader and RPM admin.',
     submitSuccess: 'Upgrade submitted. Continue in My Tasks.',
-    actions: { create: 'Start upgrade', edit: 'Edit', submit: 'Submit' },
+    eligibleEmpty: 'No eligible source project. Need an approved standard C project (to B) or B project (to A) that is in progress, pending acceptance, or completed.',
+    snapshotDiff: 'Intended changes',
+    snapshotField: 'Field',
+    snapshotBefore: 'Before',
+    snapshotAfter: 'After',
+    snapshotEmpty: 'No field differences',
+    confirmDelete: 'Delete this upgrade draft? You can create a new one afterwards.',
+    deleteSuccess: 'Upgrade draft deleted',
+    actions: { create: 'Start upgrade', edit: 'Edit', submit: 'Submit', remove: 'Delete draft' },
     rules: {
       toCategory: 'Select a target category',
       projectId: 'Select a source project',
@@ -771,12 +779,23 @@ export default {
     hostUnit: 'Host organization',
     applicantOrg: 'Applicant organization',
     eligibilityNote: 'Eligibility note',
+    guideOssIds: 'Guide attachments',
     partnerOrgName: 'Partner organization',
     partnerContact: 'Partner contact',
     cooperationMode: 'Cooperation mode',
     ipArrangement: 'IP arrangement',
     selfFunding: 'Own funding',
-    partnerFunding: 'Partner funding'
+    partnerFunding: 'Partner funding',
+    agreementOssIds: 'Agreement attachments',
+    specialTab: 'Track details',
+    categoryLocked: 'Other research (not A/B/C)',
+    categoryHelp: 'Open topics and cooperative R&D do not use A/B/C or category upgrade.',
+    fundingJump: 'Funding',
+    milestoneJump: 'Milestones',
+    processJump: 'Process trace',
+    manageHint: 'After approval, reuse existing funding, milestone, process, achievement and closure pages. Upgrade is not available.',
+    track: 'Track',
+    standardTrack: 'Standard project'
   },
   projectApply: {
     labels: {
@@ -2327,7 +2346,9 @@ export default {
     terminateInProgressOnly: 'Only in-progress projects can be terminated',
     terminateAlreadyTerminal: 'Project is already completed, closed, archived, or terminated',
     newStandardApplyMustBeC: 'New standard projects must be category C; use upgrade for A/B',
-    projectKindInvalid: 'Project kind must be STANDARD, OPEN_TOPIC, or COOP_RD'
+    projectKindInvalid: 'Project kind must be STANDARD, OPEN_TOPIC, or COOP_RD',
+    openTopicExtRequired: 'Open topics require an open year and guide name before submit',
+    coopRdExtRequired: 'Cooperative R&D requires a partner organization and cooperation mode before submit'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: 'Only pending requests can be processed',

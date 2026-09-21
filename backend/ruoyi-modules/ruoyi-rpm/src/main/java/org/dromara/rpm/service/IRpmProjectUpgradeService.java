@@ -25,5 +25,7 @@ public interface IRpmProjectUpgradeService {
 
     Boolean submit(Long upgradeId);
 
+    Boolean deleteDraft(Long upgradeId);
+
     Boolean finishByWorkflow(Long upgradeId, boolean approved, String message, Long operatorId);
 }

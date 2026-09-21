@@ -19,6 +19,7 @@ import org.dromara.rpm.domain.vo.RpmProjectUpgradeVo;
 import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.service.IRpmProjectUpgradeService;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -82,5 +83,13 @@ public class RpmProjectUpgradeController extends BaseController {
     @PutMapping("/submit/{upgradeId}")
     public R<Void> submit(@NotNull(message = "主键不能为空") @PathVariable Long upgradeId) {
         return toAjax(upgradeService.submit(upgradeId));
+    }
+
+    @SaCheckPermission("rpm:upgrade:remove")
+    @Log(title = "升类申报删除", businessType = BusinessType.DELETE)
+    @RepeatSubmit
+    @DeleteMapping("/{upgradeId}")
+    public R<Void> remove(@NotNull(message = "主键不能为空") @PathVariable Long upgradeId) {
+        return toAjax(upgradeService.deleteDraft(upgradeId));
     }
 }

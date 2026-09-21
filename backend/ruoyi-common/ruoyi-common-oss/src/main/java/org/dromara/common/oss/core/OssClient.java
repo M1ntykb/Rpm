@@ -33,8 +33,11 @@ import software.amazon.awssdk.transfer.s3.model.*;
 import software.amazon.awssdk.transfer.s3.progress.LoggingTransferListener;
 
 import java.io.*;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.Files;
@@ -42,7 +45,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * S3 存储协议 所有兼容S3协议的云厂商均支持
@@ -59,6 +65,8 @@ public class OssClient {
     private static final long DEFAULT_UPLOAD_SUBSCRIBE_TIMEOUT_SECONDS = 20L;
     private static final String GLOBAL_UPLOAD_SUBSCRIBE_TIMEOUT_KEY = "oss.upload-subscribe-timeout-seconds";
 
+    /** 主端连接失败后，多少毫秒内直接走备端（到期后自动回探主端） */
+    private static final long PRIMARY_DOWN_TTL_MS = 60_000L;
 
     /**
      * 服务商
@@ -84,6 +92,35 @@ public class OssClient {
      * AWS S3 预签名 URL 的生成器
      */
     private final S3Presigner presigner;
+
+    /** 故障转移备端配置（来自 ext1 JSON，可为空） */
+    private final OssFailoverConfig failoverConfig;
+
+    /** 备端客户端（懒加载） */
+    private volatile OssTarget fallbackTarget;
+
+    /** 主端熔断截止时间戳（epoch ms）；0 表示主端健康 */
+    private volatile long primaryDownUntilMs = 0L;
+
+    /**
+     * 一次调用实际使用的 S3 目标端。
+     *
+     * @param client          S3 异步客户端
+     * @param transferManager 传输管理器
+     * @param presigner       预签名器
+     * @param baseUrl         该端的对象 URL 前缀（.../bucket）
+     * @param fallback        是否为备端
+     */
+    private record OssTarget(S3AsyncClient client, S3TransferManager transferManager, S3Presigner presigner,
+                             String baseUrl, boolean fallback) {
+    }
+
+    /** 读操作「主端 404」信号：驱动执行器回源备端 */
+    private static final class NotFoundSignal extends RuntimeException {
+        private NotFoundSignal(Throwable cause) {
+            super(cause);
+        }
+    }
 
     /**
      * 构造方法
@@ -142,6 +179,226 @@ public class OssClient {
             }
             throw new OssException("配置错误! 请检查系统配置:[" + e.getMessage() + "]");
         }
+        this.failoverConfig = OssFailoverConfig.parse(ossProperties.getExt1());
+        if (this.failoverConfig != null) {
+            log.info("[oss-failover] 已启用 key={} 主端={} 备端={}", configKey, properties.getEndpoint(), this.failoverConfig.getEndpoint());
+        }
+    }
+
+    // ---------- 故障转移基础设施 ----------
+
+    private OssTarget primaryTarget() {
+        return new OssTarget(client, transferManager, presigner, getUrl(), false);
+    }
+
+    /** 懒加载备端客户端组（双检锁，线程安全） */
+    private OssTarget fallbackTarget() {
+        OssTarget t = fallbackTarget;
+        if (t == null) {
+            synchronized (this) {
+                t = fallbackTarget;
+                if (t == null) {
+                    t = buildFallbackTarget();
+                    fallbackTarget = t;
+                }
+            }
+        }
+        return t;
+    }
+
+    private OssTarget buildFallbackTarget() {
+        OssFailoverConfig fc = failoverConfig;
+        StaticCredentialsProvider credentialsProvider = StaticCredentialsProvider.create(
+            AwsBasicCredentials.create(fc.getAccessKey(), fc.getSecretKey()));
+        String header = OssConstant.IS_HTTPS.equals(fc.getIsHttps()) ? Constants.HTTPS : Constants.HTTP;
+        String endpoint = header + fc.getEndpoint();
+        boolean isStyle = !StringUtils.containsAny(fc.getEndpoint(), OssConstant.CLOUD_SERVICE);
+        Region region = StringUtils.isNotEmpty(fc.getRegion()) ? Region.of(fc.getRegion()) : Region.US_EAST_1;
+        S3AsyncClient c = S3AsyncClient.builder()
+            .credentialsProvider(credentialsProvider)
+            .endpointOverride(URI.create(endpoint))
+            .region(region)
+            .forcePathStyle(isStyle)
+            .httpClient(NettyNioAsyncHttpClient.builder()
+                .connectionTimeout(Duration.ofSeconds(60))
+                .connectionAcquisitionTimeout(Duration.ofSeconds(30))
+                .maxConcurrency(100)
+                .maxPendingConnectionAcquires(1000)
+                .build())
+            .build();
+        S3TransferManager tm = S3TransferManager.builder().s3Client(c).build();
+        S3Configuration config = S3Configuration.builder().chunkedEncodingEnabled(false)
+            .pathStyleAccessEnabled(isStyle).build();
+        String presignEndpoint = StringUtils.isNotEmpty(fc.getDomain())
+            ? (fc.getDomain().startsWith(Constants.HTTP) ? fc.getDomain() : header + fc.getDomain())
+            : endpoint;
+        S3Presigner p = S3Presigner.builder()
+            .region(region)
+            .credentialsProvider(credentialsProvider)
+            .endpointOverride(URI.create(presignEndpoint))
+            .serviceConfiguration(config)
+            .build();
+        return new OssTarget(c, tm, p, buildBaseUrl(header, fc.getEndpoint(), fc.getDomain(), failoverBucket()), true);
+    }
+
+    /** 备端桶名：缺省与主端一致 */
+    private String failoverBucket() {
+        return StringUtils.isNotEmpty(failoverConfig.getBucketName())
+            ? failoverConfig.getBucketName() : properties.getBucketName();
+    }
+
+    /** 与 {@link #getUrl()} 同规则，从散落字段拼对象 URL 前缀 */
+    private static String buildBaseUrl(String header, String endpoint, String domain, String bucket) {
+        if (StringUtils.containsAny(endpoint, OssConstant.CLOUD_SERVICE)) {
+            return header + (StringUtils.isNotEmpty(domain) ? domain : bucket + "." + endpoint);
+        }
+        if (StringUtils.isNotEmpty(domain)) {
+            return (domain.startsWith(Constants.HTTPS) || domain.startsWith(Constants.HTTP))
+                ? domain + StringUtils.SLASH + bucket : header + domain + StringUtils.SLASH + bucket;
+        }
+        return header + endpoint + StringUtils.SLASH + bucket;
+    }
+
+    private boolean preferFallback() {
+        return failoverConfig != null && System.currentTimeMillis() < primaryDownUntilMs;
+    }
+
+    private void markPrimaryDown() {
+        primaryDownUntilMs = System.currentTimeMillis() + PRIMARY_DOWN_TTL_MS;
+        log.warn("[oss-failover] 主端连接失败，{}ms 内优先走备端 key={}", PRIMARY_DOWN_TTL_MS, configKey);
+    }
+
+    private void markPrimaryUp() {
+        primaryDownUntilMs = 0L;
+    }
+
+    /** 连接级故障（可触发切换）：连接拒绝/超时/域名解析失败等 */
+    static boolean isConnectionError(Throwable e) {
+        Throwable cause = e;
+        while (cause != null) {
+            if (cause instanceof ConnectException || cause instanceof SocketTimeoutException
+                || cause instanceof UnknownHostException) {
+                return true;
+            }
+            if (cause instanceof software.amazon.awssdk.core.exception.SdkClientException sdk) {
+                String msg = String.valueOf(sdk.getMessage());
+                if (msg.contains("Unable to execute HTTP request") || msg.contains("Connection")
+                    || msg.contains("connect") || msg.contains("timed out")) {
+                    return true;
+                }
+            }
+            if (cause instanceof java.io.IOException && !(cause instanceof S3Exception)) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
+    /** 对象不存在（404 / NoSuchKey） */
+    static boolean isNotFound(Throwable e) {
+        Throwable cause = e;
+        while (cause != null) {
+            if (cause instanceof NoSuchKeyException) {
+                return true;
+            }
+            if (cause instanceof S3Exception s3e && s3e.statusCode() == 404) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
+    /** 解包异步调用外层异常 */
+    private static Throwable unwrap(Throwable e) {
+        if ((e instanceof CompletionException || e instanceof ExecutionException) && e.getCause() != null) {
+            return e.getCause();
+        }
+        return e;
+    }
+
+    private OssException wrapFail(String op, Throwable e) {
+        Throwable real = unwrap(e);
+        if (real instanceof OssException oe) {
+            return oe;
+        }
+        return new OssException(op + "失败，请检查配置信息:[" + real.getMessage() + "]");
+    }
+
+    /**
+     * 故障转移执行器。
+     *
+     * <p>默认先主端：主端连接失败 → 熔断标记并切备端；读操作（retryOnNotFound=true）主端 404 也回源备端。
+     * 熔断期内先备端，备端失败再回探主端（成功则解除熔断）。
+     *
+     * @param op              操作名（用于异常文案）
+     * @param retryOnNotFound 主端 404 时是否回源备端
+     * @param action          实际 S3 调用
+     */
+    private <T> T executeWithFailover(String op, boolean retryOnNotFound, Function<OssTarget, T> action) {
+        OssTarget primary = primaryTarget();
+        OssTarget fallback = failoverConfig == null ? null : fallbackTarget();
+        OssTarget first = preferFallback() && fallback != null ? fallback : primary;
+        OssTarget second = first.fallback() ? primary : fallback;
+        try {
+            T r = action.apply(first);
+            if (!first.fallback()) {
+                markPrimaryUp();
+            }
+            return r;
+        } catch (Exception e1) {
+            Throwable real1 = unwrap(e1);
+            if (real1 instanceof NotFoundSignal nf) {
+                if (second == null || !retryOnNotFound) {
+                    throw nf;
+                }
+                return runSecondOnNotFound(op, second, action, nf);
+            }
+            boolean conn = isConnectionError(real1);
+            if (conn && !first.fallback()) {
+                markPrimaryDown();
+            }
+            if (second == null || !conn) {
+                throw wrapFail(op, real1);
+            }
+            log.warn("[oss-failover] {} 失败，切换到{}: {}", op, second.fallback() ? "备端" : "主端", real1.getMessage());
+            try {
+                T r = action.apply(second);
+                if (!second.fallback()) {
+                    markPrimaryUp();
+                }
+                return r;
+            } catch (Exception e2) {
+                Throwable real2 = unwrap(e2);
+                if (real2 instanceof NotFoundSignal nf2) {
+                    throw nf2;
+                }
+                if (isConnectionError(real2) && !second.fallback()) {
+                    markPrimaryDown();
+                }
+                throw wrapFail(op, real2);
+            }
+        }
+    }
+
+    private <T> T runSecondOnNotFound(String op, OssTarget second, Function<OssTarget, T> action, NotFoundSignal firstNotFound) {
+        try {
+            T r = action.apply(second);
+            if (!second.fallback()) {
+                markPrimaryUp();
+            }
+            return r;
+        } catch (Exception e2) {
+            Throwable real2 = unwrap(e2);
+            if (real2 instanceof NotFoundSignal nf2) {
+                throw nf2;
+            }
+            if (isConnectionError(real2) && !second.fallback()) {
+                markPrimaryDown();
+            }
+            throw wrapFail(op, real2);
+        }
     }
 
     /**
@@ -156,29 +413,21 @@ public class OssClient {
      */
     public UploadResult upload(Path filePath, String key, String md5Digest, String contentType) {
         try {
-            // 构建上传请求对象
-            FileUpload fileUpload = transferManager.uploadFile(
-                x -> x.putObjectRequest(
-                        y -> y.bucket(properties.getBucketName())
-                            .key(key)
-                            .contentMD5(StringUtils.isNotEmpty(md5Digest) ? md5Digest : null)
-                            .contentType(contentType)
-                            // 用于设置对象的访问控制列表（ACL）。不同云厂商对ACL的支持和实现方式有所不同，
-                            // 因此根据具体的云服务提供商，你可能需要进行不同的配置（自行开启，阿里云有acl权限配置，腾讯云没有acl权限配置）
-                            //.acl(getAccessPolicy().getObjectCannedACL())
-                            .build())
-                    .addTransferListener(LoggingTransferListener.create())
-                    .source(filePath).build());
-
-            // 等待上传完成并获取上传结果
-            CompletedFileUpload uploadResult = fileUpload.completionFuture().join();
-            String eTag = uploadResult.response().eTag();
-
-            // 提取上传结果中的 ETag，并构建一个自定义的 UploadResult 对象
-            return UploadResult.builder().url(getUrl() + StringUtils.SLASH + key).filename(key).eTag(eTag).build();
-        } catch (Exception e) {
-            // 捕获异常并抛出自定义异常
-            throw new OssException("上传文件失败，请检查配置信息:[" + e.getMessage() + "]");
+            return executeWithFailover("上传文件", false, t -> {
+                FileUpload fileUpload = t.transferManager().uploadFile(
+                    x -> x.putObjectRequest(
+                            y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
+                                .key(key)
+                                .contentMD5(StringUtils.isNotEmpty(md5Digest) ? md5Digest : null)
+                                .contentType(contentType)
+                                .build())
+                        .addTransferListener(LoggingTransferListener.create())
+                        .source(filePath).build());
+                CompletedFileUpload uploadResult = fileUpload.completionFuture().join();
+                String eTag = uploadResult.response().eTag();
+                // URL 跟随实际写入端，保证预览/下载落到同一实例
+                return UploadResult.builder().url(t.baseUrl() + StringUtils.SLASH + key).filename(key).eTag(eTag).build();
+            });
         } finally {
             // 无论上传是否成功，最终都会删除临时文件
             FileUtils.del(filePath);
@@ -197,41 +446,31 @@ public class OssClient {
      */
     public UploadResult upload(InputStream inputStream, String key, Long length, String contentType) {
         // 如果输入流不是 ByteArrayInputStream，则将其读取为字节数组再创建 ByteArrayInputStream
-        if (!(inputStream instanceof ByteArrayInputStream)) {
-            inputStream = new ByteArrayInputStream(IoUtil.readBytes(inputStream));
-        }
-        try {
+        final ByteArrayInputStream source = inputStream instanceof ByteArrayInputStream bas
+            ? bas : new ByteArrayInputStream(IoUtil.readBytes(inputStream));
+        return executeWithFailover("上传文件", false, t -> {
+            // 重试到备端时流已被读过，先复位（ByteArrayInputStream 支持 reset）
+            source.reset();
             // 创建异步请求体（length如果为空会报错）
             BlockingInputStreamAsyncRequestBody body = BlockingInputStreamAsyncRequestBody.builder()
                 .contentLength(length)
                 .subscribeTimeout(Duration.ofSeconds(resolveUploadSubscribeTimeoutSeconds()))
                 .build();
 
-            // 使用 transferManager 进行上传
-            Upload upload = transferManager.upload(
+            Upload upload = t.transferManager().upload(
                 x -> x.requestBody(body).addTransferListener(LoggingTransferListener.create())
                     .putObjectRequest(
-                        y -> y.bucket(properties.getBucketName())
+                        y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                             .key(key)
                             .contentType(contentType)
-                            // 用于设置对象的访问控制列表（ACL）。不同云厂商对ACL的支持和实现方式有所不同，
-                            // 因此根据具体的云服务提供商，你可能需要进行不同的配置（自行开启，阿里云有acl权限配置，腾讯云没有acl权限配置）
-                            //.acl(getAccessPolicy().getObjectCannedACL())
                             .build())
                     .build());
 
-            // 将输入流写入请求体
-            body.writeInputStream(inputStream);
-
-            // 等待文件上传操作完成
+            body.writeInputStream(source);
             CompletedUpload uploadResult = upload.completionFuture().join();
             String eTag = uploadResult.response().eTag();
-
-            // 提取上传结果中的 ETag，并构建一个自定义的 UploadResult 对象
-            return UploadResult.builder().url(getUrl() + StringUtils.SLASH + key).filename(key).eTag(eTag).build();
-        } catch (Exception e) {
-            throw new OssException("上传文件失败，请检查配置信息:[" + e.getMessage() + "]");
-        }
+            return UploadResult.builder().url(t.baseUrl() + StringUtils.SLASH + key).filename(key).eTag(eTag).build();
+        });
     }
 
     /**
@@ -242,20 +481,29 @@ public class OssClient {
      * @throws OssException 如果下载失败，抛出自定义异常
      */
     public Path fileDownload(String path) {
-        // 构建临时文件
-        Path tempFilePath = FileUtils.createTempFile().toPath();
-        // 使用 S3TransferManager 下载文件
-        FileDownload downloadFile = transferManager.downloadFile(
-            x -> x.getObjectRequest(
-                    y -> y.bucket(properties.getBucketName())
-                        .key(removeBaseUrl(path))
-                        .build())
-                .addTransferListener(LoggingTransferListener.create())
-                .destination(tempFilePath)
-                .build());
-        // 等待文件下载操作完成
-        downloadFile.completionFuture().join();
-        return tempFilePath;
+        return executeWithFailover("下载文件", true, t -> {
+            // 构建临时文件
+            Path tempFilePath = FileUtils.createTempFile().toPath();
+            try {
+                FileDownload downloadFile = t.transferManager().downloadFile(
+                    x -> x.getObjectRequest(
+                            y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
+                                .key(removeBaseUrl(path))
+                                .build())
+                        .addTransferListener(LoggingTransferListener.create())
+                        .destination(tempFilePath)
+                        .build());
+                downloadFile.completionFuture().join();
+                return tempFilePath;
+            } catch (Exception ex) {
+                FileUtils.del(tempFilePath.toFile());
+                Throwable real = unwrap(ex);
+                if (isNotFound(real)) {
+                    throw new NotFoundSignal(real);
+                }
+                throw ex instanceof RuntimeException re ? re : new RuntimeException(real);
+            }
+        });
     }
 
     /**
@@ -283,45 +531,42 @@ public class OssClient {
      * @throws OssException 如果下载失败，抛出自定义异常
      */
     public WriteOutSubscriber<OutputStream> download(String key, Consumer<Long> contentLengthConsumer) {
-        try {
-            // 构建下载请求
-            DownloadRequest<ResponsePublisher<GetObjectResponse>> publisherDownloadRequest = DownloadRequest.builder()
-                // 文件对象
-                .getObjectRequest(y -> y.bucket(properties.getBucketName())
-                    .key(key)
-                    .build())
-                .addTransferListener(LoggingTransferListener.create())
-                // 使用发布订阅转换器
-                .responseTransformer(AsyncResponseTransformer.toPublisher())
-                .build();
+        return executeWithFailover("文件下载", true, t -> {
+            try {
+                DownloadRequest<ResponsePublisher<GetObjectResponse>> publisherDownloadRequest = DownloadRequest.builder()
+                    .getObjectRequest(y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
+                        .key(key)
+                        .build())
+                    .addTransferListener(LoggingTransferListener.create())
+                    .responseTransformer(AsyncResponseTransformer.toPublisher())
+                    .build();
 
-            // 使用 S3TransferManager 下载文件
-            Download<ResponsePublisher<GetObjectResponse>> publisherDownload = transferManager.download(publisherDownloadRequest);
-            // 获取下载发布订阅转换器
-            ResponsePublisher<GetObjectResponse> publisher = publisherDownload.completionFuture().join().result();
-            // 执行文件大小消费者函数
-            Optional.ofNullable(contentLengthConsumer)
-                .ifPresent(lengthConsumer -> lengthConsumer.accept(publisher.response().contentLength()));
+                Download<ResponsePublisher<GetObjectResponse>> publisherDownload = t.transferManager().download(publisherDownloadRequest);
+                ResponsePublisher<GetObjectResponse> publisher = publisherDownload.completionFuture().join().result();
+                Optional.ofNullable(contentLengthConsumer)
+                    .ifPresent(lengthConsumer -> lengthConsumer.accept(publisher.response().contentLength()));
 
-            // 构建写出订阅器对象
-            return out -> {
-                // 创建可写入的字节通道
-                try(WritableByteChannel channel = Channels.newChannel(out)){
-                    // 订阅数据
-                    publisher.subscribe(byteBuffer -> {
-                        while (byteBuffer.hasRemaining()) {
-                            try {
-                                channel.write(byteBuffer);
-                            } catch (IOException e) {
-                                throw new RuntimeException(e);
+                return (WriteOutSubscriber<OutputStream>) out -> {
+                    try(WritableByteChannel channel = Channels.newChannel(out)){
+                        publisher.subscribe(byteBuffer -> {
+                            while (byteBuffer.hasRemaining()) {
+                                try {
+                                    channel.write(byteBuffer);
+                                } catch (IOException e) {
+                                    throw new RuntimeException(e);
+                                }
                             }
-                        }
-                    }).join();
+                        }).join();
+                    }
+                };
+            } catch (Exception ex) {
+                Throwable real = unwrap(ex);
+                if (isNotFound(real)) {
+                    throw new NotFoundSignal(real);
                 }
-            };
-        } catch (Exception e) {
-            throw new OssException("文件下载失败，错误信息:[" + e.getMessage() + "]");
-        }
+                throw ex instanceof RuntimeException re ? re : new RuntimeException(real);
+            }
+        });
     }
 
     /**
@@ -330,14 +575,14 @@ public class OssClient {
      * @param path 指定路径
      */
     public void delete(String path) {
-        try {
-            client.deleteObject(
-                x -> x.bucket(properties.getBucketName())
+        executeWithFailover("删除文件", false, t -> {
+            // join 等待结果，连接失败才能触发备端切换
+            t.client().deleteObject(
+                x -> x.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                     .key(removeBaseUrl(path))
-                    .build());
-        } catch (Exception e) {
-            throw new OssException("删除文件失败，请检查配置信息:[" + e.getMessage() + "]");
-        }
+                    .build()).join();
+            return null;
+        });
     }
 
     /**
@@ -358,23 +603,46 @@ public class OssClient {
         if (StringUtils.isBlank(key)) {
             return false;
         }
-        try {
-            client.headObject(b -> b.bucket(properties.getBucketName()).key(key)).join();
-            return true;
-        } catch (Exception e) {
-            Throwable cause = e;
-            while (cause != null) {
-                if (cause instanceof NoSuchKeyException) {
-                    return false;
+        OssTarget primary = primaryTarget();
+        OssTarget fallback = failoverConfig == null ? null : fallbackTarget();
+        // 健康端优先；任一端命中即 true，答 404 端继续看下一端
+        OssTarget[] order = fallback == null
+            ? new OssTarget[] {primary}
+            : (preferFallback() ? new OssTarget[] {fallback, primary} : new OssTarget[] {primary, fallback});
+        boolean anyAnswered = false;
+        OssException lastConn = null;
+        for (OssTarget t : order) {
+            try {
+                t.client().headObject(b -> b.bucket(t.fallback() ? failoverBucket() : properties.getBucketName()).key(key)).join();
+                if (!t.fallback()) {
+                    markPrimaryUp();
                 }
-                if (cause instanceof S3Exception s3e && s3e.statusCode() == 404) {
-                    return false;
+                return true;
+            } catch (Exception ex) {
+                Throwable real = unwrap(ex);
+                if (isNotFound(real)) {
+                    anyAnswered = true;
+                    continue;
                 }
-                cause = cause.getCause();
+                if (isConnectionError(real)) {
+                    if (!t.fallback()) {
+                        markPrimaryDown();
+                    }
+                    log.warn("[oss-failover] 检查对象是否存在-端不可用 key={} fallback={} msg={}", key, t.fallback(), real.getMessage());
+                    lastConn = wrapFail("检查对象是否存在", real);
+                    continue;
+                }
+                throw wrapFail("检查对象是否存在", real);
             }
-            log.warn("检查对象是否存在失败，key={}, message={}", key, e.getMessage());
-            throw new OssException("检查对象是否存在失败，请检查配置信息:[" + e.getMessage() + "]");
         }
+        // 至少一端明确答「不存在」→ false；所有端都连不上 → 报错（避免误判不存在导致覆盖）
+        if (anyAnswered) {
+            return false;
+        }
+        if (lastConn != null) {
+            throw lastConn;
+        }
+        return false;
     }
 
     /**
@@ -387,17 +655,16 @@ public class OssClient {
      * @throws OssException 复制失败时抛出
      */
     public void copy(String sourceKey, String destKey) {
-        try {
-            client.copyObject(b -> b
-                .sourceBucket(properties.getBucketName())
+        executeWithFailover("复制文件", false, t -> {
+            t.client().copyObject(b -> b
+                .sourceBucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                 .sourceKey(sourceKey)
-                .destinationBucket(properties.getBucketName())
+                .destinationBucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                 .destinationKey(destKey)
                 .serverSideEncryption(ServerSideEncryption.AES256)
                 .build()).join();
-        } catch (Exception e) {
-            throw new OssException("复制文件失败，请检查配置信息:[" + e.getMessage() + "]");
-        }
+            return null;
+        });
     }
 
     /**
@@ -412,21 +679,21 @@ public class OssClient {
             throw new OssException("对象键不能为空");
         }
         try {
-            HeadObjectResponse response = client.headObject(
-                b -> b.bucket(properties.getBucketName()).key(key)).join();
-            return response.contentLength();
-        } catch (Exception e) {
-            Throwable cause = e;
-            while (cause != null) {
-                if (cause instanceof NoSuchKeyException) {
-                    throw new OssException("对象不存在:[" + key + "]");
+            return executeWithFailover("获取对象大小", true, t -> {
+                try {
+                    HeadObjectResponse response = t.client().headObject(
+                        b -> b.bucket(t.fallback() ? failoverBucket() : properties.getBucketName()).key(key)).join();
+                    return response.contentLength();
+                } catch (Exception ex) {
+                    Throwable real = unwrap(ex);
+                    if (isNotFound(real)) {
+                        throw new NotFoundSignal(real);
+                    }
+                    throw ex instanceof RuntimeException re ? re : new RuntimeException(real);
                 }
-                if (cause instanceof S3Exception s3e && s3e.statusCode() == 404) {
-                    throw new OssException("对象不存在:[" + key + "]");
-                }
-                cause = cause.getCause();
-            }
-            throw new OssException("获取对象大小失败，请检查配置信息:[" + e.getMessage() + "]");
+            });
+        } catch (NotFoundSignal nf) {
+            throw new OssException("对象不存在:[" + key + "]");
         }
     }
 
@@ -437,15 +704,12 @@ public class OssClient {
      * @param expiredTime 链接授权到期时间
      */
     public String createPresignedGetUrl(String objectKey, Duration expiredTime) {
-        // 生产 MinIO 私有桶（access_policy=1 框架语义不同）必走预签名；此处加日志便于审计
-        if (!isCloudService()) {
-            // log.debug("MinIO presign get: bucket={}, key={}, expire={}", properties.getBucketName(), objectKey, expiredTime);
-        }
-        // 使用 AWS S3 预签名 URL 的生成器 获取下载对象的预签名 URL
-        URL url = presigner.presignGetObject(
+        // 预签名不走网络：按健康状态选端（主端熔断期内用备端签发）
+        OssTarget t = preferFallback() ? fallbackTarget() : primaryTarget();
+        URL url = t.presigner().presignGetObject(
                 x -> x.signatureDuration(expiredTime)
                     .getObjectRequest(
-                        y -> y.bucket(properties.getBucketName())
+                        y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                             .key(objectKey)
                             .build())
                     .build())
@@ -461,11 +725,12 @@ public class OssClient {
      * @param metadata 元数据
      */
     public String createPresignedPutUrl(String objectKey, Duration expiredTime, Map<String, String> metadata) {
-        // 使用 AWS S3 预签名 URL 的生成器 获取上传文件对象的预签名 URL
-        URL url = presigner.presignPutObject(
+        // 预签名不走网络：按健康状态选端（主端熔断期内用备端签发）
+        OssTarget t = preferFallback() ? fallbackTarget() : primaryTarget();
+        URL url = t.presigner().presignPutObject(
                 x -> x.signatureDuration(expiredTime)
                     .putObjectRequest(
-                        y -> y.bucket(properties.getBucketName())
+                        y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                             .key(objectKey)
                             .metadata(metadata)
                             .build())
@@ -628,13 +893,18 @@ public class OssClient {
     }
 
     /**
-     * 移除路径中的基础URL部分，得到相对路径
+     * 移除路径中的基础URL部分，得到相对路径（主端/备端前缀都会剥离）
      *
      * @param path 完整的路径，包括基础URL和相对路径
      * @return 去除基础URL后的相对路径
      */
     public String removeBaseUrl(String path) {
-        return path.replace(getUrl() + StringUtils.SLASH, "");
+        String result = path.replace(getUrl() + StringUtils.SLASH, "");
+        if (failoverConfig != null && result.startsWith(Constants.HTTP)) {
+            OssTarget fb = fallbackTarget();
+            result = result.replace(fb.baseUrl() + StringUtils.SLASH, "");
+        }
+        return result;
     }
 
     /**
@@ -693,6 +963,20 @@ public class OssClient {
      */
     public boolean isCloudService() {
         return StringUtils.containsAny(properties.getEndpoint(), OssConstant.CLOUD_SERVICE);
+    }
+
+    /**
+     * 是否配置了故障转移备端。
+     */
+    public boolean hasFailover() {
+        return failoverConfig != null;
+    }
+
+    /**
+     * 当前是否处于主端熔断期（优先走备端）。
+     */
+    public boolean isPrimaryDown() {
+        return preferFallback();
     }
 
 }
