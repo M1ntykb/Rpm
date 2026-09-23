@@ -128,6 +128,11 @@ public class FlowTaskVo implements Serializable {
     private String categoryName;
 
     /**
+     * 科研流程短类别（不受分类字典翻译覆盖）
+     */
+    private String categoryLabel;
+
+    /**
      * 流程状态
      */
     @Translation(type = TransConstant.DICT_TYPE_TO_LABEL, mapper = "flowStatus", other = "wf_business_status")

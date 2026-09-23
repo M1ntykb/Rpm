@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
+import org.dromara.common.core.service.UserService;
 import org.dromara.common.core.utils.StreamUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
@@ -34,23 +35,30 @@ import org.dromara.warm.flow.core.service.InsService;
 import org.dromara.warm.flow.core.service.TaskService;
 import org.dromara.warm.flow.orm.entity.FlowHisTask;
 import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.dromara.warm.flow.orm.entity.FlowNode;
 import org.dromara.warm.flow.orm.entity.FlowTask;
 import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
+import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.dromara.workflow.common.FlowParticipantChecker;
+import org.dromara.workflow.common.RpmFlowCatalog;
 import org.dromara.workflow.common.enums.TaskStatusEnum;
 import org.dromara.workflow.domain.bo.FlowCancelBo;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
 import org.dromara.workflow.domain.bo.FlowInvalidBo;
 import org.dromara.workflow.domain.bo.FlowVariableBo;
+import org.dromara.workflow.domain.FlowInstanceBizExt;
 import org.dromara.workflow.domain.vo.FlowHisTaskVo;
+import org.dromara.workflow.domain.vo.FlowInstanceRouteVo;
 import org.dromara.workflow.domain.vo.FlowInstanceVo;
 import org.dromara.workflow.handler.FlowProcessEventHandler;
 import org.dromara.workflow.mapper.FlwCategoryMapper;
+import org.dromara.workflow.mapper.FlwInstanceBizExtMapper;
 import org.dromara.workflow.mapper.FlwInstanceMapper;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.dromara.workflow.service.IFlwTaskService;
+import org.dromara.workflow.service.support.FlwInstanceRouteAssembler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,6 +85,10 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     private final IFlwTaskService flwTaskService;
     private final FlwInstanceMapper flwInstanceMapper;
     private final FlwCategoryMapper flwCategoryMapper;
+    private final FlowNodeMapper flowNodeMapper;
+    private final FlwInstanceBizExtMapper flwInstanceBizExtMapper;
+    private final FlwInstanceRouteAssembler flowInstanceRouteAssembler;
+    private final UserService userService;
     private final SecurityEventLogger securityEventLogger;
     private final FlowParticipantChecker flowParticipantChecker;
 
@@ -148,6 +160,15 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
         }
         queryWrapper.eq(StringUtils.isNotBlank(flowInstanceBo.getBusinessId()), "fi.business_id", flowInstanceBo.getBusinessId());
         queryWrapper.in(CollUtil.isNotEmpty(flowInstanceBo.getCreateByIds()), "fi.create_by", flowInstanceBo.getCreateByIds());
+        queryWrapper.like(StringUtils.isNotBlank(flowInstanceBo.getBusinessTitle()), "biz.business_title", flowInstanceBo.getBusinessTitle());
+        if (StringUtils.isNotBlank(flowInstanceBo.getFlowStatus())) {
+            List<String> statuses = StreamUtils.filter(
+                Arrays.asList(flowInstanceBo.getFlowStatus().split(",")), StringUtils::isNotBlank);
+            queryWrapper.in(CollUtil.isNotEmpty(statuses), "fi.flow_status", statuses);
+        }
+        if (flowInstanceBo.getBeginTime() != null && flowInstanceBo.getEndTime() != null) {
+            queryWrapper.between("fi.create_time", flowInstanceBo.getBeginTime(), flowInstanceBo.getEndTime());
+        }
         queryWrapper.eq("fi.del_flag", "0");
         queryWrapper.orderByDesc("fi.create_time");
         return queryWrapper;
@@ -386,7 +407,11 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     public TableDataInfo<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo instanceBo, PageQuery pageQuery) {
         QueryWrapper<FlowInstanceBo> queryWrapper = buildQueryWrapper(instanceBo);
         queryWrapper.eq("fi.create_by", LoginHelper.getUserIdStr());
+        if (instanceBo.getRpmOnly() == null || Boolean.TRUE.equals(instanceBo.getRpmOnly())) {
+            queryWrapper.likeRight("fd.flow_code", RpmFlowCatalog.CODE_PREFIX);
+        }
         Page<FlowInstanceVo> page = flwInstanceMapper.selectInstanceList(pageQuery.build(), queryWrapper);
+        applyRpmCategory(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -604,5 +629,95 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
      */
     private static String abbreviate(Object value) {
         return StringUtils.abbreviate(String.valueOf(value), 200);
+    }
+
+    @Override
+    public FlowInstanceRouteVo queryRoute(Long instanceId) {
+        FlowInstance instance = this.selectInstById(instanceId);
+        if (ObjectUtil.isNull(instance)) {
+            throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
+        }
+        assertInstanceReadAccess(instance);
+        Definition definition = defService.getById(instance.getDefinitionId());
+        List<FlowNode> nodes = flowNodeMapper.selectList(new LambdaQueryWrapper<FlowNode>()
+            .eq(FlowNode::getDefinitionId, instance.getDefinitionId())
+            .eq(FlowNode::getDelFlag, "0")
+            .orderByAsc(FlowNode::getCreateTime));
+        List<FlowHisTask> hisTasks = flowHisTaskMapper.selectList(new LambdaQueryWrapper<FlowHisTask>()
+            .eq(FlowHisTask::getInstanceId, instanceId)
+            .eq(FlowHisTask::getNodeType, NodeType.BETWEEN.getKey())
+            .orderByDesc(FlowHisTask::getUpdateTime));
+        List<FlowTask> runningTasks = flwTaskService.selectByInstId(instanceId);
+        Map<Long, List<String>> runningNames = resolveRunningAssigneeNames(runningTasks);
+        FlowInstanceBizExt biz = flwInstanceBizExtMapper.selectOne(new LambdaQueryWrapper<FlowInstanceBizExt>()
+            .eq(FlowInstanceBizExt::getInstanceId, instanceId)
+            .last("limit 1"));
+        Map<String, Object> variables = Optional.ofNullable(instance.getVariableMap()).orElse(Collections.emptyMap());
+        return flowInstanceRouteAssembler.assemble(
+            instance.getId(),
+            instance.getBusinessId(),
+            definition == null ? null : definition.getFlowCode(),
+            definition == null ? null : definition.getFlowName(),
+            biz == null ? null : biz.getBusinessTitle(),
+            biz == null ? null : biz.getBusinessCode(),
+            instance.getFlowStatus(),
+            variables,
+            nodes,
+            hisTasks,
+            runningTasks,
+            runningNames
+        );
+    }
+
+    @Override
+    public void removeVariables(Long instanceId, String... keys) {
+        if (instanceId == null || keys == null || keys.length == 0) {
+            return;
+        }
+        FlowEngine.insService().removeVariables(instanceId, keys);
+    }
+
+    private Map<Long, List<String>> resolveRunningAssigneeNames(List<FlowTask> runningTasks) {
+        Map<Long, List<String>> map = new HashMap<>();
+        if (CollUtil.isEmpty(runningTasks)) {
+            return map;
+        }
+        List<User> users = FlowEngine.userService().getByAssociateds(StreamUtils.toList(runningTasks, FlowTask::getId));
+        if (CollUtil.isEmpty(users)) {
+            return map;
+        }
+        Map<Long, List<User>> byTask = StreamUtils.groupByKey(users, User::getAssociated);
+        for (FlowTask task : runningTasks) {
+            List<User> taskUsers = byTask.get(task.getId());
+            if (CollUtil.isEmpty(taskUsers)) {
+                continue;
+            }
+            String ids = StreamUtils.join(taskUsers, User::getProcessedBy);
+            String names = userService.selectNicknameByIds(ids);
+            if (StringUtils.isBlank(names)) {
+                continue;
+            }
+            List<String> nameList = new ArrayList<>();
+            for (String part : names.split("[,，]")) {
+                if (StringUtils.isNotBlank(part)) {
+                    nameList.add(part.trim());
+                }
+            }
+            map.put(task.getId(), nameList);
+        }
+        return map;
+    }
+
+    private static void applyRpmCategory(List<FlowInstanceVo> rows) {
+        if (CollUtil.isEmpty(rows)) {
+            return;
+        }
+        for (FlowInstanceVo row : rows) {
+            if (RpmFlowCatalog.isRpm(row.getFlowCode())) {
+                String label = RpmFlowCatalog.label(row.getFlowCode());
+                row.setCategoryName(label);
+                row.setCategoryLabel(label);
+            }
+        }
     }
 }

@@ -1,7 +1,12 @@
 <template>
   <div class="navbar">
-    <hamburger id="hamburger-container" :is-active="sidebarActive" class="hamburger-container" @toggle-click="toggleSideBar" />
-    <breadcrumb v-if="!settingsStore.topNav || settingsStore.portalNav" id="breadcrumb-container" class="breadcrumb-container" />
+    <hamburger
+      v-if="!hideHamburger"
+      id="hamburger-container"
+      :is-active="sidebarActive"
+      class="hamburger-container"
+      @toggle-click="toggleSideBar"
+    />
     <top-nav v-if="settingsStore.topNav && !settingsStore.portalNav" id="topmenu-container" class="topmenu-container" />
 
     <div class="navbar-search">
@@ -13,7 +18,7 @@
         <el-select
           v-if="tenantEnabled && tenantList.length > 0"
           v-model="currentTenantId"
-          class="min-w-244px"
+          class="navbar-tenant-select"
           filterable
           :disabled="tenantList.length <= 1 && !dynamic"
           :placeholder="proxy.$t('navbar.selectTenant')"
@@ -32,11 +37,6 @@
           {{ proxy.$t('navbar.dynamicTenantTag') }}{{ currentTenantName }}
         </el-tag>
 
-        <el-tooltip v-if="settingsStore.portalNav" :content="proxy.$t('navbar.appCenter')" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openAppCenter">
-            <svg-icon icon-class="component" />
-          </div>
-        </el-tooltip>
         <el-tooltip :content="proxy.$t('navbar.full')" effect="dark" placement="bottom">
           <screenfull id="screenfull" class="right-menu-item hover-effect" />
         </el-tooltip>
@@ -74,16 +74,6 @@
               <notice></notice>
             </template>
           </el-popover>
-        </div>
-      </el-tooltip>
-      <el-tooltip
-        v-if="settingsStore.portalNav && appStore.device === 'mobile'"
-        :content="proxy.$t('navbar.appCenter')"
-        effect="dark"
-        placement="bottom"
-      >
-        <div class="right-menu-item hover-effect" @click="openAppCenter">
-          <svg-icon icon-class="component" />
         </div>
       </el-tooltip>
       <div class="avatar-container">
@@ -132,6 +122,7 @@ const noticeStore = storeToRefs(useNoticeStore());
 const newNotice = computed(() => Number(noticeStore.unreadCount.value || 0));
 const noticePopoverWidth = computed(() => (appStore.device === 'mobile' ? '90vw' : 300));
 const sidebarActive = computed(() => (settingsStore.portalNav ? portalStore.secondaryOpen : appStore.sidebar.opened));
+const hideHamburger = computed(() => settingsStore.portalNav && portalStore.isSingleLeafActive);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -196,12 +187,9 @@ const logout = async () => {
   });
 };
 
-const emits = defineEmits(['setLayout', 'openAppCenter']);
+const emits = defineEmits(['setLayout']);
 const setLayout = () => {
   emits('setLayout');
-};
-const openAppCenter = () => {
-  emits('openAppCenter');
 };
 // 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {
@@ -265,13 +253,6 @@ const handleCommand = (command: string) => {
     }
   }
 
-  .breadcrumb-container {
-    float: none;
-    flex-shrink: 0;
-    max-width: 28%;
-    overflow: hidden;
-  }
-
   .topmenu-container {
     position: static;
     left: auto;
@@ -296,32 +277,42 @@ const handleCommand = (command: string) => {
   .right-menu {
     float: none;
     height: 100%;
-    line-height: var(--navbar-height, 56px);
     display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
     margin-left: auto;
+    padding: 0 40px 0 24px;
     flex-shrink: 0;
 
     &:focus {
       outline: none;
     }
 
+    :deep(.navbar-tenant-select) {
+      width: 220px;
+      flex-shrink: 0;
+    }
+
     .navbar-theme-switch {
       display: inline-flex;
       align-items: center;
-      margin: 0 10px;
+      justify-content: center;
+      margin: 0;
       flex-shrink: 0;
     }
 
     .right-menu-item {
       min-width: 40px;
+      height: 40px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 0 8px;
-      height: 100%;
+      padding: 0 10px;
+      border-radius: 8px;
       font-size: 18px;
       color: var(--el-text-color-regular, #5a5e66);
-      vertical-align: text-bottom;
+      flex-shrink: 0;
 
       &.hover-effect {
         cursor: pointer;
@@ -334,25 +325,27 @@ const handleCommand = (command: string) => {
     }
 
     .avatar-container {
-      margin-right: 40px;
+      margin: 0;
+      flex-shrink: 0;
 
       .avatar-wrapper {
-        margin-top: 5px;
         position: relative;
+        display: flex;
+        align-items: center;
+        height: 40px;
 
         .user-avatar {
           cursor: pointer;
-          width: 40px;
-          height: 40px;
+          width: 36px;
+          height: 36px;
           border-radius: 10px;
-          margin-top: 10px;
         }
 
         i {
           cursor: pointer;
           position: absolute;
-          right: -20px;
-          top: 25px;
+          right: -14px;
+          top: 14px;
           font-size: 12px;
         }
       }
@@ -372,18 +365,18 @@ const handleCommand = (command: string) => {
     }
 
     .right-menu {
+      gap: 10px;
+      padding: 0 12px;
+
+      :deep(.navbar-tenant-select) {
+        width: 168px;
+      }
+
       .right-menu-item {
         min-width: 36px;
-        padding: 0 4px;
+        height: 36px;
+        padding: 0 6px;
       }
-
-      .avatar-container {
-        margin-right: 8px;
-      }
-    }
-
-    .breadcrumb-container {
-      display: none;
     }
   }
 }

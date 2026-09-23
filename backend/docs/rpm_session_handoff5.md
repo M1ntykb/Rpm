@@ -4953,8 +4953,8 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 - [x] OCR + 附件预览全量检测（`script/shell/rpm_oss_ocr_preview_audit.py`，39/39 PASS）：MinIO 500 根因=本机 9000 未启动。**已实现 OSS 故障转移**（`OssClient` + `OssFailoverConfig`，零 DDL）：`sys_oss_config.ext1` 写 `{"failover":{endpoint,accessKey,secretKey,bucketName,...}}`，主端连接失败自动切备端并熔断 60s 回探；读操作主端 404 回源备端；`exists` 双端独立探测、全挂才报错。当前 minio/image 主端=`127.0.0.1:9000`、备端=`172.16.17.102:9994`，本机 MinIO 不启动也能上传/预览/识别。parseTask 真解析跑通：docx 夹具 SUCCESS（viaOcr=false，文本抽取 1027ms）；存量 PDF 申报表 SUCCESS 23 字段。预览矩阵全绿：office-pdf（LibreOffice）/native-image/content-text/native-pdf/as-pdf(98KB)/download(PK、%PDF、PNG 魔数)/listByIds/content 签名 URL。单测 `OssFailoverConfigTest` 4/4。
 - [x] 存量数据迁移：本机 MinIO（rpm-minio-sse 容器）已恢复；`script/shell/rpm_minio_local_to_remote_sync.py` 将本机独有的 2084 系列 `.doc/.docx` 及占位文件共 3 个对象补拷到远端（幂等，可重跑）。「头像.jpg 实为 PNG」属存量后缀误标，仅记录不修。
 - [x] warm-flow tenant_id 根治：`RpmWorkflowOutboxConsumer.processById` 的 `TenantHelper.ignore` 原来包住整个处理段（含起流），导致 flow_instance/flow_task/flow_user 的 INSERT 跳过租户插件、tenant_id 恒 NULL。已改为「仅认领/读取段忽略租户」，起流段恢复正常租户写入；验证脚本 `script/shell/rpm_flow_tenant_verify.py`：新实例 tenant_id=000000，待办列表可见（修复前查不到）。`WarmFlowConfig` 另注册 `WarmFlowTenantHandler`（warm-flow 1.8.5 该钩子空转，仅作未来兜底）。
-- [ ] 扫描件 OCR（Tesseract/unlimited）未实测：库内暂无纯扫描样本，PDF 走文本层未触发 OCR_FULL。样本生成脚本已备好 `script/shell/rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF），明日执行。
-- [ ] 恢复 Vite 做浏览器端附件预览对话框目视验收（接口已全绿）。
+- [x] 扫描件 OCR（Tesseract/unlimited）未实测：库内暂无纯扫描样本，PDF 走文本层未触发 OCR_FULL。样本生成脚本已备好 `script/shell/rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF），明日执行。
+- [x] 恢复 Vite 做浏览器端附件预览对话框目视验收（接口已全绿）。
 
 ---
 
@@ -4990,11 +4990,120 @@ Windows 增量 `test-compile` 曾出现「主类已在 `target/classes` 但测�
 
 ### 四、明日待执行
 
-1. 扫描件 OCR 实测：`rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF → Tesseract OCR_FULL）。
-2. Vite 浏览器目视验收：附件预览对话框、升类页、专项申报/管理页。
+1. [x] 扫描件 OCR 实测：`rpm_ocr_scanned_probe.py`（PIL 造无文本层 PDF → Tesseract OCR_FULL）。→ 2026-09-22 已验，见下节。
+2. [x] Vite 浏览器目视验收：附件预览对话框、升类页、专项申报/管理页。→ 2026-09-22 已验，见下节。
 3. 视情况做本机→远端 MinIO 定期同步策略；生产口令轮换仍未做。
 
 ### 五、Git
 
 - 本日改动已提交并推送 `github` 与 `origin`（公司仓）双远程，分支 master。
+
+---
+
+## 2026-09-22 续接：扫描件 OCR_FULL + Vite 目视验收（handoff5）
+
+### 一、环境
+
+| 项 | 状态 |
+|----|------|
+| 后端 | `rpm_start_admin_local.ps1`（`ruoyi-admin.jar` 2026-09-21 17:54，`dev` + Redis `127.0.0.1`）。启动约 28s，`GET /auth/code` 200。远端 Redis `172.16.17.102:6379` 不通，必须覆盖成本机。 |
+| Tesseract | 已初始化 `datapath=backend/script/tessdata`，`chi_sim+eng`。本机 Docker Desktop 未开，MinIO `:9000` 未起，上传/预览走 OSS failover → `172.16.17.102:9994`。 |
+| 前端 | `plus-ui-ts` `npm run dev`，`http://127.0.0.1:80/`（Vite 6.4.3）。验证码 `captcha.enable=false`。 |
+
+### 二、扫描件 OCR（原待办 ocr-scanned）
+
+脚本：`python backend/script/shell/rpm_ocr_scanned_probe.py`（PIL 造 1240×1754 无文本层 PDF，约 94KB）。
+
+| 项 | 结果 |
+|----|------|
+| 草稿 + 上传 + bind | 200 |
+| parseTask | 提交 200；轮询 `OCR_FULL` → `OCR_MEMBER` → `DONE` |
+| 终态 | **SUCCESS**，`viaOcr=True`，`elapsedMs=17643`，填出 **7** 个字段 |
+| 项目名 | OCR 抽出「扫描件OCR实测 - 智慧矿山调度平台」（字段拼接略脏，属识别质量，不是链路失败） |
+| 判定 | **SCANNED OCR PASS**（exit 0） |
+
+说明：文本层不足才会进 `OCR_FULL`；本样本无文本层，已触发 Tesseract 全页识别，不是 docx 文本抽取。
+
+### 三、Vite 目视验收（原待办 vite-ui-accept）
+
+admin / 123456 登录后按真实菜单走：
+
+| 页面 | URL | 目视结论 |
+|------|-----|----------|
+| 升类申报 | `/rpm/apply/upgrade` | 提示「B 须已立项 C、A 须已立项 B」；列表 3 条：B→A 已通过、C→B 已通过、C→B 已驳回（`HKYGS2026-C-UPGE2E`）。「发起升级」弹窗：C→B / B→A；**空合格源提示**出现（490101 已升到 A，当前无合格 C/B）。 |
+| 开放性课题申报 | `/rpm/special/openApply` | 提示「不走 A/B/C 与升级」；7 条；草稿工作区标题「科技研发项目申报（草稿）」，类别锁「其他科研（不占 A/B/C）」，计划「2026年度开放性课题申报（O类）」。页签含 **申报预算 / 专项信息 / 附件与识别**。「从申报附件识别填充」在无附件时禁用（符合预期）。 |
+| 开放性课题管理 | `/rpm/special/openManage` | 提示「复用经费/里程碑/过程/成果/结题，不走升类」；在研 `HKYGS2026-K-E2E`，操作：详情 / 经费 / 里程碑 / 过程记录。 |
+| 合作研发申报 | `/rpm/special/coopApply` | 同类提示；3 条，含在研 `HKYGS2026-H-E2E`。 |
+| 合作研发管理 | `/rpm/special/coopManage` | 与开放管理同构；在研 `HKYGS2026-H-E2E` + 详情/经费/里程碑/过程记录。 |
+| 项目材料 | `/rpm/execution/projectFile` | 9 条；docx 有「预览」「下载/打开」。 |
+| 附件预览 | `/oss/file-preview?ossId=510001001` | **office-pdf**：页眉 `01-科研项目申报表.docx`，提示「本机 LibreOffice 转换 PDF 预览」，iframe `blob:` 已挂上。预览已统一新窗口（不再是页内 dialog）。 |
+
+### 四、目视时记下的非阻断项
+
+1. 隔离浏览器截图中文会糊（无 CJK 字体），DOM/`innerText` 为正确简体，**不是产品字体故障**。
+2. 演示项目 `HKYGS2024-A1` 的 PDF `ossId=999993` 预览报「文件数据不存在」——种子占位 ID，与真实 `51000100x` 无关。
+3. 开放申报列表点「修改」时，背后会带出一个空的「项目详情」抽屉，不影响草稿工作区。
+4. 列表页点「预览」走 `window.open`，自动化环境可能被拦截；直开 `/oss/file-preview?ossId=` 可验收同一链路。
+5. SnailJob gRPC `127.0.0.1:17888` 未起，仅心跳 WARN，不影响 8080。
+
+### 五、仍可选（非本窗口必须）
+
+- 本机 → 远端 MinIO 定期同步策略。
+- 生产口令轮换。
+- 空「项目详情」抽屉（点修改误开）如要修，另开小单。
+
+---
+
+## 2026-09-22 项目管理详情改为页内 Tags-View
+
+点「详情」不再开抽屉，也不再提供「新窗口打开」。`router.push('/rpm/execution/projectDetail?projectId=&title=')`，顶栏出现以项目编号命名的页签。
+
+| 验收 | 结果 |
+|------|------|
+| 卡片「详情」 | `/rpm/execution/projectDetail?projectId=510001&title=HKYGS2026-A3`，页签 `HKYGS2026-A3`，无抽屉、无「新窗口打开」 |
+| 表格「详情」 | `projectId=490101` / `HKYGS2026-C-UPGE2E` 同样页内打开 |
+| 再点另一条 | 复用同一详情页签，标题随 `query.title` 更新（`tagsView`） |
+| 返回 | 「返回」回 `/rpm/execution/projectManage` |
+
+专项管理列表同样走这条页内路由。
+
+---
+
+## 2026-09-22 审批管理不再展开单页二级侧栏
+
+一级域只有一个可见页面时（当前只有「审批管理」→ `/rpmApproval/manage`）：点轨直接进页，不展开只有一项的二级侧栏，顶栏汉堡钮也隐藏。科研管理 / 我的任务等仍展开侧栏。
+
+---
+
+## 2026-09-23 流程中心工作台 + 列表版式
+
+本窗口把未提交的流程中心改动和当天的按钮/版式改动收在一起。系统管理、经费、成果等旧 CRUD 列表没有逐页改壳，只跟着全站字号和次按钮样式。
+
+### 一、流程中心（实例工作台）
+
+- 菜单补丁 [`rpm_flow_center_menu_patch.sql`](../script/sql/update/rpm_flow_center_menu_patch.sql)：`我的任务` 改名为流程中心；子页顺序为我发起的流程、待审批、已审批、我的传阅、立项审批台账。专员/负责人去掉流程定义、分类、表达式、请假。立项台账挂到流程中心下，空的顶级「审批管理」目录隐藏。
+- 起流写入 `flow_instance_biz_ext`：主题为「项目名 · 流程名」，编号优先项目号。9 条科研流程名集中在 `RpmFlowCatalog`。存量回填脚本 [`rpm_flow_instance_biz_ext_backfill.sql`](../script/sql/update/rpm_flow_instance_biz_ext_backfill.sql)。这两份 SQL 本次只入库，是否已在主库执行以库为准。
+- 办理页增加路由条：`FlwInstanceRouteAssembler` 用定义节点加历史/当前办理人拼条，未到期节点只预览姓名。前端 `FlowRouteStrip` / `FlowRouteDialog`。
+- 待办、已办、传阅、我发起的、流程查询列表改读业务主题和流程编号，不再只显示引擎内部名。
+
+### 二、按钮、版式、布局
+
+规则：一屏一个实心主按钮（品牌蓝 `#4361ee`，高 32px，圆角 8px）；重置、刷新、取消为白底次按钮；行内操作是文字链接；删除/撤销用红色文字。表单标签字重 500。页标题 20px / 600。门户轨回退宽度与运行时一致，为 92px。
+
+| 页面 | 改动 |
+|------|------|
+| 工作台 `/index` | 页头改矮。「刷新数据」次按钮，「新建项目」主按钮 |
+| 项目管理 `/rpm/execution/projectManage` | 去掉蓝色大横幅。筛选独立成卡片，「搜索」是该屏唯一实心按钮。行内为详情 / 进度里程碑 / 过程记录 |
+| 待审批、已审批、我的传阅、我发起的流程、流程查询 | 统一页头 + `SearchPanel` + `ActionBar`。行内改文字链接。我发起的流程里「撤销」为红色文字 |
+| 审批办理 `/workflow/rpmFlow/handle/index` | 标题在左。有待办时只有「审批」是实心按钮 |
+| 立项审批台账 `/task/manage` | 补页头。「批量通过」实心，「批量驳回」白底 |
+
+### 三、目视
+
+2026-09-23 用 Vite `http://127.0.0.1:5173`（验证码关闭）登录后看过：工作台、项目管理表格、待审批、已审批、我的传阅、我发起的流程、流程查询、立项审批台账。页头、筛选和按钮层级与上表一致。办理页在无 `id` 时只显示「返回」，属缺参数，不是按钮丢失。5173 预览进程随后已停。
+
+### 四、未做
+
+- 系统管理、经费、成果等仍用旧 `mb8` 工具条的列表，没有逐页换成 `SearchPanel`。
+- 流程中心菜单 SQL、biz_ext 回填 SQL 未在本窗口对主库执行确认。
 

@@ -35,16 +35,20 @@ defineProps<{
   font-size: var(--font-size-xl, 20px);
   font-weight: 600;
   color: var(--text-primary, #1e293b);
-  line-height: 1.3;
+  line-height: 1.4;
 }
 
 .page-container__subtitle {
   margin: 4px 0 0;
   font-size: var(--font-size-sm, 13px);
-  color: var(--text-muted, #94a3b8);
+  line-height: 1.5;
+  color: var(--text-secondary, #64748b);
 }
 
 .page-container__extra {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
 }
 </style>

@@ -62,6 +62,10 @@ public class FlwTaskController extends BaseController {
     @SaCheckPermission("workflow:task:approve")
     @PostMapping("/completeTask")
     public R<Void> completeTask(@Validated(AddGroup.class) @RequestBody CompleteTaskBo completeTaskBo) {
+        // 办理页禁止客户端携带 ignore，避免越权跳过组织负责人/科技处
+        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE);
+        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE_DEPUTE);
+        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE_COOPERATE);
         return toAjax(flwTaskService.completeTask(completeTaskBo));
     }
 

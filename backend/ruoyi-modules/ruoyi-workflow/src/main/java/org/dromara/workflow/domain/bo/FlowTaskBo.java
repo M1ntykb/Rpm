@@ -61,6 +61,16 @@ public class FlowTaskBo implements Serializable {
     private List<Long> createByIds;
 
     /**
+     * 业务标题（模糊）
+     */
+    private String businessTitle;
+
+    /**
+     * 仅科研 rpm_* 流程。业务待办/已办/传阅默认 true。
+     */
+    private Boolean rpmOnly;
+
+    /**
      * 请求参数
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

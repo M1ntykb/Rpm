@@ -62,6 +62,7 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
 
 const route = useRoute();
+const router = useRouter();
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 const permissionStore = usePermissionStore();
@@ -113,7 +114,10 @@ const onSelectRoot = (path: string) => {
     openTrustedExternalUrl(path);
     return;
   }
-  portalStore.setActiveRoot(path, { forceOpen: true });
+  const leaf = portalStore.setActiveRoot(path, { forceOpen: true });
+  if (leaf) {
+    router.push(leaf);
+  }
 };
 </script>
 

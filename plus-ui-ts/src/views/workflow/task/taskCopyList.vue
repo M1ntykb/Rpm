@@ -1,31 +1,32 @@
 <template>
-  <div class="page-container">
-    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('workflowTaskWait.taskName')" prop="nodeName">
-              <el-input v-model="queryParams.nodeName" :placeholder="t('workflowTaskWait.taskNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowName')" label-width="100" prop="flowName">
-              <el-input v-model="queryParams.flowName" :placeholder="t('workflowTaskWait.flowNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
-              <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
-    </transition>
-    <el-card shadow="hover">
+  <page-container :title="t('route.我的传阅')" :subtitle="t('workflowTaskWait.copySubtitle')">
+    <search-panel
+      v-show="showSearch"
+      ref="searchPanelRef"
+      :model="queryParams"
+      :collapsible="false"
+      :search-text="t('workflowTaskWait.search')"
+      :reset-text="t('workflowTaskWait.reset')"
+      @search="handleQuery"
+      @reset="resetQuery"
+    >
+      <el-form-item :label="t('workflowTaskWait.businessTitle')" prop="businessTitle">
+        <el-input v-model="queryParams.businessTitle" :placeholder="t('workflowWorkbench.titlePh')" @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="t('workflowWorkbench.category')" prop="flowCode">
+        <el-select v-model="queryParams.flowCode" clearable :placeholder="t('workflowWorkbench.categoryPh')" style="width: 180px">
+          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
+    <el-card shadow="never">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <span class="list-section-title">{{ t('workflowTaskWait.copyListTitle') }}</span>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
       <task-card-list
@@ -39,33 +40,23 @@
       <el-table v-else v-loading="loading" border :data="taskList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
-        <el-table-column
-          :show-overflow-tooltip="true"
-          prop="businessCode"
-          align="center"
-          :label="t('workflowTaskWait.businessCode')"
-        ></el-table-column>
-        <el-table-column
-          :show-overflow-tooltip="true"
-          prop="businessTitle"
-          align="center"
-          :label="t('workflowTaskWait.businessTitle')"
-        ></el-table-column>
-        <el-table-column :show-overflow-tooltip="true" prop="flowName" align="center" :label="t('workflowTaskWait.flowName')"></el-table-column>
-        <el-table-column align="center" prop="flowCode" :label="t('workflowTaskWait.flowCode')"></el-table-column>
-        <el-table-column align="center" prop="categoryName" :label="t('workflowTaskWait.categoryName')"></el-table-column>
-        <el-table-column align="center" prop="version" :label="t('workflowTaskWait.version')" width="90">
-          <template #default="scope"> v{{ scope.row.version }}.0</template>
+        <el-table-column :show-overflow-tooltip="true" prop="businessCode" :label="t('workflowWorkbench.processNo')" min-width="140" />
+        <el-table-column :show-overflow-tooltip="true" prop="businessTitle" :label="t('workflowWorkbench.subject')" min-width="220">
+          <template #default="scope">{{ scope.row.businessTitle || scope.row.flowName }}</template>
         </el-table-column>
-        <el-table-column align="center" prop="nodeName" :label="t('workflowTaskWait.taskName')"></el-table-column>
-        <el-table-column align="center" :label="t('workflowTaskWait.flowStatus')" min-width="70">
+        <el-table-column align="center" :label="t('workflowWorkbench.category')" min-width="110">
+          <template #default="scope">{{ resolveCategory(scope.row) }}</template>
+        </el-table-column>
+        <el-table-column align="center" prop="createTime" :label="t('workflowWorkbench.applyDate')" width="170" />
+        <el-table-column align="center" :label="t('workflowWorkbench.status')" width="110">
           <template #default="scope">
-            <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
+            <el-tag :type="statusTag(scope.row.flowStatus)">{{ statusText(scope.row.flowStatus) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="200">
+        <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="220">
           <template #default="scope">
-            <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">{{ t('workflowTaskWait.view') }}</el-button>
+            <el-button link type="primary" @click="handleView(scope.row)">{{ t('workflowTaskWait.view') }}</el-button>
+            <el-button link type="primary" @click="openRoute(scope.row.instanceId)">{{ t('flowRoute.open') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -77,7 +68,8 @@
         @pagination="handleQuery"
       />
     </el-card>
-  </div>
+    <flow-route-dialog ref="routeDialogRef" />
+  </page-container>
 </template>
 
 <script setup lang="ts">
@@ -89,8 +81,12 @@ import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
+import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
+import { resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
 
-const queryFormRef = ref<ElFormInstance>();
+const routeDialogRef = ref<InstanceType<typeof FlowRouteDialog>>();
+const statusText = (status: string) => toStatusText(status, t);
+const searchPanelRef = ref<{ resetFields: () => void }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
@@ -118,9 +114,9 @@ const taskCardItems = computed<TaskCardItem[]>(() =>
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,
-  nodeName: undefined,
-  flowName: undefined,
-  flowCode: undefined
+  businessTitle: undefined,
+  flowCode: undefined,
+  rpmOnly: true
 });
 
 const handleQuery = () => {
@@ -128,7 +124,7 @@ const handleQuery = () => {
 };
 
 const resetQuery = () => {
-  queryFormRef.value?.resetFields();
+  searchPanelRef.value?.resetFields();
   queryParams.value.pageNum = 1;
   queryParams.value.pageSize = 10;
   handleQuery();
@@ -154,6 +150,14 @@ const getTaskCopyList = () => {
     .finally(() => {
       loading.value = false;
     });
+};
+
+const openRoute = (instanceId?: string | number) => {
+  if (instanceId == null) {
+    proxy?.$modal.msgError(t('flowRoute.missingInstance'));
+    return;
+  }
+  routeDialogRef.value?.open(instanceId);
 };
 
 const handleView = (row) => {

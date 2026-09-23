@@ -1,6 +1,7 @@
 package org.dromara.workflow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.convert.Convert;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
@@ -16,6 +17,7 @@ import org.dromara.workflow.domain.bo.FlowCancelBo;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
 import org.dromara.workflow.domain.bo.FlowInvalidBo;
 import org.dromara.workflow.domain.bo.FlowVariableBo;
+import org.dromara.workflow.domain.vo.FlowInstanceRouteVo;
 import org.dromara.workflow.domain.vo.FlowInstanceVo;
 import org.dromara.workflow.service.IFlwInstanceService;
 import org.springframework.validation.annotation.Validated;
@@ -115,7 +117,7 @@ public class FlwInstanceController extends BaseController {
      * @param bo 参数
      */
     @RepeatSubmit()
-    @SaCheckPermission("workflow:instance:edit")
+    @SaCheckPermission(value = {"workflow:instance:edit", "workflow:task:start"}, mode = SaMode.OR)
     @PutMapping("/cancelProcessApply")
     @Log(title = "流程实例管理", businessType = BusinessType.UPDATE)
     public R<Void> cancelProcessApply(@RequestBody FlowCancelBo bo) {
@@ -142,7 +144,7 @@ public class FlwInstanceController extends BaseController {
      * @param flowInstanceBo 参数
      * @param pageQuery      分页
      */
-    @SaCheckPermission("workflow:instance:list")
+    @SaCheckPermission(value = {"workflow:instance:list", "workflow:task:list", "workflow:task:start"}, mode = SaMode.OR)
     @GetMapping("/pageByCurrent")
     public TableDataInfo<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo flowInstanceBo, PageQuery pageQuery) {
         return flwInstanceService.selectCurrentInstanceList(flowInstanceBo, pageQuery);
@@ -153,10 +155,19 @@ public class FlwInstanceController extends BaseController {
      *
      * @param businessId 业务id
      */
-    @SaCheckPermission("workflow:instance:query")
+    @SaCheckPermission(value = {"workflow:instance:query", "workflow:instance:list", "workflow:task:list"}, mode = SaMode.OR)
     @GetMapping("/flowHisTaskList/{businessId}")
     public R<Map<String, Object>> flowHisTaskList(@PathVariable String businessId) {
         return R.ok(flwInstanceService.flowHisTaskList(businessId));
+    }
+
+    /**
+     * 实例责任人路由（只读预览，不写待办）
+     */
+    @SaCheckPermission(value = {"workflow:instance:query", "workflow:instance:list", "workflow:task:list"}, mode = SaMode.OR)
+    @GetMapping("/route/{instanceId}")
+    public R<FlowInstanceRouteVo> route(@PathVariable Long instanceId) {
+        return R.ok(flwInstanceService.queryRoute(instanceId));
     }
 
     /**

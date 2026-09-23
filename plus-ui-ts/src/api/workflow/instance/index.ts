@@ -1,5 +1,5 @@
 import request from '@/utils/request';
-import { FlowInstanceQuery, FlowInstanceVO } from '@/api/workflow/instance/types';
+import { FlowInstanceQuery, FlowInstanceRouteVO, FlowInstanceVO } from '@/api/workflow/instance/types';
 import { AxiosPromise } from 'axios';
 
 /**
@@ -48,6 +48,14 @@ export const pageByCurrent = (query: FlowInstanceQuery): AxiosPromise<FlowInstan
     url: '/workflow/instance/pageByCurrent',
     method: 'get',
     params: query
+  });
+};
+
+/** 实例责任人路由（只读，不写待办） */
+export const queryInstanceRoute = (instanceId: string | number): AxiosPromise<FlowInstanceRouteVO> => {
+  return request({
+    url: `/workflow/instance/route/${instanceId}`,
+    method: 'get'
   });
 };
 

@@ -1,12 +1,12 @@
 <template>
   <div class="page-container rpm-workflow-handle">
-    <el-card shadow="never" class="handle-action-card">
-      <el-alert v-if="taskBanner" class="mb-3" type="info" show-icon :closable="false" :title="taskBanner.title">
-        <template #default>
-          <span class="task-banner-desc">{{ taskBanner.desc }}</span>
-        </template>
-      </el-alert>
+    <div class="handle-header">
+      <div class="handle-header__text">
+        <h2 class="handle-header__title">{{ t('rpmWorkflowHandle.pageTitle') }}</h2>
+        <p class="handle-header__subtitle">{{ pageSubtitle }}</p>
+      </div>
       <approvalButton
+        align="end"
         @submitForm="() => {}"
         @approvalVerifyOpen="approvalVerifyOpen"
         @handleApprovalRecord="handleApprovalRecord"
@@ -15,9 +15,16 @@
         :status="approvalUiStatus"
         :page-type="pageTypeStr"
         :mode="false"
-      />
-    </el-card>
-    <el-card shadow="never" class="mt-2 rpm-flow-card" v-loading="pageLoading">
+      >
+        <el-button v-if="routeInstanceId" @click="openRoute">{{ t('flowRoute.open') }}</el-button>
+      </approvalButton>
+    </div>
+    <el-card shadow="never" class="rpm-flow-card" v-loading="pageLoading">
+      <el-alert v-if="taskBanner" class="mb-3" type="info" show-icon :closable="false" :title="taskBanner.title">
+        <template #default>
+          <span class="task-banner-desc">{{ taskBanner.desc }}</span>
+        </template>
+      </el-alert>
       <el-empty v-if="loadError" :description="loadError" />
       <template v-else-if="projectDetail">
         <el-descriptions :title="cardTitle" :column="descColumns" border>
@@ -131,7 +138,12 @@
           />
           <el-table v-if="changeDiffRows.length" :data="changeDiffRows" border size="small" class="mb-2">
             <el-table-column :label="t('rpmWorkflowHandle.labels.diffField')" prop="field" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
-            <el-table-column :label="t('rpmWorkflowHandle.labels.diffBefore')" prop="before" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
+            <el-table-column
+              :label="t('rpmWorkflowHandle.labels.diffBefore')"
+              prop="before"
+              :min-width="isMobile ? 100 : 220"
+              show-overflow-tooltip
+            />
             <el-table-column :label="t('rpmWorkflowHandle.labels.diffAfter')" prop="after" :min-width="isMobile ? 100 : 220" show-overflow-tooltip />
           </el-table>
           <el-collapse>
@@ -147,6 +159,7 @@
     </el-card>
     <submitVerify ref="submitVerifyRef" :task-variables="taskVariables" @submit-callback="submitCallback" />
     <approvalRecord ref="approvalRecordRef" />
+    <flow-route-dialog ref="routeDialogRef" />
   </div>
 </template>
 
@@ -170,6 +183,7 @@ import type { FlowTaskVO } from '@/api/workflow/task/types';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
+import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 import { useAppStore } from '@/store/modules/app';
 
@@ -207,6 +221,8 @@ const statusRequestAttachments = ref<OssVO[]>([]);
 
 const submitVerifyRef = ref<InstanceType<typeof SubmitVerify>>();
 const approvalRecordRef = ref<InstanceType<typeof ApprovalRecord>>();
+const routeDialogRef = ref<InstanceType<typeof FlowRouteDialog>>();
+const routeInstanceId = ref<string | number | null>(null);
 
 /** 与 approvalButton 约定：待办审批显示「审批」；查看显示「流程进度」 */
 const approvalUiStatus = computed(() => {
@@ -242,6 +258,12 @@ const cardTitle = computed(() => {
   return t('rpmWorkflowHandle.titles.generic');
 });
 
+const pageSubtitle = computed(() => {
+  const flow = cardTitle.value.replace(/ · 项目概要$/, '').replace(/ · summary$/, '');
+  const name = projectDetail.value?.projectName;
+  return name ? `${flow} · ${name}` : flow;
+});
+
 const showProjectExtraCollapse = computed(() => {
   const p = projectDetail.value;
   if (!p) {
@@ -253,9 +275,7 @@ const showProjectExtraCollapse = computed(() => {
 const changeSnapshotBefore = computed(() =>
   formatMaybeJson(changeRequestSummary.value?.beforeSnapshot || upgradeRequestSummary.value?.beforeSnapshot)
 );
-const changeSnapshotAfter = computed(() =>
-  formatMaybeJson(changeRequestSummary.value?.afterSnapshot || upgradeRequestSummary.value?.afterSnapshot)
-);
+const changeSnapshotAfter = computed(() => formatMaybeJson(changeRequestSummary.value?.afterSnapshot || upgradeRequestSummary.value?.afterSnapshot));
 const changeDiffRows = computed(() => {
   const serverRows = buildDiffRowsFromServer(changeRequestSummary.value?.snapshotDiffs);
   if (serverRows.length) {
@@ -372,6 +392,9 @@ async function loadTaskBanner(taskId?: string) {
   try {
     const res = await getTask(String(taskId));
     const d = res.data as FlowTaskVO;
+    if (d.instanceId != null) {
+      routeInstanceId.value = d.instanceId;
+    }
     const parts = [
       d.businessTitle && `${t('rpmWorkflowHandle.taskBanner.titlePrefix')}${d.businessTitle}`,
       d.businessCode && `${t('rpmWorkflowHandle.taskBanner.codePrefix')}${d.businessCode}`
@@ -403,6 +426,7 @@ const resolveFlowCode = async (taskId: string | undefined, qFlow: string | undef
 const loadPage = async () => {
   pageLoading.value = true;
   loadError.value = '';
+  routeInstanceId.value = null;
   projectDetail.value = null;
   statusRequestSummary.value = null;
   changeRequestSummary.value = null;
@@ -487,6 +511,9 @@ const loadPage = async () => {
     } else {
       loadError.value = t('rpmWorkflowHandle.errors.unsupportedFlow', { code: fc });
     }
+    if (routeInstanceId.value == null && projectDetail.value?.flowInstanceId) {
+      routeInstanceId.value = projectDetail.value.flowInstanceId;
+    }
   } catch (e: unknown) {
     loadError.value = (e as Error)?.message?.trim() || t('rpmWorkflowHandle.errors.loadFailed');
   } finally {
@@ -496,6 +523,12 @@ const loadPage = async () => {
 
 const handleApprovalRecord = () => {
   approvalRecordRef.value?.init(workflowBizId.value);
+};
+
+const openRoute = () => {
+  if (routeInstanceId.value != null) {
+    routeDialogRef.value?.open(routeInstanceId.value);
+  }
 };
 
 const approvalVerifyOpen = () => {
@@ -538,7 +571,34 @@ watch(locale, () => {
   background: transparent;
 }
 
-.handle-action-card,
+.handle-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.handle-header__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, #1e293b);
+}
+
+.handle-header__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #64748b);
+}
+
+.handle-header :deep(.approval-button-bar) {
+  width: auto;
+}
+
 .rpm-flow-card {
   border-radius: var(--card-radius, 12px);
   border: 1px solid var(--border-light, #e2e8f0);
@@ -554,10 +614,12 @@ watch(locale, () => {
     max-height: none;
   }
 
-  .handle-action-card {
+  .handle-header {
     position: sticky;
     top: 0;
     z-index: 5;
+    padding-bottom: 8px;
+    background: var(--bg-page, #f5f7fa);
   }
 }
 .task-banner-desc {

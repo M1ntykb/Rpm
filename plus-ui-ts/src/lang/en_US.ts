@@ -9,7 +9,14 @@ export default {
     租户管理: 'Tenants',
     系统监控: 'Monitor',
     审批管理: 'Approvals',
+    立项审批台账: 'Application ledger',
     我的任务: 'My Tasks',
+    流程中心: 'Flow Center',
+    待审批: 'Pending',
+    已审批: 'Approved',
+    我的传阅: 'Circulated',
+    我发起的流程: 'Started by me',
+    流程查询: 'Instance query',
     工作流: 'Workflow',
     日志管理: 'Logs',
     科研经费: 'Funding',
@@ -113,7 +120,8 @@ export default {
     remark: 'Remark',
     operation: 'Actions',
     yes: 'Yes',
-    no: 'No'
+    no: 'No',
+    back: 'Back'
   },
   // 登录页面国际化
   login: {
@@ -585,7 +593,6 @@ export default {
         statusLog: 'Status Change Log',
         exportDetail: 'Export Details',
         exportReport: 'Full Report',
-        openInNewWindow: 'Open in New Window',
         fundingMenu: 'Funding',
         budgetManage: 'Budget dashboard',
         achievementCollection: 'Achievement collection',
@@ -1097,6 +1104,7 @@ export default {
   },
   /** Workflow unified RPM task page */
   rpmWorkflowHandle: {
+    pageTitle: 'Approval',
     titles: {
       projectApproval: 'Project approval · summary',
       preApply: 'Pre-application approval · summary',
@@ -1174,17 +1182,22 @@ export default {
   },
   /** Project approval management */
   rpmApproval: {
+    pageTitle: 'Approval ledger',
+    pageSubtitle: 'Check the handling channel, then batch approve or reject when needed.',
+    listTitle: 'Approval list',
     pageGuide: {
       title: 'Formal application handling paths',
+      ledgerOnly:
+        'This page is only the pre-apply / formal approval project ledger. Change, upgrade, and closure instances belong in Flow Center.',
       line1:
-        'When the handling channel is Workflow center (to-do): use My Tasks → My To-Do with flowCode=rpm_project_approval; Approve on this page is usually not the primary path.',
+        'When the handling channel is Flow Center (to-do): open the formal approval task under Flow Center → Pending. Approve on this page is usually not the primary path.',
       line2:
-        'When the channel is Approval page: rpm_admin may approve here first; once workflows are healthy you can still switch to the to-do path.',
+        'When the channel is the application ledger: rpm_admin may approve here first; once workflows are healthy you can still switch to the to-do path.',
       linkTodo: 'Open formal approval to-do list'
     },
     alerts: {
       gotoTodo:
-        'This project has a formal approval workflow. Please handle it under My Tasks → My To-Do. Super admins may still use Approve on this page as a fallback.',
+        'This project has a formal approval workflow. Please handle it under Flow Center → Pending. Super admins may still use Approve on this page as a fallback.',
       adminFallback: 'A process instance is linked. Prefer handling it in the workflow center; this account may use this page for fallback approval.',
       manualFormalNoFlow:
         'No formal approval workflow instance is linked (process not published, start failed, or degraded). rpm_admin may approve formal application on this page; once workflows are healthy, use the to-do path instead.'
@@ -1285,7 +1298,7 @@ export default {
     selectApplicant: 'Select applicant',
     rpmApprovalFlowHint:
       'You are viewing formal approval to-dos (flowCode=rpm_project_approval). If no task appears, return to Approval Management to verify channel and process publish status.',
-    goApprovalManage: 'Go to Approval Management',
+    goApprovalManage: 'Go to application ledger',
     scopeHintMineOnly:
       'This account can view only personal to-dos. To inspect all tasks, request the workflow:task:monitor permission from an administrator.',
     scopeHintWithMonitor: 'This account has monitor permission and can switch between Mine only / All tasks for approval triage.',
@@ -1316,6 +1329,14 @@ export default {
     view: 'View',
     modifyAssignee: 'Change assignee',
     urge: 'Urge',
+    pageSubtitle: 'Handle the approvals assigned to you first.',
+    listTitle: 'To-do list',
+    finishSubtitle: 'Review approvals you already handled.',
+    finishListTitle: 'Done list',
+    copySubtitle: 'Review processes copied to you.',
+    copyListTitle: 'Copy list',
+    allSubtitle: 'Browse every to-do and done task by applicant.',
+    allListTitle: 'Task list',
     tabWaiting: 'To-do',
     tabFinished: 'Done',
     processMeddle: 'Intervene',
@@ -1327,6 +1348,9 @@ export default {
   },
   /** Workflow · My initiated */
   workflowMyDocument: {
+    pageTitle: 'My requests',
+    pageSubtitle: 'Review requests you submitted. In-progress ones can be withdrawn.',
+    listTitle: 'My requests',
     categoryFilterPh: 'Filter category',
     instanceState: 'State',
     active: 'Active',
@@ -1341,6 +1365,48 @@ export default {
     confirmRevoke: 'Revoke this application?',
     revokeSuccess: 'Revoked',
     revokeMessage: 'Applicant revoked the process.'
+  },
+  workflowWorkbench: {
+    processNo: 'Process no.',
+    subject: 'Subject',
+    category: 'Category',
+    categoryPh: 'All categories',
+    titlePh: 'Subject',
+    applyDate: 'Applied on',
+    approveDate: 'Approved on',
+    startDate: 'Start',
+    endDate: 'End',
+    status: 'Status',
+    tabRunning: 'In progress',
+    tabFinished: 'Completed',
+    tabCancelled: 'Cancelled / returned',
+    opinions: 'Comments',
+    statusMap: {
+      draft: 'Draft',
+      waiting: 'In approval',
+      finish: 'Approved',
+      back: 'Rejected',
+      cancel: 'Cancelled',
+      invalid: 'Invalidated',
+      termination: 'Terminated'
+    }
+  },
+  flowRoute: {
+    title: 'Route map',
+    open: 'Flowchart',
+    loadFail: 'Failed to load the route map',
+    missingInstance: 'Missing instance id',
+    skipLeaderHint: 'Department leader hop was skipped; science admin or-sign is current.',
+    backHint: 'Rejection returns the to-do to the applicant submit node.',
+    engineChart: 'Engine topology (gateways and edges)',
+    state: {
+      start: 'Start',
+      end: 'End',
+      done: 'Done',
+      current: 'Current',
+      skipped: 'Skipped',
+      upcoming: 'Upcoming'
+    }
   },
   /** Workflow · Process instances (monitor) */
   workflowProcessInstance: {

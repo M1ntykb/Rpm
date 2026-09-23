@@ -83,12 +83,6 @@
     }
   }
 
-  /* 底部固定入口：应用中心（Alt+A） */
-  &__app-center {
-    flex-shrink: 0;
-    margin-top: auto;
-  }
-
   &__icon {
     flex-shrink: 0;
     font-size: 20px;

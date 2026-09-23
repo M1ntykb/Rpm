@@ -84,9 +84,6 @@
       </el-tabs>
     </el-card>
 
-    <el-drawer v-model="detailVisible" size="70%" destroy-on-close :title="t('projectManage.drawer.title')">
-      <ProjectDetailContent v-if="activeId" :project-id="activeId" />
-    </el-drawer>
   </div>
 </template>
 
@@ -94,7 +91,6 @@
 import { listProject } from '@/api/rpm/project';
 import type { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
-import ProjectDetailContent from '@/views/rpm/project/manage/components/ProjectDetailContent.vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -122,9 +118,6 @@ const filters = reactive({
   projectName: undefined as string | undefined,
   projectStatusEq: undefined as string | undefined
 });
-const detailVisible = ref(false);
-const activeId = ref<string | number>();
-
 const baseQuery = (): ProjectQuery => ({
   projectKind: props.kind,
   applyStatusEq: '2',
@@ -179,8 +172,14 @@ const resetFilters = () => {
 };
 
 const openDetail = (row: ProjectVO) => {
-  activeId.value = row.projectId;
-  detailVisible.value = true;
+  if (!row.projectId) return;
+  router.push({
+    path: '/rpm/execution/projectDetail',
+    query: {
+      projectId: String(row.projectId),
+      title: row.projectNo || row.projectName || t('projectManage.detailPage.title')
+    }
+  });
 };
 
 const openMilestoneDetail = (row: ProjectVO) => {

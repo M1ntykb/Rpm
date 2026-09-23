@@ -33,6 +33,7 @@ public class RpmProjectChangeWorkflowSupport {
         dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getChangeId(), flowCode));
         dto.setFlowCode(flowCode);
         dto.setVariables(buildVariables(row, project));
+        RpmWorkflowBizExtSupport.apply(dto, project, flowCode, row.getChangeTitle());
         return dto;
     }
 

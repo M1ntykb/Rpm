@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.domain.dto.StartProcessDTO;
+import org.dromara.common.core.utils.StringUtils;
 import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.RpmProjectApply;
 import org.dromara.rpm.domain.RpmProjectClosureRequest;
@@ -73,6 +74,8 @@ class RpmProjectWorkflowCoordinatorImplTest {
         assertEquals(11L, cmd.entityId());
         assertEquals(RpmProjectPreApplyWorkflowHandler.FLOW_CODE, cmd.startProcess().getFlowCode());
         assertEquals("11:rpm_project_pre_apply:3", cmd.startProcess().getBusinessId());
+        assertEquals("预申报项目 · 预申报审批", cmd.startProcess().getBizExt().getBusinessTitle());
+        assertTrue(StringUtils.isNotBlank(cmd.startProcess().getBizExt().getBusinessCode()));
         verify(workflowVariableSupport).putDeptRouteVars(any(), eq(project));
     }
 
@@ -89,6 +92,7 @@ class RpmProjectWorkflowCoordinatorImplTest {
         verify(workflowOutboxPublisher).enqueue(captor.capture());
         assertEquals(IRpmProjectWorkflowCoordinator.FLOW_CODE_PROJECT_APPROVAL, captor.getValue().startProcess().getFlowCode());
         assertEquals("12:rpm_project_approval:0", captor.getValue().startProcess().getBusinessId());
+        assertEquals("立项项目 · 立项审批", captor.getValue().startProcess().getBizExt().getBusinessTitle());
     }
 
     @Test

@@ -1,34 +1,32 @@
 <template>
-  <div class="page-container">
-    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('rpmApproval.search.projectName')" prop="projectName">
-              <el-input v-model="queryParams.projectName" :placeholder="t('rpmApproval.search.fuzzy')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('rpmApproval.search.applyStatus')" prop="applyStatusEq">
-              <el-select v-model="queryParams.applyStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
-                <el-option v-for="d in rpm_apply_status" :key="d.value" :label="d.label" :value="d.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('rpmApproval.search.approveStatus')" prop="approveStatusEq">
-              <el-select v-model="queryParams.approveStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
-                <el-option v-for="d in approveStatusOptions" :key="d.value" :label="d.label" :value="d.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button v-hasPermi="['rpm:approval:list']" type="primary" icon="Search" @click="handleQuery">{{
-                t('rpmApproval.search.search')
-              }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('rpmApproval.search.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
-    </transition>
+  <page-container :title="t('rpmApproval.pageTitle')" :subtitle="t('rpmApproval.pageSubtitle')">
+    <search-panel
+      v-show="showSearch"
+      ref="searchPanelRef"
+      :model="queryParams"
+      :collapsible="false"
+      :search-text="t('rpmApproval.search.search')"
+      :reset-text="t('rpmApproval.search.reset')"
+      @search="handleQuery"
+      @reset="resetQuery"
+    >
+      <el-form-item :label="t('rpmApproval.search.projectName')" prop="projectName">
+        <el-input v-model="queryParams.projectName" :placeholder="t('rpmApproval.search.fuzzy')" clearable @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="t('rpmApproval.search.applyStatus')" prop="applyStatusEq">
+        <el-select v-model="queryParams.applyStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
+          <el-option v-for="d in rpm_apply_status" :key="d.value" :label="d.label" :value="d.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="t('rpmApproval.search.approveStatus')" prop="approveStatusEq">
+        <el-select v-model="queryParams.approveStatusEq" :placeholder="t('rpmApproval.search.all')" clearable>
+          <el-option v-for="d in approveStatusOptions" :key="d.value" :label="d.label" :value="d.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
 
     <feature-hint storage-key="rpm-approval-pageGuide" :title="t('rpmApproval.pageGuide.title')">
+      <p>{{ t('rpmApproval.pageGuide.ledgerOnly') }}</p>
       <p>{{ t('rpmApproval.pageGuide.line1') }}</p>
       <p>{{ t('rpmApproval.pageGuide.line2') }}</p>
       <div class="mt-2">
@@ -38,34 +36,23 @@
       </div>
     </feature-hint>
 
-    <el-card shadow="hover">
+    <el-card shadow="never">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button
-              v-hasPermi="['rpm:approval:approve']"
-              type="success"
-              plain
-              :disabled="approvableSelections.length === 0"
-              @click="handleBatchPass"
-              >{{ t('rpmApproval.batch.pass')
-              }}<span v-if="approvableSelections.length"
-                >（{{ t('rpmApproval.batch.selectedPrefix') }} {{ approvableSelections.length }} {{ t('rpmApproval.batch.selectedSuffix') }}）</span
-              ></el-button
-            >
-          </el-col>
-          <el-col :span="1.5">
-            <el-button
-              v-hasPermi="['rpm:approval:approve']"
-              type="danger"
-              plain
-              :disabled="approvableSelections.length === 0"
-              @click="handleOpenBatchReject"
-              >{{ t('rpmApproval.batch.reject') }}</el-button
-            >
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <span class="list-section-title">{{ t('rpmApproval.listTitle') }}</span>
+          <el-button v-hasPermi="['rpm:approval:approve']" type="primary" :disabled="approvableSelections.length === 0" @click="handleBatchPass"
+            >{{ t('rpmApproval.batch.pass')
+            }}<span v-if="approvableSelections.length"
+              >（{{ t('rpmApproval.batch.selectedPrefix') }} {{ approvableSelections.length }} {{ t('rpmApproval.batch.selectedSuffix') }}）</span
+            ></el-button
+          >
+          <el-button v-hasPermi="['rpm:approval:approve']" :disabled="approvableSelections.length === 0" @click="handleOpenBatchReject">{{
+            t('rpmApproval.batch.reject')
+          }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
       <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
@@ -114,22 +101,20 @@
         />
         <el-table-column :label="t('rpmApproval.table.submitTime')" align="center" prop="formalApplyTime" width="170" />
         <el-table-column :label="t('rpmApproval.table.approvalTime')" align="center" prop="approvalTime" width="170" />
-        <el-table-column :label="t('rpmApproval.table.actions')" align="center" width="210" fixed="right">
+        <el-table-column :label="t('rpmApproval.table.actions')" align="center" min-width="240">
           <template #default="scope">
-            <el-space :size="8" wrap>
-              <el-button v-if="isFormalFlowCenter(scope.row)" link type="success" @click="handleGoTodo(scope.row)">{{
-                t('rpmApproval.table.gotoTodo')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenDetail(scope.row)">{{
-                t('rpmApproval.table.detail')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:approval:query']" link type="info" @click="handleOpenHistory(scope.row)">{{
-                t('rpmApproval.table.history')
-              }}</el-button>
-              <el-button v-if="canApprove(scope.row)" v-hasPermi="['rpm:approval:approve']" link type="warning" @click="handleOpenApprove(scope.row)">
-                {{ t('rpmApproval.table.approve') }}
-              </el-button>
-            </el-space>
+            <el-button v-if="isFormalFlowCenter(scope.row)" link type="primary" @click="handleGoTodo(scope.row)">{{
+              t('rpmApproval.table.gotoTodo')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenDetail(scope.row)">{{
+              t('rpmApproval.table.detail')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:approval:query']" link type="primary" @click="handleOpenHistory(scope.row)">{{
+              t('rpmApproval.table.history')
+            }}</el-button>
+            <el-button v-if="canApprove(scope.row)" v-hasPermi="['rpm:approval:approve']" link type="primary" @click="handleOpenApprove(scope.row)">
+              {{ t('rpmApproval.table.approve') }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -314,7 +299,7 @@
         <el-table-column :label="t('rpmApproval.table.historyOpinion')" prop="approvalOpinion" min-width="200" show-overflow-tooltip />
       </el-table>
     </el-drawer>
-  </div>
+  </page-container>
 </template>
 
 <script setup name="RpmApprovalManage" lang="ts">
@@ -349,7 +334,7 @@ const historyLoading = ref(false);
 const historyList = ref<ProjectApprovalHistoryVO[]>([]);
 
 const isSuperAdmin = computed(() => (useUserStore().roles || []).includes('admin'));
-const queryFormRef = ref<ElFormInstance>();
+const searchPanelRef = ref<{ resetFields: () => void }>();
 const approveFormRef = ref<ElFormInstance>();
 
 const approveStatusOptions = computed(() => [
@@ -537,7 +522,7 @@ const handleQuery = () => {
 };
 
 const resetQuery = () => {
-  queryFormRef.value?.resetFields();
+  searchPanelRef.value?.resetFields();
   queryParams.applyStatusEq = getDefaultApplyStatusByRole();
   handleQuery();
 };

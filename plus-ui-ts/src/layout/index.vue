@@ -5,7 +5,7 @@
     <side-bar v-if="showSidebar" class="sidebar-container" :class="{ 'portal-secondary': portalNav, 'is-open': portalNav && secondaryOpen }" />
     <div :class="{ hasTagsView: showTagsView, sidebarHide: classicSidebarHide }" class="main-container">
       <div :class="{ 'fixed-header': fixedHeader }">
-        <navbar ref="navbarRef" @set-layout="setLayout" @open-app-center="openAppCenter" />
+        <navbar ref="navbarRef" @set-layout="setLayout" />
         <tags-view v-if="showTagsView" />
       </div>
       <app-main />
@@ -177,11 +177,6 @@ const handleClickOutside = () => {
 
 const setLayout = () => {
   settingRef.value?.openSetting();
-};
-
-const openAppCenter = () => {
-  // 打开二级侧栏；移动端侧栏顶部含一级业务域列表（桌面一级轨在手机上被隐藏）
-  portalStore.openSecondary();
 };
 </script>
 

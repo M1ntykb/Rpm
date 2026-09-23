@@ -150,6 +150,20 @@ class FlwTaskServiceAuthTest {
     }
 
     @Test
+    void ignoreShouldSkipHandleAssigneeCheck() {
+        assertDoesNotThrow(() -> service.assertTaskHandleAccess(99L, true));
+    }
+
+    @Test
+    void containsAssignee_onlyCurrentHopUser() {
+        org.dromara.common.core.domain.dto.UserDTO assigned = new org.dromara.common.core.domain.dto.UserDTO();
+        assigned.setUserId(1001L);
+        assertTrue(FlwTaskServiceImpl.containsAssignee(USER_1, java.util.List.of(assigned)));
+        assertFalse(FlwTaskServiceImpl.containsAssignee(USER_2, java.util.List.of(assigned)));
+        assertFalse(FlwTaskServiceImpl.containsAssignee(USER_1, java.util.List.of()));
+    }
+
+    @Test
     void unrelatedUserShouldBeRejected() {
         when(flowParticipantChecker.isParticipant(anyLong(), anyString())).thenReturn(false);
 

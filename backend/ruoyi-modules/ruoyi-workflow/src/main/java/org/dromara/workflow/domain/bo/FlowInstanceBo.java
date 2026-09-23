@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -51,5 +52,30 @@ public class FlowInstanceBo implements Serializable {
      * 申请人Ids
      */
     private List<String> createByIds;
+
+    /**
+     * 流程状态，多个用逗号分隔（waiting,finish,cancel,back）
+     */
+    private String flowStatus;
+
+    /**
+     * 业务标题（模糊）
+     */
+    private String businessTitle;
+
+    /**
+     * 仅科研 rpm_* 流程。pageByCurrent 默认 true。
+     */
+    private Boolean rpmOnly;
+
+    /**
+     * 申请开始时间
+     */
+    private Date beginTime;
+
+    /**
+     * 申请结束时间
+     */
+    private Date endTime;
 
 }

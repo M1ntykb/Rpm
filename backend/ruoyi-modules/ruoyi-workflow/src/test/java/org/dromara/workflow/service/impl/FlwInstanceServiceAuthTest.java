@@ -16,15 +16,19 @@ import org.dromara.warm.flow.core.service.DefService;
 import org.dromara.warm.flow.core.service.InsService;
 import org.dromara.warm.flow.core.service.TaskService;
 import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.dromara.common.core.service.UserService;
 import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
+import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
 import org.dromara.workflow.domain.bo.FlowVariableBo;
 import org.dromara.workflow.handler.FlowProcessEventHandler;
 import org.dromara.workflow.mapper.FlwCategoryMapper;
+import org.dromara.workflow.mapper.FlwInstanceBizExtMapper;
 import org.dromara.workflow.mapper.FlwInstanceMapper;
 import org.dromara.workflow.service.IFlwTaskService;
+import org.dromara.workflow.service.support.FlwInstanceRouteAssembler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -72,6 +76,14 @@ class FlwInstanceServiceAuthTest {
     @Mock
     private FlwCategoryMapper flwCategoryMapper;
     @Mock
+    private FlowNodeMapper flowNodeMapper;
+    @Mock
+    private FlwInstanceBizExtMapper flwInstanceBizExtMapper;
+    @Mock
+    private FlwInstanceRouteAssembler flowInstanceRouteAssembler;
+    @Mock
+    private UserService userService;
+    @Mock
     private SecurityEventLogger securityEventLogger;
     @Mock
     private FlowParticipantChecker flowParticipantChecker;
@@ -88,6 +100,7 @@ class FlwInstanceServiceAuthTest {
         mocks = MockitoAnnotations.openMocks(this);
         service = new FlwInstanceServiceImpl(insService, defService, taskService, flowHisTaskMapper,
             flowInstanceMapper, flowProcessEventHandler, flwTaskService, flwInstanceMapper, flwCategoryMapper,
+            flowNodeMapper, flwInstanceBizExtMapper, flowInstanceRouteAssembler, userService,
             securityEventLogger, flowParticipantChecker);
         loginHelper = mockStatic(LoginHelper.class);
         tenantHelper = mockStatic(TenantHelper.class);

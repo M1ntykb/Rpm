@@ -9,8 +9,10 @@ import {
   findPortalRoot,
   listPortalRoots,
   matchPortalRootPath,
+  PortalLeafTarget,
   PortalMegaSection,
-  resolvePortalSidebarRoutes
+  resolvePortalSidebarRoutes,
+  resolveSingleLeafTarget
 } from '@/utils/portalNav';
 
 export const usePortalStore = defineStore('portal', () => {
@@ -25,6 +27,9 @@ export const usePortalStore = defineStore('portal', () => {
   const activeRoot = computed(() => findPortalRoot(roots.value, activeRootPath.value));
 
   const megaSections = computed<PortalMegaSection[]>(() => buildMegaSections(activeRoot.value));
+
+  /** 当前一级域只有一个页面（如审批管理）时，不展开二级侧栏 */
+  const isSingleLeafActive = computed(() => !!resolveSingleLeafTarget(activeRoot.value));
 
   const applySidebarRoutes = (rootPath: string) => {
     const permissionStore = usePermissionStore();
@@ -52,29 +57,31 @@ export const usePortalStore = defineStore('portal', () => {
     appStore.toggleSideBarHide(false);
   };
 
-  /** 点击一级轨：切换域；同域再点则收起二级 */
-  const setActiveRoot = (rootPath: string, options?: { toggleSecondary?: boolean; forceOpen?: boolean }) => {
+  /** 点击一级轨：切换域；同域再点则收起二级。单页域返回叶子路由，由调用方跳转且不展开侧栏。 */
+  const setActiveRoot = (rootPath: string, options?: { toggleSecondary?: boolean; forceOpen?: boolean }): PortalLeafTarget | undefined => {
     const same = activeRootPath.value === rootPath;
     activeRootPath.value = rootPath;
     const hasChildren = applySidebarRoutes(rootPath);
+    const leaf = resolveSingleLeafTarget(findPortalRoot(roots.value, rootPath));
 
-    if (!hasChildren) {
+    if (leaf || !hasChildren) {
       setSecondaryOpen(false);
       megaMenuVisible.value = false;
-      return;
+      return leaf;
     }
 
     if (options?.forceOpen) {
       setSecondaryOpen(true);
-      return;
+      return undefined;
     }
 
     if (options?.toggleSecondary && same) {
       setSecondaryOpen(!secondaryOpen.value);
-      return;
+      return undefined;
     }
 
     setSecondaryOpen(true);
+    return undefined;
   };
 
   const openSecondary = (rootPath?: string) => {
@@ -86,6 +93,9 @@ export const usePortalStore = defineStore('portal', () => {
       activeRootPath.value = roots.value[0].path;
       applySidebarRoutes(activeRootPath.value);
     }
+    if (isSingleLeafActive.value) {
+      return;
+    }
     setSecondaryOpen(true);
   };
 
@@ -94,6 +104,9 @@ export const usePortalStore = defineStore('portal', () => {
   };
 
   const toggleSecondary = () => {
+    if (isSingleLeafActive.value) {
+      return;
+    }
     if (!activeRootPath.value && roots.value.length) {
       openSecondary(roots.value[0].path);
       return;
@@ -148,6 +161,7 @@ export const usePortalStore = defineStore('portal', () => {
     roots,
     activeRoot,
     megaSections,
+    isSingleLeafActive,
     setActiveRoot,
     openSecondary,
     closeSecondary,

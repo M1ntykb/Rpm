@@ -21,6 +21,7 @@ import org.dromara.warm.flow.core.listener.GlobalListener;
 import org.dromara.warm.flow.core.listener.ListenerVariable;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.dromara.workflow.common.constant.FlowConstant;
+import org.dromara.workflow.common.enums.MessageTypeEnum;
 import org.dromara.workflow.common.enums.TaskStatusEnum;
 import org.dromara.workflow.domain.bo.FlowCopyBo;
 import org.dromara.workflow.domain.vo.NodeExtVo;
@@ -231,17 +232,32 @@ public class WorkflowGlobalListener implements GlobalListener {
             // 添加抄送人
             flwTaskService.setCopy(task, flowCopyList);
         }
-        if (variable.containsKey(FlowConstant.MESSAGE_TYPE)) {
-            List<String> messageType = MapUtil.get(variable, FlowConstant.MESSAGE_TYPE, new TypeReference<>() {
-            });
-            String notice = MapUtil.getStr(variable, FlowConstant.MESSAGE_NOTICE);
-            flwCommonService.sendMessage(definition.getFlowName(), instance.getId(), messageType, notice);
+        List<String> messageType = variable.containsKey(FlowConstant.MESSAGE_TYPE)
+            ? MapUtil.get(variable, FlowConstant.MESSAGE_TYPE, new TypeReference<>() {
+            })
+            : new java.util.ArrayList<>();
+        if (CollUtil.isEmpty(messageType)) {
+            messageType = new java.util.ArrayList<>();
+            messageType.add(MessageTypeEnum.SYSTEM_MESSAGE.getCode());
+        } else if (!messageType.contains(MessageTypeEnum.SYSTEM_MESSAGE.getCode())) {
+            messageType = new java.util.ArrayList<>(messageType);
+            messageType.add(MessageTypeEnum.SYSTEM_MESSAGE.getCode());
         }
+        String notice = MapUtil.getStr(variable, FlowConstant.MESSAGE_NOTICE);
+        String projectName = MapUtil.getStr(variable, "projectName");
+        String displayName = StringUtils.isNotBlank(projectName)
+            ? projectName + " · " + definition.getFlowName()
+            : definition.getFlowName();
+        if (StringUtils.isBlank(notice) && StringUtils.isNotBlank(projectName)) {
+            notice = "有新的【" + displayName + "】单据已到达，请及时办理。";
+        }
+        flwCommonService.sendMessage(displayName, instance.getId(), messageType, notice);
         FlowEngine.insService().removeVariables(instance.getId(),
             FlowConstant.FLOW_COPY_LIST,
             FlowConstant.MESSAGE_TYPE,
             FlowConstant.MESSAGE_NOTICE,
-            FlowConstant.SUBMIT
+            FlowConstant.SUBMIT,
+            FlowConstant.VAR_IGNORE
         );
     }
 

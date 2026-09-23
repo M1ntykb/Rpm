@@ -134,6 +134,11 @@ public class FlowInstanceVo {
     @Translation(type = FlowConstant.CATEGORY_ID_TO_NAME, mapper = "category")
     private String categoryName;
 
+    /**
+     * 科研流程短类别（不受分类字典翻译覆盖）
+     */
+    private String categoryLabel;
+
     //业务扩展信息开始
     /**
      * 业务编码

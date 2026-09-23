@@ -52,15 +52,32 @@ public class RpmWorkflowMasterTransactionHelper {
             Long existing = workflowService.getInstanceIdByBusinessId(dto.getBusinessId());
             if (existing != null) {
                 String status = workflowService.getBusinessStatus(dto.getBusinessId());
-                if (BusinessStatusEnum.DRAFT.getStatus().equals(status)
-                    || BusinessStatusEnum.WAITING.getStatus().equals(status)) {
+                if (BusinessStatusEnum.WAITING.getStatus().equals(status)
+                    || BusinessStatusEnum.FINISH.getStatus().equals(status)) {
                     StartProcessReturnDTO reused = new StartProcessReturnDTO();
                     reused.setProcessInstanceId(existing);
                     return reused;
                 }
+                if (BusinessStatusEnum.DRAFT.getStatus().equals(status)) {
+                    workflowService.startCompleteTask(dto);
+                    workflowService.removeVariables(existing, FlowConstant.VAR_IGNORE);
+                    StartProcessReturnDTO advanced = new StartProcessReturnDTO();
+                    advanced.setProcessInstanceId(existing);
+                    return advanced;
+                }
             }
         }
-        return workflowService.startWorkFlow(dto);
+        boolean started = workflowService.startCompleteTask(dto);
+        if (!started) {
+            throw new IllegalStateException("workflow startCompleteTask returned false");
+        }
+        Long instanceId = workflowService.getInstanceIdByBusinessId(dto.getBusinessId());
+        if (instanceId != null) {
+            workflowService.removeVariables(instanceId, FlowConstant.VAR_IGNORE);
+        }
+        StartProcessReturnDTO ret = new StartProcessReturnDTO();
+        ret.setProcessInstanceId(instanceId);
+        return ret;
     }
 
     private static void applyStoredInitiator(StartProcessDTO dto, Long initiatorUserId, Long initiatorDeptId) {

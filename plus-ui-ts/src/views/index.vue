@@ -693,33 +693,12 @@ onBeforeUnmount(() => {
 
 .workspace-header {
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 32px;
-  min-height: 184px;
-  padding: 30px 32px;
-  overflow: hidden;
-  border: 1px solid var(--dashboard-panel-border);
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--el-color-primary) 13%, transparent) 0, transparent 28%),
-    linear-gradient(135deg, color-mix(in srgb, var(--el-color-primary) 5%, var(--dashboard-panel-bg)) 0%, var(--dashboard-panel-bg) 58%);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  animation: dashboard-enter 0.45s ease-out both;
-
-  &::after {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    right: 44px;
-    bottom: -72px;
-    width: 220px;
-    height: 220px;
-    border: 36px solid color-mix(in srgb, var(--el-color-primary) 6%, transparent);
-    border-radius: 50%;
-  }
+  gap: 16px;
+  min-height: 0;
+  padding: 0;
 
   &__content {
     max-width: 780px;
@@ -729,11 +708,11 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     gap: 9px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     color: var(--el-color-primary);
     font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
+    font-weight: 500;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
@@ -746,24 +725,25 @@ onBeforeUnmount(() => {
   &__title {
     margin: 0;
     color: var(--text-primary, #0f172a);
-    font-size: clamp(26px, 3vw, 38px);
-    font-weight: 720;
-    letter-spacing: -0.035em;
-    line-height: 1.18;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.4;
   }
 
   &__welcome {
-    margin: 15px 0 4px;
+    margin: 4px 0 0;
     color: var(--text-primary, #0f172a);
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
   }
 
   &__summary {
     margin: 0;
     color: var(--text-secondary, #64748b);
-    font-size: 14px;
-    line-height: 1.7;
+    font-size: 13px;
+    line-height: 1.5;
   }
 
   &__meta {
@@ -790,7 +770,7 @@ onBeforeUnmount(() => {
   &__actions {
     display: flex;
     flex-shrink: 0;
-    gap: 10px;
+    gap: 8px;
   }
 }
 
@@ -805,7 +785,7 @@ onBeforeUnmount(() => {
     margin: 0;
     color: var(--text-primary, #0f172a);
     font-size: 16px;
-    font-weight: 680;
+    font-weight: 600;
     letter-spacing: -0.012em;
     line-height: 1.4;
   }
@@ -813,8 +793,8 @@ onBeforeUnmount(() => {
   &__desc {
     margin: 4px 0 0;
     color: var(--text-secondary, #64748b);
-    font-size: 12px;
-    line-height: 1.6;
+    font-size: 13px;
+    line-height: 1.5;
   }
 }
 
@@ -1269,8 +1249,8 @@ onBeforeUnmount(() => {
 @media (max-width: 991px) {
   .workspace-header {
     flex-direction: column;
-    min-height: auto;
-    padding: 24px;
+    min-height: 0;
+    padding: 0;
 
     &__actions {
       width: 100%;
@@ -1292,16 +1272,15 @@ onBeforeUnmount(() => {
   }
 
   .workspace-header {
-    gap: 22px;
-    padding: 21px 18px;
-    border-radius: 12px;
+    gap: 16px;
+    padding: 0;
 
     &__title {
-      font-size: 26px;
+      font-size: 20px;
     }
 
     &__welcome {
-      font-size: 15px;
+      font-size: 14px;
     }
 
     &__meta {

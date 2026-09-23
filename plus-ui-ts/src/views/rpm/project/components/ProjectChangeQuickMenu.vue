@@ -1,13 +1,7 @@
 <template>
-  <el-dropdown
-    v-if="visibleItems.length"
-    trigger="click"
-    placement="bottom-end"
-    @command="(cmd: ProjectChangeNavKind) => onCommand(cmd)"
-    @click.stop
-  >
+  <el-dropdown v-if="menuVisible" trigger="click" placement="bottom-end" @command="(cmd: ProjectChangeNavKind) => onCommand(cmd)" @click.stop>
     <el-button :link="linkStyle" :type="buttonType" :size="size" :plain="plain">
-      {{ t('projectManage.card.changeMenu.label') }}
+      {{ triggerLabel || t('projectManage.card.changeMenu.label') }}
       <el-icon class="el-icon--right"><ArrowDown /></el-icon>
     </el-button>
     <template #dropdown>
@@ -15,6 +9,7 @@
         <el-dropdown-item v-for="item in visibleItems" :key="item.kind" :command="item.kind">
           {{ t(item.labelKey) }}
         </el-dropdown-item>
+        <slot />
       </el-dropdown-menu>
     </template>
   </el-dropdown>
@@ -33,9 +28,12 @@ const props = withDefaults(
     plain?: boolean;
     buttonType?: '' | 'default' | 'primary' | 'success' | 'warning' | 'info' | 'danger' | 'text';
     size?: 'default' | 'small' | 'large';
+    triggerLabel?: string;
   }>(),
-  { linkStyle: true, plain: false, buttonType: 'primary', size: 'small' }
+  { linkStyle: true, plain: false, buttonType: 'primary', size: 'small', triggerLabel: '' }
 );
+
+const slots = useSlots();
 
 const { t } = useI18n();
 const router = useRouter();
@@ -50,6 +48,7 @@ const menuDefs: Array<{ kind: ProjectChangeNavKind; labelKey: string; perm: stri
 const hasPerm = (perm: string | string[]) => (Array.isArray(perm) ? perm.some((p) => auth.hasPermi(p)) : auth.hasPermi(perm));
 
 const visibleItems = computed(() => menuDefs.filter((item) => hasPerm(item.perm)));
+const menuVisible = computed(() => visibleItems.value.length > 0 || !!slots.default);
 
 const onCommand = (kind: ProjectChangeNavKind) => {
   if (props.projectId === undefined || props.projectId === null || props.projectId === '') {

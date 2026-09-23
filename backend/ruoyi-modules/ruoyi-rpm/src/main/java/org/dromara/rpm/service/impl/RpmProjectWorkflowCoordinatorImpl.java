@@ -13,6 +13,7 @@ import org.dromara.rpm.service.IRpmProjectWorkflowCoordinator;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
 import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.dromara.rpm.service.support.RpmWorkflowOutboxCommand;
+import org.dromara.rpm.service.support.RpmWorkflowBizExtSupport;
 import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,7 @@ public class RpmProjectWorkflowCoordinatorImpl implements IRpmProjectWorkflowCoo
         vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
         workflowVariableSupport.putDeptRouteVars(vars, project);
         dto.setVariables(vars);
+        RpmWorkflowBizExtSupport.apply(dto, project, FLOW_CODE_PROJECT_APPROVAL);
         enqueueWorkflow(RpmWorkflowOutboxEntityType.PROJECT, project.getProjectId(), project, dto);
     }
 
@@ -81,6 +83,7 @@ public class RpmProjectWorkflowCoordinatorImpl implements IRpmProjectWorkflowCoo
         vars.put("totalBudgetAmount", project.getTotalBudgetAmount());
         workflowVariableSupport.putDeptRouteVars(vars, project);
         dto.setVariables(vars);
+        RpmWorkflowBizExtSupport.apply(dto, project, RpmProjectPreApplyWorkflowHandler.FLOW_CODE);
         enqueueWorkflow(RpmWorkflowOutboxEntityType.PROJECT, project.getProjectId(), project, dto);
     }
 

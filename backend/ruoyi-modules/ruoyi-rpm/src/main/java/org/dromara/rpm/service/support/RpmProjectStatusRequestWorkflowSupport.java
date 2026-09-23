@@ -24,6 +24,7 @@ public class RpmProjectStatusRequestWorkflowSupport {
         dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getRequestId(), RpmProjectStatusRequestWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
+        RpmWorkflowBizExtSupport.apply(dto, project, RpmProjectStatusRequestWorkflowHandler.FLOW_CODE);
         return dto;
     }
 

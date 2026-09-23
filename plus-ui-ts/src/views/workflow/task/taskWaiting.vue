@@ -1,45 +1,44 @@
 <template>
-  <div class="page-container">
-    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item>
-              <el-badge :value="userSelectCount" :max="10" class="item">
-                <el-button type="primary" @click="openUserSelect">{{ t('workflowTaskWait.selectApplicant') }}</el-button>
-              </el-badge>
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.taskName')" prop="nodeName">
-              <el-input v-model="queryParams.nodeName" :placeholder="t('workflowTaskWait.taskNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowName')" label-width="100" prop="flowName">
-              <el-input v-model="queryParams.flowName" :placeholder="t('workflowTaskWait.flowNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
-              <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item v-if="canViewAllTasks" :label="t('workflowTaskWait.scopeLabel')" label-width="110">
-              <el-radio-group v-model="taskScope" @change="handleQuery">
-                <el-radio-button label="mine">{{ t('workflowTaskWait.scopeMine') }}</el-radio-button>
-                <el-radio-button label="all">{{ t('workflowTaskWait.scopeAll') }}</el-radio-button>
-              </el-radio-group>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
-    </transition>
-    <el-card shadow="hover">
+  <page-container :title="t('workflowTaskWait.tabWaiting')" :subtitle="t('workflowTaskWait.pageSubtitle')">
+    <search-panel
+      v-show="showSearch"
+      ref="searchPanelRef"
+      :model="queryParams"
+      :collapsible="false"
+      :search-text="t('workflowTaskWait.search')"
+      :reset-text="t('workflowTaskWait.reset')"
+      @search="handleQuery"
+      @reset="resetQuery"
+    >
+      <el-form-item :label="t('workflowTaskWait.businessTitle')" prop="businessTitle">
+        <el-input v-model="queryParams.businessTitle" :placeholder="t('workflowWorkbench.titlePh')" @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="t('workflowWorkbench.category')" prop="flowCode">
+        <el-select v-model="queryParams.flowCode" clearable :placeholder="t('workflowWorkbench.categoryPh')" style="width: 180px">
+          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="canViewAllTasks">
+        <el-badge :value="userSelectCount" :max="10" class="item">
+          <el-button @click="openUserSelect">{{ t('workflowTaskWait.selectApplicant') }}</el-button>
+        </el-badge>
+      </el-form-item>
+      <el-form-item v-if="canViewAllTasks" :label="t('workflowTaskWait.scopeLabel')" label-width="110">
+        <el-radio-group v-model="taskScope" @change="handleQuery">
+          <el-radio-button label="mine">{{ t('workflowTaskWait.scopeMine') }}</el-radio-button>
+          <el-radio-button label="all">{{ t('workflowTaskWait.scopeAll') }}</el-radio-button>
+        </el-radio-group>
+      </el-form-item>
+    </search-panel>
+    <el-card shadow="never">
       <template #header>
         <action-bar>
-          <el-radio-group v-if="!isMobile" v-model="viewMode" size="small">
-            <el-radio-button label="table">{{ t('common.table') }}</el-radio-button>
-            <el-radio-button label="card">{{ t('common.card') }}</el-radio-button>
-          </el-radio-group>
+          <span class="list-section-title">{{ t('workflowTaskWait.listTitle') }}</span>
           <template #right>
+            <el-radio-group v-if="!isMobile" v-model="viewMode" size="small">
+              <el-radio-button label="table">{{ t('common.table') }}</el-radio-button>
+              <el-radio-button label="card">{{ t('common.card') }}</el-radio-button>
+            </el-radio-group>
             <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
           </template>
         </action-bar>
@@ -51,13 +50,6 @@
           </el-link>
         </div>
       </el-alert>
-      <el-alert
-        class="mb-3"
-        type="warning"
-        show-icon
-        :closable="false"
-        :title="canViewAllTasks ? t('workflowTaskWait.scopeHintWithMonitor') : t('workflowTaskWait.scopeHintMineOnly')"
-      />
 
       <task-card-list
         v-if="effectiveViewMode === 'card'"
@@ -73,44 +65,23 @@
         </template>
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
-        <el-table-column
-          :show-overflow-tooltip="true"
-          prop="businessCode"
-          align="center"
-          :label="t('workflowTaskWait.businessCode')"
-        ></el-table-column>
-        <el-table-column
-          :show-overflow-tooltip="true"
-          prop="businessTitle"
-          align="center"
-          :label="t('workflowTaskWait.businessTitle')"
-        ></el-table-column>
-        <el-table-column :show-overflow-tooltip="true" prop="flowName" align="center" :label="t('workflowTaskWait.flowName')"></el-table-column>
-        <el-table-column align="center" prop="flowCode" :label="t('workflowTaskWait.flowCode')"></el-table-column>
-        <el-table-column align="center" prop="categoryName" :label="t('workflowTaskWait.categoryName')"></el-table-column>
-        <el-table-column align="center" prop="nodeName" :label="t('workflowTaskWait.taskName')"></el-table-column>
-        <el-table-column align="center" prop="createByName" :label="t('workflowTaskWait.applicant')"></el-table-column>
-        <el-table-column align="center" :label="t('workflowTaskWait.assignee')">
+        <el-table-column :show-overflow-tooltip="true" prop="businessCode" :label="t('workflowWorkbench.processNo')" min-width="140" />
+        <el-table-column :show-overflow-tooltip="true" prop="businessTitle" :label="t('workflowWorkbench.subject')" min-width="220">
+          <template #default="scope">{{ scope.row.businessTitle || scope.row.flowName }}</template>
+        </el-table-column>
+        <el-table-column align="center" :label="t('workflowWorkbench.category')" min-width="110">
+          <template #default="scope">{{ resolveCategory(scope.row) }}</template>
+        </el-table-column>
+        <el-table-column align="center" prop="createTime" :label="t('workflowWorkbench.applyDate')" width="170" />
+        <el-table-column align="center" :label="t('workflowWorkbench.status')" width="110">
           <template #default="scope">
-            <template v-if="scope.row.assigneeNames">
-              <el-tag v-for="(name, index) in scope.row.assigneeNames.split(',')" :key="index" type="success">
-                {{ name }}
-              </el-tag>
-            </template>
-            <template v-else>
-              <el-tag type="success">{{ t('workflowTaskWait.assigneeNone') }}</el-tag>
-            </template>
+            <el-tag :type="statusTag(scope.row.flowStatus)">{{ statusText(scope.row.flowStatus) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column align="center" :label="t('workflowTaskWait.flowStatus')" prop="flowStatusName" min-width="70">
+        <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="220">
           <template #default="scope">
-            <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
-          </template>
-        </el-table-column>
-        <el-table-column align="center" prop="createTime" :label="t('workflowTaskWait.createTime')" width="160"></el-table-column>
-        <el-table-column :label="t('workflowTaskWait.actions')" align="center" width="200">
-          <template #default="scope">
-            <el-button type="primary" size="small" icon="Edit" v-ripple @click="handleOpen(scope.row)">{{ t('workflowTaskWait.handle') }}</el-button>
+            <el-button link type="primary" @click="handleOpen(scope.row)">{{ t('workflowTaskWait.handle') }}</el-button>
+            <el-button link type="primary" @click="openRoute(scope.row.instanceId)">{{ t('flowRoute.open') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -123,7 +94,8 @@
       />
     </el-card>
     <UserSelect ref="userSelectRef" :multiple="true" :data="selectUserIds" @confirm-call-back="userSelectCallBack"></UserSelect>
-  </div>
+    <flow-route-dialog ref="routeDialogRef" />
+  </page-container>
 </template>
 
 <script setup lang="ts">
@@ -139,6 +111,8 @@ import { UserVO } from '@/api/system/user/types';
 import { useUserStore } from '@/store/modules/user';
 import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
+import { resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -147,8 +121,10 @@ const route = useRoute();
 const router = useRouter();
 const RPM_PROJECT_APPROVAL_FLOW_CODE = 'rpm_project_approval';
 
+const routeDialogRef = ref<InstanceType<typeof FlowRouteDialog>>();
+const statusText = (status: string) => toStatusText(status, t);
 const userSelectRef = ref<InstanceType<typeof UserSelect>>();
-const queryFormRef = ref<ElFormInstance>();
+const searchPanelRef = ref<{ resetFields: () => void }>();
 const loading = ref(true);
 const ids = ref<Array<any>>([]);
 const single = ref(true);
@@ -179,15 +155,15 @@ const canViewAllTasks = computed(() => {
 const isRpmApprovalFlow = computed(() => (queryParams.value.flowCode || '').trim() === RPM_PROJECT_APPROVAL_FLOW_CODE);
 
 const goApprovalManage = () => {
-  router.push({ path: '/rpm/approval/manage' });
+  router.push({ path: '/task/manage' });
 };
 const queryParams = ref<TaskQuery>({
   pageNum: 1,
   pageSize: 10,
-  nodeName: undefined,
-  flowName: undefined,
+  businessTitle: undefined,
   flowCode: undefined,
-  createByIds: []
+  createByIds: [],
+  rpmOnly: true
 });
 
 onMounted(() => {
@@ -203,7 +179,7 @@ const handleQuery = () => {
 };
 
 const resetQuery = () => {
-  queryFormRef.value?.resetFields();
+  searchPanelRef.value?.resetFields();
   queryParams.value.pageNum = 1;
   queryParams.value.pageSize = 10;
   queryParams.value.createByIds = [];
@@ -233,6 +209,14 @@ const getWaitingList = () => {
     .finally(() => {
       loading.value = false;
     });
+};
+
+const openRoute = (instanceId?: string | number) => {
+  if (instanceId == null) {
+    proxy?.$modal.msgError(t('flowRoute.missingInstance'));
+    return;
+  }
+  routeDialogRef.value?.open(instanceId);
 };
 
 const handleOpen = async (row: FlowTaskVO) => {

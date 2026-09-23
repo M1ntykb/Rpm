@@ -24,6 +24,7 @@ public class RpmProjectTerminateWorkflowSupport {
         dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getTerminateId(), RpmProjectTerminateWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectTerminateWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
+        RpmWorkflowBizExtSupport.apply(dto, project, RpmProjectTerminateWorkflowHandler.FLOW_CODE);
         return dto;
     }
 

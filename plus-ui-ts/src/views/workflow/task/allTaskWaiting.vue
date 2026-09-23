@@ -1,44 +1,42 @@
 <template>
-  <div class="page-container">
-    <transition :enter-active-class="proxy?.animate?.searchAnimate?.enter" :leave-active-class="proxy?.animate?.searchAnimate?.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form v-show="showSearch" ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item>
-              <el-badge :value="userSelectCount" :max="10" class="item">
-                <el-button type="primary" @click="openUserSelect">{{ t('workflowTaskWait.selectApplicant') }}</el-button>
-              </el-badge>
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.taskName')" prop="nodeName">
-              <el-input v-model="queryParams.nodeName" :placeholder="t('workflowTaskWait.taskNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowName')" label-width="100" prop="flowName">
-              <el-input v-model="queryParams.flowName" :placeholder="t('workflowTaskWait.flowNamePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
-              <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('workflowTaskWait.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('workflowTaskWait.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
-    </transition>
-    <el-card shadow="hover">
+  <page-container :title="t('route.流程查询')" :subtitle="t('workflowTaskWait.allSubtitle')">
+    <search-panel
+      v-show="showSearch"
+      ref="searchPanelRef"
+      :model="queryParams"
+      :collapsible="false"
+      :search-text="t('workflowTaskWait.search')"
+      :reset-text="t('workflowTaskWait.reset')"
+      @search="handleQuery"
+      @reset="resetQuery"
+    >
+      <el-form-item>
+        <el-badge :value="userSelectCount" :max="10" class="item">
+          <el-button @click="openUserSelect">{{ t('workflowTaskWait.selectApplicant') }}</el-button>
+        </el-badge>
+      </el-form-item>
+      <el-form-item :label="t('workflowTaskWait.taskName')" prop="nodeName">
+        <el-input v-model="queryParams.nodeName" :placeholder="t('workflowTaskWait.taskNamePh')" @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="t('workflowTaskWait.flowName')" label-width="100" prop="flowName">
+        <el-input v-model="queryParams.flowName" :placeholder="t('workflowTaskWait.flowNamePh')" @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item :label="t('workflowTaskWait.flowCode')" label-width="100" prop="flowCode">
+        <el-input v-model="queryParams.flowCode" :placeholder="t('workflowTaskWait.flowCodePh')" @keyup.enter="handleQuery" />
+      </el-form-item>
+    </search-panel>
+    <el-card shadow="never">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5" v-if="tab === 'waiting'">
-            <el-button type="primary" plain icon="Edit" :disabled="multiple" @click="handleUserOpen()">{{
-              t('workflowTaskWait.modifyAssignee')
-            }}</el-button>
-            <el-button type="primary" plain icon="Bell" :disabled="multiple" @click="handleUrgeTaskOpen()">{{
-              t('workflowTaskWait.urge')
-            }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <span class="list-section-title">{{ t('workflowTaskWait.allListTitle') }}</span>
+          <template v-if="tab === 'waiting'">
+            <el-button plain icon="Edit" :disabled="multiple" @click="handleUserOpen()">{{ t('workflowTaskWait.modifyAssignee') }}</el-button>
+            <el-button plain icon="Bell" :disabled="multiple" @click="handleUrgeTaskOpen()">{{ t('workflowTaskWait.urge') }}</el-button>
+          </template>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="handleQuery"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
       <el-tabs v-model="tab" @tab-click="changeTab">
         <el-tab-pane name="waiting" :label="t('workflowTaskWait.tabWaiting')"> </el-tab-pane>
@@ -107,16 +105,12 @@
           <el-table-column align="center" prop="createTime" :label="t('workflowTaskWait.createTime')" width="160"></el-table-column>
           <el-table-column :label="t('workflowTaskWait.actions')" align="center" :width="tab === 'finish' ? '88' : '188'">
             <template #default="scope">
-              <el-row :gutter="10" class="mb8">
-                <el-col :span="1.5" v-if="tab === 'waiting' || tab === 'finish'">
-                  <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">{{ t('workflowTaskWait.view') }}</el-button>
-                </el-col>
-                <el-col :span="1.5" v-if="tab === 'waiting'">
-                  <el-button type="primary" size="small" icon="Setting" @click="handleMeddle(scope.row)">{{
-                    t('workflowTaskWait.processMeddle')
-                  }}</el-button>
-                </el-col>
-              </el-row>
+              <el-button v-if="tab === 'waiting' || tab === 'finish'" link type="primary" @click="handleView(scope.row)">{{
+                t('workflowTaskWait.view')
+              }}</el-button>
+              <el-button v-if="tab === 'waiting'" link type="primary" @click="handleMeddle(scope.row)">{{
+                t('workflowTaskWait.processMeddle')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -133,10 +127,8 @@
             ]"
           >
             <template #actions>
-              <el-button type="primary" size="small" icon="View" @click="handleView(row)">{{ t('workflowTaskWait.view') }}</el-button>
-              <el-button v-if="tab === 'waiting'" type="primary" size="small" icon="Setting" @click="handleMeddle(row)">{{
-                t('workflowTaskWait.processMeddle')
-              }}</el-button>
+              <el-button link type="primary" @click="handleView(row)">{{ t('workflowTaskWait.view') }}</el-button>
+              <el-button v-if="tab === 'waiting'" link type="primary" @click="handleMeddle(row)">{{ t('workflowTaskWait.processMeddle') }}</el-button>
             </template>
           </MobileDataCard>
           <el-empty v-if="!loading && !taskList.length" :description="t('common.empty')" />
@@ -154,7 +146,7 @@
     <processMeddle ref="processMeddleRef" @submitCallback="getWaitingList"></processMeddle>
     <UserSelect ref="applyUserSelectRef" :multiple="true" :data="selectUserIds" @confirm-call-back="userSelectCallBack"></UserSelect>
     <messageType ref="messageTypeRef" @submitCallback="handleUserTask"></messageType>
-  </div>
+  </page-container>
 </template>
 
 <script setup lang="ts">
@@ -176,7 +168,7 @@ const userSelectRef = ref<InstanceType<typeof UserSelect>>();
 const processMeddleRef = ref<InstanceType<typeof processMeddle>>();
 const applyUserSelectRef = ref<InstanceType<typeof UserSelect>>();
 const messageTypeRef = ref<InstanceType<typeof messageType>>();
-const queryFormRef = ref<ElFormInstance>();
+const searchPanelRef = ref<{ resetFields: () => void }>();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status') ?? { wf_business_status: [] });
@@ -200,7 +192,8 @@ const queryParams = ref<TaskQuery>({
   nodeName: undefined,
   flowName: undefined,
   flowCode: undefined,
-  createByIds: []
+  createByIds: [],
+  rpmOnly: false
 });
 const tab = ref('waiting');
 
@@ -213,7 +206,7 @@ const handleQuery = () => {
 };
 
 const resetQuery = () => {
-  queryFormRef.value?.resetFields();
+  searchPanelRef.value?.resetFields();
   queryParams.value.pageNum = 1;
   queryParams.value.pageSize = 10;
   queryParams.value.createByIds = [];

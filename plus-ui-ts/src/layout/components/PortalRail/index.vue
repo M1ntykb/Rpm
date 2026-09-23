@@ -23,18 +23,6 @@
         </button>
       </el-tooltip>
     </el-scrollbar>
-    <el-tooltip :content="`${t('portal.appCenter')} (Alt+A)`" placement="right" :show-after="400">
-      <button
-        type="button"
-        class="portal-rail__item portal-rail__app-center"
-        :class="{ 'is-active': portalStore.megaMenuVisible }"
-        :aria-label="`${t('portal.appCenter')} (Alt+A)`"
-        @click="onToggleAppCenter"
-      >
-        <svg-icon icon-class="category" class="portal-rail__icon" />
-        <span class="portal-rail__label">{{ t('portal.appCenter') }}</span>
-      </button>
-    </el-tooltip>
   </aside>
 </template>
 
@@ -73,15 +61,10 @@ const onSelect = (path: string) => {
     openTrustedExternalUrl(path);
     return;
   }
-  portalStore.setActiveRoot(path, { toggleSecondary: true });
-};
-
-const onToggleAppCenter = () => {
-  if (portalStore.megaMenuVisible) {
-    portalStore.closeMegaMenu();
-    return;
+  const leaf = portalStore.setActiveRoot(path, { toggleSecondary: true });
+  if (leaf) {
+    router.push(leaf);
   }
-  portalStore.openMegaMenu();
 };
 
 const goHome = () => {

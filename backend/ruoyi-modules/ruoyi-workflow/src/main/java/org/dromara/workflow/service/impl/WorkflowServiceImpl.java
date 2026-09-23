@@ -173,6 +173,15 @@ public class WorkflowServiceImpl implements WorkflowService {
         taskBo.setMessageType(Collections.singletonList(MessageTypeEnum.SYSTEM_MESSAGE.getCode()));
         taskBo.setVariables(startProcess.getVariables());
         taskBo.setHandler(startProcess.getHandler());
-        return flwTaskService.completeTask(taskBo);
+        boolean ok = flwTaskService.completeTask(taskBo);
+        if (result.getProcessInstanceId() != null) {
+            flwInstanceService.removeVariables(result.getProcessInstanceId(), "ignore");
+        }
+        return ok;
+    }
+
+    @Override
+    public void removeVariables(Long instanceId, String... keys) {
+        flwInstanceService.removeVariables(instanceId, keys);
     }
 }

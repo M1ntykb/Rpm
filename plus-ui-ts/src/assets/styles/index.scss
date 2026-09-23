@@ -23,12 +23,13 @@ body {
   text-rendering: optimizeLegibility;
   font-family: var(--font-family, #{$font-family});
   font-size: var(--font-size-base, 14px);
+  line-height: 1.5;
   color: var(--text-primary, #{$text-primary});
   background-color: var(--bg-page, #{$bg-page});
 }
 
 label {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 html {

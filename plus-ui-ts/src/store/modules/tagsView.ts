@@ -36,11 +36,27 @@ export const useTagsViewStore = defineStore('tagsView', () => {
       resolve([...(iframeViews.value as RouteLocationNormalized[])]);
     });
   };
+  const resolveTagTitle = (view: RouteLocationNormalized): string => {
+    const raw = view.query?.title;
+    const queryTitle = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof queryTitle === 'string' && queryTitle) {
+      return queryTitle;
+    }
+    return (view.meta?.title as string) || '';
+  };
+
   const addVisitedView = (view: RouteLocationNormalized): void => {
-    if (visitedViews.value.some((v: RouteLocationNormalized) => v.path === view.path)) return;
+    const nextTitle = resolveTagTitle(view);
+    const existing = visitedViews.value.find((v: RouteLocationNormalized) => v.path === view.path);
+    if (existing) {
+      if (nextTitle) {
+        Object.assign(existing, view, { title: nextTitle });
+      }
+      return;
+    }
     visitedViews.value.push(
       Object.assign({}, view, {
-        title: view.meta?.title || 'no-name'
+        title: nextTitle || 'no-name'
       })
     );
   };
@@ -146,9 +162,10 @@ export const useTagsViewStore = defineStore('tagsView', () => {
   };
 
   const updateVisitedView = (view: RouteLocationNormalized): void => {
-    for (let v of visitedViews.value) {
+    for (const v of visitedViews.value) {
       if (v.path === view.path) {
-        v = Object.assign(v, view);
+        const nextTitle = resolveTagTitle(view) || (v as RouteLocationNormalized & { title?: string }).title;
+        Object.assign(v, view, { title: nextTitle });
         break;
       }
     }

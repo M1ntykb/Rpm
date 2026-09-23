@@ -2,9 +2,6 @@
   <div v-loading="loading" class="project-detail-content">
     <template v-if="detail?.projectId">
       <div class="drawer-action-bar">
-        <el-button v-if="showOpenWindow" type="primary" plain size="small" icon="TopRight" @click="openInNewWindow">
-          {{ t('projectManage.drawer.actions.openInNewWindow') }}
-        </el-button>
         <el-button type="primary" plain size="small" @click="openMilestoneDetail">{{ t('projectManage.drawer.actions.milestoneDetail') }}</el-button>
         <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain size="small" @click="goProcessRecord">
           {{ t('projectManage.drawer.actions.processRecord') }}
@@ -463,12 +460,9 @@ const props = withDefaults(
     projectId: string | number;
     /** 控制「变动快捷菜单」显示（在研项目列表语境下显示） */
     activeTab?: string;
-    /** 是否显示「新窗口打开」按钮（独立详情页自身隐藏） */
-    showOpenWindow?: boolean;
   }>(),
   {
-    activeTab: 'inProgress',
-    showOpenWindow: false
+    activeTab: 'inProgress'
   }
 );
 
@@ -583,12 +577,6 @@ const formatAmount = (value: number | string | undefined | null) => {
 const formatDisplay = (value: unknown) => {
   if (value === undefined || value === null || value === '') return '-';
   return String(value);
-};
-
-/** 新浏览器标签页打开独立详情页 */
-const openInNewWindow = () => {
-  const href = router.resolve({ path: '/rpm/execution/projectDetail', query: { projectId: String(props.projectId) } }).href;
-  window.open(href, '_blank');
 };
 
 const openMilestoneDetail = () => {

@@ -157,22 +157,14 @@
       </div>
     </el-card>
 
-    <el-dialog
-      v-model="flowChartVisible"
-      :title="t('rpmProcessTrace.flowChartTitle')"
-      :width="isMobile ? '96%' : '85%'"
-      destroy-on-close
-      append-to-body
-    >
-      <flow-chart v-if="flowChartInsId" :ins-id="flowChartInsId" />
-    </el-dialog>
+    <flow-route-dialog ref="routeDialogRef" />
   </div>
 </template>
 
 <script setup name="RpmProjectProcessTrace" lang="ts">
 import { useI18n } from 'vue-i18n';
 import { useMobileListView } from '@/composables/useMobileListView';
-import FlowChart from '@/components/Process/flowChart.vue';
+import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
 import { listProject, getProject, listProjectProcessTrace, listProjectProcessTraceQuery } from '@/api/rpm/project';
 import { listProjectChangeRequest } from '@/api/rpm/project/changeRequest';
 import { listStatusRequest } from '@/api/rpm/project/statusRequest';
@@ -200,8 +192,7 @@ const operatorOptions = ref<{ label: string; value: string | number }[]>([]);
 const traceListAll = ref<ProjectProcessTraceVO[]>([]);
 const traceDistributionSource = ref<ProjectProcessTraceVO[]>([]);
 const loading = ref(false);
-const flowChartVisible = ref(false);
-const flowChartInsId = ref<string | number | null>(null);
+const routeDialogRef = ref<InstanceType<typeof FlowRouteDialog>>();
 const flowInstanceOptions = ref<{ label: string; value: string | number }[]>([]);
 const selectedFlowInstanceId = ref<string | number | undefined>(undefined);
 
@@ -443,8 +434,7 @@ const selectProjectFromTrace = (pid: string | number) => {
 };
 
 const openFlowChart = (instanceId: string | number) => {
-  flowChartInsId.value = instanceId;
-  flowChartVisible.value = true;
+  routeDialogRef.value?.open(instanceId);
 };
 
 const loadFlowInstanceOptions = async (pid: string | number) => {

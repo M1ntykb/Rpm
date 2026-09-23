@@ -10,6 +10,7 @@
     >
       <el-tabs v-model="tabActiveName" class="demo-tabs">
         <el-tab-pane v-loading="loading" :label="t('workflowProcessComponents.tabFlowChart')" name="image" style="height: 68vh">
+          <flow-route-strip v-if="insId" :instance-id="insId" class="mb-3" />
           <flowChart :ins-id="insId" v-if="insId" />
         </el-tab-pane>
         <el-tab-pane v-loading="loading" :label="t('workflowProcessComponents.tabApprovalInfo')" name="info">
@@ -102,6 +103,7 @@ import { flowHisTaskList } from '@/api/workflow/instance';
 import { propTypes } from '@/utils/propTypes';
 import { listByIds } from '@/api/system/oss';
 import FlowChart from '@/components/Process/flowChart.vue';
+import FlowRouteStrip from '@/components/Process/FlowRouteStrip.vue';
 import ApprovalFlowTimeline, { type ApprovalFlowNode } from '@/components/Process/ApprovalFlowTimeline.vue';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 

@@ -1,7 +1,7 @@
 <template>
-  <div class="approval-button-bar">
+  <div class="approval-button-bar" :class="{ 'is-end': align === 'end' }">
     <div>
-      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="info" @click="submitForm('draft', mode)">{{
+      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" @click="submitForm('draft', mode)">{{
         t('workflowProcessComponents.draft')
       }}</el-button>
       <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="primary" @click="submitForm('submit', mode)">{{
@@ -10,7 +10,7 @@
       <el-button v-if="approvalButtonShow" :loading="props.buttonLoading" type="primary" @click="approvalVerifyOpen">{{
         t('workflowProcessComponents.approve')
       }}</el-button>
-      <el-button v-if="props.id && props.status !== 'draft'" type="primary" @click="handleApprovalRecord">{{
+      <el-button v-if="props.id && props.status !== 'draft'" @click="handleApprovalRecord">{{
         t('workflowProcessComponents.flowProgress')
       }}</el-button>
       <slot />
@@ -31,7 +31,8 @@ const props = defineProps({
   pageType: propTypes.string.def(''),
   buttonLoading: propTypes.bool.def(false),
   id: propTypes.string.def('') || propTypes.number.def(),
-  mode: propTypes.bool.def(false)
+  mode: propTypes.bool.def(false),
+  align: propTypes.string.def('between')
 });
 const emits = defineEmits(['submitForm', 'approvalVerifyOpen', 'handleApprovalRecord']);
 //暂存，提交
@@ -66,3 +67,29 @@ const goBack = () => {
   proxy.$router.go(-1);
 };
 </script>
+
+<style scoped lang="scss">
+.approval-button-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+
+  &.is-end {
+    justify-content: flex-end;
+  }
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  :deep(.el-button) {
+    margin: 0;
+  }
+}
+</style>

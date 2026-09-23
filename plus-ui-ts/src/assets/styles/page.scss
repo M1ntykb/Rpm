@@ -91,8 +91,44 @@
   }
 }
 
-.el-button {
+.el-button.el-button {
   border-radius: var(--btn-radius, #{$btn-radius});
+}
+
+.el-button + .el-button {
+  margin-left: 8px;
+}
+
+// 次按钮：白底、细边框、主文字色。Element Plus 的实心主按钮同时带 el-button--default，必须排除。
+.el-button--default:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-link):not(.is-text):not(.is-circle) {
+  --el-button-text-color: var(--text-primary, #{$text-primary});
+  --el-button-bg-color: var(--bg-card, #{$bg-card});
+  --el-button-border-color: var(--border-light, #{$border-light});
+  --el-button-hover-text-color: var(--el-color-primary);
+  --el-button-hover-bg-color: var(--bg-card, #{$bg-card});
+  --el-button-hover-border-color: var(--el-color-primary);
+}
+
+.el-dialog__footer,
+.el-message-box__btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  .el-button + .el-button {
+    margin-left: 0;
+  }
+}
+
+.el-card__header .action-bar {
+  margin-bottom: 0;
+}
+
+.list-section-title {
+  font-size: var(--font-size-lg, #{$font-size-lg});
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, #{$text-primary});
 }
 
 // 主按钮品牌渐变（布局设置抽屉「渐变按钮」开关控制）

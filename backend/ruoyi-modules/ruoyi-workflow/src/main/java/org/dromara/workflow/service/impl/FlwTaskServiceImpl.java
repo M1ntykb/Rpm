@@ -234,6 +234,8 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         if (ObjectUtil.isNull(flowTask)) {
             throw new ServiceException("流程任务不存在或任务已审批！");
         }
+        boolean ignore = Convert.toBool(variables.getOrDefault(VAR_IGNORE, false));
+        assertTaskHandleAccess(taskId, ignore);
         Instance ins = insService.getById(flowTask.getInstanceId());
         if (ObjectUtil.isNull(ins)) {
             throw new ServiceException("流程实例不存在或已删除，无法办理当前任务");
@@ -388,6 +390,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         queryWrapper.in("t.flow_status", BusinessStatusEnum.WAITING.getStatus());
         Page<FlowTaskVo> page = flwTaskMapper.getListRunTask(pageQuery.build(), queryWrapper);
         this.wrapAssigneeInfo(page.getRecords());
+        applyRpmTaskCategory(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -403,6 +406,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         queryWrapper.eq("t.node_type", NodeType.BETWEEN.getKey());
         queryWrapper.in("t.approver", LoginHelper.getUserIdStr());
         Page<FlowHisTaskVo> page = flwTaskMapper.getListFinishTask(pageQuery.build(), queryWrapper);
+        applyRpmHisCategory(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -418,6 +422,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         queryWrapper.eq("t.node_type", NodeType.BETWEEN.getKey());
         Page<FlowTaskVo> page = flwTaskMapper.getListRunTask(pageQuery.build(), queryWrapper);
         this.wrapAssigneeInfo(page.getRecords());
+        applyRpmTaskCategory(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -449,6 +454,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
     public TableDataInfo<FlowHisTaskVo> pageByAllTaskFinish(FlowTaskBo flowTaskBo, PageQuery pageQuery) {
         QueryWrapper<FlowTaskBo> queryWrapper = buildQueryWrapper(flowTaskBo);
         Page<FlowHisTaskVo> page = flwTaskMapper.getListFinishTask(pageQuery.build(), queryWrapper);
+        applyRpmHisCategory(page.getRecords());
         return TableDataInfo.build(page);
     }
 
@@ -463,7 +469,34 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         QueryWrapper<FlowTaskBo> queryWrapper = buildQueryWrapper(flowTaskBo);
         queryWrapper.in("t.processed_by", LoginHelper.getUserIdStr());
         Page<FlowTaskVo> page = flwTaskMapper.getTaskCopyByPage(pageQuery.build(), queryWrapper);
+        applyRpmTaskCategory(page.getRecords());
         return TableDataInfo.build(page);
+    }
+
+    private static void applyRpmTaskCategory(List<FlowTaskVo> rows) {
+        if (CollUtil.isEmpty(rows)) {
+            return;
+        }
+        for (FlowTaskVo row : rows) {
+            if (org.dromara.workflow.common.RpmFlowCatalog.isRpm(row.getFlowCode())) {
+                String label = org.dromara.workflow.common.RpmFlowCatalog.label(row.getFlowCode());
+                row.setCategoryName(label);
+                row.setCategoryLabel(label);
+            }
+        }
+    }
+
+    private static void applyRpmHisCategory(List<FlowHisTaskVo> rows) {
+        if (CollUtil.isEmpty(rows)) {
+            return;
+        }
+        for (FlowHisTaskVo row : rows) {
+            if (org.dromara.workflow.common.RpmFlowCatalog.isRpm(row.getFlowCode())) {
+                String label = org.dromara.workflow.common.RpmFlowCatalog.label(row.getFlowCode());
+                row.setCategoryName(label);
+                row.setCategoryLabel(label);
+            }
+        }
     }
 
     private QueryWrapper<FlowTaskBo> buildQueryWrapper(FlowTaskBo flowTaskBo) {
@@ -473,7 +506,11 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         wrapper.like(StringUtils.isNotBlank(flowTaskBo.getFlowName()), "t.flow_name", flowTaskBo.getFlowName());
         wrapper.like(StringUtils.isNotBlank(flowTaskBo.getFlowCode()), "t.flow_code", flowTaskBo.getFlowCode());
         wrapper.like(StringUtils.isNotBlank(flowTaskBo.getFlowStatus()), "t.flow_status", flowTaskBo.getFlowStatus());
+        wrapper.like(StringUtils.isNotBlank(flowTaskBo.getBusinessTitle()), "t.business_title", flowTaskBo.getBusinessTitle());
         wrapper.in(CollUtil.isNotEmpty(flowTaskBo.getCreateByIds()), "t.create_by", flowTaskBo.getCreateByIds());
+        if (flowTaskBo.getRpmOnly() == null || Boolean.TRUE.equals(flowTaskBo.getRpmOnly())) {
+            wrapper.likeRight("t.flow_code", org.dromara.workflow.common.RpmFlowCatalog.CODE_PREFIX);
+        }
         if (StringUtils.isNotBlank(flowTaskBo.getCategory())) {
             List<Long> categoryIds = flwCategoryMapper.selectCategoryIdsByParentId(Convert.toLong(flowTaskBo.getCategory()));
             wrapper.in("t.category", StreamUtils.toList(categoryIds, Convert::toStr));
@@ -500,6 +537,11 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         if (ObjectUtil.isNull(task)) {
             throw new ServiceException("任务不存在！");
         }
+        Map<String, Object> incoming = bo.getVariables();
+        incoming.remove(VAR_IGNORE);
+        incoming.remove(VAR_IGNORE_DEPUTE);
+        incoming.remove(VAR_IGNORE_COOPERATE);
+        assertTaskHandleAccess(taskId, false);
         Instance inst = insService.getById(task.getInstanceId());
         BusinessStatusEnum.checkBackStatus(inst.getFlowStatus());
         Long definitionId = task.getDefinitionId();
@@ -661,6 +703,26 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
      * 任务读取访问断言（堵 taskId 遍历 IDOR）。
      * 放行：超管 / 租户管理员 / workflow:task:monitor / 流程发起人 / 任务参与者（含历史办理人与抄送）。
      */
+    /**
+     * HTTP 办理必须是当前任务办理人；ignore 仅供起流自动越过 submit。
+     */
+    void assertTaskHandleAccess(Long taskId, boolean ignore) {
+        if (ignore) {
+            return;
+        }
+        String userId = LoginHelper.getUserIdStr();
+        if (!containsAssignee(userId, currentTaskAllUser(List.of(taskId)))) {
+            throw new ServiceException("无权办理该任务");
+        }
+    }
+
+    public static boolean containsAssignee(String userId, List<org.dromara.common.core.domain.dto.UserDTO> users) {
+        if (StringUtils.isBlank(userId) || CollUtil.isEmpty(users)) {
+            return false;
+        }
+        return users.stream().anyMatch(u -> userId.equals(Convert.toStr(u.getUserId())));
+    }
+
     void assertTaskReadAccess(Task task, Instance instance) {
         if (LoginHelper.isSuperAdmin() || LoginHelper.isTenantAdmin()
             || StpUtil.hasPermission("workflow:task:monitor")) {

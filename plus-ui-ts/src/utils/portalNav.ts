@@ -9,6 +9,11 @@ export interface PortalMegaItem {
   query?: string;
 }
 
+export interface PortalLeafTarget {
+  path: string;
+  query?: Record<string, unknown>;
+}
+
 export interface PortalMegaSection {
   title: string;
   icon: string;
@@ -130,6 +135,33 @@ export const buildMegaSections = (root: RouteRecordRaw | undefined): PortalMegaS
     });
   }
   return sections;
+};
+
+/** 一级根下全部可见叶子（与应用中心网格同一套收集规则） */
+export const listPortalLeaves = (root: RouteRecordRaw | undefined): PortalMegaItem[] => {
+  if (!root) return [];
+  return buildMegaSections(root).flatMap((section) => section.items);
+};
+
+/**
+ * 仅有一个可进页面时返回该页。
+ * 用于「审批管理」这类单页一级域：点轨直接进页，不再展开只有一项的二级侧栏。
+ */
+export const resolveSingleLeafTarget = (root: RouteRecordRaw | undefined): PortalLeafTarget | undefined => {
+  const leaves = listPortalLeaves(root);
+  if (leaves.length !== 1) return undefined;
+  const leaf = leaves[0];
+  if (!leaf.path || isHttp(leaf.path)) return undefined;
+  if (!leaf.query) return { path: leaf.path };
+  try {
+    const parsed = typeof leaf.query === 'string' ? JSON.parse(leaf.query) : leaf.query;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { path: leaf.path, query: parsed as Record<string, unknown> };
+    }
+  } catch {
+    // 菜单 query 非法时仍进页面，忽略 query
+  }
+  return { path: leaf.path };
 };
 
 /** 根据当前路径匹配一级根 */

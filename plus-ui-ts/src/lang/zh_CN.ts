@@ -9,7 +9,14 @@ export default {
     租户管理: '租户管理',
     系统监控: '系统监控',
     审批管理: '审批管理',
+    立项审批台账: '立项审批台账',
     我的任务: '我的任务',
+    流程中心: '流程中心',
+    待审批: '待审批',
+    已审批: '已审批',
+    我的传阅: '我的传阅',
+    我发起的流程: '我发起的流程',
+    流程查询: '流程查询',
     工作流: '工作流',
     日志管理: '日志管理',
     科研经费: '科研经费',
@@ -113,7 +120,8 @@ export default {
     remark: '备注',
     operation: '操作',
     yes: '是',
-    no: '否'
+    no: '否',
+    back: '返回'
   },
   // 登录页面国际化
   login: {
@@ -590,7 +598,6 @@ export default {
         statusLog: '变更履历',
         exportDetail: '导出详情',
         exportReport: '综合报告',
-        openInNewWindow: '新窗口打开',
         fundingMenu: '经费相关',
         budgetManage: '经费看板',
         achievementCollection: '成果归集',
@@ -1092,6 +1099,7 @@ export default {
   },
   /** 工作流 · 科研统一办理页（/workflow/rpmFlow/handle/index） */
   rpmWorkflowHandle: {
+    pageTitle: '审批办理',
     titles: {
       projectApproval: '立项审批 · 项目概要',
       preApply: '预申报审批 · 项目概要',
@@ -1169,15 +1177,19 @@ export default {
   },
   /** 审批管理（项目立项等） */
   rpmApproval: {
+    pageTitle: '立项审批台账',
+    pageSubtitle: '核对办理渠道，需要时再批量通过或驳回',
+    listTitle: '审批列表',
     pageGuide: {
       title: '正式申报办理路径说明',
+      ledgerOnly: '本页仅覆盖预申报 / 正式立项项目台账，不含变更、升类、结题等其它 7 类实例；那些请到「流程中心」实例列表办理。',
       line1:
-        '「办理渠道」为流程中心（待办）时：请在「我的任务 → 我的待办」中打开 flowCode=rpm_project_approval 的任务办理；本页「审批」通常不再作为主路径。',
-      line2: '「办理渠道」为审批管理页时：科研管理员可优先在本页使用「审批」办理；流程恢复后也可切换为待办路径。',
+        '「办理渠道」为流程中心（待办）时：请在「流程中心 → 待审批」中打开立项审批任务办理；本页「审批」通常不再作为主路径。',
+      line2: '「办理渠道」为立项审批台账时：科研管理员可优先在本页使用「审批」办理；流程恢复后也可切换为待办路径。',
       linkTodo: '打开立项审批待办列表'
     },
     alerts: {
-      gotoTodo: '该项目已发起立项工作流，请到「我的任务 → 我的待办」办理；超级管理员仍可使用本页「审批」兜底。',
+      gotoTodo: '该项目已发起立项工作流，请到「流程中心 → 待审批」办理；超级管理员仍可使用本页「审批」兜底。',
       adminFallback: '已关联流程实例，建议优先在流程中心办理；当前账号可使用本页兜底审批。',
       manualFormalNoFlow:
         '当前未关联立项流程实例（流程未发布、起流失败或已自动降级）。科研管理员可在本页使用「审批」直接办理正式申报；流程恢复后也可改为待办路径办理。'
@@ -1276,8 +1288,8 @@ export default {
   /** 工作流 · 我的待办 */
   workflowTaskWait: {
     selectApplicant: '选择申请人',
-    rpmApprovalFlowHint: '当前为立项审批待办视图（flowCode=rpm_project_approval）。若列表为空，请返回「审批管理」核对办理渠道或流程发布状态。',
-    goApprovalManage: '前往审批管理',
+    rpmApprovalFlowHint: '当前为立项审批待办视图。若列表为空，请返回「立项审批台账」核对办理渠道或流程发布状态。',
+    goApprovalManage: '前往立项审批台账',
     scopeHintMineOnly: '当前账号仅可查看本人待办；如需查看全部任务，请联系管理员分配 workflow:task:monitor 权限。',
     scopeHintWithMonitor: '当前账号已具备任务监控权限，可在「仅本人/全部任务」之间切换排查审批分流问题。',
     taskName: '任务名称',
@@ -1307,6 +1319,14 @@ export default {
     view: '查看',
     modifyAssignee: '修改办理人',
     urge: '催办',
+    pageSubtitle: '优先处理分配给你的审批事项',
+    listTitle: '待办列表',
+    finishSubtitle: '查看你已经处理过的审批',
+    finishListTitle: '已办列表',
+    copySubtitle: '查看抄送给你的流程',
+    copyListTitle: '传阅列表',
+    allSubtitle: '按申请人查看全部待办和已办',
+    allListTitle: '任务列表',
     tabWaiting: '待办任务',
     tabFinished: '已办任务',
     processMeddle: '流程干预',
@@ -1317,6 +1337,9 @@ export default {
   },
   /** 工作流 · 我发起的 */
   workflowMyDocument: {
+    pageTitle: '我发起的流程',
+    pageSubtitle: '查看你提交的单据，进行中的可以撤销',
+    listTitle: '我的单据',
     categoryFilterPh: '请输入流程分类名',
     instanceState: '状态',
     active: '激活',
@@ -1331,6 +1354,48 @@ export default {
     confirmRevoke: '是否确认撤销当前单据？',
     revokeSuccess: '撤销成功',
     revokeMessage: '申请人撤销流程！'
+  },
+  workflowWorkbench: {
+    processNo: '流程编号',
+    subject: '主题',
+    category: '流程类别',
+    categoryPh: '全部类别',
+    titlePh: '请输入主题',
+    applyDate: '申请日期',
+    approveDate: '审批日期',
+    startDate: '开始日期',
+    endDate: '结束日期',
+    status: '状态',
+    tabRunning: '进行中',
+    tabFinished: '已完成',
+    tabCancelled: '已撤销/退回',
+    opinions: '审批意见',
+    statusMap: {
+      draft: '草稿',
+      waiting: '审批中',
+      finish: '审批通过',
+      back: '已驳回',
+      cancel: '已撤销',
+      invalid: '已作废',
+      termination: '已终止'
+    }
+  },
+  flowRoute: {
+    title: '流程图',
+    open: '流程图',
+    loadFail: '路由图加载失败',
+    missingInstance: '缺少流程实例，无法打开路由图',
+    skipLeaderHint: '本单已跳过承担组织负责人，直接到科技处或签。',
+    backHint: '驳回后待办回到申请人提交节点。',
+    engineChart: '引擎拓扑（管理员查看网关与连线）',
+    state: {
+      start: '开始',
+      end: '结束',
+      done: '已办',
+      current: '待办',
+      skipped: '已跳过',
+      upcoming: '未到'
+    }
   },
   /** 工作流 · 流程实例（监控） */
   workflowProcessInstance: {

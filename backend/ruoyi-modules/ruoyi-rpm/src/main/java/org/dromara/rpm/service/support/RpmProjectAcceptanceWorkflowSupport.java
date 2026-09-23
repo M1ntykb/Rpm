@@ -24,6 +24,7 @@ public class RpmProjectAcceptanceWorkflowSupport {
         dto.setBusinessId(RpmWorkflowBusinessKeys.compose(row.getAcceptanceId(), RpmProjectAcceptanceWorkflowHandler.FLOW_CODE));
         dto.setFlowCode(RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
         dto.setVariables(buildVariables(row, project));
+        RpmWorkflowBizExtSupport.apply(dto, project, RpmProjectAcceptanceWorkflowHandler.FLOW_CODE);
         return dto;
     }
 

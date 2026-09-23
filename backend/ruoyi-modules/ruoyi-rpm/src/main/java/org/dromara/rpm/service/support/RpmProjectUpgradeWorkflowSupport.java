@@ -34,6 +34,7 @@ public class RpmProjectUpgradeWorkflowSupport {
             : (project == null ? null : project.getUndertakingDeptId());
         workflowVariableSupport.putDeptRouteVars(vars, deptId);
         dto.setVariables(vars);
+        RpmWorkflowBizExtSupport.apply(dto, project, RpmProjectUpgradeWorkflowHandler.FLOW_CODE);
         return dto;
     }
 }

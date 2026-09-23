@@ -179,6 +179,11 @@ public class FlowHisTaskVo implements Serializable {
     private String categoryName;
 
     /**
+     * 科研流程短类别（不受分类字典翻译覆盖）
+     */
+    private String categoryLabel;
+
+    /**
      * 审批表单是否自定义（Y是 N否）
      */
     private String formCustom;

@@ -3,6 +3,8 @@ export interface TaskQuery extends PageQuery {
   flowCode?: string;
   flowName?: string;
   createByIds?: string[] | number[];
+  businessTitle?: string;
+  rpmOnly?: boolean;
 }
 
 export interface ParticipantVo {
@@ -35,6 +37,9 @@ export interface FlowTaskVO {
   varList?: Map<string, string>;
   businessCode: string;
   businessTitle: string;
+  categoryName?: string;
+  categoryLabel?: string;
+  createByName?: string;
 }
 
 export interface ButtonList {

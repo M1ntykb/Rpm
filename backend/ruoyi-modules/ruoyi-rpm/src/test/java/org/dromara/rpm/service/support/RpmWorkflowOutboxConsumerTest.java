@@ -84,9 +84,11 @@ class RpmWorkflowOutboxConsumerTest {
         RpmWorkflowOutbox row = pendingRow();
         when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
-        StartProcessReturnDTO started = started(9001L);
         when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenReturn(started);
+        when(workflowService.startCompleteTask(any())).thenAnswer(inv -> {
+            when(workflowService.getInstanceIdByBusinessId("10:rpm_project_approval:1")).thenReturn(9001L);
+            return true;
+        });
         doThrow(new IllegalStateException("slave update failed"))
             .doNothing()
             .when(writeBack).writeFlowInstanceId(eq(RpmWorkflowOutboxEntityType.PROJECT), eq(10L), eq(9001L));
@@ -95,7 +97,7 @@ class RpmWorkflowOutboxConsumerTest {
         row.setFlowInstanceId(9001L);
         assertTrue(consumer.processById(1L));
 
-        verify(workflowService, times(1)).startWorkFlow(any());
+        verify(workflowService, times(1)).startCompleteTask(any());
         verify(writeBack, times(2)).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
     }
 
@@ -110,7 +112,7 @@ class RpmWorkflowOutboxConsumerTest {
 
         assertTrue(consumer.processById(1L));
 
-        verify(workflowService, never()).startWorkFlow(any());
+        verify(workflowService, never()).startCompleteTask(any());
         verify(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
     }
 
@@ -123,7 +125,7 @@ class RpmWorkflowOutboxConsumerTest {
 
         assertTrue(consumer.processById(1L));
 
-        verify(workflowService, never()).startWorkFlow(any());
+        verify(workflowService, never()).startCompleteTask(any());
         verify(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
         assertTrue(lastUpdateSets(RpmWorkflowOutboxStatus.SUCCEEDED));
     }
@@ -134,12 +136,15 @@ class RpmWorkflowOutboxConsumerTest {
         when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1, 0);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+        when(workflowService.startCompleteTask(any())).thenAnswer(inv -> {
+            when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(9001L);
+            return true;
+        });
 
         assertTrue(consumer.processById(1L));
         assertFalse(consumer.processById(1L));
 
-        verify(workflowService, times(1)).startWorkFlow(any());
+        verify(workflowService, times(1)).startCompleteTask(any());
     }
 
     @Test
@@ -149,7 +154,10 @@ class RpmWorkflowOutboxConsumerTest {
         when(outboxMapper.claim(eq(1L), any(), any(), tokenCaptor.capture())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+        when(workflowService.startCompleteTask(any())).thenAnswer(inv -> {
+            when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(9001L);
+            return true;
+        });
 
         assertTrue(consumer.processById(1L));
 
@@ -178,7 +186,7 @@ class RpmWorkflowOutboxConsumerTest {
         when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenThrow(new IllegalStateException("definition missing"));
+        when(workflowService.startCompleteTask(any())).thenThrow(new IllegalStateException("definition missing"));
 
         assertFalse(consumer.processById(1L));
 
@@ -199,7 +207,7 @@ class RpmWorkflowOutboxConsumerTest {
         when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenThrow(new IllegalStateException("definition missing"));
+        when(workflowService.startCompleteTask(any())).thenThrow(new IllegalStateException("definition missing"));
 
         assertFalse(consumer.processById(1L));
 
@@ -218,12 +226,15 @@ class RpmWorkflowOutboxConsumerTest {
         when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
         when(outboxMapper.selectById(1L)).thenReturn(row);
         when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
-        when(workflowService.startWorkFlow(any())).thenReturn(started(9001L));
+        when(workflowService.startCompleteTask(any())).thenAnswer(inv -> {
+            when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(9001L);
+            return true;
+        });
 
         assertTrue(consumer.processById(1L));
 
         ArgumentCaptor<StartProcessDTO> captor = ArgumentCaptor.forClass(StartProcessDTO.class);
-        verify(workflowService).startWorkFlow(captor.capture());
+        verify(workflowService).startCompleteTask(captor.capture());
         StartProcessDTO dto = captor.getValue();
         assertEquals("7", dto.getVariables().get(FlowConstant.INITIATOR));
         assertEquals(3L, dto.getVariables().get(FlowConstant.INITIATOR_DEPT_ID));

@@ -102,4 +102,9 @@ public interface WorkflowService {
      * @return 结果
      */
     boolean startCompleteTask(StartProcessDTO startProcess);
+
+    /**
+     * 从实例变量中移除指定键（例如起流一次性 ignore）。
+     */
+    void removeVariables(Long instanceId, String... keys);
 }

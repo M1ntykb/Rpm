@@ -68,13 +68,16 @@ h4,
 h5,
 h6 {
   font-family: inherit;
-  font-weight: 500;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.4;
   color: inherit;
 }
 
 .el-form .el-form-item__label {
-  font-weight: 700;
+  font-size: var(--font-size-base, 14px);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-secondary, #64748b);
 }
 .el-dialog:not(.is-fullscreen) {
   margin-top: 6vh;

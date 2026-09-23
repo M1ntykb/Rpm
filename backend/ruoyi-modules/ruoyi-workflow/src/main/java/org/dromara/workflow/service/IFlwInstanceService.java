@@ -7,6 +7,7 @@ import org.dromara.workflow.domain.bo.FlowCancelBo;
 import org.dromara.workflow.domain.bo.FlowInstanceBo;
 import org.dromara.workflow.domain.bo.FlowInvalidBo;
 import org.dromara.workflow.domain.bo.FlowVariableBo;
+import org.dromara.workflow.domain.vo.FlowInstanceRouteVo;
 import org.dromara.workflow.domain.vo.FlowInstanceVo;
 
 import java.util.List;
@@ -114,6 +115,16 @@ public interface IFlwInstanceService {
     boolean changeActive(Long instanceId, boolean active);
 
     TableDataInfo<FlowInstanceVo> selectCurrentInstanceList(FlowInstanceBo instanceBo, PageQuery pageQuery);
+
+    /**
+     * 实例责任人路由（已办 / 当前 / 预览 / 已跳过）。只读，不写待办。
+     */
+    FlowInstanceRouteVo queryRoute(Long instanceId);
+
+    /**
+     * 从实例变量中移除指定键（例如起流一次性 ignore）。
+     */
+    void removeVariables(Long instanceId, String... keys);
 
     /**
      * 获取流程图,流程记录
