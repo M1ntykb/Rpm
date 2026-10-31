@@ -1,12 +1,12 @@
 <template>
   <div v-loading="loading" class="oss-file-preview-page" :element-loading-text="loadingText">
     <header class="oss-file-preview-header">
-      <span class="oss-file-preview-title">{{ title || '文件预览' }}</span>
+      <span class="oss-file-preview-title">{{ title || t('upload.previewPageTitle') }}</span>
       <span v-if="hint" class="oss-file-preview-hint">{{ hint }}</span>
     </header>
     <div v-if="errorMsg" class="oss-file-preview-error">
       <p>{{ errorMsg }}</p>
-      <el-button type="primary" @click="retry">重试</el-button>
+      <el-button type="primary" @click="retry">{{ t('upload.retry') }}</el-button>
     </div>
     <div v-else-if="(mode === 'native-pdf' || mode === 'office-pdf') && pdfUrl" class="oss-file-preview-pdf-wrap">
       <iframe :src="pdfUrl" class="oss-file-preview-pdf" title="pdf-preview" />
@@ -18,18 +18,19 @@
 <script setup lang="ts" name="OssFilePreview">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { renderAsync } from 'docx-preview';
 import DOMPurify from 'dompurify';
 import { getOssPreviewUrl, downloadOssBlob, downloadOssAsPdfBlob } from '@/api/system/oss';
 import { blobValidate } from '@/utils/ruoyi';
-import i18n from '@/lang/index';
 
 type PreviewPageMode = 'docx-preview' | 'native-pdf' | 'office-pdf' | '';
 
 const route = useRoute();
+const { t } = useI18n();
 const containerRef = ref<HTMLElement | null>(null);
 const loading = ref(false);
-const loadingText = ref('正在加载预览…');
+const loadingText = ref(t('upload.previewLoading'));
 const title = ref('');
 const hint = ref('');
 const errorMsg = ref('');
@@ -47,11 +48,11 @@ const revokePdfObjectUrl = () => {
 const loadPreview = async () => {
   const ossId = String(route.query.ossId || '').trim();
   if (!ossId) {
-    errorMsg.value = '缺少文件参数';
+    errorMsg.value = t('upload.previewMissingParam');
     return;
   }
   loading.value = true;
-  loadingText.value = '正在加载预览…';
+  loadingText.value = t('upload.previewLoading');
   errorMsg.value = '';
   title.value = '';
   hint.value = '';
@@ -61,16 +62,16 @@ const loadPreview = async () => {
   try {
     const previewRes = await getOssPreviewUrl(ossId);
     const meta = previewRes.data;
-    title.value = meta.originalName || i18n.global.t('upload.preview');
+    title.value = meta.originalName || t('upload.preview');
     document.title = title.value;
     hint.value = meta.previewHint || '';
 
     if (meta.previewMode === 'office-pdf') {
       mode.value = 'office-pdf';
-      loadingText.value = '正在用 LibreOffice 转换为 PDF，请稍候…';
+      loadingText.value = t('upload.previewConverting');
       const blob = await downloadOssAsPdfBlob(ossId);
       if (!blobValidate(blob)) {
-        errorMsg.value = i18n.global.t('upload.previewFailed');
+        errorMsg.value = t('upload.previewFailed');
         return;
       }
       objectUrlToRevoke = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
@@ -82,13 +83,13 @@ const loadPreview = async () => {
       mode.value = 'docx-preview';
       const blob = await downloadOssBlob(ossId);
       if (!blobValidate(blob)) {
-        errorMsg.value = i18n.global.t('upload.previewFailed');
+        errorMsg.value = t('upload.previewFailed');
         return;
       }
       await nextTick();
       const el = containerRef.value;
       if (!el) {
-        errorMsg.value = i18n.global.t('upload.previewFailed');
+        errorMsg.value = t('upload.previewFailed');
         return;
       }
       el.innerHTML = '';
@@ -113,9 +114,9 @@ const loadPreview = async () => {
       return;
     }
 
-    errorMsg.value = '该文件不支持此预览方式，请关闭后从列表重新预览或下载查看';
+    errorMsg.value = t('upload.previewModeUnsupported');
   } catch {
-    errorMsg.value = i18n.global.t('upload.previewFailed');
+    errorMsg.value = t('upload.previewFailed');
   } finally {
     loading.value = false;
   }
@@ -131,7 +132,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   revokePdfObjectUrl();
-  document.title = '文件预览';
+  document.title = t('upload.previewPageTitle');
 });
 
 watch(
@@ -207,5 +208,33 @@ watch(
   border: 0;
   display: block;
   background: #525659;
+}
+
+@media (max-width: 991px) {
+  .oss-file-preview-header {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 12px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+
+  .oss-file-preview-title,
+  .oss-file-preview-hint {
+    min-width: 0;
+    word-break: break-word;
+  }
+
+  .oss-file-preview-error {
+    margin: 16px;
+    max-width: none;
+  }
+
+  .oss-file-preview-docx {
+    padding: 8px 0 32px;
+  }
+
+  .oss-file-preview-pdf-wrap {
+    height: calc(100dvh - 64px);
+  }
 }
 </style>

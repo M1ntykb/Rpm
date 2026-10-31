@@ -1,54 +1,50 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysDictData.dictName')" prop="dictType">
-              <el-select v-model="queryParams.dictType">
-                <el-option v-for="item in typeOptions" :key="item.dictId" :label="item.dictName" :value="item.dictType" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('sysDictData.dictLabel')" prop="dictLabel">
-              <el-input v-model="queryParams.dictLabel" :placeholder="t('sysDictData.dictLabelPlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysDictData.dictName')" prop="dictType">
+          <el-select v-model="queryParams.dictType">
+            <el-option v-for="item in typeOptions" :key="item.dictId" :label="item.dictName" :value="item.dictType" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('sysDictData.dictLabel')" prop="dictLabel">
+          <el-input v-model="queryParams.dictLabel" :placeholder="t('sysDictData.dictLabelPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+      </search-panel>
     </transition>
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:dict:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:dict:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-              t('common.edit')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:dict:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ t('common.delete') }}
-            </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:dict:export']" type="warning" plain icon="Download" @click="handleExport">{{
-              t('common.export')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button type="warning" plain icon="Close" @click="handleClose">{{ t('common.close') }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:dict:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
+
+          <el-button v-if="!isMobile" v-hasPermi="['system:dict:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+            t('common.edit')
+          }}</el-button>
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:dict:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="multiple"
+            @click="handleDelete()"
+          >
+            {{ t('common.delete') }}
+          </el-button>
+
+          <el-button v-hasPermi="['system:dict:export']" type="warning" plain icon="Download" @click="handleExport">{{
+            t('common.export')
+          }}</el-button>
+
+          <el-button type="warning" plain icon="Close" @click="handleClose">{{ t('common.close') }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
-      <el-table v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-if="false" :label="t('sysDictData.dictCode')" align="center" prop="dictCode" />
         <el-table-column :label="t('sysDictData.dictLabel')" align="center" prop="dictLabel">
@@ -84,6 +80,29 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in dataList"
+          :key="row.dictCode"
+          :title="row.dictLabel"
+          :subtitle="row.dictValue"
+          :fields="[
+            { label: t('sysDictData.dictSort'), value: row.dictSort },
+            { label: t('sysDictData.remark'), value: row.remark },
+            { label: t('sysDictData.createTime'), value: proxy.parseTime(row.createTime) }
+          ]"
+        >
+          <template #actions>
+            <el-button v-hasPermi="['system:dict:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+              t('common.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['system:dict:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !dataList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -131,6 +150,8 @@
 
 <script setup name="Data" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { useDictStore } from '@/store/modules/dict';
 import { optionselect as getDictOptionselect, getType } from '@/api/system/dict/type';
 import { listData, getData, delData, addData, updateData } from '@/api/system/dict/data';
@@ -138,6 +159,7 @@ import { DictTypeVO } from '@/api/system/dict/type/types';
 import { DictDataForm, DictDataQuery, DictDataVO } from '@/api/system/dict/data/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 
@@ -152,7 +174,7 @@ const defaultDictType = ref('');
 const typeOptions = ref<DictTypeVO[]>([]);
 
 const dataFormRef = ref<ElFormInstance>();
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 
 const dialog = reactive<DialogOption>({
   visible: false,

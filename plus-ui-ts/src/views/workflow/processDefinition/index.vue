@@ -4,19 +4,27 @@
       <!-- 流程分类树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
-          <el-tree
-            ref="categoryTreeRef"
-            class="mt-2"
-            node-key="id"
-            :data="categoryOptions"
-            :props="{ label: 'label', children: 'children' } as any"
-            :expand-on-click-node="false"
-            :filter-node-method="filterNode"
-            highlight-current
-            default-expand-all
-            @node-click="handleNodeClick"
-          ></el-tree>
+          <div v-if="isMobile" class="mobile-tree-toggle">
+            <span>{{ t('workflowMyDocument.categoryFilterPh') }}</span>
+            <el-button text type="primary" @click="treeCollapsed = !treeCollapsed">
+              {{ treeCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+          </div>
+          <template v-if="!isMobile || !treeCollapsed">
+            <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
+            <el-tree
+              ref="categoryTreeRef"
+              class="mt-2"
+              node-key="id"
+              :data="categoryOptions"
+              :props="{ label: 'label', children: 'children' } as any"
+              :expand-on-click-node="false"
+              :filter-node-method="filterNode"
+              highlight-current
+              default-expand-all
+              @node-click="handleNodeClick"
+            ></el-tree>
+          </template>
         </el-card>
       </el-col>
       <el-col :lg="20" :xs="24">
@@ -68,7 +76,7 @@
           <el-tabs v-model="activeName" class="demo-tabs" @tab-click="handleClick">
             <el-tab-pane :label="t('workflowProcessDefinition.tabPublished')" name="0"></el-tab-pane>
             <el-tab-pane v-if="canEditDefinition" :label="t('workflowProcessDefinition.tabUnpublished')" name="1"></el-tab-pane>
-            <el-table v-loading="loading" border :data="processDefinitionList" @selection-change="handleSelectionChange">
+            <el-table v-if="!isMobile" v-loading="loading" border :data="processDefinitionList" @selection-change="handleSelectionChange">
               <el-table-column v-if="canEditDefinition" type="selection" width="55" align="center" />
               <el-table-column align="center" prop="id" label="id" v-if="false"></el-table-column>
               <el-table-column align="center" prop="flowName" :label="t('workflowTaskWait.flowName')" :show-overflow-tooltip="true"></el-table-column>
@@ -155,6 +163,42 @@
                 </template>
               </el-table-column>
             </el-table>
+            <div v-else v-loading="loading" class="mobile-card-list">
+              <MobileDataCard
+                v-for="row in processDefinitionList"
+                :key="row.id"
+                :title="row.flowName"
+                :subtitle="row.flowCode"
+                :fields="[
+                  { label: t('workflowTaskWait.categoryName'), value: row.categoryName },
+                  { label: t('workflowTaskWait.version'), value: `v${row.version}.0` }
+                ]"
+              >
+                <template #status>
+                  <el-tag v-if="row.isPublish == 0" type="danger">{{ t('workflowProcessDefinition.tagUnpublished') }}</el-tag>
+                  <el-tag v-else-if="row.isPublish == 1" type="success">{{ t('workflowProcessDefinition.tagPublished') }}</el-tag>
+                  <el-tag v-else type="danger">{{ t('workflowProcessDefinition.tagInvalid') }}</el-tag>
+                </template>
+                <template #actions>
+                  <el-button v-if="canEditDefinition && row.isPublish === 0" link type="primary" size="small" @click="design(row)">{{
+                    t('workflowProcessDefinition.designFlow')
+                  }}</el-button>
+                  <el-button v-else link type="primary" size="small" @click="designView(row)">{{
+                    t('workflowProcessDefinition.viewFlow')
+                  }}</el-button>
+                  <el-button v-if="canEditDefinition && row.isPublish !== 1" link type="primary" size="small" @click="handlePublish(row)">{{
+                    t('workflowProcessDefinition.publishFlow')
+                  }}</el-button>
+                  <el-button v-if="canEditDefinition" link type="primary" size="small" @click="handleCopyDef(row)">{{
+                    t('workflowProcessDefinition.copyFlow')
+                  }}</el-button>
+                  <el-button v-if="canEditDefinition" link type="danger" size="small" @click="handleDelete(row)">{{
+                    t('workflowProcessDefinition.deleteFlow')
+                  }}</el-button>
+                </template>
+              </MobileDataCard>
+              <empty-state v-if="!loading && !processDefinitionList.length" :description="t('common.empty')" />
+            </div>
             <pagination
               v-show="total > 0"
               v-model:page="queryParams.pageNum"
@@ -254,6 +298,8 @@
 <script setup name="processDefinition" lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listDefinition, deleteDefinition, active, importDef, unPublishList, publish, add, edit, getInfo, copy } from '@/api/workflow/definition';
 import { categoryTree } from '@/api/workflow/category';
 import { CategoryTreeVO } from '@/api/workflow/category/types';
@@ -264,6 +310,8 @@ import { checkPermi } from '@/utils/permission';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
+const treeCollapsed = ref(true);
 /** 仅维护权限可改定义；业务角色仅查看定义图 */
 const canEditDefinition = computed(() => checkPermi(['workflow:definition:edit']));
 

@@ -9,6 +9,7 @@ export interface FlowDefinitionVo {
   id: string;
   flowName: string;
   flowCode: string;
+  categoryName?: string;
   formPath: string;
   version: string;
   isPublish: number;

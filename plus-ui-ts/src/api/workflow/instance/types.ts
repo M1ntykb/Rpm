@@ -19,6 +19,7 @@ export interface FlowInstanceVO extends BaseEntity {
   definitionId: string;
   flowName: string;
   flowCode: string;
+  nodeName?: string;
   version: string;
   businessId: string;
   activityStatus: number;

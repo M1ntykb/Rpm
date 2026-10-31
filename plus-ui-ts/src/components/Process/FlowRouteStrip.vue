@@ -4,7 +4,7 @@
     <template v-else-if="route">
       <p v-if="route.skipDeptLeader" class="route-skip-hint">{{ t('flowRoute.skipLeaderHint') }}</p>
       <p class="route-back-hint">{{ t('flowRoute.backHint') }}</p>
-      <ol class="route-strip" aria-label="流程路由">
+      <ol class="route-strip" :aria-label="t('flowRoute.title')">
         <li v-for="(node, idx) in route.nodes" :key="node.nodeCode + idx" :class="['route-node', `is-${node.state}`]">
           <div class="route-dot" />
           <div class="route-card">

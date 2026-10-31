@@ -7,26 +7,29 @@ import { errorCode } from '@/utils/errorCode';
 import { resolveRpmBusinessErrorMessage } from '@/utils/rpm/rpmBusinessErrorCode';
 import { LoadingInstance } from 'element-plus/es/components/loading/src/loading';
 import FileSaver from 'file-saver';
-import { getLanguage } from '@/lang';
+import i18n, { getLanguage } from '@/lang';
 import { encryptBase64, encryptWithAes, generateAesKey, decryptWithAes, decryptBase64 } from '@/utils/crypto';
 import { encrypt, decrypt } from '@/utils/jsencrypt';
 import router from '@/router';
 
 const encryptHeader = 'encrypt-key';
-// HTTP 状态码 → 用户友好文案（不向用户暴露原始状态码）
-const HTTP_STATUS_MESSAGES: Record<number, string> = {
-  400: '请求参数有误，请检查后重试',
-  401: '登录状态已失效，请重新登录',
-  403: '没有操作权限，请联系管理员',
-  404: '请求的资源不存在，请刷新后重试',
-  405: '请求方式不被支持',
-  408: '请求超时，请稍后重试',
-  413: '上传内容过大，请压缩或拆分后重试',
-  429: '操作过于频繁，请稍后再试',
-  500: '服务异常，请稍后重试',
-  502: '网关异常，请稍后重试',
-  503: '服务暂不可用，请稍后重试',
-  504: '网关超时，请稍后重试'
+const HTTP_STATUS_KEYS: Record<number, string> = {
+  400: 'http.badRequest',
+  401: 'http.unauthorized',
+  403: 'http.forbidden',
+  404: 'http.notFound',
+  405: 'http.methodNotAllowed',
+  408: 'http.timeout',
+  413: 'http.payloadTooLarge',
+  429: 'http.tooManyRequests',
+  500: 'http.serverError',
+  502: 'http.badGateway',
+  503: 'http.unavailable',
+  504: 'http.gatewayTimeout'
+};
+const httpStatusMessage = (statusCode?: number) => {
+  const key = statusCode != null ? HTTP_STATUS_KEYS[statusCode] : undefined;
+  return String(i18n.global.t(key || 'http.interfaceError'));
 };
 let downloadLoadingInstance: LoadingInstance;
 // 是否显示重新登录
@@ -164,7 +167,7 @@ service.interceptors.response.use(
           isRelogin.show = false;
         });
       }
-      return Promise.reject('无效的会话，或者会话已过期，请重新登录。');
+      return Promise.reject(String(i18n.global.t('http.sessionExpired')));
     } else if (code === HttpStatus.SERVER_ERROR) {
       if (!silentError) {
         ElMessage({ message: msg, type: 'error' });
@@ -188,13 +191,12 @@ service.interceptors.response.use(
     const silentError = Boolean((error?.config as { silentError?: boolean } | undefined)?.silentError);
     let { message } = error;
     if (message == 'Network Error') {
-      message = '后端接口连接异常';
+      message = String(i18n.global.t('http.networkError'));
     } else if (message.includes('timeout')) {
-      message = '系统接口请求超时';
+      message = String(i18n.global.t('http.requestTimeout'));
     } else if (message.includes('Request failed with status code')) {
-      // 不向用户直出原始 HTTP 状态码，统一映射为友好文案
       const statusCode = Number(message.substr(message.length - 3));
-      message = HTTP_STATUS_MESSAGES[statusCode] ?? '系统接口异常，请稍后重试';
+      message = httpStatusMessage(statusCode);
     }
     if (!silentError) {
       ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
@@ -204,7 +206,7 @@ service.interceptors.response.use(
 );
 // 通用下载方法
 export function download(url: string, params: any, fileName: string) {
-  downloadLoadingInstance = ElLoading.service({ text: '正在下载数据，请稍候', background: 'rgba(0, 0, 0, 0.7)' });
+  downloadLoadingInstance = ElLoading.service({ text: String(i18n.global.t('http.downloading')), background: 'rgba(0, 0, 0, 0.7)' });
   // prettier-ignore
   return service.post(url, params, {
       transformRequest: [
@@ -229,7 +231,7 @@ export function download(url: string, params: any, fileName: string) {
       downloadLoadingInstance.close();
     }).catch((r: any) => {
       console.error(r);
-      ElMessage.error('下载文件出现错误，请联系管理员！');
+      ElMessage.error(String(i18n.global.t('http.downloadFailed')));
       downloadLoadingInstance.close();
     });
 }

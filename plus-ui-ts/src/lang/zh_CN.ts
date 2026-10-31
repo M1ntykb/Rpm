@@ -88,6 +88,7 @@ export default {
   /** 通用文案 */
   common: {
     tip: '提示',
+    systemPrompt: '系统提示',
     featureHintBar: '功能说明',
     confirm: '确定',
     cancel: '取消',
@@ -131,6 +132,46 @@ export default {
     yes: '是',
     no: '否',
     back: '返回'
+  },
+  http: {
+    badRequest: '请求参数有误，请检查后重试',
+    unauthorized: '登录状态已失效，请重新登录',
+    forbidden: '没有操作权限，请联系管理员',
+    notFound: '请求的资源不存在，请刷新后重试',
+    methodNotAllowed: '请求方式不被支持',
+    timeout: '请求超时，请稍后重试',
+    payloadTooLarge: '上传内容过大，请压缩或拆分后重试',
+    tooManyRequests: '操作过于频繁，请稍后再试',
+    serverError: '服务异常，请稍后重试',
+    badGateway: '网关异常，请稍后重试',
+    unavailable: '服务暂不可用，请稍后重试',
+    gatewayTimeout: '网关超时，请稍后重试',
+    interfaceError: '系统接口异常，请稍后重试',
+    networkError: '后端接口连接异常',
+    requestTimeout: '系统接口请求超时',
+    sessionExpired: '无效的会话，或者会话已过期，请重新登录。',
+    authFailed: '认证失败，无法访问系统资源',
+    noPermission: '当前操作没有权限',
+    resourceMissing: '访问资源不存在',
+    defaultError: '系统未知错误，请反馈给管理员',
+    downloading: '正在下载数据，请稍候',
+    downloadFailed: '下载文件出现错误，请联系管理员！'
+  },
+  time: {
+    justNow: '刚刚',
+    minutesAgo: '{n}分钟前',
+    hoursAgo: '{n}小时前',
+    oneDayAgo: '1天前',
+    absolute: '{month}月{day}日{hour}时{minute}分',
+    weekday: {
+      '0': '日',
+      '1': '一',
+      '2': '二',
+      '3': '三',
+      '4': '四',
+      '5': '五',
+      '6': '六'
+    }
   },
   // 登录页面国际化
   login: {
@@ -1077,6 +1118,9 @@ export default {
         canceled: '解析已取消',
         failed: '解析失败',
         timeout: '解析超时，请改用手工录入或上传 docx',
+        emptyResult: '解析成功但结果为空',
+        queryFailed: '解析状态查询失败，请稍后重试',
+        submitFailed: '提交解析任务失败',
         cacheHit: '命中缓存，秒级完成',
         elapsed: '已耗时',
         secondsSuffix: '秒',
@@ -1408,6 +1452,17 @@ export default {
       cancel: '已撤销',
       invalid: '已作废',
       termination: '已终止'
+    },
+    flow: {
+      rpm_project_pre_apply: '预申报审批',
+      rpm_project_approval: '立项审批',
+      rpm_project_status_request: '状态变更',
+      rpm_project_change: '字段变更',
+      rpm_project_acceptance: '验收评审',
+      rpm_collection_submit: '归集报批',
+      rpm_project_terminate: '项目终止',
+      rpm_project_closure: '结题完结',
+      rpm_project_upgrade: '升类申报'
     }
   },
   flowRoute: {
@@ -2906,7 +2961,13 @@ export default {
     previewOcrHint: '当前为 OCR/文本识别预览，版式可能与原件不同，如需原版式请下载查看',
     previewUrlBlocked: '不允许的预览地址',
     previewContentMode: '文档识别预览',
-    downloadTitle: '点击下载文件'
+    downloadTitle: '点击下载文件',
+    previewPageTitle: '文件预览',
+    previewLoading: '正在加载预览…',
+    previewConverting: '正在用 LibreOffice 转换为 PDF，请稍候…',
+    previewMissingParam: '缺少文件参数',
+    previewModeUnsupported: '该文件不支持此预览方式，请关闭后从列表重新预览或下载查看',
+    retry: '重试'
   },
   /** 通用 · 图标选择 */
   iconSelect: {

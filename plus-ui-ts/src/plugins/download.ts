@@ -4,13 +4,16 @@ import errorCode from '@/utils/errorCode';
 import { blobValidate } from '@/utils/ruoyi';
 import { LoadingInstance } from 'element-plus/es/components/loading/src/loading';
 import { globalHeaders } from '@/utils/request';
+import i18n from '@/lang/index';
+
+const tr = (key: string) => String(i18n.global.t(key));
 
 const baseURL = import.meta.env.VITE_APP_BASE_API;
 let downloadLoadingInstance: LoadingInstance;
 export default {
   async oss(ossId: string | number) {
     const url = baseURL + '/resource/oss/download/' + ossId;
-    downloadLoadingInstance = ElLoading.service({ text: '正在下载数据，请稍候', background: 'rgba(0, 0, 0, 0.7)' });
+    downloadLoadingInstance = ElLoading.service({ text: tr('http.downloading'), background: 'rgba(0, 0, 0, 0.7)' });
     try {
       const res = await axios({
         method: 'get',
@@ -28,13 +31,13 @@ export default {
       downloadLoadingInstance.close();
     } catch (r) {
       console.error(r);
-      ElMessage.error('下载文件出现错误，请联系管理员！');
+      ElMessage.error(tr('http.downloadFailed'));
       downloadLoadingInstance.close();
     }
   },
   async zip(url: string, name: string) {
     url = baseURL + url;
-    downloadLoadingInstance = ElLoading.service({ text: '正在下载数据，请稍候', background: 'rgba(0, 0, 0, 0.7)' });
+    downloadLoadingInstance = ElLoading.service({ text: tr('http.downloading'), background: 'rgba(0, 0, 0, 0.7)' });
     try {
       const res = await axios({
         method: 'get',
@@ -52,7 +55,7 @@ export default {
       downloadLoadingInstance.close();
     } catch (r) {
       console.error(r);
-      ElMessage.error('下载文件出现错误，请联系管理员！');
+      ElMessage.error(tr('http.downloadFailed'));
       downloadLoadingInstance.close();
     }
   },

@@ -49,7 +49,15 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:logininfor:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
+            <el-button
+              v-if="!isMobile"
+              v-hasPermi="['monitor:logininfor:remove']"
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple"
+              @click="handleDelete()"
+            >
               {{ t('common.delete') }}
             </el-button>
           </el-col>
@@ -59,7 +67,15 @@
             </el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:logininfor:unlock']" type="primary" plain icon="Unlock" :disabled="single" @click="handleUnlock">
+            <el-button
+              v-if="!isMobile"
+              v-hasPermi="['monitor:logininfor:unlock']"
+              type="primary"
+              plain
+              icon="Unlock"
+              :disabled="single"
+              @click="handleUnlock()"
+            >
               {{ t('monitorLogininfor.unlock') }}
             </el-button>
           </el-col>
@@ -73,6 +89,7 @@
       </template>
 
       <el-table
+        v-if="!isMobile"
         ref="loginInfoTableRef"
         v-loading="loading"
         :data="loginInfoList"
@@ -120,6 +137,33 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in loginInfoList"
+          :key="row.infoId"
+          :title="row.userName"
+          :subtitle="row.ipaddr"
+          :fields="[
+            { label: t('monitorLogininfor.loginLocation'), value: row.loginLocation },
+            { label: t('monitorLogininfor.browser'), value: row.browser },
+            { label: t('monitorLogininfor.os'), value: row.os },
+            { label: t('monitorLogininfor.accessTime'), value: proxy.parseTime(row.loginTime) }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="sys_common_status" :value="row.status" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['monitor:logininfor:unlock']" link type="primary" size="small" @click="handleUnlock(row)">{{
+              t('monitorLogininfor.unlock')
+            }}</el-button>
+            <el-button v-hasPermi="['monitor:logininfor:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !loginInfoList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -128,10 +172,13 @@
 
 <script setup name="Logininfor" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { list, delLoginInfo, cleanLoginInfo, unlockLoginInfo } from '@/api/monitor/loginInfo';
 import { LoginInfoQuery, LoginInfoVO } from '@/api/monitor/loginInfo/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_device_type } = toRefs<any>(proxy?.useDict('sys_device_type'));
 const { sys_common_status } = toRefs<any>(proxy?.useDict('sys_common_status'));
@@ -209,8 +256,8 @@ const handleClean = async () => {
   proxy?.$modal.msgSuccess(t('monitorLogininfor.cleanSuccess'));
 };
 /** 解锁按钮操作 */
-const handleUnlock = async () => {
-  const username = selectName.value;
+const handleUnlock = async (row?: LoginInfoVO) => {
+  const username = row?.userName || selectName.value;
   await proxy?.$modal.confirm(t('monitorLogininfor.unlockConfirm', { username }));
   await unlockLoginInfo(username);
   proxy?.$modal.msgSuccess(t('monitorLogininfor.unlockSuccess', { username }));

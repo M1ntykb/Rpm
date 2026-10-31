@@ -1,42 +1,34 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysMenu.menuName')" prop="menuName">
-              <el-input v-model="queryParams.menuName" :placeholder="t('sysMenu.menuNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('common.status')" prop="status">
-              <el-select v-model="queryParams.status" :placeholder="t('sysMenu.menuStatus')" clearable>
-                <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysMenu.menuName')" prop="menuName">
+          <el-input v-model="queryParams.menuName" :placeholder="t('sysMenu.menuNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('common.status')" prop="status">
+          <el-select v-model="queryParams.status" :placeholder="t('sysMenu.menuStatus')" clearable>
+            <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:menu:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:menu:remove']" type="danger" plain icon="Delete" @click="handleCascadeDelete" :loading="deleteLoading">{{
-              t('sysMenu.cascadeDelete')
-            }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:menu:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }}</el-button>
+
+          <el-button v-hasPermi="['system:menu:remove']" type="danger" plain icon="Delete" @click="handleCascadeDelete" :loading="deleteLoading">{{
+            t('sysMenu.cascadeDelete')
+          }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
       <el-table
+        v-if="!isMobile"
         ref="menuTableRef"
         v-loading="loading"
         :data="menuList"
@@ -81,6 +73,33 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <div v-for="row in menuCards" :key="row.menuId" class="mobile-tree-indent" :style="{ paddingLeft: `${Math.min(row.depth, 6) * 12}px` }">
+          <MobileDataCard
+            :title="row.menuName"
+            :subtitle="row.perms"
+            :fields="[
+              { label: t('sysMenu.orderNum'), value: row.orderNum },
+              { label: t('sysMenu.component'), value: row.component },
+              { label: t('sysMenu.createTime'), value: row.createTime }
+            ]"
+          >
+            <template #status>
+              <dict-tag :options="sys_normal_disable" :value="row.status" />
+            </template>
+            <template #actions>
+              <el-button v-hasPermi="['system:menu:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+                t('common.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['system:menu:add']" link type="primary" size="small" @click="handleAdd(row)">{{ t('common.add') }}</el-button>
+              <el-button v-hasPermi="['system:menu:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+                t('common.delete')
+              }}</el-button>
+            </template>
+          </MobileDataCard>
+        </div>
+        <empty-state v-if="!loading && !menuCards.length" :description="t('common.empty')" />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" destroy-on-close append-to-bod width="750px">
@@ -303,6 +322,8 @@
 
 <script setup name="Menu" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { addMenu, cascadeDelMenu, delMenu, getMenu, listMenu, updateMenu } from '@/api/system/menu';
 import { MenuForm, MenuQuery, MenuVO } from '@/api/system/menu/types';
 import { MenuTypeEnum } from '@/enums/MenuTypeEnum';
@@ -314,11 +335,23 @@ interface MenuOptionsType {
 }
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_show_hide, sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_show_hide', 'sys_normal_disable'));
 
 const menuList = ref<MenuVO[]>([]);
-const menuChildrenListMap = ref({});
+const menuChildrenListMap = ref<Record<string, MenuVO[]>>({});
+const menuCards = computed(() => {
+  const out: Array<MenuVO & { depth: number }> = [];
+  const walk = (nodes: MenuVO[] | undefined, depth: number) => {
+    for (const node of nodes || []) {
+      out.push({ ...node, depth });
+      walk(menuChildrenListMap.value[String(node.menuId)], depth + 1);
+    }
+  };
+  walk(menuList.value, 0);
+  return out;
+});
 const menuExpandMap = ref({});
 const loading = ref(true);
 const showSearch = ref(true);
@@ -329,7 +362,7 @@ const dialog = reactive<DialogOption>({
   title: ''
 });
 
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const menuFormRef = ref<ElFormInstance>();
 const initFormData = {
   path: '',
@@ -406,7 +439,7 @@ const getList = async () => {
   loading.value = true;
   const res = await listMenu(queryParams.value);
 
-  const tempMap = {};
+  const tempMap: Record<string, MenuVO[]> = {};
   // 存储 父菜单:子菜单列表
   for (const menu of res.data) {
     const parentId = menu.parentId;

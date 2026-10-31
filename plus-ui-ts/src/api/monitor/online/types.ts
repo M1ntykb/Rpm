@@ -11,5 +11,6 @@ export interface OnlineVO extends BaseEntity {
   loginLocation: string;
   browser: string;
   os: string;
+  deviceType?: string;
   loginTime: number;
 }

@@ -1,58 +1,52 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="search">
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true" label-width="85px">
-          <el-form-item :label="t('sysClient.clientKey')" prop="clientKey">
-            <el-input v-model="queryParams.clientKey" :placeholder="t('sysClient.clientKeyPlaceholder')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="t('sysClient.clientSecret')" prop="clientSecret">
-            <el-input
-              v-model="queryParams.clientSecret"
-              :placeholder="t('sysClient.clientSecretPlaceholder')"
-              clearable
-              @keyup.enter="handleQuery"
-            />
-          </el-form-item>
-          <el-form-item :label="t('common.status')" prop="status">
-            <el-select v-model="queryParams.status" :placeholder="t('common.status')" clearable>
-              <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysClient.clientKey')" prop="clientKey">
+          <el-input v-model="queryParams.clientKey" :placeholder="t('sysClient.clientKeyPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysClient.clientSecret')" prop="clientSecret">
+          <el-input v-model="queryParams.clientSecret" :placeholder="t('sysClient.clientSecretPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('common.status')" prop="status">
+          <el-select v-model="queryParams.status" :placeholder="t('common.status')" clearable>
+            <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="never">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:client:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:client:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">
-              {{ t('common.edit') }}
-            </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:client:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ t('common.delete') }}
-            </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:client:export']" type="warning" plain icon="Download" @click="handleExport">{{
-              t('common.export')
-            }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:client:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
+
+          <el-button v-if="!isMobile" v-hasPermi="['system:client:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">
+            {{ t('common.edit') }}
+          </el-button>
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:client:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="multiple"
+            @click="handleDelete()"
+          >
+            {{ t('common.delete') }}
+          </el-button>
+
+          <el-button v-hasPermi="['system:client:export']" type="warning" plain icon="Download" @click="handleExport">{{
+            t('common.export')
+          }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
-      <el-table v-loading="loading" :data="clientList" border @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" :data="clientList" border @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-if="true" label="id" align="center" prop="id" />
         <el-table-column :label="t('sysClient.clientId')" align="center" prop="clientId" />
@@ -86,6 +80,33 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in clientList"
+          :key="row.id"
+          :title="row.clientKey"
+          :subtitle="row.clientId"
+          :fields="[
+            { label: t('sysClient.grantType'), value: proxy.selectDictLabels(sys_grant_type, row.grantTypeList, ',') },
+            { label: t('sysClient.deviceType'), value: proxy.selectDictLabel(sys_device_type, row.deviceType) },
+            { label: t('sysClient.activeTimeout'), value: row.activeTimeout },
+            { label: t('sysClient.timeout'), value: row.timeout }
+          ]"
+        >
+          <template #status>
+            <el-switch v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['system:client:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+              t('common.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['system:client:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !clientList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -150,10 +171,13 @@
 
 <script setup name="Client" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listClient, getClient, delClient, addClient, updateClient, changeStatus } from '@/api/system/client';
 import { ClientVO, ClientQuery, ClientForm } from '@/api/system/client/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
 const { sys_grant_type } = toRefs<any>(proxy?.useDict('sys_grant_type'));
@@ -168,7 +192,7 @@ const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const clientFormRef = ref<ElFormInstance>();
 
 const dialog = reactive<DialogOption>({

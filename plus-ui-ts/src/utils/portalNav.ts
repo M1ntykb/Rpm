@@ -1,4 +1,5 @@
 import { LocationQueryRaw, RouteRecordRaw } from 'vue-router';
+import i18n from '@/lang/index';
 import { getNormalPath } from '@/utils/ruoyi';
 import { isHttp } from '@/utils/validate';
 
@@ -28,7 +29,7 @@ const routeIcon = (route: RouteRecordRaw): string => {
 };
 
 /** 轨上简要名：中文默认最多 6 字（配合双行省略标签，避免"科研经费管理"类名称信息丢失）；英文按更长截断 */
-export const shortPortalTitle = (title: string, emptyFallback = '菜单', max = 6): string => {
+export const shortPortalTitle = (title: string, emptyFallback = String(i18n.global.t('common.menu')), max = 6): string => {
   const text = (title || '').trim();
   if (!text) return emptyFallback;
   const compact = text.replace(/模块$/, '').replace(/\s+Module$/i, '');
@@ -97,7 +98,7 @@ export const buildMegaSections = (root: RouteRecordRaw | undefined): PortalMegaS
     if (root.path && !isHttp(root.path)) {
       return [
         {
-          title: routeTitle(root) || '功能',
+          title: routeTitle(root) || String(i18n.global.t('common.feature')),
           icon: routeIcon(root),
           items: [toMegaItem(getNormalPath(root.path), root)]
         }

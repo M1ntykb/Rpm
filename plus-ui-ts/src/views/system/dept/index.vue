@@ -1,49 +1,41 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysDept.deptName')" prop="deptName">
-              <el-input v-model="queryParams.deptName" :placeholder="t('sysDept.deptNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysDept.deptCategory')" prop="deptCategory">
-              <el-input
-                v-model="queryParams.deptCategory"
-                :placeholder="t('sysDept.deptCategoryPlaceholder')"
-                clearable
-                style="width: 240px"
-                @keyup.enter="handleQuery"
-              />
-            </el-form-item>
-            <el-form-item :label="t('common.status')" prop="status">
-              <el-select v-model="queryParams.status" :placeholder="t('sysDept.deptStatus')" clearable>
-                <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysDept.deptName')" prop="deptName">
+          <el-input v-model="queryParams.deptName" :placeholder="t('sysDept.deptNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysDept.deptCategory')" prop="deptCategory">
+          <el-input
+            v-model="queryParams.deptCategory"
+            :placeholder="t('sysDept.deptCategoryPlaceholder')"
+            clearable
+            style="width: 240px"
+            @keyup.enter="handleQuery"
+          />
+        </el-form-item>
+        <el-form-item :label="t('common.status')" prop="status">
+          <el-select v-model="queryParams.status" :placeholder="t('sysDept.deptStatus')" clearable>
+            <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:dept:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }} </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">{{ t('sysDept.expandCollapse') }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:dept:add']" type="primary" plain icon="Plus" @click="handleAdd()">{{ t('common.add') }} </el-button>
+
+          <el-button v-if="!isMobile" type="info" plain icon="Sort" @click="handleToggleExpandAll">{{ t('sysDept.expandCollapse') }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
       <el-table
+        v-if="!isMobile"
         ref="deptTableRef"
         v-loading="loading"
         :data="deptList"
@@ -79,6 +71,32 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <div v-for="row in deptCards" :key="row.deptId" class="mobile-tree-indent" :style="{ paddingLeft: `${Math.min(row.depth, 6) * 12}px` }">
+          <MobileDataCard
+            :title="row.deptName"
+            :subtitle="row.deptCategory"
+            :fields="[
+              { label: t('sysDept.orderNum'), value: row.orderNum },
+              { label: t('sysDept.createTime'), value: proxy.parseTime(row.createTime) }
+            ]"
+          >
+            <template #status>
+              <dict-tag :options="sys_normal_disable" :value="row.status" />
+            </template>
+            <template #actions>
+              <el-button v-hasPermi="['system:dept:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+                t('common.edit')
+              }}</el-button>
+              <el-button v-hasPermi="['system:dept:add']" link type="primary" size="small" @click="handleAdd(row)">{{ t('common.add') }}</el-button>
+              <el-button v-hasPermi="['system:dept:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+                t('common.delete')
+              }}</el-button>
+            </template>
+          </MobileDataCard>
+        </div>
+        <empty-state v-if="!loading && !deptCards.length" :description="t('common.empty')" />
+      </div>
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" destroy-on-close append-to-body width="600px">
@@ -113,14 +131,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('sysDept.leader')" prop="leaderIds">
-              <el-select
-                v-model="form.leaderIds"
-                multiple
-                filterable
-                clearable
-                :placeholder="t('sysDept.selectLeader')"
-                style="width: 100%"
-              >
+              <el-select v-model="form.leaderIds" multiple filterable clearable :placeholder="t('sysDept.selectLeader')" style="width: 100%">
                 <el-option v-for="item in deptUserList" :key="item.userId" :label="item.nickName || item.userName" :value="item.userId" />
               </el-select>
             </el-form-item>
@@ -156,6 +167,8 @@
 
 <script setup name="Dept" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listDept, getDept, delDept, addDept, updateDept, listDeptExcludeChild } from '@/api/system/dept';
 import { DeptForm, DeptQuery, DeptVO } from '@/api/system/dept/types';
 import { UserVO } from '@/api/system/user/types';
@@ -168,10 +181,22 @@ interface DeptOptionsType {
 }
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
 
 const deptList = ref<DeptVO[]>([]);
+const deptCards = computed(() => {
+  const out: Array<DeptVO & { depth: number }> = [];
+  const walk = (nodes: DeptVO[] | undefined, depth: number) => {
+    for (const node of nodes || []) {
+      out.push({ ...node, depth });
+      walk(node.children, depth + 1);
+    }
+  };
+  walk(deptList.value, 0);
+  return out;
+});
 const loading = ref(true);
 const showSearch = ref(true);
 const deptOptions = ref<DeptOptionsType[]>([]);
@@ -184,7 +209,7 @@ const dialog = reactive<DialogOption>({
 });
 
 const deptTableRef = ref<ElTableInstance>();
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const deptFormRef = ref<ElFormInstance>();
 
 const initFormData: DeptForm = {
@@ -296,11 +321,7 @@ const handleUpdate = async (row: DeptVO) => {
   const res = await getDept(row.deptId);
   form.value = {
     ...res.data,
-    leaderIds: res.data.leaderIds?.length
-      ? res.data.leaderIds
-      : res.data.leader != null && res.data.leader !== ''
-        ? [res.data.leader]
-        : []
+    leaderIds: res.data.leaderIds?.length ? res.data.leaderIds : res.data.leader != null && res.data.leader !== '' ? [res.data.leader] : []
   };
   const response = await listDeptExcludeChild(row.deptId);
   const data = proxy?.handleTree<DeptOptionsType>(response.data, 'deptId');

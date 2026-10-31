@@ -15,7 +15,7 @@
       </el-form-item>
       <el-form-item :label="t('workflowWorkbench.category')" prop="flowCode">
         <el-select v-model="queryParams.flowCode" clearable :placeholder="t('workflowWorkbench.categoryPh')" style="width: 180px">
-          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="flowOptionLabel(opt.value)" :value="opt.value" />
         </el-select>
       </el-form-item>
       <el-form-item :label="t('workflowWorkbench.applyDate')">
@@ -112,7 +112,7 @@ import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
-import { resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
+import { flowOptionLabel, resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();

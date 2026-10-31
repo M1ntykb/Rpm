@@ -1,14 +1,21 @@
+import i18n from '@/lang/index';
+
 export const rpmFlowOptions = [
-  { value: 'rpm_project_pre_apply', label: '预申报审批' },
-  { value: 'rpm_project_approval', label: '立项审批' },
-  { value: 'rpm_project_status_request', label: '状态变更' },
-  { value: 'rpm_project_change', label: '字段变更' },
-  { value: 'rpm_project_acceptance', label: '验收评审' },
-  { value: 'rpm_collection_submit', label: '归集报批' },
-  { value: 'rpm_project_terminate', label: '项目终止' },
-  { value: 'rpm_project_closure', label: '结题完结' },
-  { value: 'rpm_project_upgrade', label: '升类申报' }
+  { value: 'rpm_project_pre_apply' },
+  { value: 'rpm_project_approval' },
+  { value: 'rpm_project_status_request' },
+  { value: 'rpm_project_change' },
+  { value: 'rpm_project_acceptance' },
+  { value: 'rpm_collection_submit' },
+  { value: 'rpm_project_terminate' },
+  { value: 'rpm_project_closure' },
+  { value: 'rpm_project_upgrade' }
 ];
+
+export const flowOptionLabel = (value: string): string => {
+  const key = `workflowWorkbench.flow.${value}`;
+  return i18n.global.te(key) ? String(i18n.global.t(key)) : value;
+};
 
 export const statusText = (status: string, t: (key: string) => string): string => {
   const key = `workflowWorkbench.statusMap.${status}`;
@@ -17,12 +24,14 @@ export const statusText = (status: string, t: (key: string) => string): string =
 };
 
 export const resolveCategory = (row?: { flowCode?: string; categoryLabel?: string; categoryName?: string }): string => {
+  if (row?.flowCode) {
+    const key = `workflowWorkbench.flow.${row.flowCode}`;
+    if (i18n.global.te(key)) {
+      return String(i18n.global.t(key));
+    }
+  }
   if (row?.categoryLabel) {
     return row.categoryLabel;
-  }
-  const hit = rpmFlowOptions.find((opt) => opt.value === row?.flowCode);
-  if (hit) {
-    return hit.label;
   }
   return row?.categoryName || '';
 };

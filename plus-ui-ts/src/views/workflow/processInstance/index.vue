@@ -4,19 +4,27 @@
       <!-- 流程分类树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
-          <el-tree
-            ref="categoryTreeRef"
-            class="mt-2"
-            node-key="id"
-            :data="categoryOptions"
-            :props="{ label: 'label', children: 'children' } as any"
-            :expand-on-click-node="false"
-            :filter-node-method="filterNode"
-            highlight-current
-            default-expand-all
-            @node-click="handleNodeClick"
-          ></el-tree>
+          <div v-if="isMobile" class="mobile-tree-toggle">
+            <span>{{ t('workflowMyDocument.categoryFilterPh') }}</span>
+            <el-button text type="primary" @click="treeCollapsed = !treeCollapsed">
+              {{ treeCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+          </div>
+          <template v-if="!isMobile || !treeCollapsed">
+            <el-input v-model="categoryName" :placeholder="t('workflowMyDocument.categoryFilterPh')" prefix-icon="Search" clearable />
+            <el-tree
+              ref="categoryTreeRef"
+              class="mt-2"
+              node-key="id"
+              :data="categoryOptions"
+              :props="{ label: 'label', children: 'children' } as any"
+              :expand-on-click-node="false"
+              :filter-node-method="filterNode"
+              highlight-current
+              default-expand-all
+              @node-click="handleNodeClick"
+            ></el-tree>
+          </template>
         </el-card>
       </el-col>
       <el-col :lg="20" :xs="24">
@@ -60,7 +68,7 @@
           <el-tabs v-model="tab" @tab-click="changeTab">
             <el-tab-pane name="running" :label="t('workflowProcessInstance.tabRunning')"></el-tab-pane>
             <el-tab-pane name="finish" :label="t('workflowProcessInstance.tabFinished')"></el-tab-pane>
-            <el-table v-loading="loading" border :data="processInstanceList" @selection-change="handleSelectionChange">
+            <el-table v-if="!isMobile" v-loading="loading" border :data="processInstanceList" @selection-change="handleSelectionChange">
               <el-table-column type="selection" width="55" align="center" />
               <el-table-column align="center" type="index" :label="t('workflowTaskWait.index')" width="60"></el-table-column>
               <el-table-column
@@ -161,6 +169,51 @@
                 </template>
               </el-table-column>
             </el-table>
+            <div v-else v-loading="loading" class="mobile-card-list">
+              <MobileDataCard
+                v-for="(row, index) in processInstanceList"
+                :key="row.id"
+                :title="row.flowName"
+                :subtitle="row.flowCode"
+                :fields="[
+                  { label: t('workflowTaskWait.taskName'), value: row.nodeName },
+                  { label: t('workflowTaskWait.categoryName'), value: row.categoryName },
+                  { label: t('workflowMyDocument.startTime'), value: row.createTime }
+                ]"
+              >
+                <template #status>
+                  <dict-tag :options="wf_business_status" :value="row.flowStatus" />
+                </template>
+                <template #actions>
+                  <el-button type="primary" link size="small" @click="handleView(row)">{{ t('workflowTaskWait.view') }}</el-button>
+                  <el-button type="primary" link size="small" @click="handleInstanceVariable(row)">{{
+                    t('workflowProcessInstance.variables')
+                  }}</el-button>
+                  <template v-if="tab === 'running'">
+                    <el-button type="danger" link size="small" @click="handleDelete(row)">{{ t('workflowMyDocument.delete') }}</el-button>
+                    <el-popover :ref="`popoverRef${index}`" trigger="click" placement="top" :width="280">
+                      <el-input
+                        v-model="deleteReason"
+                        resize="none"
+                        :rows="3"
+                        type="textarea"
+                        :placeholder="t('workflowProcessInstance.invalidateReasonPh')"
+                      />
+                      <div class="mt-2" style="text-align: right">
+                        <el-button size="small" text @click="cancelPopover(index)">{{ t('workflowProcessInstance.popoverCancel') }}</el-button>
+                        <el-button size="small" type="primary" @click="handleInvalid(row)">{{
+                          t('workflowProcessInstance.popoverConfirm')
+                        }}</el-button>
+                      </div>
+                      <template #reference>
+                        <el-button type="danger" link size="small">{{ t('workflowProcessInstance.invalidate') }}</el-button>
+                      </template>
+                    </el-popover>
+                  </template>
+                </template>
+              </MobileDataCard>
+              <empty-state v-if="!loading && !processInstanceList.length" :description="t('common.empty')" />
+            </div>
             <pagination
               v-show="total > 0"
               v-model:page="queryParams.pageNum"
@@ -245,6 +298,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { FormInstance, TabsPaneContext } from 'element-plus';
 import {
   pageByRunning,
@@ -267,6 +322,8 @@ import { UserVO } from '@/api/system/user/types';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
+const treeCollapsed = ref(true);
 const { wf_business_status } = toRefs<any>(proxy?.useDict('wf_business_status'));
 const queryFormRef = ref<ElFormInstance>();
 const categoryTreeRef = ref<ElTreeInstance>();

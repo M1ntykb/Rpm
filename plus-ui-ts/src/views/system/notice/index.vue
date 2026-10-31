@@ -1,50 +1,55 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysNotice.noticeTitle')" prop="noticeTitle">
-              <el-input v-model="queryParams.noticeTitle" :placeholder="t('sysNotice.noticeTitlePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysNotice.operator')" prop="createByName">
-              <el-input v-model="queryParams.createByName" :placeholder="t('sysNotice.operatorPlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysNotice.type')" prop="noticeType">
-              <el-select v-model="queryParams.noticeType" :placeholder="t('sysNotice.noticeType')" clearable>
-                <el-option v-for="dict in sys_notice_type" :key="dict.value" :label="dict.label" :value="dict.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysNotice.noticeTitle')" prop="noticeTitle">
+          <el-input v-model="queryParams.noticeTitle" :placeholder="t('sysNotice.noticeTitlePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysNotice.operator')" prop="createByName">
+          <el-input v-model="queryParams.createByName" :placeholder="t('sysNotice.operatorPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysNotice.type')" prop="noticeType">
+          <el-select v-model="queryParams.noticeType" :placeholder="t('sysNotice.noticeType')" clearable>
+            <el-option v-for="dict in sys_notice_type" :key="dict.value" :label="dict.label" :value="dict.value" />
+          </el-select>
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:notice:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:notice:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-              t('common.edit')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:notice:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ t('common.delete') }}
-            </el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:notice:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:notice:edit']"
+            type="success"
+            plain
+            icon="Edit"
+            :disabled="single"
+            @click="handleUpdate()"
+            >{{ t('common.edit') }}</el-button
+          >
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:notice:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="multiple"
+            @click="handleDelete()"
+          >
+            {{ t('common.delete') }}
+          </el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
-      <el-table v-loading="loading" border :data="noticeList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="noticeList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-if="false" :label="t('sysNotice.noticeId')" align="center" prop="noticeId" width="100" />
         <el-table-column :label="t('sysNotice.noticeTitle')" align="center" prop="noticeTitle" :show-overflow-tooltip="true" />
@@ -75,6 +80,31 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in noticeList"
+          :key="row.noticeId"
+          :title="row.noticeTitle"
+          :subtitle="proxy.selectDictLabel(sys_notice_type, row.noticeType)"
+          :fields="[
+            { label: t('sysNotice.createBy'), value: row.createByName },
+            { label: t('sysNotice.createTime'), value: proxy.parseTime(row.createTime, '{y}-{m}-{d}') }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="sys_notice_status" :value="row.status" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['system:notice:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+              t('common.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['system:notice:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !noticeList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -120,10 +150,13 @@
 
 <script setup name="Notice" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listNotice, getNotice, delNotice, addNotice, updateNotice } from '@/api/system/notice';
 import { NoticeForm, NoticeQuery, NoticeVO } from '@/api/system/notice/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_notice_status, sys_notice_type } = toRefs<any>(proxy?.useDict('sys_notice_status', 'sys_notice_type'));
 
@@ -135,7 +168,7 @@ const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const noticeFormRef = ref<ElFormInstance>();
 
 const dialog = reactive<DialogOption>({

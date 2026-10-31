@@ -15,7 +15,7 @@
       </el-form-item>
       <el-form-item :label="t('workflowWorkbench.category')" prop="flowCode">
         <el-select v-model="queryParams.flowCode" clearable :placeholder="t('workflowWorkbench.categoryPh')" style="width: 180px">
-          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+          <el-option v-for="opt in rpmFlowOptions" :key="opt.value" :label="flowOptionLabel(opt.value)" :value="opt.value" />
         </el-select>
       </el-form-item>
     </search-panel>
@@ -82,7 +82,7 @@ import { TaskQuery, FlowTaskVO } from '@/api/workflow/task/types';
 import type { TaskCardItem } from '@/components/Process/TaskCardList.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
-import { resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
+import { flowOptionLabel, resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
 import UserSelect from '@/components/UserSelect/index.vue';

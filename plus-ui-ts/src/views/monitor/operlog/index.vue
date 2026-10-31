@@ -47,7 +47,15 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['monitor:operlog:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
+            <el-button
+              v-if="!isMobile"
+              v-hasPermi="['monitor:operlog:remove']"
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="multiple"
+              @click="handleDelete()"
+            >
               {{ t('common.delete') }}
             </el-button>
           </el-col>
@@ -66,6 +74,7 @@
       </template>
 
       <el-table
+        v-if="!isMobile"
         ref="operLogTableRef"
         v-loading="loading"
         :data="operlogList"
@@ -131,6 +140,33 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in operlogList"
+          :key="row.operId"
+          :title="row.title"
+          :subtitle="row.operName"
+          :fields="[
+            { label: t('monitorOperlog.businessType'), value: typeFormat(row) },
+            { label: t('monitorOperlog.operIp'), value: row.operIp },
+            { label: t('monitorOperlog.deptName'), value: row.deptName },
+            { label: t('monitorOperlog.operDate'), value: proxy.parseTime(row.operTime) }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="sys_common_status" :value="row.status" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['monitor:operlog:query']" link type="primary" size="small" @click="handleView(row)">{{
+              t('monitorOperlog.detail')
+            }}</el-button>
+            <el-button v-hasPermi="['monitor:operlog:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !operlogList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -141,11 +177,14 @@
 
 <script setup name="Operlog" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { list, delOperlog, cleanOperlog } from '@/api/monitor/operlog';
 import { OperLogForm, OperLogQuery, OperLogVO } from '@/api/monitor/operlog/types';
 import OperInfoDialog from './oper-info-dialog.vue';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_oper_type, sys_common_status } = toRefs<any>(proxy?.useDict('sys_oper_type', 'sys_common_status'));
 
@@ -208,7 +247,7 @@ const getList = async () => {
   loading.value = false;
 };
 /** 操作日志类型字典翻译 */
-const typeFormat = (row: OperLogForm) => {
+const typeFormat = (row: Pick<OperLogForm, 'businessType'>) => {
   return proxy?.selectDictLabel(sys_oper_type.value, row.businessType);
 };
 /** 搜索按钮操作 */

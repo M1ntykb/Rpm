@@ -1,56 +1,56 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysOssConfig.configKey')" prop="configKey">
-              <el-input v-model="queryParams.configKey" :placeholder="t('sysOssConfig.configKeyPlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysOssConfig.bucketName')" prop="bucketName">
-              <el-input
-                v-model="queryParams.bucketName"
-                :placeholder="t('sysOssConfig.bucketNamePlaceholder')"
-                clearable
-                @keyup.enter="handleQuery"
-              />
-            </el-form-item>
-            <el-form-item :label="t('sysOssConfig.isDefault')" prop="status">
-              <el-select v-model="queryParams.status" :placeholder="t('common.pleaseSelect')" clearable>
-                <el-option key="0" :label="t('common.yes')" value="0" />
-                <el-option key="1" :label="t('common.no')" value="1" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysOssConfig.configKey')" prop="configKey">
+          <el-input v-model="queryParams.configKey" :placeholder="t('sysOssConfig.configKeyPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysOssConfig.bucketName')" prop="bucketName">
+          <el-input v-model="queryParams.bucketName" :placeholder="t('sysOssConfig.bucketNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysOssConfig.isDefault')" prop="status">
+          <el-select v-model="queryParams.status" :placeholder="t('common.pleaseSelect')" clearable>
+            <el-option key="0" :label="t('common.yes')" value="0" />
+            <el-option key="1" :label="t('common.no')" value="1" />
+          </el-select>
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:ossConfig:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:ossConfig:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-              t('common.edit')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:ossConfig:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ t('common.delete') }}
-            </el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:ossConfig:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:ossConfig:edit']"
+            type="success"
+            plain
+            icon="Edit"
+            :disabled="single"
+            @click="handleUpdate()"
+            >{{ t('common.edit') }}</el-button
+          >
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:ossConfig:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="multiple"
+            @click="handleDelete()"
+          >
+            {{ t('common.delete') }}
+          </el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
-      <el-table v-loading="loading" border :data="ossConfigList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" v-loading="loading" border :data="ossConfigList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
         <el-table-column v-if="columns[0].visible" :label="t('sysOssConfig.primaryKey')" align="center" prop="ossConfigId" />
         <el-table-column v-if="columns[1].visible" :label="t('sysOssConfig.configKey')" align="center" prop="configKey" />
@@ -82,6 +82,32 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in ossConfigList"
+          :key="row.ossConfigId"
+          :title="row.configKey"
+          :subtitle="row.bucketName"
+          :fields="[
+            { label: t('sysOssConfig.endpoint'), value: row.endpoint },
+            { label: t('sysOssConfig.prefix'), value: row.prefix },
+            { label: t('sysOssConfig.region'), value: row.region }
+          ]"
+        >
+          <template #status>
+            <el-switch v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['system:ossConfig:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+              t('common.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['system:ossConfig:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !ossConfigList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -148,10 +174,13 @@
 
 <script setup name="OssConfig" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listOssConfig, getOssConfig, delOssConfig, addOssConfig, updateOssConfig, changeOssConfigStatus } from '@/api/system/ossConfig';
 import { OssConfigForm, OssConfigQuery, OssConfigVO } from '@/api/system/ossConfig/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_yes_no } = toRefs<any>(proxy?.useDict('sys_yes_no'));
 
@@ -164,7 +193,7 @@ const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const ossConfigFormRef = ref<ElFormInstance>();
 
 const dialog = reactive<DialogOption>({

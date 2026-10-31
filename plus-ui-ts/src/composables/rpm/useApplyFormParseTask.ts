@@ -8,6 +8,9 @@ import {
   type ApplyFormParseTaskVO
 } from '@/api/rpm/project/applyFormParseTask';
 import type { ApplyFormParseVO } from '@/api/rpm/project/applyForm';
+import i18n from '@/lang/index';
+
+const parseMsg = (key: string) => String(i18n.global.t(`projectApply.parse.async.${key}`));
 
 /**
  * 申报表异步解析任务轮询 composable（A 方案）。
@@ -58,24 +61,24 @@ export function useApplyFormParseTask() {
       if (vo.resultVo) {
         handlers.onSuccess?.(vo.resultVo);
       } else {
-        handlers.onFail?.('解析成功但结果为空', 'FAILED');
+        handlers.onFail?.(parseMsg('emptyResult'), 'FAILED');
       }
       return true;
     }
     if (vo.status === 'FAILED') {
       stop();
-      handlers.onFail?.(vo.failMsg || '解析失败', 'FAILED');
+      handlers.onFail?.(vo.failMsg || parseMsg('failed'), 'FAILED');
       return true;
     }
     if (vo.status === 'CANCELED') {
       stop();
-      handlers.onFail?.('解析已取消', 'CANCELED');
+      handlers.onFail?.(parseMsg('canceled'), 'CANCELED');
       return true;
     }
     // PENDING / RUNNING 继续轮询
     if (Date.now() - startedAt > APPLY_FORM_PARSE_POLL_TIMEOUT_MS) {
       stop();
-      handlers.onFail?.('解析超时，请改用手工录入或上传 docx', 'TIMEOUT');
+      handlers.onFail?.(parseMsg('timeout'), 'TIMEOUT');
       return true;
     }
     return false;
@@ -92,7 +95,7 @@ export function useApplyFormParseTask() {
       } catch {
         // 网络异常：停止轮询，交由 axios 拦截器提示
         stop();
-        handlers.onFail?.('解析状态查询失败，请稍后重试', 'FAILED');
+        handlers.onFail?.(parseMsg('queryFailed'), 'FAILED');
         return;
       }
       timer = setTimeout(loop, APPLY_FORM_PARSE_POLL_INTERVAL_MS);
@@ -104,11 +107,7 @@ export function useApplyFormParseTask() {
    * 启动异步解析：提交任务 → 开始轮询。
    * 返回 true 表示已提交（轮询进行中），false 表示提交失败（onFail 已触发）。
    */
-  const start = async (
-    projectId: string | number,
-    ossId: string | number,
-    handlers: StartHandlers
-  ): Promise<boolean> => {
+  const start = async (projectId: string | number, ossId: string | number, handlers: StartHandlers): Promise<boolean> => {
     stop();
     try {
       const res = await submitParseTask(projectId, ossId);
@@ -118,19 +117,19 @@ export function useApplyFormParseTask() {
       if (vo.status === 'SUCCESS') {
         handlers.onProgress?.(vo);
         if (vo.resultVo) handlers.onSuccess?.(vo.resultVo);
-        else handlers.onFail?.('解析成功但结果为空', 'FAILED');
+        else handlers.onFail?.(parseMsg('emptyResult'), 'FAILED');
         return true;
       }
       if (vo.status === 'FAILED') {
         handlers.onProgress?.(vo);
-        handlers.onFail?.(vo.failMsg || '解析失败', 'FAILED');
+        handlers.onFail?.(vo.failMsg || parseMsg('failed'), 'FAILED');
         return true;
       }
       handlers.onProgress?.(vo);
       startPolling(vo.taskId, handlers);
       return true;
     } catch {
-      handlers.onFail?.('提交解析任务失败', 'FAILED');
+      handlers.onFail?.(parseMsg('submitFailed'), 'FAILED');
       return false;
     }
   };
@@ -160,7 +159,7 @@ export function useApplyFormParseTask() {
         if (done) return;
       } catch {
         stop();
-        handlers.onFail?.('解析状态查询失败，请稍后重试', 'FAILED');
+        handlers.onFail?.(parseMsg('queryFailed'), 'FAILED');
         return;
       }
       timer = setTimeout(loop, APPLY_FORM_PARSE_POLL_INTERVAL_MS);

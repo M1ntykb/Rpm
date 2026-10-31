@@ -88,6 +88,7 @@ export default {
   /** Common UI strings */
   common: {
     tip: 'Notice',
+    systemPrompt: 'Notice',
     featureHintBar: 'Feature Guide',
     confirm: 'OK',
     cancel: 'Cancel',
@@ -131,6 +132,46 @@ export default {
     yes: 'Yes',
     no: 'No',
     back: 'Back'
+  },
+  http: {
+    badRequest: 'The request is invalid. Please check and try again.',
+    unauthorized: 'Your session has expired. Please sign in again.',
+    forbidden: 'You do not have permission. Contact an administrator.',
+    notFound: 'The resource was not found. Refresh and try again.',
+    methodNotAllowed: 'This request method is not supported.',
+    timeout: 'The request timed out. Please try again.',
+    payloadTooLarge: 'The upload is too large. Compress or split it and try again.',
+    tooManyRequests: 'Too many requests. Please wait and try again.',
+    serverError: 'The service failed. Please try again later.',
+    badGateway: 'The gateway failed. Please try again later.',
+    unavailable: 'The service is temporarily unavailable. Please try again later.',
+    gatewayTimeout: 'The gateway timed out. Please try again later.',
+    interfaceError: 'The service request failed. Please try again later.',
+    networkError: 'Cannot reach the server.',
+    requestTimeout: 'The service request timed out.',
+    sessionExpired: 'The session is invalid or has expired. Please sign in again.',
+    authFailed: 'Authentication failed. System resources are unavailable.',
+    noPermission: 'You do not have permission for this action.',
+    resourceMissing: 'The resource does not exist.',
+    defaultError: 'An unknown error occurred. Please contact an administrator.',
+    downloading: 'Downloading…',
+    downloadFailed: 'The file could not be downloaded. Please contact an administrator.'
+  },
+  time: {
+    justNow: 'Just now',
+    minutesAgo: '{n} min ago',
+    hoursAgo: '{n} hr ago',
+    oneDayAgo: '1 day ago',
+    absolute: '{month}/{day} {hour}:{minute}',
+    weekday: {
+      '0': 'Sun',
+      '1': 'Mon',
+      '2': 'Tue',
+      '3': 'Wed',
+      '4': 'Thu',
+      '5': 'Fri',
+      '6': 'Sat'
+    }
   },
   // 登录页面国际化
   login: {
@@ -1082,6 +1123,9 @@ export default {
         canceled: 'Parse canceled',
         failed: 'Parse failed',
         timeout: 'Parse timeout; please enter manually or upload docx',
+        emptyResult: 'Parse finished, but the result is empty',
+        queryFailed: 'Could not check parse status. Please try again.',
+        submitFailed: 'Could not submit the parse task',
         cacheHit: 'Cache hit, finished in seconds',
         elapsed: 'Elapsed',
         secondsSuffix: 's',
@@ -1420,6 +1464,17 @@ export default {
       cancel: 'Cancelled',
       invalid: 'Invalidated',
       termination: 'Terminated'
+    },
+    flow: {
+      rpm_project_pre_apply: 'Pre-application approval',
+      rpm_project_approval: 'Project approval',
+      rpm_project_status_request: 'Status change',
+      rpm_project_change: 'Field change',
+      rpm_project_acceptance: 'Acceptance review',
+      rpm_collection_submit: 'Collection submission',
+      rpm_project_terminate: 'Project termination',
+      rpm_project_closure: 'Project closure',
+      rpm_project_upgrade: 'Category upgrade'
     }
   },
   flowRoute: {
@@ -2928,7 +2983,13 @@ export default {
     previewOcrHint: 'Text/OCR preview may differ from the original layout. Download the file for an exact copy.',
     previewUrlBlocked: 'The preview URL is not allowed.',
     previewContentMode: 'Document recognition preview',
-    downloadTitle: 'Click to download file'
+    downloadTitle: 'Click to download file',
+    previewPageTitle: 'File preview',
+    previewLoading: 'Loading preview…',
+    previewConverting: 'Converting to PDF with LibreOffice…',
+    previewMissingParam: 'Missing file parameter',
+    previewModeUnsupported: 'This file cannot be previewed here. Close this page and preview or download it from the list.',
+    retry: 'Retry'
   },
   /** Common · icon picker */
   iconSelect: {

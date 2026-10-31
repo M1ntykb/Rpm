@@ -17,12 +17,7 @@
       </el-card>
     </div>
     <el-card shadow="hover">
-      <el-table
-        v-loading="loading"
-        border
-        :data="onlineList.slice((queryParams.pageNum - 1) * queryParams.pageSize, queryParams.pageNum * queryParams.pageSize)"
-        style="width: 100%"
-      >
+      <el-table v-if="!isMobile" v-loading="loading" border :data="pagedOnlineList" style="width: 100%">
         <el-table-column :label="t('monitorOnline.index')" width="50" type="index" align="center">
           <template #default="scope">
             <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
@@ -55,6 +50,30 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in pagedOnlineList"
+          :key="row.tokenId"
+          :title="row.userName"
+          :subtitle="row.ipaddr"
+          :fields="[
+            { label: t('monitorOnline.deptName'), value: row.deptName },
+            { label: t('monitorOnline.loginLocation'), value: row.loginLocation },
+            { label: t('monitorOnline.browser'), value: row.browser },
+            { label: t('monitorOnline.loginTime'), value: proxy.parseTime(row.loginTime) }
+          ]"
+        >
+          <template #status>
+            <dict-tag :options="sys_device_type" :value="row.deviceType" />
+          </template>
+          <template #actions>
+            <el-button v-hasPermi="['monitor:online:forceLogout']" link type="danger" size="small" @click="handleForceLogout(row)">{{
+              t('monitorOnline.forceLogout')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !pagedOnlineList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" />
     </el-card>
@@ -63,16 +82,22 @@
 
 <script setup name="Online" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { forceLogout, list as initData } from '@/api/monitor/online';
 import { OnlineQuery, OnlineVO } from '@/api/monitor/online/types';
 import api from '@/api/system/user';
 import { to } from 'await-to-js';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_device_type } = toRefs<any>(proxy?.useDict('sys_device_type'));
 
 const onlineList = ref<OnlineVO[]>([]);
+const pagedOnlineList = computed(() =>
+  onlineList.value.slice((queryParams.value.pageNum - 1) * queryParams.value.pageSize, queryParams.value.pageNum * queryParams.value.pageSize)
+);
 const loading = ref(true);
 const total = ref(0);
 

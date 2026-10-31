@@ -1,3 +1,4 @@
+import i18n from '@/lang/index';
 import { parseTime } from '@/utils/ruoyi';
 
 /**
@@ -33,19 +34,25 @@ export const formatTime = (time: string, option: string) => {
   const diff = (now - d) / 1000;
 
   if (diff < 30) {
-    return '刚刚';
+    return String(i18n.global.t('time.justNow'));
   } else if (diff < 3600) {
-    // less 1 hour
-    return Math.ceil(diff / 60) + '分钟前';
+    return String(i18n.global.t('time.minutesAgo', { n: Math.ceil(diff / 60) }));
   } else if (diff < 3600 * 24) {
-    return Math.ceil(diff / 3600) + '小时前';
+    return String(i18n.global.t('time.hoursAgo', { n: Math.ceil(diff / 3600) }));
   } else if (diff < 3600 * 24 * 2) {
-    return '1天前';
+    return String(i18n.global.t('time.oneDayAgo'));
   }
   if (option) {
     return parseTime(t, option);
   } else {
-    return d.getMonth() + 1 + '月' + d.getDate() + '日' + d.getHours() + '时' + d.getMinutes() + '分';
+    return String(
+      i18n.global.t('time.absolute', {
+        month: d.getMonth() + 1,
+        day: d.getDate(),
+        hour: d.getHours(),
+        minute: d.getMinutes()
+      })
+    );
   }
 };
 

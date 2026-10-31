@@ -4,89 +4,98 @@
       <!-- 部门树 -->
       <el-col :lg="4" :xs="24" style="">
         <el-card shadow="hover">
-          <el-input v-model="deptName" :placeholder="t('sysPost.deptNamePlaceholder')" prefix-icon="Search" clearable />
-          <el-tree
-            ref="deptTreeRef"
-            class="mt-2"
-            node-key="id"
-            :data="deptOptions"
-            :props="{ label: 'label', children: 'children' } as any"
-            :expand-on-click-node="false"
-            :filter-node-method="filterNode"
-            highlight-current
-            default-expand-all
-            @node-click="handleNodeClick"
-          />
+          <div v-if="isMobile" class="mobile-tree-toggle">
+            <span>{{ t('sysPost.deptNamePlaceholder') }}</span>
+            <el-button text type="primary" @click="treeCollapsed = !treeCollapsed">
+              {{ treeCollapsed ? t('common.expandFilter') : t('common.collapseFilter') }}
+            </el-button>
+          </div>
+          <template v-if="!isMobile || !treeCollapsed">
+            <el-input v-model="deptName" :placeholder="t('sysPost.deptNamePlaceholder')" prefix-icon="Search" clearable />
+            <el-tree
+              ref="deptTreeRef"
+              class="mt-2"
+              node-key="id"
+              :data="deptOptions"
+              :props="{ label: 'label', children: 'children' } as any"
+              :expand-on-click-node="false"
+              :filter-node-method="filterNode"
+              highlight-current
+              default-expand-all
+              @node-click="handleNodeClick"
+            />
+          </template>
         </el-card>
       </el-col>
       <el-col :lg="20" :xs="24">
         <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-          <div v-show="showSearch" class="mb-[10px]">
-            <el-card shadow="hover">
-              <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-                <el-form-item :label="t('sysPost.postCode')" prop="postCode">
-                  <el-input v-model="queryParams.postCode" :placeholder="t('sysPost.postCodePlaceholder')" clearable @keyup.enter="handleQuery" />
-                </el-form-item>
-                <el-form-item :label="t('sysPost.postCategory')" prop="postCategory">
-                  <el-input
-                    v-model="queryParams.postCategory"
-                    :placeholder="t('sysPost.postCategoryPlaceholder')"
-                    clearable
-                    style="width: 200px"
-                    @keyup.enter="handleQuery"
-                  />
-                </el-form-item>
-                <el-form-item :label="t('sysPost.postName')" prop="postName">
-                  <el-input v-model="queryParams.postName" :placeholder="t('sysPost.postNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-                </el-form-item>
-                <el-form-item :label="t('sysPost.dept')" prop="deptId">
-                  <el-tree-select
-                    v-model="queryParams.deptId"
-                    :data="deptOptions"
-                    :props="{ value: 'id', label: 'label', children: 'children' } as any"
-                    value-key="id"
-                    :placeholder="t('sysPost.selectDept')"
-                    check-strictly
-                  />
-                </el-form-item>
-                <el-form-item :label="t('common.status')" prop="status">
-                  <el-select v-model="queryParams.status" :placeholder="t('sysPost.postStatus')" clearable>
-                    <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item>
-                  <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-                  <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-                </el-form-item>
-              </el-form>
-            </el-card>
-          </div>
+          <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+            <el-form-item :label="t('sysPost.postCode')" prop="postCode">
+              <el-input v-model="queryParams.postCode" :placeholder="t('sysPost.postCodePlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item :label="t('sysPost.postCategory')" prop="postCategory">
+              <el-input
+                v-model="queryParams.postCategory"
+                :placeholder="t('sysPost.postCategoryPlaceholder')"
+                clearable
+                style="width: 200px"
+                @keyup.enter="handleQuery"
+              />
+            </el-form-item>
+            <el-form-item :label="t('sysPost.postName')" prop="postName">
+              <el-input v-model="queryParams.postName" :placeholder="t('sysPost.postNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+            </el-form-item>
+            <el-form-item :label="t('sysPost.dept')" prop="deptId">
+              <el-tree-select
+                v-model="queryParams.deptId"
+                :data="deptOptions"
+                :props="{ value: 'id', label: 'label', children: 'children' } as any"
+                value-key="id"
+                :placeholder="t('sysPost.selectDept')"
+                check-strictly
+              />
+            </el-form-item>
+            <el-form-item :label="t('common.status')" prop="status">
+              <el-select v-model="queryParams.status" :placeholder="t('sysPost.postStatus')" clearable>
+                <el-option v-for="dict in sys_normal_disable" :key="dict.value" :label="dict.label" :value="dict.value" />
+              </el-select>
+            </el-form-item>
+          </search-panel>
         </transition>
         <el-card shadow="hover">
           <template #header>
-            <el-row :gutter="10" class="mb8">
-              <el-col :span="1.5">
-                <el-button v-hasPermi="['system:post:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
-              </el-col>
-              <el-col :span="1.5">
-                <el-button v-hasPermi="['system:post:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-                  t('common.edit')
-                }}</el-button>
-              </el-col>
-              <el-col :span="1.5">
-                <el-button v-hasPermi="['system:post:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-                  {{ t('common.delete') }}
-                </el-button>
-              </el-col>
-              <el-col :span="1.5">
-                <el-button v-hasPermi="['system:post:export']" type="warning" plain icon="Download" @click="handleExport">{{
-                  t('common.export')
-                }}</el-button>
-              </el-col>
-              <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-            </el-row>
+            <action-bar>
+              <el-button v-hasPermi="['system:post:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('common.add') }}</el-button>
+              <el-button
+                v-if="!isMobile"
+                v-hasPermi="['system:post:edit']"
+                type="success"
+                plain
+                icon="Edit"
+                :disabled="single"
+                @click="handleUpdate()"
+                >{{ t('common.edit') }}</el-button
+              >
+              <el-button
+                v-if="!isMobile"
+                v-hasPermi="['system:post:remove']"
+                type="danger"
+                plain
+                icon="Delete"
+                :disabled="multiple"
+                @click="handleDelete()"
+              >
+                {{ t('common.delete') }}
+              </el-button>
+              <el-button v-hasPermi="['system:post:export']" type="warning" plain icon="Download" @click="handleExport">{{
+                t('common.export')
+              }}</el-button>
+              <template #right>
+                <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+              </template>
+            </action-bar>
           </template>
-          <el-table v-loading="loading" border :data="postList" @selection-change="handleSelectionChange">
+          <el-table v-if="!isMobile" v-loading="loading" border :data="postList" @selection-change="handleSelectionChange">
             <el-table-column type="selection" width="55" align="center" />
             <el-table-column v-if="false" :label="t('sysPost.postId')" align="center" prop="postId" />
             <el-table-column :label="t('sysPost.postCode')" align="center" prop="postCode" />
@@ -115,6 +124,32 @@
               </template>
             </el-table-column>
           </el-table>
+          <div v-else v-loading="loading" class="mobile-card-list">
+            <MobileDataCard
+              v-for="row in postList"
+              :key="row.postId"
+              :title="row.postName"
+              :subtitle="row.postCode"
+              :fields="[
+                { label: t('sysPost.dept'), value: row.deptName },
+                { label: t('sysPost.postCategory'), value: row.postCategory },
+                { label: t('sysPost.createTime'), value: proxy.parseTime(row.createTime) }
+              ]"
+            >
+              <template #status>
+                <dict-tag :options="sys_normal_disable" :value="row.status" />
+              </template>
+              <template #actions>
+                <el-button v-hasPermi="['system:post:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+                  t('common.edit')
+                }}</el-button>
+                <el-button v-hasPermi="['system:post:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+                  t('common.delete')
+                }}</el-button>
+              </template>
+            </MobileDataCard>
+            <empty-state v-if="!loading && !postList.length" :description="t('common.empty')" />
+          </div>
 
           <pagination
             v-show="total > 0"
@@ -173,11 +208,15 @@
 
 <script setup name="Post" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listPost, addPost, delPost, getPost, updatePost, deptTreeSelect } from '@/api/system/post';
 import { PostForm, PostQuery, PostVO } from '@/api/system/post/types';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
+const treeCollapsed = ref(true);
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));
 
@@ -192,7 +231,7 @@ const deptName = ref('');
 const deptOptions = ref<DeptTreeVO[]>([]);
 const deptTreeRef = ref<ElTreeInstance>();
 const postFormRef = ref<ElFormInstance>();
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 
 const dialog = reactive<DialogOption>({
   visible: false,

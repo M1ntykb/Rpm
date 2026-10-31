@@ -41,16 +41,22 @@
       <template #header>
         <action-bar>
           <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" v-ripple @click="handleAdd()">{{ t('common.add') }}</el-button>
-          <el-button v-hasPermi="['system:role:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">{{ t('common.edit') }}</el-button>
-          <el-button v-hasPermi="['system:role:delete']" type="danger" plain :disabled="ids.length === 0" @click="handleDelete()">{{ t('common.delete') }}</el-button>
-          <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">{{ t('common.export') }}</el-button>
+          <el-button v-if="!isMobile" v-hasPermi="['system:role:edit']" type="success" plain :disabled="single" icon="Edit" @click="handleUpdate()">{{
+            t('common.edit')
+          }}</el-button>
+          <el-button v-if="!isMobile" v-hasPermi="['system:role:delete']" type="danger" plain :disabled="ids.length === 0" @click="handleDelete()">{{
+            t('common.delete')
+          }}</el-button>
+          <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">{{
+            t('common.export')
+          }}</el-button>
           <template #right>
             <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
           </template>
         </action-bar>
       </template>
 
-      <el-table ref="roleTableRef" border stripe v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
+      <el-table v-if="!isMobile" ref="roleTableRef" border stripe v-loading="loading" :data="roleList" @selection-change="handleSelectionChange">
         <template #empty>
           <empty-state :description="t('sysRole.emptyData')" />
         </template>
@@ -87,6 +93,37 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in roleList || []"
+          :key="row.roleId"
+          :title="row.roleName"
+          :subtitle="row.roleKey"
+          :fields="[
+            { label: t('sysRole.displayOrder'), value: row.roleSort },
+            { label: t('sysRole.createTime'), value: proxy.parseTime(row.createTime) }
+          ]"
+        >
+          <template v-if="row.roleId !== 1" #status>
+            <el-switch v-model="row.status" active-value="0" inactive-value="1" @change="handleStatusChange(row)" />
+          </template>
+          <template v-if="row.roleId !== 1" #actions>
+            <el-button v-hasPermi="['system:role:edit']" link type="primary" size="small" @click="handleUpdate(row)">{{
+              t('common.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['system:role:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+            <el-button v-hasPermi="['system:role:edit']" link type="primary" size="small" @click="handleDataScope(row)">{{
+              t('sysRole.dataScope')
+            }}</el-button>
+            <el-button v-hasPermi="['system:role:edit']" link type="primary" size="small" @click="handleAuthUser(row)">{{
+              t('sysRole.authUser')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !(roleList || []).length" :description="t('sysRole.emptyData')" />
+      </div>
 
       <pagination
         v-if="total > 0"
@@ -124,7 +161,9 @@
         <el-form-item :label="t('sysRole.menuPermission')">
           <el-checkbox v-model="menuExpand" @change="handleCheckedTreeExpand($event, 'menu')">{{ t('sysRole.expandCollapse') }}</el-checkbox>
           <el-checkbox v-model="menuNodeAll" @change="handleCheckedTreeNodeAll($event, 'menu')">{{ t('sysRole.selectAllNone') }}</el-checkbox>
-          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">{{ t('sysRole.parentChildLink') }}</el-checkbox>
+          <el-checkbox v-model="form.menuCheckStrictly" @change="handleCheckedTreeConnect($event, 'menu')">{{
+            t('sysRole.parentChildLink')
+          }}</el-checkbox>
           <el-tree
             ref="menuRef"
             class="tree-border"
@@ -165,7 +204,9 @@
         <el-form-item v-show="form.dataScope === '2'" :label="t('sysRole.dataScope')">
           <el-checkbox v-model="deptExpand" @change="handleCheckedTreeExpand($event, 'dept')">{{ t('sysRole.expandCollapse') }}</el-checkbox>
           <el-checkbox v-model="deptNodeAll" @change="handleCheckedTreeNodeAll($event, 'dept')">{{ t('sysRole.selectAllNone') }}</el-checkbox>
-          <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">{{ t('sysRole.parentChildLink') }}</el-checkbox>
+          <el-checkbox v-model="form.deptCheckStrictly" @change="handleCheckedTreeConnect($event, 'dept')">{{
+            t('sysRole.parentChildLink')
+          }}</el-checkbox>
           <el-tree
             ref="deptRef"
             class="tree-border"
@@ -191,12 +232,15 @@
 
 <script setup name="Role" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { addRole, changeRoleStatus, dataScope, delRole, getRole, listRole, updateRole, deptTreeSelect } from '@/api/system/role';
 import { roleMenuTreeselect, treeselect as menuTreeselect } from '@/api/system/menu/index';
 import { RoleVO, RoleForm, RoleQuery, DeptTreeOption } from '@/api/system/role/types';
 import { MenuTreeOption, RoleMenuTree } from '@/api/system/menu/types';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { sys_normal_disable } = toRefs<any>(proxy?.useDict('sys_normal_disable'));

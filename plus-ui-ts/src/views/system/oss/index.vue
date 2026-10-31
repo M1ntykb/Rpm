@@ -1,86 +1,75 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="mb-[10px]">
-        <el-card shadow="hover">
-          <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-            <el-form-item :label="t('sysOss.fileName')" prop="fileName">
-              <el-input v-model="queryParams.fileName" :placeholder="t('sysOss.fileNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysOss.originalName')" prop="originalName">
-              <el-input
-                v-model="queryParams.originalName"
-                :placeholder="t('sysOss.originalNamePlaceholder')"
-                clearable
-                @keyup.enter="handleQuery"
-              />
-            </el-form-item>
-            <el-form-item :label="t('sysOss.fileSuffix')" prop="fileSuffix">
-              <el-input v-model="queryParams.fileSuffix" :placeholder="t('sysOss.fileSuffixPlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item :label="t('sysOss.createTime')" style="width: 308px">
-              <el-date-picker
-                v-model="dateRangeCreateTime"
-                value-format="YYYY-MM-DD HH:mm:ss"
-                type="daterange"
-                range-separator="-"
-                :start-placeholder="t('common.startDate')"
-                :end-placeholder="t('common.endDate')"
-                :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
-              ></el-date-picker>
-            </el-form-item>
-            <el-form-item :label="t('sysOss.service')" prop="service">
-              <el-input v-model="queryParams.service" :placeholder="t('sysOss.servicePlaceholder')" clearable @keyup.enter="handleQuery" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" icon="search" @click="handleQuery">{{ t('common.search') }}</el-button>
-              <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysOss.fileName')" prop="fileName">
+          <el-input v-model="queryParams.fileName" :placeholder="t('sysOss.fileNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysOss.originalName')" prop="originalName">
+          <el-input v-model="queryParams.originalName" :placeholder="t('sysOss.originalNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysOss.fileSuffix')" prop="fileSuffix">
+          <el-input v-model="queryParams.fileSuffix" :placeholder="t('sysOss.fileSuffixPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysOss.createTime')" style="width: 308px">
+          <el-date-picker
+            v-model="dateRangeCreateTime"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            type="daterange"
+            range-separator="-"
+            :start-placeholder="t('common.startDate')"
+            :end-placeholder="t('common.endDate')"
+            :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          ></el-date-picker>
+        </el-form-item>
+        <el-form-item :label="t('sysOss.service')" prop="service">
+          <el-input v-model="queryParams.service" :placeholder="t('sysOss.servicePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+      </search-panel>
     </transition>
 
     <el-card shadow="hover">
       <template #header>
-        <el-row :gutter="10" class="mb8">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleFile">{{
-              t('sysOss.uploadFile')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleImage">{{
-              t('sysOss.uploadImage')
-            }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:oss:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">
-              {{ t('common.delete') }}
-            </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button
-              v-hasPermi="['system:oss:edit']"
-              :type="previewListResource ? 'danger' : 'warning'"
-              plain
-              @click="handlePreviewListResource(!previewListResource)"
-              >{{
-                t('sysOss.previewSwitch', { state: previewListResource ? t('common.disable') : t('common.enable') })
-              }}</el-button
-            >
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:ossConfig:list']" type="info" plain icon="Operation" @click="handleOssConfig">{{
-              t('sysOss.configManage')
-            }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleFile">{{
+            t('sysOss.uploadFile')
+          }}</el-button>
+
+          <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleImage">{{
+            t('sysOss.uploadImage')
+          }}</el-button>
+
+          <el-button
+            v-if="!isMobile"
+            v-hasPermi="['system:oss:remove']"
+            type="danger"
+            plain
+            icon="Delete"
+            :disabled="multiple"
+            @click="handleDelete()"
+          >
+            {{ t('common.delete') }}
+          </el-button>
+
+          <el-button
+            v-hasPermi="['system:oss:edit']"
+            :type="previewListResource ? 'danger' : 'warning'"
+            plain
+            @click="handlePreviewListResource(!previewListResource)"
+            >{{ t('sysOss.previewSwitch', { state: previewListResource ? t('common.disable') : t('common.enable') }) }}</el-button
+          >
+
+          <el-button v-hasPermi="['system:ossConfig:list']" type="info" plain icon="Operation" @click="handleOssConfig">{{
+            t('sysOss.configManage')
+          }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
 
       <el-table
-        v-if="showTable"
+        v-if="showTable && !isMobile"
         v-loading="loading"
         :data="ossList"
         border
@@ -126,6 +115,38 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else-if="isMobile && showTable" v-loading="loading" class="mobile-card-list">
+        <MobileDataCard
+          v-for="row in ossList"
+          :key="row.ossId"
+          :title="row.originalName || row.fileName"
+          :subtitle="row.fileSuffix"
+          :fields="[
+            { label: t('sysOss.service'), value: row.service },
+            { label: t('sysOss.createBy'), value: row.createByName },
+            { label: t('sysOss.createTime'), value: proxy.parseTime(row.createTime, '{y}-{m}-{d}') }
+          ]"
+        >
+          <template #actions>
+            <el-button v-hasPermi="['system:oss:download']" link type="primary" size="small" @click="handleDownload(row)">{{
+              t('sysOss.download')
+            }}</el-button>
+            <el-button
+              v-if="canPreviewRow(row)"
+              v-hasPermi="['system:oss:download']"
+              link
+              type="primary"
+              size="small"
+              @click="handleFilePreview(row)"
+              >{{ t('sysOss.previewWindow') }}</el-button
+            >
+            <el-button v-hasPermi="['system:oss:remove']" link type="danger" size="small" @click="handleDelete(row)">{{
+              t('common.delete')
+            }}</el-button>
+          </template>
+        </MobileDataCard>
+        <empty-state v-if="!loading && !ossList.length" :description="t('common.empty')" />
+      </div>
 
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
@@ -149,12 +170,15 @@
 
 <script setup name="Oss" lang="ts">
 import { useI18n } from 'vue-i18n';
+import MobileDataCard from '@/components/Page/MobileDataCard.vue';
+import { useMobileListView } from '@/composables/useMobileListView';
 import { listOss, delOss } from '@/api/system/oss';
 import ImagePreview from '@/components/ImagePreview/index.vue';
 import { OssForm, OssQuery, OssVO } from '@/api/system/oss/types';
 import { isPreviewableSuffix, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 
 const { t } = useI18n();
+const { isMobile } = useMobileListView();
 const router = useRouter();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
@@ -180,7 +204,7 @@ const dialog = reactive<DialogOption>({
 const defaultSort = ref({ prop: 'createTime', order: 'ascending' });
 
 const ossFormRef = ref<ElFormInstance>();
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 
 const initFormData = {
   file: undefined
