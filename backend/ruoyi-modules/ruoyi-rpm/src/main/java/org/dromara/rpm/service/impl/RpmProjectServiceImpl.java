@@ -1192,7 +1192,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     public void finishPreApplyFromWorkflow(Long projectId, boolean approved, String message, Long operatorId, Long flowInstanceId) {
         RpmDataPermissionIgnores.ignore("workflow-callback:pre-apply-finish", () -> {
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
-            if (p == null) {
+            if (p == null || (flowInstanceId != null && !Objects.equals(p.getFlowInstanceId(), flowInstanceId))) {
                 return;
             }
             if (!APPLY_PRE.equals(p.getApplyStatus())) {
@@ -1515,7 +1515,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 return;
             }
             RpmProject p = baseMapper.selectByIdForUpdate(projectId);
-            if (p == null) {
+            // 回调可能重试或晚于下一轮审批到达，不能回写已离开立项审批的项目。
+            if (p == null || !RpmProjectStatus.APPROVING.equals(p.getProjectStatus())
+                || Boolean.TRUE.equals(processEvent.getSubmit())
+                || (processEvent.getInstanceId() != null
+                    && !Objects.equals(p.getFlowInstanceId(), processEvent.getInstanceId()))) {
                 return;
             }
             String status = processEvent.getStatus();
