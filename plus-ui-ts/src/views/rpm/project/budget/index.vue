@@ -1,22 +1,21 @@
 <template>
   <div class="page-container">
-    <el-card shadow="hover">
-      <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmBudget.title') }}</span>
-          <el-select
-            v-model="queryParams.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 320px"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </div>
-      </template>
+    <search-panel :model="queryParams" :collapsible="false" @search="handleProjectChange" @reset="resetProjectFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="queryParams.projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmCommon.filterProjectOptional')"
+          style="width: 320px"
+          @change="handleProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
 
+    <el-card shadow="hover">
       <feature-hint v-if="!queryParams.projectId" storage-key="rpm-budget-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
 
       <el-row v-if="!queryParams.projectId && portfolioStrip" :gutter="12" class="mb-3">
@@ -85,8 +84,8 @@
           <el-tag v-else size="small" type="warning" class="ml-2">{{ t('rpmBudget.hrLeaderMismatch') }}</el-tag>
         </template>
         <div class="text-sm">
-          {{ t('rpmBudget.hrProjectLeader') }}{{ hrLeaderStatus.projectLeaderNickName || hrLeaderStatus.projectLeaderUserId || '-' }}
-          · {{ t('rpmBudget.hrMasterLeader') }}{{ hrLeaderStatus.hrLeaderNickName || hrLeaderStatus.hrLeaderUserId || '-' }}
+          {{ t('rpmBudget.hrProjectLeader') }}{{ hrLeaderStatus.projectLeaderNickName || hrLeaderStatus.projectLeaderUserId || '-' }} ·
+          {{ t('rpmBudget.hrMasterLeader') }}{{ hrLeaderStatus.hrLeaderNickName || hrLeaderStatus.hrLeaderUserId || '-' }}
         </div>
         <div v-if="hrLeaderStatus.hintMessage" class="text-xs text-[var(--el-text-color-secondary)] mt-1">{{ hrLeaderStatus.hintMessage }}</div>
         <div class="mt-2">
@@ -96,114 +95,79 @@
         </div>
       </el-alert>
 
-      <el-row :gutter="10" class="mb8">
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
-            t('workflowProcessDefinition.add')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single || !canEditSelected" @click="handleUpdate()">{{
-            t('workflowProcessDefinition.edit')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="primary" plain icon="Upload" :disabled="!canSubmitSelected" @click="handleSubmit()">{{
-            t('rpmBudget.actionSubmit')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="warning" plain icon="Lock" :disabled="!canLockSelected" @click="handleLock()">{{
-            t('rpmBudget.actionLock')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:edit']" type="info" plain icon="CopyDocument" :disabled="!canReviseSelected" @click="handleRevise()">{{
-            t('rpmBudget.actionRevise')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budget:remove']" type="danger" plain icon="Delete" :disabled="multiple || !canDeleteSelected" @click="handleDelete()">{{
-            t('workflowProcessDefinition.delete')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button
-            v-hasPermi="['rpm:budget:export']"
-            type="warning"
-            plain
-            icon="Download"
-            :disabled="!queryParams.projectId"
-            @click="handleExportCollection"
-            >{{ t('rpmBudget.exportCollection') }}</el-button
-          >
-        </el-col>
-      </el-row>
+      <action-bar>
+        <el-button v-hasPermi="['rpm:budget:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+          t('workflowProcessDefinition.add')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:edit']" type="success" plain icon="Edit" :disabled="single || !canEditSelected" @click="handleUpdate()">{{
+          t('workflowProcessDefinition.edit')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:edit']" type="primary" plain icon="Upload" :disabled="!canSubmitSelected" @click="handleSubmit()">{{
+          t('rpmBudget.actionSubmit')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:edit']" type="warning" plain icon="Lock" :disabled="!canLockSelected" @click="handleLock()">{{
+          t('rpmBudget.actionLock')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:edit']" type="info" plain icon="CopyDocument" :disabled="!canReviseSelected" @click="handleRevise()">{{
+          t('rpmBudget.actionRevise')
+        }}</el-button>
+        <el-button
+          v-hasPermi="['rpm:budget:remove']"
+          type="danger"
+          plain
+          icon="Delete"
+          :disabled="multiple || !canDeleteSelected"
+          @click="handleDelete()"
+          >{{ t('workflowProcessDefinition.delete') }}</el-button
+        >
+        <el-button
+          v-hasPermi="['rpm:budget:export']"
+          type="warning"
+          plain
+          icon="Download"
+          :disabled="!queryParams.projectId"
+          @click="handleExportCollection"
+          >{{ t('rpmBudget.exportCollection') }}</el-button
+        >
+      </action-bar>
 
       <el-table v-if="!isMobile" v-loading="loading || versionActionLoading" border :data="dataList" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
-          <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
-          <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="160">
-            <template #default="scope">
-              <span>{{ scope.row.totalAmount ?? 0 }}</span>
-              <el-tag v-if="!Number(scope.row.totalAmount)" type="info" size="small" class="ml-1">{{
-                t('rpmBudget.emptyItemsHint')
-              }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
-            <template #default="scope">
-              <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('workflowTaskWait.actions')" width="280" fixed="right">
-            <template #default="scope">
-              <el-button
-                v-if="scope.row.budgetStatus === '0'"
-                v-hasPermi="['rpm:budget:edit']"
-                link
-                type="primary"
-                @click="handleUpdate(scope.row)"
-                >{{ t('workflowProcessDefinition.edit') }}</el-button
-              >
-              <el-button
-                v-if="scope.row.budgetStatus === '0'"
-                v-hasPermi="['rpm:budget:edit']"
-                link
-                type="primary"
-                @click="handleSubmit(scope.row)"
-                >{{ t('rpmBudget.actionSubmit') }}</el-button
-              >
-              <el-button
-                v-if="scope.row.budgetStatus === '1'"
-                v-hasPermi="['rpm:budget:edit']"
-                link
-                type="warning"
-                @click="handleLock(scope.row)"
-                >{{ t('rpmBudget.actionLock') }}</el-button
-              >
-              <el-button
-                v-if="scope.row.budgetStatus === '2'"
-                v-hasPermi="['rpm:budget:edit']"
-                link
-                type="info"
-                @click="handleRevise(scope.row)"
-                >{{ t('rpmBudget.actionRevise') }}</el-button
-              >
-              <el-button
-                v-if="scope.row.budgetStatus === '0'"
-                v-hasPermi="['rpm:budget:remove']"
-                link
-                type="danger"
-                @click="handleDelete(scope.row)"
-                >{{ t('workflowProcessDefinition.delete') }}</el-button
-              >
-            </template>
-          </el-table-column>
-        </el-table>
+        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmBudget.versionNo')" prop="versionNo" width="88" />
+        <el-table-column :label="t('rpmBudget.budgetName')" prop="budgetName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('rpmBudget.totalAmountYuanShort')" prop="totalAmount" width="160">
+          <template #default="scope">
+            <span>{{ scope.row.totalAmount ?? 0 }}</span>
+            <el-tag v-if="!Number(scope.row.totalAmount)" type="info" size="small" class="ml-1">{{ t('rpmBudget.emptyItemsHint') }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmMilestone.status')" prop="budgetStatus" width="100">
+          <template #default="scope">
+            <dict-tag :options="rpm_budget_status" :value="scope.row.budgetStatus" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('workflowTaskWait.actions')" width="280" fixed="right">
+          <template #default="scope">
+            <el-button v-if="scope.row.budgetStatus === '0'" v-hasPermi="['rpm:budget:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+              t('workflowProcessDefinition.edit')
+            }}</el-button>
+            <el-button v-if="scope.row.budgetStatus === '0'" v-hasPermi="['rpm:budget:edit']" link type="primary" @click="handleSubmit(scope.row)">{{
+              t('rpmBudget.actionSubmit')
+            }}</el-button>
+            <el-button v-if="scope.row.budgetStatus === '1'" v-hasPermi="['rpm:budget:edit']" link type="warning" @click="handleLock(scope.row)">{{
+              t('rpmBudget.actionLock')
+            }}</el-button>
+            <el-button v-if="scope.row.budgetStatus === '2'" v-hasPermi="['rpm:budget:edit']" link type="info" @click="handleRevise(scope.row)">{{
+              t('rpmBudget.actionRevise')
+            }}</el-button>
+            <el-button v-if="scope.row.budgetStatus === '0'" v-hasPermi="['rpm:budget:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+              t('workflowProcessDefinition.delete')
+            }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
       <div v-else v-loading="loading || versionActionLoading" class="mobile-card-list">
         <MobileDataCard
@@ -223,44 +187,16 @@
             <dict-tag :options="rpm_budget_status" :value="row.budgetStatus" />
           </template>
           <template #actions>
-            <el-button
-              v-if="row.budgetStatus === '0'"
-              v-hasPermi="['rpm:budget:edit']"
-              link
-              type="primary"
-              size="small"
-              @click="handleUpdate(row)"
-            >
+            <el-button v-if="row.budgetStatus === '0'" v-hasPermi="['rpm:budget:edit']" link type="primary" size="small" @click="handleUpdate(row)">
               {{ t('workflowProcessDefinition.edit') }}
             </el-button>
-            <el-button
-              v-if="row.budgetStatus === '0'"
-              v-hasPermi="['rpm:budget:edit']"
-              link
-              type="primary"
-              size="small"
-              @click="handleSubmit(row)"
-            >
+            <el-button v-if="row.budgetStatus === '0'" v-hasPermi="['rpm:budget:edit']" link type="primary" size="small" @click="handleSubmit(row)">
               {{ t('rpmBudget.actionSubmit') }}
             </el-button>
-            <el-button
-              v-if="row.budgetStatus === '1'"
-              v-hasPermi="['rpm:budget:edit']"
-              link
-              type="warning"
-              size="small"
-              @click="handleLock(row)"
-            >
+            <el-button v-if="row.budgetStatus === '1'" v-hasPermi="['rpm:budget:edit']" link type="warning" size="small" @click="handleLock(row)">
               {{ t('rpmBudget.actionLock') }}
             </el-button>
-            <el-button
-              v-if="row.budgetStatus === '2'"
-              v-hasPermi="['rpm:budget:edit']"
-              link
-              type="info"
-              size="small"
-              @click="handleRevise(row)"
-            >
+            <el-button v-if="row.budgetStatus === '2'" v-hasPermi="['rpm:budget:edit']" link type="info" size="small" @click="handleRevise(row)">
               {{ t('rpmBudget.actionRevise') }}
             </el-button>
           </template>
@@ -272,19 +208,13 @@
         </MobileDataCard>
         <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="520px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="form.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="form.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -490,6 +420,11 @@ const getList = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const resetProjectFilter = () => {
+  queryParams.projectId = undefined;
+  handleProjectChange();
 };
 
 const handleProjectChange = () => {

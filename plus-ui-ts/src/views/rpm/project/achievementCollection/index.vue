@@ -7,22 +7,24 @@
       </div>
     </div>
 
+    <search-panel v-if="!boundProject" :model="queryParams" :collapsible="false" @search="handleProjectChange" @reset="resetProjectFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="queryParams.projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmAchievementCollection.projectPlaceholder')"
+          style="width: 420px"
+          @change="handleProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
+
     <el-card shadow="never" class="manage-card">
       <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmAchievementCollection.title') }}</span>
-          <el-select
-            v-if="!boundProject"
-            v-model="queryParams.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmAchievementCollection.projectPlaceholder')"
-            style="width: 420px"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </div>
+        <span>{{ t('rpmAchievementCollection.title') }}</span>
       </template>
 
       <feature-hint
@@ -284,6 +286,11 @@ const getList = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const resetProjectFilter = () => {
+  queryParams.projectId = undefined;
+  handleProjectChange();
 };
 
 const handleProjectChange = () => {

@@ -1,32 +1,37 @@
 <template>
   <div class="page-container">
+    <search-panel :collapsible="false" @search="searchBudgetItems" @reset="resetBudgetItemFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmCommon.filterProjectOptional')"
+          style="width: 280px"
+          @change="onProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="t('rpmBudgetItem.budgetVersionPlaceholder')">
+        <el-select
+          v-model="queryParams.budgetId"
+          filterable
+          clearable
+          :placeholder="t('rpmBudgetItem.budgetVersionPlaceholder')"
+          style="width: 260px"
+          :disabled="!projectId"
+          @change="handleBudgetChange"
+        >
+          <el-option v-for="b in budgetOptions" :key="b.budgetId" :label="budgetLabel(b)" :value="b.budgetId!" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
+
     <el-card shadow="hover">
-      <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmBudgetItem.title') }}</span>
-          <el-select
-            v-model="projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 280px"
-            @change="onProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-          <el-select
-            v-model="queryParams.budgetId"
-            filterable
-            clearable
-            :placeholder="t('rpmBudgetItem.budgetVersionPlaceholder')"
-            style="width: 260px"
-            :disabled="!projectId"
-            @change="handleBudgetChange"
-          >
-            <el-option v-for="b in budgetOptions" :key="b.budgetId" :label="budgetLabel(b)" :value="b.budgetId!" />
-          </el-select>
+      <template v-if="queryParams.budgetId" #header>
+        <action-bar>
           <el-button
-            v-if="queryParams.budgetId"
             v-hasPermi="['rpm:budgetItem:edit']"
             type="primary"
             :loading="saveLoading"
@@ -35,13 +40,15 @@
           >
             {{ t('rpmBudgetItem.saveBudgetTable') }}
           </el-button>
-        </div>
+        </action-bar>
       </template>
 
       <feature-hint v-if="!projectId" storage-key="rpm-budgetItem-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
       <feature-hint v-if="projectId" storage-key="rpm-budgetItem-inherit" :title="t('rpmBudget.inheritApplyHint')" />
       <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain @click="goBudgetManage">{{
+          t('rpmBudget.goBudgetManage')
+        }}</el-button>
         <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
       </div>
 
@@ -65,13 +72,9 @@
           </el-table-column>
           <el-table-column :label="t('workflowTaskWait.actions')" width="120" fixed="right" align="center">
             <template #default="scope">
-              <el-button
-                v-hasPermi="['rpm:budgetItem:list']"
-                link
-                type="primary"
-                @click="goMaintainBudgetItems(scope.row)"
-                >{{ t('rpmBudgetItem.openItemEditor') }}</el-button
-              >
+              <el-button v-hasPermi="['rpm:budgetItem:list']" link type="primary" @click="goMaintainBudgetItems(scope.row)">{{
+                t('rpmBudgetItem.openItemEditor')
+              }}</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -372,8 +375,7 @@ const mergeTemplateWithApiRows = (rows: ProjectBudgetItemVO[]): ApplyBudgetLine[
   for (const r of rows || []) {
     const code = r.subjectCode != null ? String(r.subjectCode) : '';
     if (!isApplyBudgetOtherFamilyCode(code)) continue;
-    const amountWan =
-      r.amount != null ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : 0;
+    const amountWan = r.amount != null ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : 0;
     const row: ApplyBudgetLine = {
       itemId: r.itemId,
       subjectCode: code,
@@ -464,8 +466,7 @@ const openBudgetEditor = async (pid: string | number, bid: string | number) => {
   currentBudgetTotalYuan.value = matched != null ? Number(matched.totalAmount ?? 0) : 0;
   await getList();
   const nextQuery = { projectId: String(pid), budgetId: String(bid) };
-  const sameQuery =
-    String(route.query.projectId ?? '') === nextQuery.projectId && String(route.query.budgetId ?? '') === nextQuery.budgetId;
+  const sameQuery = String(route.query.projectId ?? '') === nextQuery.projectId && String(route.query.budgetId ?? '') === nextQuery.budgetId;
   if (!sameQuery) {
     await router.replace({ path: route.path, query: nextQuery });
   }
@@ -502,6 +503,19 @@ const goBudgetManage = () => {
 
 const goBudgetList = () => {
   router.push({ path: '/rpm/funding/budget' });
+};
+
+const resetBudgetItemFilter = () => {
+  projectId.value = undefined;
+  void onProjectChange();
+};
+
+const searchBudgetItems = () => {
+  if (queryParams.budgetId) {
+    getList();
+    return;
+  }
+  void onProjectChange();
 };
 
 const onProjectChange = async () => {

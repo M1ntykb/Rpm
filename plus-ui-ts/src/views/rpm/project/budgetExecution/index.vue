@@ -1,23 +1,21 @@
 <template>
   <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
-    <el-card shadow="hover">
-      <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmBudgetExecution.title') }}</span>
-          <el-select
-            v-if="!boundProject"
-            v-model="queryParams.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            class="page-filter-select"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </div>
-      </template>
+    <search-panel v-if="!boundProject" :model="queryParams" :collapsible="false" @search="handleProjectChange" @reset="resetProjectFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="queryParams.projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmCommon.filterProjectOptional')"
+          class="page-filter-select"
+          @change="handleProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
 
+    <el-card shadow="hover">
       <feature-hint
         v-if="!queryParams.projectId && !isMobile"
         storage-key="rpm-budgetExecution-portfolio"
@@ -35,26 +33,34 @@
         }}</el-button>
       </div>
 
-      <el-row :gutter="10" class="mb8">
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:budgetExec:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
-            t('workflowProcessDefinition.add')
-          }}</el-button>
-        </el-col>
-        <el-col v-if="!embedded" :span="1.5">
-          <el-button v-hasPermi="['rpm:invoice:list']" type="primary" plain @click="goInvoice">{{ t('rpmBudgetExecution.goInvoice') }}</el-button>
-        </el-col>
-        <el-col v-if="!isMobile" :span="1.5">
-          <el-button v-hasPermi="['rpm:budgetExec:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-            t('workflowProcessDefinition.edit')
-          }}</el-button>
-        </el-col>
-        <el-col v-if="!isMobile" :span="1.5">
-          <el-button v-hasPermi="['rpm:budgetExec:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
-            t('workflowProcessDefinition.delete')
-          }}</el-button>
-        </el-col>
-      </el-row>
+      <action-bar>
+        <el-button v-hasPermi="['rpm:budgetExec:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+          t('workflowProcessDefinition.add')
+        }}</el-button>
+        <el-button v-if="!embedded" v-hasPermi="['rpm:invoice:list']" type="primary" plain @click="goInvoice">{{
+          t('rpmBudgetExecution.goInvoice')
+        }}</el-button>
+        <el-button
+          v-if="!isMobile"
+          v-hasPermi="['rpm:budgetExec:edit']"
+          type="success"
+          plain
+          icon="Edit"
+          :disabled="single"
+          @click="handleUpdate()"
+          >{{ t('workflowProcessDefinition.edit') }}</el-button
+        >
+        <el-button
+          v-if="!isMobile"
+          v-hasPermi="['rpm:budgetExec:remove']"
+          type="danger"
+          plain
+          icon="Delete"
+          :disabled="multiple"
+          @click="handleDelete()"
+          >{{ t('workflowProcessDefinition.delete') }}</el-button
+        >
+      </action-bar>
 
       <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
@@ -469,6 +475,11 @@ const getList = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const resetProjectFilter = () => {
+  queryParams.projectId = undefined;
+  handleProjectChange();
 };
 
 const handleProjectChange = () => {

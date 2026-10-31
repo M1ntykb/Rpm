@@ -7,27 +7,32 @@
       </div>
     </div>
 
+    <search-panel :collapsible="false" @search="loadDashboard" @reset="resetDashboardFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmCommon.filterProjectOptional')"
+          style="width: 420px"
+          @change="handleProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item :label="t('rpmBudgetManage.executionTrendTitle')">
+        <el-select v-model="recentExecMonths" style="width: 140px" @change="loadDashboard">
+          <el-option :value="6" :label="t('rpmBudgetManage.recentMonths', { n: 6 })" />
+          <el-option :value="12" :label="t('rpmBudgetManage.recentMonths', { n: 12 })" />
+          <el-option :value="24" :label="t('rpmBudgetManage.recentMonths', { n: 24 })" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
+
     <el-card shadow="hover" class="chart-card mb-4">
       <template #header>
         <div class="trend-header">
           <span>{{ t('rpmBudgetManage.executionTrendTitle') }}</span>
-          <div class="trend-header-actions">
-            <el-select
-              v-model="projectId"
-              filterable
-              clearable
-              :placeholder="t('rpmCommon.filterProjectOptional')"
-              style="width: 420px"
-              @change="handleProjectChange"
-            >
-              <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-            </el-select>
-            <el-select v-model="recentExecMonths" style="width: 140px" @change="loadDashboard">
-              <el-option :value="6" :label="t('rpmBudgetManage.recentMonths', { n: 6 })" />
-              <el-option :value="12" :label="t('rpmBudgetManage.recentMonths', { n: 12 })" />
-              <el-option :value="24" :label="t('rpmBudgetManage.recentMonths', { n: 24 })" />
-            </el-select>
-          </div>
         </div>
       </template>
 
@@ -328,6 +333,12 @@ const loadDashboard = async () => {
     renderExecTrendChart();
     execTrendChart?.resize();
   }
+};
+
+const resetDashboardFilter = () => {
+  projectId.value = undefined;
+  recentExecMonths.value = 12;
+  handleProjectChange();
 };
 
 const handleProjectChange = () => {

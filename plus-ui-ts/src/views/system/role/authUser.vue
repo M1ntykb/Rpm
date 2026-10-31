@@ -1,37 +1,31 @@
 <template>
   <div class="page-container">
     <transition :enter-active-class="proxy?.animate.searchAnimate.enter" :leave-active-class="proxy?.animate.searchAnimate.leave">
-      <div v-show="showSearch" class="search">
-        <el-form ref="queryFormRef" :model="queryParams" :inline="true">
-          <el-form-item :label="t('sysAuthUser.userName')" prop="userName">
-            <el-input v-model="queryParams.userName" :placeholder="t('sysAuthUser.userNamePlaceholder')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item :label="t('sysAuthUser.phonenumber')" prop="phonenumber">
-            <el-input v-model="queryParams.phonenumber" :placeholder="t('sysAuthUser.phonenumberPlaceholder')" clearable @keyup.enter="handleQuery" />
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
-            <el-button icon="Refresh" @click="resetQuery">{{ t('common.reset') }}</el-button>
-          </el-form-item>
-        </el-form>
-      </div>
+      <search-panel v-show="showSearch" ref="queryFormRef" :model="queryParams" :collapsible="false" @search="handleQuery" @reset="resetQuery">
+        <el-form-item :label="t('sysAuthUser.userName')" prop="userName">
+          <el-input v-model="queryParams.userName" :placeholder="t('sysAuthUser.userNamePlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+        <el-form-item :label="t('sysAuthUser.phonenumber')" prop="phonenumber">
+          <el-input v-model="queryParams.phonenumber" :placeholder="t('sysAuthUser.phonenumberPlaceholder')" clearable @keyup.enter="handleQuery" />
+        </el-form-item>
+      </search-panel>
     </transition>
     <el-card shadow="never">
       <template #header>
-        <el-row :gutter="10">
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" @click="openSelectUser">{{ t('sysAuthUser.addUser') }}</el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button v-hasPermi="['system:role:remove']" type="danger" plain icon="CircleClose" :disabled="multiple" @click="cancelAuthUserAll">
-              {{ t('sysAuthUser.batchCancelAuth') }}
-            </el-button>
-          </el-col>
-          <el-col :span="1.5">
-            <el-button type="warning" plain icon="Close" @click="handleClose">{{ t('common.close') }}</el-button>
-          </el-col>
-          <right-toolbar v-model:show-search="showSearch" :search="true" @query-table="getList"></right-toolbar>
-        </el-row>
+        <action-bar>
+          <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" @click="openSelectUser">{{
+            t('sysAuthUser.addUser')
+          }}</el-button>
+
+          <el-button v-hasPermi="['system:role:remove']" type="danger" plain icon="CircleClose" :disabled="multiple" @click="cancelAuthUserAll">
+            {{ t('sysAuthUser.batchCancelAuth') }}
+          </el-button>
+
+          <el-button type="warning" plain icon="Close" @click="handleClose">{{ t('common.close') }}</el-button>
+          <template #right>
+            <right-toolbar v-model:show-search="showSearch" :search="true" @query-table="getList"></right-toolbar>
+          </template>
+        </action-bar>
       </template>
       <el-table v-loading="loading" border :data="userList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
@@ -83,7 +77,7 @@ const multiple = ref(true);
 const total = ref(0);
 const userIds = ref<Array<string | number>>([]);
 
-const queryFormRef = ref<ElFormInstance>();
+const queryFormRef = ref<{ resetFields: () => void }>();
 const selectRef = ref<InstanceType<typeof SelectUser>>();
 
 const queryParams = reactive<UserQuery>({

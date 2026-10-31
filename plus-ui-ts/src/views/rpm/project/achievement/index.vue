@@ -1,23 +1,21 @@
 <template>
   <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
-    <el-card shadow="hover">
-      <template #header>
-        <div class="flex flex-wrap items-center gap-3">
-          <span>{{ t('rpmAchievement.title') }}</span>
-          <el-select
-            v-if="!boundProject"
-            v-model="queryParams.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.filterProjectOptional')"
-            style="width: 320px"
-            @change="handleProjectChange"
-          >
-            <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
-          </el-select>
-        </div>
-      </template>
+    <search-panel v-if="!boundProject" :model="queryParams" :collapsible="false" @search="handleProjectChange" @reset="resetProjectFilter">
+      <el-form-item :label="t('rpmCommon.ownerProject')">
+        <el-select
+          v-model="queryParams.projectId"
+          filterable
+          clearable
+          :placeholder="t('rpmCommon.filterProjectOptional')"
+          style="width: 320px"
+          @change="handleProjectChange"
+        >
+          <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
+        </el-select>
+      </el-form-item>
+    </search-panel>
 
+    <el-card shadow="hover">
       <feature-hint
         v-if="!queryParams.projectId"
         storage-key="rpm-achievement-portfolio"
@@ -33,40 +31,30 @@
         </template>
       </div>
 
-      <el-row :gutter="10" class="mb8">
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
-            t('workflowProcessDefinition.add')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
-            t('workflowProcessDefinition.edit')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievement:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
-            t('workflowProcessDefinition.delete')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-tooltip v-if="!queryParams.projectId" :content="t('rpmAchievement.exportNeedProject')" placement="top">
-            <span class="inline-flex">
-              <el-button v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" disabled>{{
-                t('rpmAchievement.exportCollection')
-              }}</el-button>
-            </span>
-          </el-tooltip>
-          <el-button v-else v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" @click="handleExportCollection">{{
-            t('rpmAchievement.exportCollection')
-          }}</el-button>
-        </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goAchievementCollection">{{
-            t('rpmAchievement.goCollection')
-          }}</el-button>
-        </el-col>
-      </el-row>
+      <action-bar>
+        <el-button v-hasPermi="['rpm:achievement:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+          t('workflowProcessDefinition.add')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:achievement:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
+          t('workflowProcessDefinition.edit')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:achievement:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
+          t('workflowProcessDefinition.delete')
+        }}</el-button>
+        <el-tooltip v-if="!queryParams.projectId" :content="t('rpmAchievement.exportNeedProject')" placement="top">
+          <span class="inline-flex">
+            <el-button v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" disabled>{{
+              t('rpmAchievement.exportCollection')
+            }}</el-button>
+          </span>
+        </el-tooltip>
+        <el-button v-else v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" @click="handleExportCollection">{{
+          t('rpmAchievement.exportCollection')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goAchievementCollection">{{
+          t('rpmAchievement.goCollection')
+        }}</el-button>
+      </action-bar>
 
       <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
         <el-table-column type="selection" width="55" align="center" />
@@ -426,6 +414,11 @@ const getList = async () => {
   } finally {
     loading.value = false;
   }
+};
+
+const resetProjectFilter = () => {
+  queryParams.projectId = undefined;
+  handleProjectChange();
 };
 
 const handleProjectChange = () => {
