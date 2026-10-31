@@ -59,7 +59,8 @@ declare global {
   declare interface DictDataOption {
     label: string;
     value: string;
-    elTagType?: ElTagType;
+    /** 字典 listClass；后端可能返回 default（非 ElTag type） */
+    elTagType?: ElTagType | 'default';
     elTagClass?: string;
   }
 

@@ -1,6 +1,7 @@
 package org.dromara.workflow.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
+import cn.hutool.core.convert.Convert;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.service.UserService;
 import org.dromara.common.satoken.utils.LoginHelper;
@@ -15,13 +16,19 @@ import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.warm.flow.orm.mapper.FlowTaskMapper;
+import org.dromara.workflow.common.FlowInternalBypassFlags;
 import org.dromara.workflow.common.FlowParticipantChecker;
+import org.dromara.workflow.common.constant.FlowConstant;
+import org.dromara.workflow.domain.bo.CompleteTaskBo;
 import org.dromara.workflow.mapper.FlwCategoryMapper;
 import org.dromara.workflow.mapper.FlwInstanceBizExtMapper;
 import org.dromara.workflow.mapper.FlwTaskMapper;
 import org.dromara.workflow.service.IFlwCommonService;
 import org.dromara.workflow.service.IFlwNodeExtService;
 import org.dromara.workflow.service.IFlwTaskAssigneeService;
+import java.util.HashMap;
+import java.util.Map;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -171,4 +178,71 @@ class FlwTaskServiceAuthTest {
             () -> service.assertTaskReadAccess(task(), instanceCreatedBy(USER_2)));
         assertEquals("任务不存在或无权访问", ex.getMessage());
     }
+
+    /**
+     * 负向：客户端伪造 ignore=true 时，HTTP 入口 strip 后仍应走办理人校验并拒绝。
+     */
+    @Test
+    void forgedIgnoreFromHttpShouldStillEnforceAssigneeCheck() {
+        CompleteTaskBo bo = new CompleteTaskBo();
+        bo.setTaskId(99L);
+        bo.getVariables().put(FlowConstant.VAR_IGNORE, true);
+        bo.getVariables().put(FlowConstant.VAR_IGNORE_DEPUTE, true);
+        bo.getVariables().put(FlowConstant.VAR_IGNORE_COOPERATE, true);
+
+        // 模拟 FlwTaskController HTTP 入口剥离
+        FlowInternalBypassFlags.strip(bo.getVariables());
+        boolean ignore = Convert.toBool(bo.getVariables().getOrDefault(FlowConstant.VAR_IGNORE, false));
+        assertFalse(ignore, "HTTP strip 后 ignore 必须为 false");
+
+        FlwTaskServiceImpl spy = org.mockito.Mockito.spy(service);
+        org.mockito.Mockito.doReturn(java.util.List.of()).when(spy).currentTaskAllUser(any());
+
+        ServiceException ex = assertThrows(ServiceException.class,
+            () -> spy.assertTaskHandleAccess(bo.getTaskId(), ignore));
+        assertEquals("无权办理该任务", ex.getMessage());
+    }
+
+    /**
+     * 正向：可信内部起流/办结路径保留 variables.ignore=true，可越过办理人检查（如自动越过 submit）。
+     */
+    @Test
+    void trustedInternalIgnoreStillBypassesAssigneeCheck() {
+        Map<String, Object> vars = new HashMap<>();
+        vars.put(FlowConstant.VAR_IGNORE, true);
+        // 不经过 HTTP strip —— 模拟 WorkflowServiceImpl / RPM startCompleteTask
+        boolean ignore = Convert.toBool(vars.getOrDefault(FlowConstant.VAR_IGNORE, false));
+        assertTrue(ignore);
+        assertDoesNotThrow(() -> service.assertTaskHandleAccess(99L, ignore));
+    }
+
+    /**
+     * 负向：未携带 ignore 且非当前办理人时拒绝。
+     */
+    @Test
+    void nonAssigneeWithoutIgnoreShouldBeRejected() {
+        FlwTaskServiceImpl spy = org.mockito.Mockito.spy(service);
+        org.dromara.common.core.domain.dto.UserDTO other = new org.dromara.common.core.domain.dto.UserDTO();
+        other.setUserId(1002L);
+        org.mockito.Mockito.doReturn(java.util.List.of(other)).when(spy).currentTaskAllUser(any());
+
+        ServiceException ex = assertThrows(ServiceException.class,
+            () -> spy.assertTaskHandleAccess(99L, false));
+        assertEquals("无权办理该任务", ex.getMessage());
+    }
+
+    /**
+     * 正向：当前办理人可办理。
+     */
+    @Test
+    void currentAssigneeShouldPassHandleCheck() {
+        FlwTaskServiceImpl spy = org.mockito.Mockito.spy(service);
+        org.dromara.common.core.domain.dto.UserDTO assigned = new org.dromara.common.core.domain.dto.UserDTO();
+        assigned.setUserId(1001L);
+        org.mockito.Mockito.doReturn(java.util.List.of(assigned)).when(spy).currentTaskAllUser(any());
+
+        assertDoesNotThrow(() -> spy.assertTaskHandleAccess(99L, false));
+    }
+
+
 }

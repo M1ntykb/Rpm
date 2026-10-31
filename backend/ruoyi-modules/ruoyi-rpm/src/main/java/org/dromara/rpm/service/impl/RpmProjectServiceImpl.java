@@ -75,6 +75,7 @@ import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectSpecialExtSupport;
+import org.dromara.rpm.service.support.RpmApplyMaterialSupport;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
 import org.dromara.rpm.service.support.RpmProjectNoLocks;
@@ -86,6 +87,8 @@ import org.dromara.rpm.service.support.RpmWorkflowBusinessKeys;
 import org.springframework.dao.DuplicateKeyException;
 import org.dromara.rpm.service.support.RpmProjectStatusRequestTransitionRules;
 import org.dromara.rpm.service.IRpmApplyValidationService;
+import org.dromara.rpm.service.IRpmProjectCorrectionService;
+import org.dromara.rpm.handler.RpmProjectCorrectionWorkflowHandler;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectDashboardService;
 import org.dromara.rpm.service.IRpmProjectExportService;
@@ -147,22 +150,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         "TECH_NOVELTY_SEARCH"
     );
 
-    /**
-     * 正式申报（submitFormalApply）前材料：
-     * <ul>
-     *   <li>申报表：项目 {@code applyAttachmentOssIds} 非空</li>
-     *   <li>项目材料：任务书、实施方案各至少 1 份（不再要求开题报告）</li>
-     * </ul>
-     * 历史数据可用 {@code APPLY_REPORT} 合并材料替代上述全部要求。
-     */
-    private static final List<String> FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES = List.of(
-        "TASK_BOOK",
-        "IMPLEMENTATION_PLAN"
-    );
-
-    private static final String LEGACY_APPLY_REPORT_CODE = "APPLY_REPORT";
-
     private final RpmProjectMapper baseMapper;
+    private final RpmApplyMaterialSupport applyMaterialSupport;
+    private final IRpmProjectCorrectionService correctionService;
+    private final RpmProjectCorrectionWorkflowHandler correctionHandler;
     private final RpmApplyPlanMapper applyPlanMapper;
     private final IRpmProjectDashboardService dashboardQueryService;
     private final IRpmProjectTraceService projectTraceService;
@@ -207,6 +198,14 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         vo.setEditable(isProjectOperatorEditable(toProjectStub(vo)));
         specialExtSupport.fillVo(vo);
         return vo;
+    }
+
+    @Override
+    public RpmProject queryForApplyCheck(Long projectId) {
+        ensureProjectWriteAffiliated(projectId);
+        RpmProject project = baseMapper.selectById(projectId);
+        if (project == null) throw RpmApprovalErrorMessages.projectNotFound();
+        return project;
     }
 
     @Override
@@ -713,61 +712,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 类型须在租户下已配置且各至少上传 1 个附件。历史 {@code APPLY_REPORT} 可整包替代。
      */
     private void assertFormalApplyRequiredProjectFiles(Long projectId, RpmProject p) {
-        String tenantId = StringUtils.blankToDefault(p.getTenantId(), "000000");
-        List<RpmProjectDocType> types = projectDocTypeMapper.selectList(
-            Wrappers.<RpmProjectDocType>lambdaQuery()
-                .eq(RpmProjectDocType::getTenantId, tenantId)
-                .in(RpmProjectDocType::getTypeCode, concatFormalApplyDocCodes())
-                .eq(RpmProjectDocType::getStatus, "0"));
-        Map<String, RpmProjectDocType> byCode = new HashMap<>(types.size());
-        for (RpmProjectDocType t : types) {
-            byCode.putIfAbsent(t.getTypeCode(), t);
-        }
-        for (String code : FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES) {
-            if (!byCode.containsKey(code)) {
-                throw RpmProjectLifecycleErrorMessages.formalApplyDocTypeMissing(code);
-            }
-        }
-        long legacyCount = 0;
-        RpmProjectDocType legacyType = byCode.get(LEGACY_APPLY_REPORT_CODE);
-        if (legacyType != null) {
-            legacyCount = projectFileMapper.selectCount(
-                Wrappers.<RpmProjectFile>lambdaQuery()
-                    .eq(RpmProjectFile::getProjectId, projectId)
-                    .eq(RpmProjectFile::getDocTypeId, legacyType.getDocTypeId()));
-        }
-        if (legacyCount > 0) {
-            return;
-        }
-        List<String> missing = new ArrayList<>(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES.size() + 1);
-        if (StringUtils.isBlank(p.getApplyAttachmentOssIds())) {
-            missing.add("申报表");
-        }
-        for (String code : FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES) {
-            RpmProjectDocType dt = byCode.get(code);
-            long n = projectFileMapper.selectCount(
-                Wrappers.<RpmProjectFile>lambdaQuery()
-                    .eq(RpmProjectFile::getProjectId, projectId)
-                    .eq(RpmProjectFile::getDocTypeId, dt.getDocTypeId()));
-            if (n == 0) {
-                // 任务书须带项目编号：提示文案与材料类型名区分
-                if ("TASK_BOOK".equals(code)) {
-                    missing.add("带项目编号的任务书");
-                } else {
-                    missing.add(StringUtils.blankToDefault(dt.getTypeName(), code));
-                }
-            }
-        }
-        if (!missing.isEmpty()) {
-            throw RpmProjectLifecycleErrorMessages.formalApplyFilesMissing(String.join("、", missing));
-        }
-    }
-
-    private static List<String> concatFormalApplyDocCodes() {
-        List<String> codes = new ArrayList<>(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES.size() + 1);
-        codes.addAll(FORMAL_APPLY_REQUIRED_DOC_TYPE_CODES);
-        codes.add(LEGACY_APPLY_REPORT_CODE);
-        return codes;
+        applyMaterialSupport.assertFormal(p);
     }
 
     private void assertClosureRequiredProjectFiles(Long projectId, RpmProject p) {
@@ -1095,6 +1040,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             p, "APPLY_STATUS", "apply_status", before, APPLY_PRE,
             "提交预申报，进入预申报审批", LoginHelper.getUserId(), new Date());
         touchProjectApply(pa, APPLY_PRE);
+        correctionService.markResubmitted(projectId);
         return true;
     }
 
@@ -1140,6 +1086,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             p, "PROJECT_STATUS", "project_status", beforeProjectStatus, RpmProjectStatus.APPROVING,
             "提交正式申报进入立项审批", LoginHelper.getUserId(), new Date());
         touchProjectApply(pa, APPLY_FORMAL);
+        correctionService.markResubmitted(projectId);
         return true;
     }
 
@@ -1301,6 +1248,50 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         });
     }
 
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean confirmSystemArchive(Long projectId) {
+        RpmApprovalRoleSupport.assertAdminForArchiveConfirm();
+        RpmProject p = baseMapper.selectByIdForUpdate(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        // 幂等：已归档直接成功，不重复写日志
+        if (RpmProjectStatus.ARCHIVED.equals(p.getProjectStatus())) {
+            return true;
+        }
+        if (RpmHistoricalArchiveConstants.ENTRY_SOURCE_HISTORICAL.equals(p.getEntrySource())) {
+            throw RpmProjectLifecycleErrorMessages.archiveHistoricalForbidden();
+        }
+        if (!RpmProjectStatus.COMPLETED.equals(p.getProjectStatus())) {
+            throw RpmProjectLifecycleErrorMessages.archiveCompletedOnly();
+        }
+        long approvedClosure = projectClosureRequestMapper.selectCount(
+            Wrappers.<RpmProjectClosureRequest>lambdaQuery()
+                .eq(RpmProjectClosureRequest::getProjectId, projectId)
+                .eq(RpmProjectClosureRequest::getRequestStatus, RpmProjectClosureRequestStatus.APPROVED));
+        if (approvedClosure == 0) {
+            throw RpmProjectLifecycleErrorMessages.archiveClosureNotApproved();
+        }
+        // 必要验收材料仍齐全（与结题提交同一校验）
+        assertClosureRequiredProjectFiles(projectId, p);
+
+        Date now = new Date();
+        String before = p.getProjectStatus();
+        p.setProjectStatus(RpmProjectStatus.ARCHIVED);
+        p.setArchiveConfirmTime(now);
+        if (LoginHelper.isLogin()) {
+            p.setArchiveConfirmBy(LoginHelper.getUserId());
+        }
+        // updateById 默认非空策略：不触碰 projectNo / entrySource / actualEndDate
+        baseMapper.updateById(p);
+        projectStatusLogService.save(
+            p, "PROJECT_STATUS", "project_status", before, RpmProjectStatus.ARCHIVED,
+            "科研管理员核对材料后确认归档", LoginHelper.getUserId(), now);
+        return true;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean revertClosingFromWorkflow(Long projectId, Long operatorId, String message) {
@@ -1372,8 +1363,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         }
         String before = p.getProjectStatus();
         p.setProjectStatus(RpmProjectStatus.IN_PROGRESS);
-        p.setActualEndDate(null);
+        // updateById 受全局 NOT_NULL 策略影响不会写出 actual_end_date=NULL；仅恢复路径显式清字段
         baseMapper.updateById(p);
+        baseMapper.clearActualEndDate(projectId);
         String logRemark = org.dromara.common.core.utils.StringUtils.isNotBlank(restoreRemark)
             ? "恢复在研：" + restoreRemark.trim()
             : "科研管理员恢复在研";
@@ -1527,6 +1519,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
                 return;
             }
             String status = processEvent.getStatus();
+            if ("finish".equals(status) || "back".equals(status)) {
+                correctionHandler.onProcessEvent(processEvent);
+            }
             if ("finish".equals(status)) {
                 String before = p.getProjectStatus();
                 p.setProjectStatus(RpmProjectStatus.IN_PROGRESS);
@@ -1669,6 +1664,29 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (LoginHelper.isSuperAdmin()) {
             return;
         }
+        // 专项只读：selectById 已过数据权限即放行（与专项列表可见性一致）；写入见 ensureProjectWriteAffiliated。
+        // 注意：本方法不走 queryList 的 STANDARD 默认过滤；ensureProjectAccessible 同理仅 selectById。
+        if (RpmProjectKind.isSpecial(p.getProjectKind())) {
+            return;
+        }
+        assertMemberOrManagerForProject(p, projectId);
+    }
+
+    @Override
+    public void ensureProjectWriteAffiliated(Long projectId) {
+        RpmProject p = baseMapper.selectById(projectId);
+        if (p == null) {
+            throw RpmApprovalErrorMessages.projectNotFound();
+        }
+        assertPersonalDraftAccessible(p);
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        // 专项写入与 STANDARD 同口径：成员/负责人/创建人/申报人或科研管理角色
+        assertMemberOrManagerForProject(p, projectId);
+    }
+
+    private void assertMemberOrManagerForProject(RpmProject p, Long projectId) {
         LoginUser loginUser = LoginHelper.getLoginUser();
         if (loginUser == null) {
             throw RpmApprovalErrorMessages.notLoggedIn();

@@ -15,6 +15,7 @@ import org.dromara.common.web.core.BaseController;
 import org.dromara.warm.flow.core.entity.Node;
 import org.dromara.warm.flow.orm.entity.FlowNode;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.common.FlowInternalBypassFlags;
 import org.dromara.workflow.domain.bo.*;
 import org.dromara.workflow.domain.vo.FlowHisTaskVo;
 import org.dromara.workflow.domain.vo.FlowTaskVo;
@@ -48,6 +49,8 @@ public class FlwTaskController extends BaseController {
     @SaCheckPermission("workflow:task:start")
     @PostMapping("/startWorkFlow")
     public R<StartProcessReturnDTO> startWorkFlow(@Validated(AddGroup.class) @RequestBody StartProcessBo startProcessBo) {
+        // HTTP 禁止客户端写入 ignore 等内部绕过标志（可信起流走 WorkflowService，不经此入口）
+        FlowInternalBypassFlags.strip(startProcessBo.getVariables());
         StartProcessReturnDTO startProcessReturn = flwTaskService.startWorkFlow(startProcessBo);
         return R.ok("提交成功", startProcessReturn);
     }
@@ -62,10 +65,8 @@ public class FlwTaskController extends BaseController {
     @SaCheckPermission("workflow:task:approve")
     @PostMapping("/completeTask")
     public R<Void> completeTask(@Validated(AddGroup.class) @RequestBody CompleteTaskBo completeTaskBo) {
-        // 办理页禁止客户端携带 ignore，避免越权跳过组织负责人/科技处
-        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE);
-        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE_DEPUTE);
-        completeTaskBo.getVariables().remove(org.dromara.workflow.common.constant.FlowConstant.VAR_IGNORE_COOPERATE);
+        // HTTP 办理禁止客户端携带 ignore 等内部绕过标志；可信内部起流仍可经 WorkflowService 传 ignore
+        FlowInternalBypassFlags.strip(completeTaskBo.getVariables());
         return toAjax(flwTaskService.completeTask(completeTaskBo));
     }
 
@@ -203,6 +204,7 @@ public class FlwTaskController extends BaseController {
     @SaCheckPermission("workflow:task:approve")
     @PostMapping("/backProcess")
     public R<Void> backProcess(@Validated({AddGroup.class}) @RequestBody BackProcessBo bo) {
+        FlowInternalBypassFlags.strip(bo.getVariables());
         return toAjax(flwTaskService.backProcess(bo));
     }
 

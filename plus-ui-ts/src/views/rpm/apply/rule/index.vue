@@ -55,7 +55,9 @@
       <template #header>
         <el-row :gutter="10" class="mb8">
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:rule:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('rpmApplyRule.actions.add') }}</el-button>
+            <el-button v-hasPermi="['rpm:rule:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
+              t('rpmApplyRule.actions.add')
+            }}</el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button v-hasPermi="['rpm:rule:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
@@ -163,15 +165,30 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmApplyRule.form.fieldCode')" prop="fieldCode">
-          <el-input v-model="form.fieldCode" :placeholder="t('rpmApplyRule.form.fieldCodePh')" maxlength="100" />
+          <el-input
+            v-model="form.fieldCode"
+            :disabled="form.checkType === 'MATERIAL_REQUIRED'"
+            :placeholder="t('rpmApplyRule.form.fieldCodePh')"
+            maxlength="100"
+          />
         </el-form-item>
         <el-form-item :label="t('rpmApplyRule.form.checkType')" prop="checkType">
-          <el-select v-model="form.checkType" :placeholder="t('rpmApplyRule.form.selectPlaceholder')" filterable style="width: 100%">
+          <el-select
+            v-model="form.checkType"
+            :placeholder="t('rpmApplyRule.form.selectPlaceholder')"
+            filterable
+            style="width: 100%"
+            @change="onCheckTypeChange"
+          >
             <el-option v-for="d in rpm_rule_check_type" :key="d.value" :label="d.label" :value="d.value" />
+            <el-option :label="t('rpmApplyContinuity.materialRule')" value="MATERIAL_REQUIRED" />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmApplyRule.form.checkExpr')" prop="checkExpr">
           <el-input v-model="form.checkExpr" type="textarea" :rows="2" :placeholder="t('rpmApplyRule.form.checkExprPh')" maxlength="1000" />
+          <p v-if="form.checkType === 'MATERIAL_REQUIRED'" class="text-sm text-[var(--el-text-color-secondary)]">
+            {{ t('rpmApplyContinuity.materialRuleHint') }}
+          </p>
         </el-form-item>
         <el-form-item :label="t('rpmApplyRule.form.errorMessage')" prop="errorMessage">
           <el-input v-model="form.errorMessage" maxlength="500" />
@@ -261,6 +278,11 @@ const data = reactive({
 });
 
 const { queryParams, form } = toRefs(data);
+
+const onCheckTypeChange = (type: string) => {
+  if (type === 'MATERIAL_REQUIRED') form.value.fieldCode = 'project_material';
+  else if (form.value.fieldCode === 'project_material') form.value.fieldCode = undefined;
+};
 
 const ruleFormRules = computed<FormRules>(() => ({
   ruleCode: [{ required: true, message: t('rpmApplyRule.rules.ruleCode'), trigger: 'blur' }],

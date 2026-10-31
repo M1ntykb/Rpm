@@ -1,10 +1,11 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmAchievement.title') }}</span>
           <el-select
+            v-if="!boundProject"
             v-model="queryParams.projectId"
             filterable
             clearable
@@ -17,7 +18,11 @@
         </div>
       </template>
 
-      <feature-hint v-if="!queryParams.projectId" storage-key="rpm-achievement-portfolio" :title="t('rpmAchievementCollection.portfolioOverviewHint')" />
+      <feature-hint
+        v-if="!queryParams.projectId"
+        storage-key="rpm-achievement-portfolio"
+        :title="t('rpmAchievementCollection.portfolioOverviewHint')"
+      />
 
       <div v-if="queryParams.projectId && achievementStats" class="mb-3 flex flex-wrap items-center gap-2">
         <span class="text-gray-600">{{ t('rpmAchievement.summaryTitle') }}</span>
@@ -52,15 +57,9 @@
               }}</el-button>
             </span>
           </el-tooltip>
-          <el-button
-            v-else
-            v-hasPermi="['rpm:achievement:export']"
-            type="warning"
-            plain
-            icon="Download"
-            @click="handleExportCollection"
-            >{{ t('rpmAchievement.exportCollection') }}</el-button
-          >
+          <el-button v-else v-hasPermi="['rpm:achievement:export']" type="warning" plain icon="Download" @click="handleExportCollection">{{
+            t('rpmAchievement.exportCollection')
+          }}</el-button>
         </el-col>
         <el-col :span="1.5">
           <el-button v-hasPermi="['rpm:achievementCollection:query']" type="primary" plain @click="goAchievementCollection">{{
@@ -234,6 +233,15 @@ import {
 } from '@/api/rpm/project/achievement';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
+import { resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{
+  (e: 'changed'): void;
+  (e: 'navigate', target: ProjectWorkspaceKey): void;
+}>();
+const boundProject = computed(() => props.embedded || props.projectId != null);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -265,7 +273,7 @@ const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  projectId: undefined as string | number | undefined
+  projectId: resolveWorkspaceProjectId(props.projectId, undefined) as string | number | undefined
 });
 
 const initForm: AchievementForm = {
@@ -385,6 +393,10 @@ const loadExpectedTargetHint = async () => {
 };
 
 const goAchievementCollection = () => {
+  if (props.embedded) {
+    emit('navigate', 'achievementCollection');
+    return;
+  }
   if (queryParams.projectId) {
     router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(queryParams.projectId) } });
     return;
@@ -393,6 +405,11 @@ const goAchievementCollection = () => {
 };
 
 const getList = async () => {
+  if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+    dataList.value = [];
+    total.value = 0;
+    return;
+  }
   loading.value = true;
   try {
     const params: Record<string, unknown> = {
@@ -464,6 +481,7 @@ const submitForm = () => {
       }
       dialog.visible = false;
       await getList();
+      emit('changed');
     } finally {
       buttonLoading.value = false;
     }
@@ -475,6 +493,7 @@ const handlePublish = async (row: AchievementVO) => {
   await publishAchievement(row.achievementId!);
   proxy?.$modal.msgSuccess(t('rpmAchievement.publishSuccess'));
   await getList();
+  emit('changed');
 };
 
 const handleDelete = async (row?: AchievementVO) => {
@@ -483,6 +502,7 @@ const handleDelete = async (row?: AchievementVO) => {
   await delAchievement(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+  emit('changed');
 };
 
 const handleExportCollection = () => {
@@ -494,15 +514,36 @@ const handleExportCollection = () => {
   );
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded),
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
-  await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    if (id != null && String(id) !== '') {
-      queryParams.projectId = id as string | number;
-    }
-  }
+  if (!boundProject.value) await loadProjectOptions();
+  applyProjectIdFromRoute();
   await getList();
 });
+
+watch(
+  () => [props.projectId, boundProject.value ? undefined : route.query.projectId],
+  async () => {
+    if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+      queryParams.projectId = undefined;
+      dataList.value = [];
+      total.value = 0;
+      return;
+    }
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

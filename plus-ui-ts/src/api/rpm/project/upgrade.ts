@@ -42,11 +42,15 @@ export interface ProjectUpgradeQuery extends PageQuery {
   toCategory?: string;
 }
 
-export const listProjectUpgrade = (query?: ProjectUpgradeQuery): AxiosPromise<ProjectUpgradeVO[]> => {
+export const listProjectUpgrade = (
+  query?: ProjectUpgradeQuery,
+  opts?: { silentError?: boolean }
+): AxiosPromise<ProjectUpgradeVO[]> => {
   return request({
     url: '/rpm/project/upgrade/list',
     method: 'get',
-    params: query
+    params: query,
+    silentError: opts?.silentError
   });
 };
 

@@ -50,7 +50,7 @@
           <template #header>
             <el-row :gutter="10" class="mb8">
               <el-col :span="1.5">
-                <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">{{
+                <el-button type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
                   t('workflowMyDocument.delete')
                 }}</el-button>
               </el-col>
@@ -303,18 +303,12 @@ const processDefinitionName = ref();
 // 模型定义表格数据
 const processInstanceList = ref<FlowInstanceVO[]>([]);
 const processDefinitionHistoryList = ref<Array<any>>([]);
-const categoryOptions = ref<CategoryOption[]>([]);
+const categoryOptions = ref<CategoryTreeVO[]>([]);
 const categoryName = ref('');
 
 const processDefinitionDialog = reactive<DialogOption>({
   visible: false
 });
-
-type CategoryOption = {
-  id: string;
-  categoryName: string;
-  children?: CategoryOption[];
-};
 
 const tab = ref('running');
 // 作废原因
@@ -344,9 +338,9 @@ const handleNodeClick = (data: CategoryTreeVO) => {
   handleQuery();
 };
 /** 通过条件过滤节点  */
-const filterNode = (value: string, data: any) => {
+const filterNode = (value: string, data: CategoryTreeVO) => {
   if (!value) return true;
-  return data.categoryName.indexOf(value) !== -1;
+  return String(data.label ?? '').includes(value);
 };
 /** 根据名称筛选部门树 */
 watchEffect(
@@ -409,8 +403,8 @@ const getProcessInstanceFinishList = () => {
 };
 
 /** 删除按钮操作 */
-const handleDelete = async (row: FlowInstanceVO) => {
-  const instanceIdList = row.id || instanceIds.value;
+const handleDelete = async (row?: FlowInstanceVO) => {
+  const instanceIdList = row?.id || instanceIds.value;
   await proxy?.$modal.confirm(t('workflowMyDocument.confirmDelete'));
   loading.value = true;
   if ('running' === tab.value) {

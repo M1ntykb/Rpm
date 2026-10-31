@@ -5,6 +5,7 @@ import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
+import org.dromara.rpm.domain.bo.RpmProjectReportPreviewBo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodEquipmentVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodPersonnelVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
@@ -39,4 +40,10 @@ public interface IRpmProjectPeriodRecordService {
      * 汇总指定自然月的月度填报与预算执行，自动生成阶段（PHASE）报告
      */
     Long generateStageReport(Long projectId, String phaseName, String bizYearMonth);
+
+    RpmProjectPeriodRecordVo previewReport(RpmProjectReportPreviewBo bo);
+
+    RpmProjectPeriodRecordVo reusePrevious(Long projectId, String bizYearMonth);
+
+    Long saveDraft(RpmProjectPeriodRecordBo bo);
 }

@@ -35,6 +35,23 @@ public final class RpmApprovalRoleSupport {
         assertManagerOrAdmin(RpmApprovalErrorMessages.terminateApproveForbidden());
     }
 
+    /**
+     * 正常 SYSTEM 项目手动确认归档：仅超管或科研管理员 rpm_admin（不含 rpm_manager）。
+     */
+    public static void assertAdminForArchiveConfirm() {
+        if (LoginHelper.isSuperAdmin()) {
+            return;
+        }
+        LoginUser loginUser = LoginHelper.getLoginUser();
+        if (loginUser == null) {
+            throw RpmApprovalErrorMessages.notLoggedIn();
+        }
+        Set<String> roles = loginUser.getRolePermission();
+        if (roles == null || !roles.contains(ROLE_RPM_ADMIN)) {
+            throw RpmProjectLifecycleErrorMessages.archiveConfirmForbidden();
+        }
+    }
+
     private static void assertManagerOrAdmin(ServiceException forbidden) {
         if (LoginHelper.isSuperAdmin()) {
             return;

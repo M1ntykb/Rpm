@@ -73,11 +73,11 @@
 import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
 import { FlowTaskVO, TaskOperationBo } from '@/api/workflow/task/types';
-import UserSelect from '@/components/UserSelect';
+import UserSelect from '@/components/UserSelect/index.vue';
+import { getTask, taskOperation, currentTaskAllUser, terminationTask } from '@/api/workflow/task';
 
 const { t } = useI18n();
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
-import { getTask, taskOperation, currentTaskAllUser, terminationTask } from '@/api/workflow/task';
 const props = defineProps({
   width: propTypes.string.def('50%'),
   height: propTypes.string.def('100%')
@@ -96,25 +96,21 @@ const deleteSignatureVisible = ref(false);
 const deleteUserList = ref<any>([]);
 //任务
 const task = ref<FlowTaskVO>({
-  id: undefined,
-  createTime: undefined,
-  updateTime: undefined,
-  tenantId: undefined,
-  definitionId: undefined,
-  instanceId: undefined,
-  flowName: undefined,
-  businessId: undefined,
-  nodeCode: undefined,
-  nodeName: undefined,
-  flowCode: undefined,
-  flowStatus: undefined,
-  formCustom: undefined,
-  formPath: undefined,
-  nodeType: undefined,
-  nodeRatio: undefined,
-  version: undefined,
-  applyNode: undefined,
-  buttonList: []
+  id: '',
+  instanceId: '',
+  flowName: '',
+  businessId: '',
+  nodeCode: '',
+  nodeName: '',
+  flowCode: '',
+  flowStatus: '',
+  formCustom: '',
+  formPath: '',
+  nodeType: 0,
+  nodeRatio: '',
+  buttonList: [],
+  businessCode: '',
+  businessTitle: ''
 });
 
 const open = (taskId: string) => {

@@ -245,6 +245,7 @@
             :placeholder="approveForm.approveResult === 'REJECT' ? t('rpmApproval.validation.rejectRemarkRequired') : ''"
           />
         </el-form-item>
+        <ProjectCorrectionEditor v-if="approveForm.approveResult === 'REJECT'" ref="correctionEditorRef" v-model="correctionItems" />
       </el-form>
       <template #footer>
         <div class="dialog-footer">
@@ -283,6 +284,7 @@
     </el-dialog>
 
     <el-drawer v-model="historyVisible" :title="t('rpmApproval.drawer.historyTitle')" size="55%" destroy-on-close>
+      <ProjectCorrectionHistory :project-id="historyProjectId" :can-locate="false" class="mb-4" />
       <el-table v-loading="historyLoading" border :data="historyList" max-height="520">
         <el-table-column :label="t('rpmApproval.table.historyTime')" prop="approvalTime" width="170" />
         <el-table-column :label="t('rpmApproval.table.historyStage')" prop="approvalStage" width="120">
@@ -305,6 +307,9 @@
 <script setup name="RpmApprovalManage" lang="ts">
 import { useI18n } from 'vue-i18n';
 import { batchSubmitApproval, getApprovalManageDetail, listApprovalHistory, listApprovalManage, submitApproval } from '@/api/rpm/approval/manage';
+import ProjectCorrectionEditor from '@/components/rpm/ProjectCorrectionEditor.vue';
+import ProjectCorrectionHistory from '@/components/rpm/ProjectCorrectionHistory.vue';
+import type { ProjectCorrectionItem } from '@/api/rpm/project/correction';
 import type { ApprovalForm, ApprovalManageQuery, ApprovalManageVO, ProjectApprovalHistoryVO } from '@/api/rpm/approval/manage/types';
 import { useUserStore } from '@/store/modules/user';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
@@ -363,6 +368,9 @@ const initApprovalForm: ApprovalForm = {
 };
 
 const approveForm = ref<ApprovalForm>({ ...initApprovalForm });
+const correctionItems = ref<ProjectCorrectionItem[]>([]);
+const correctionEditorRef = ref<InstanceType<typeof ProjectCorrectionEditor>>();
+const historyProjectId = ref<string | number>();
 
 const approveRules = computed(() => ({
   approveResult: [{ required: true, message: t('rpmApproval.validation.approveResultRequired'), trigger: 'change' }],
@@ -534,6 +542,7 @@ const handleOpenDetail = async (row: ApprovalManageVO) => {
 };
 
 const handleOpenHistory = async (row: ApprovalManageVO) => {
+  historyProjectId.value = row.projectId;
   historyVisible.value = true;
   historyLoading.value = true;
   historyList.value = [];
@@ -546,6 +555,7 @@ const handleOpenHistory = async (row: ApprovalManageVO) => {
 };
 
 const handleOpenApprove = (row: ApprovalManageVO) => {
+  correctionItems.value = [];
   approveForm.value = {
     ...initApprovalForm,
     projectId: row.projectId
@@ -570,9 +580,10 @@ const handleGoTodo = (_row: ApprovalManageVO) => {
 const submitApprove = () => {
   approveFormRef.value?.validate(async (valid: boolean) => {
     if (!valid) return;
+    if (approveForm.value.approveResult === 'REJECT' && !correctionEditorRef.value?.validate()) return;
     buttonLoading.value = true;
     try {
-      await submitApproval(approveForm.value);
+      await submitApproval({ ...approveForm.value, correctionItems: approveForm.value.approveResult === 'REJECT' ? correctionItems.value : [] });
       proxy?.$modal.msgSuccess(t('rpmApproval.msg.submitSuccess'));
       approveDialog.visible = false;
       await getList();

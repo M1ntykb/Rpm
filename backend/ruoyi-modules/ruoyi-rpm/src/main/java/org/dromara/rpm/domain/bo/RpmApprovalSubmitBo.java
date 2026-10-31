@@ -1,11 +1,14 @@
 package org.dromara.rpm.domain.bo;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 审批提交参数
@@ -32,4 +35,9 @@ public class RpmApprovalSubmitBo implements Serializable {
     private String committeeDirectorOpinion;
 
     private String remark;
+
+    /** 一次列明本轮退回范围；不混入会被截断的意见字段。 */
+    @Valid
+    @Size(max = 30)
+    private List<RpmProjectCorrectionItemBo> correctionItems;
 }

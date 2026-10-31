@@ -385,7 +385,7 @@ const ids = ref<Array<number | string>>([]);
 const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
-const dateRange = ref<[DateModelType, DateModelType]>(['', '']);
+const dateRange = ref<[string, string]>(['', '']);
 const deptName = ref('');
 const deptOptions = ref<DeptTreeVO[]>([]);
 const enabledDeptOptions = ref<DeptTreeVO[]>([]);
@@ -488,7 +488,7 @@ const rules = computed(() => ({
   ],
   email: [
     {
-      type: 'email',
+      type: 'email' as const,
       message: t('sysUser.emailInvalid'),
       trigger: ['blur', 'change']
     }

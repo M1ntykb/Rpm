@@ -169,6 +169,7 @@ import ProjectTerminatePanel from '@/views/rpm/project/components/ProjectTermina
 import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -362,17 +363,34 @@ watch(
   { immediate: true }
 );
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    route.query.projectId,
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
   await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    if (id != null && String(id) !== '') {
-      queryParams.projectId = id as string | number;
-    }
-  }
+  applyProjectIdFromRoute();
   if (activeTab.value === 'status') {
     await getList();
   }
 });
+
+watch(
+  () => route.query.projectId,
+  async () => {
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    if (activeTab.value === 'status') {
+      await getList();
+    }
+  }
+);
 </script>

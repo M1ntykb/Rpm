@@ -1,8 +1,16 @@
 <template>
   <div class="page-container">
     <el-card v-if="!projectId" shadow="never">
-      <el-alert type="info" show-icon :closable="false" class="mb-4" :title="t('rpmMilestoneDetail.missingProjectIdHint')" />
-      <el-empty :description="t('rpmMilestoneDetail.missingProjectId')">
+      <el-alert
+        type="info"
+        show-icon
+        :closable="false"
+        class="mb-4"
+        :title="paramIssue === 'invalid' ? t('rpmMilestoneDetail.invalidProjectIdHint') : t('rpmMilestoneDetail.missingProjectIdHint')"
+      />
+      <el-empty
+        :description="paramIssue === 'invalid' ? t('rpmMilestoneDetail.invalidProjectId') : t('rpmMilestoneDetail.missingProjectId')"
+      >
         <div class="mt-2 flex flex-wrap justify-center gap-2">
           <el-button type="primary" @click="goManage">{{ t('rpmMilestoneDetail.backProjectManage') }}</el-button>
           <el-button v-hasPermi="['rpm:milestone:list']" plain type="primary" @click="goMilestoneList">{{
@@ -261,6 +269,7 @@ import { getBudgetOverview } from '@/api/rpm/project/budget';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import { safeExternalHttpUrl } from '@/utils/validate';
+import { resolveRouteEntityId, resolveRouteQueryId } from '@/utils/rpm/resolveRouteQueryId';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -279,11 +288,14 @@ const dictLabel = (options: Array<{ label: string; value: string | number }> | u
 const route = useRoute();
 const router = useRouter();
 
-const projectId = computed(() => {
-  const q = route.query.projectId;
-  const raw = Array.isArray(q) ? q[0] : q;
-  if (raw == null || String(raw) === '') return undefined;
-  return String(raw);
+const projectId = computed(() => resolveRouteEntityId(route.query.projectId));
+
+const paramIssue = computed<'missing' | 'invalid'>(() => {
+  const raw = resolveRouteQueryId(route.query.projectId);
+  if (raw == null) {
+    return 'missing';
+  }
+  return projectId.value == null ? 'invalid' : 'missing';
 });
 
 const project = ref<ProjectVO>();
@@ -320,6 +332,8 @@ const loadProject = async () => {
   try {
     const res = await getProject(projectId.value);
     project.value = res.data;
+  } catch {
+    project.value = undefined;
   } finally {
     loadingProject.value = false;
   }
@@ -418,7 +432,9 @@ const refreshClosureRequiredMaterialsOk = async (): Promise<{ ok: boolean; hint:
   const types = typesRes.data || [];
   const requiredTypes = requiredCodes.map((code) => types.find((t) => t.typeCode === code));
 
-  const missingTypeCodes = requiredTypes.map((t, idx) => (!t ? requiredCodes[idx] : undefined)).filter((x): x is string => !!x);
+  const missingTypeCodes = requiredTypes
+    .map((t, idx) => (!t ? requiredCodes[idx] : undefined))
+    .filter((x): x is (typeof requiredCodes)[number] => x != null);
 
   if (missingTypeCodes.length) {
     return {

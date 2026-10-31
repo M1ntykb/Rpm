@@ -1,10 +1,11 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-period-workspace' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmPeriodRecord.title') }}</span>
           <el-select
+            v-if="!hasFixedProject"
             v-model="queryParams.projectId"
             filterable
             clearable
@@ -18,9 +19,9 @@
       </template>
 
       <feature-hint v-if="!queryParams.projectId" storage-key="rpm-periodRecord-portfolio" :title="t('rpmPeriodRecord.portfolioOverviewHint')" />
-      <feature-hint storage-key="rpm-periodRecord" :title="t('rpmPeriodRecord.alert')" />
+      <feature-hint v-if="!embedded" storage-key="rpm-periodRecord" :title="t('rpmPeriodRecord.alert')" />
 
-      <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
+      <div v-if="!queryParams.projectId && !embedded" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:milestone:list']" type="primary" plain @click="goMilestone">{{ t('rpmPeriodRecord.goMilestone') }}</el-button>
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
           t('rpmPeriodRecord.goProjectManage')
@@ -51,7 +52,7 @@
             icon="Document"
             :disabled="!queryParams.projectId"
             @click="openGenerateStage"
-            >{{ t('rpmPeriodRecord.generateStage') }}</el-button
+            >{{ t('rpmProjectExecution.previewReport') }}</el-button
           >
         </el-col>
       </el-row>
@@ -67,6 +68,9 @@
         </el-table-column>
         <el-table-column :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth" width="110" />
         <el-table-column :label="t('rpmPeriodRecord.phaseName')" prop="phaseName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('rpmProjectExecution.reportPeriod')" min-width="170">
+          <template #default="scope">{{ scope.row.reportFrom ? `${scope.row.reportFrom} — ${scope.row.reportTo}` : '—' }}</template>
+        </el-table-column>
         <el-table-column :label="t('rpmPeriodRecord.reportDate')" prop="reportDate" width="120" />
         <el-table-column :label="t('rpmPeriodRecord.progressSummary')" prop="progressSummary" min-width="200" show-overflow-tooltip />
         <el-table-column :label="t('rpmPeriodRecord.createTime')" prop="createTime" width="165" />
@@ -115,19 +119,19 @@
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="860px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
-        <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="form.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+        <el-form-item v-if="!queryParams.projectId && !hasFixedProject" :label="t('rpmCommon.ownerProject')" prop="projectId">
+          <el-select v-model="form.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.recordMode')" prop="recordMode">
-          <el-select v-model="form.recordMode" :placeholder="t('workflowProcessComponents.selectPh')" style="width: 100%" @change="onModeChange">
+          <el-select
+            v-model="form.recordMode"
+            :disabled="!!form.sourceSnapshot"
+            :placeholder="t('workflowProcessComponents.selectPh')"
+            style="width: 100%"
+            @change="onModeChange"
+          >
             <el-option v-for="d in rpm_period_record_mode" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
@@ -140,12 +144,22 @@
             style="width: 100%"
           />
         </el-form-item>
+        <el-form-item v-if="form.recordMode === 'MONTHLY' && !form.recordId">
+          <el-button :loading="reuseLoading" @click="openReusePrevious">{{ t('rpmProjectExecution.reusePrevious') }}</el-button>
+        </el-form-item>
         <el-form-item v-if="form.recordMode === 'PHASE'" :label="t('rpmPeriodRecord.phaseName')" prop="phaseName">
           <div class="w-full">
             <el-input v-model="form.phaseName" maxlength="200" show-word-limit :placeholder="t('rpmPeriodRecord.phaseNamePlaceholder')" />
-            <el-button class="mt-1" link type="primary" @click="fillPhaseFromMilestone">{{
-              t('rpmPeriodRecord.fillPhaseFromMilestone')
-            }}</el-button>
+            <el-button class="mt-1" link type="primary" @click="fillPhaseFromMilestone">{{ t('rpmPeriodRecord.fillPhaseFromMilestone') }}</el-button>
+          </div>
+        </el-form-item>
+        <el-form-item v-if="form.reportFrom" :label="t('rpmProjectExecution.reportPeriod')">
+          {{ form.reportFrom }} — {{ form.reportTo }}
+        </el-form-item>
+        <el-form-item v-if="form.sourceSnapshot" :label="t('rpmProjectExecution.sourceSnapshot')">
+          <div>
+            <p>{{ t('rpmProjectExecution.sourceHint') }}</p>
+            <el-button link type="primary" @click="sourceDialogVisible = true">{{ t('rpmProjectExecution.sourceShow') }}</el-button>
           </div>
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.reportDate')" prop="reportDate">
@@ -163,13 +177,10 @@
               v-model="form.progressSummary"
               type="textarea"
               :rows="4"
-              maxlength="4000"
               show-word-limit
               :placeholder="t('rpmPeriodRecord.progressPlaceholder')"
             />
-            <el-button class="mt-1" link type="primary" @click="goAchievementRegister">{{
-              t('rpmPeriodRecord.goAchievementRegister')
-            }}</el-button>
+            <el-button class="mt-1" link type="primary" @click="goAchievementRegister">{{ t('rpmPeriodRecord.goAchievementRegister') }}</el-button>
           </div>
         </el-form-item>
         <el-form-item :label="t('rpmPeriodRecord.detailTabPersonnel')">
@@ -247,25 +258,52 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="generateDialog.visible" :title="t('rpmPeriodRecord.generateStageTitle')" width="480px" append-to-body destroy-on-close>
+    <el-dialog v-model="generateDialog.visible" :title="t('rpmProjectExecution.previewReport')" width="540px" append-to-body destroy-on-close>
+      <el-alert :title="t('rpmProjectExecution.previewHint')" type="info" :closable="false" class="mb-4" />
       <el-form ref="generateFormRef" :model="generateForm" :rules="generateRules" label-width="110px">
         <el-form-item :label="t('rpmPeriodRecord.phaseName')" prop="phaseName">
           <el-input v-model="generateForm.phaseName" maxlength="200" show-word-limit :placeholder="t('rpmPeriodRecord.phaseNamePlaceholder')" />
         </el-form-item>
-        <el-form-item :label="t('rpmPeriodRecord.bizYearMonth')" prop="bizYearMonth">
+        <el-form-item :label="t('rpmProjectExecution.reportFrom')" prop="reportFrom">
           <el-date-picker
-            v-model="generateForm.bizYearMonth"
+            v-model="generateForm.reportFrom"
             type="month"
             value-format="YYYY-MM"
             :placeholder="t('rpmPeriodRecord.bizYearMonthPlaceholder')"
             style="width: 100%"
           />
         </el-form-item>
+        <el-form-item :label="t('rpmProjectExecution.reportTo')" prop="reportTo">
+          <el-date-picker v-model="generateForm.reportTo" type="month" value-format="YYYY-MM" style="width: 100%" />
+        </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :loading="generateLoading" type="primary" @click="submitGenerateStage">{{ t('workflowProcessDefinition.msgBoxConfirm') }}</el-button>
+        <el-button :loading="generateLoading" type="primary" @click="submitGenerateStage">{{ t('rpmProjectExecution.previewAction') }}</el-button>
         <el-button @click="generateDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="reuseDialog.visible" :title="t('rpmProjectExecution.reusePrevious')" width="620px" append-to-body>
+      <el-alert :title="t('rpmProjectExecution.reuseHint')" type="info" :closable="false" />
+      <p class="my-3">{{ t('rpmProjectExecution.previousMonth') }}：{{ previousRecord?.bizYearMonth }}</p>
+      <div class="flex flex-wrap gap-4 mb-3">
+        <el-checkbox v-model="reuseDialog.personnel">{{ t('rpmProjectExecution.reusePersonnel') }}</el-checkbox>
+        <el-checkbox v-model="reuseDialog.equipment">{{ t('rpmProjectExecution.reuseEquipment') }}</el-checkbox>
+        <el-checkbox v-model="reuseDialog.issues">{{ t('rpmProjectExecution.reuseIssues') }}</el-checkbox>
+      </div>
+      <p>{{ t('rpmProjectExecution.previousProgress') }}</p>
+      <el-input v-model="reuseIssueText" type="textarea" :rows="6" />
+      <template #footer>
+        <el-button type="primary" @click="applyPrevious">{{ t('rpmProjectExecution.reuseApply') }}</el-button>
+        <el-button @click="reuseDialog.visible = false">{{ t('workflowProcessDefinition.dialogCancel') }}</el-button>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="sourceDialogVisible" :title="t('rpmProjectExecution.sourceSnapshot')" width="720px" append-to-body>
+      <el-descriptions v-if="sourceSummary" :column="2" border>
+        <el-descriptions-item :label="t('rpmProjectExecution.sourceGeneratedAt')" :span="2">{{ sourceSummary.generatedAt }}</el-descriptions-item>
+        <el-descriptions-item v-for="item in sourceSummary.groups" :key="item.key" :label="t(item.label)">{{ item.count }}</el-descriptions-item>
+      </el-descriptions>
+      <pre class="report-sources">{{ sourceDisplay }}</pre>
     </el-dialog>
   </div>
 </template>
@@ -277,9 +315,7 @@ import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projec
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { listProjectMilestone } from '@/api/rpm/project/milestone';
 import {
-  addPeriodRecord,
   delPeriodRecord,
-  generateStageReport,
   getPeriodRecord,
   listPeriodRecord,
   PeriodRecordEquipmentLine,
@@ -287,12 +323,17 @@ import {
   PeriodRecordPersonnelLine,
   PeriodRecordQuery,
   PeriodRecordVO,
-  savePeriodRecordEquipment,
-  savePeriodRecordPersonnel,
-  updatePeriodRecord
+  previewPeriodReport,
+  reusePreviousPeriod,
+  savePeriodDraft
 } from '@/api/rpm/project/periodRecord';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{ changed: []; navigate: [workspace: ProjectWorkspaceKey] }>();
+const hasFixedProject = computed(() => props.embedded || props.projectId != null);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -317,17 +358,19 @@ const generateLoading = ref(false);
 const generateFormRef = ref<ElFormInstance>();
 const generateForm = reactive({
   phaseName: '',
-  bizYearMonth: undefined as string | undefined
+  reportFrom: undefined as string | undefined,
+  reportTo: undefined as string | undefined
 });
 const generateRules = computed(() => ({
   phaseName: [{ required: true, message: t('rpmPeriodRecord.validationPhaseNameRequired'), trigger: 'blur' }],
-  bizYearMonth: [{ required: true, message: t('rpmPeriodRecord.validationBizYearMonthRequired'), trigger: 'change' }]
+  reportFrom: [{ required: true, message: t('rpmProjectExecution.rangeRequired'), trigger: 'change' }],
+  reportTo: [{ required: true, message: t('rpmProjectExecution.rangeRequired'), trigger: 'change' }]
 }));
 
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  projectId: undefined as string | number | undefined
+  projectId: resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded) as string | number | undefined
 });
 
 const initForm: PeriodRecordForm = {
@@ -336,6 +379,9 @@ const initForm: PeriodRecordForm = {
   recordMode: 'MONTHLY',
   bizYearMonth: undefined,
   phaseName: undefined,
+  reportFrom: undefined,
+  reportTo: undefined,
+  sourceSnapshot: undefined,
   reportDate: undefined,
   progressSummary: undefined,
   equipmentUsage: undefined,
@@ -346,6 +392,47 @@ const initForm: PeriodRecordForm = {
 const form = ref<PeriodRecordForm>({ ...initForm });
 const personnelLines = ref<PeriodRecordPersonnelLine[]>([]);
 const equipmentLines = ref<PeriodRecordEquipmentLine[]>([]);
+const reuseLoading = ref(false);
+const reuseDialog = reactive({ visible: false, personnel: true, equipment: true, issues: false });
+const previousRecord = ref<PeriodRecordVO>();
+const reuseIssueText = ref('');
+const sourceDialogVisible = ref(false);
+const sourceData = computed(() => {
+  try {
+    return form.value.sourceSnapshot ? (JSON.parse(form.value.sourceSnapshot) as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+});
+const sourceSummary = computed(() =>
+  sourceData.value
+    ? {
+        generatedAt: String(sourceData.value.generatedAt ?? ''),
+        groups: [
+          { key: 'monthlyRecords', label: 'rpmProjectExecution.sourceMonthly' },
+          { key: 'milestones', label: 'rpmProjectExecution.sourceMilestone' },
+          { key: 'achievements', label: 'rpmProjectExecution.sourceAchievement' },
+          { key: 'budgetExecutions', label: 'rpmProjectExecution.sourceBudget' }
+        ].map((item) => ({ ...item, count: Array.isArray(sourceData.value?.[item.key]) ? (sourceData.value?.[item.key] as unknown[]).length : 0 }))
+      }
+    : undefined
+);
+const sourceDisplay = computed(() => {
+  if (!sourceData.value) return t('rpmProjectExecution.sourceUnknown');
+  const groups = [
+    { key: 'monthlyRecords', label: 'rpmProjectExecution.sourceMonthly', id: 'recordId', title: 'bizYearMonth', date: 'reportDate' },
+    { key: 'milestones', label: 'rpmProjectExecution.sourceMilestone', id: 'milestoneId', title: 'milestoneName', date: 'actualDate' },
+    { key: 'achievements', label: 'rpmProjectExecution.sourceAchievement', id: 'achievementId', title: 'achvTitle', date: 'publishDate' },
+    { key: 'budgetExecutions', label: 'rpmProjectExecution.sourceBudget', id: 'executionId', title: 'voucherNo', date: 'occurDate' }
+  ];
+  return groups
+    .map((group) => {
+      const rows = sourceData.value?.[group.key];
+      const entries = Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
+      return `${t(group.label)}\n${entries.map((row) => `#${String(row[group.id] ?? '')} ${String(row[group.title] ?? '')} ${String(row[group.date] ?? '').slice(0, 10)}${group.key === 'budgetExecutions' ? ` ${String(row.amount ?? 0)} 元` : ''}`).join('\n')}`;
+    })
+    .join('\n\n');
+});
 
 const hasPersonnelDetail = computed(() => personnelLines.value.some((line) => !!line.personName?.trim()));
 const hasEquipmentDetail = computed(() => equipmentLines.value.some((line) => !!line.equipmentName?.trim()));
@@ -353,13 +440,19 @@ const hasEquipmentDetail = computed(() => equipmentLines.value.some((line) => !!
 const summarizePersonnelNote = () =>
   personnelLines.value
     .filter((line) => line.personName?.trim())
-    .map((line) => `${line.personName?.trim()}${line.workHours != null ? ` ${line.workHours}h` : ''}${line.workContent?.trim() ? ` ${line.workContent.trim()}` : ''}`)
+    .map(
+      (line) =>
+        `${line.personName?.trim()}${line.workHours != null ? ` ${line.workHours}h` : ''}${line.workContent?.trim() ? ` ${line.workContent.trim()}` : ''}`
+    )
     .join('；');
 
 const summarizeEquipmentUsage = () =>
   equipmentLines.value
     .filter((line) => line.equipmentName?.trim())
-    .map((line) => `${line.equipmentName?.trim()}${line.usageHours != null ? ` ${line.usageHours}h` : ''}${line.usageDesc?.trim() ? ` ${line.usageDesc.trim()}` : ''}`)
+    .map(
+      (line) =>
+        `${line.equipmentName?.trim()}${line.usageHours != null ? ` ${line.usageHours}h` : ''}${line.usageDesc?.trim() ? ` ${line.usageDesc.trim()}` : ''}`
+    )
     .join('；');
 
 const rules = computed(() => ({
@@ -405,6 +498,9 @@ const rules = computed(() => ({
 const onModeChange = () => {
   if (form.value.recordMode === 'MONTHLY') {
     form.value.phaseName = undefined;
+    form.value.reportFrom = undefined;
+    form.value.reportTo = undefined;
+    form.value.sourceSnapshot = undefined;
   } else {
     form.value.bizYearMonth = undefined;
   }
@@ -424,6 +520,11 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
+  if (hasFixedProject.value && !resolveWorkspaceProjectId(props.projectId, undefined, props.embedded)) {
+    dataList.value = [];
+    total.value = 0;
+    return;
+  }
   loading.value = true;
   try {
     const q: PeriodRecordQuery = {
@@ -460,7 +561,7 @@ const resetForm = () => {
 };
 
 const addPersonnelLine = () => {
-  personnelLines.value.push({ personName: '', roleTitle: '', workHours: 8, workContent: '' });
+  personnelLines.value.push({ personName: '', roleTitle: '', workHours: undefined, workContent: '' });
 };
 
 const removePersonnelLine = (index: number) => {
@@ -475,45 +576,49 @@ const removeEquipmentLine = (index: number) => {
   equipmentLines.value.splice(index, 1);
 };
 
-const resolveRecordIdAfterSave = async (effectivePid: string | number): Promise<string | number | undefined> => {
-  if (form.value.recordId) {
-    return form.value.recordId;
+const openReusePrevious = async () => {
+  const pid = queryParams.projectId ?? form.value.projectId;
+  if (pid == null || pid === '' || !form.value.bizYearMonth) {
+    proxy?.$modal.msgWarning(t('rpmProjectExecution.reuseMonthRequired'));
+    return;
   }
-  const listRes = (await listPeriodRecord({ projectId: effectivePid, pageNum: 1, pageSize: 50 })) as {
-    rows?: PeriodRecordVO[];
-  };
-  const rows = listRes.rows || [];
-  return rows.find((r) => {
-    if (r.recordMode !== form.value.recordMode) return false;
-    if (form.value.recordMode === 'MONTHLY') {
-      return r.bizYearMonth === form.value.bizYearMonth;
-    }
-    return r.phaseName === form.value.phaseName;
-  })?.recordId;
+  reuseLoading.value = true;
+  try {
+    const res = await reusePreviousPeriod(pid, form.value.bizYearMonth);
+    previousRecord.value = res.data;
+    reuseIssueText.value = res.data.progressSummary || '';
+    Object.assign(reuseDialog, { visible: true, personnel: true, equipment: true, issues: false });
+  } finally {
+    reuseLoading.value = false;
+  }
 };
 
-const saveDetailLines = async (recordId: string | number) => {
-  const personnelPayload = personnelLines.value
-    .filter((line) => line.personName?.trim())
-    .map((line) => ({
-      personName: line.personName?.trim(),
-      roleTitle: line.roleTitle?.trim(),
-      workHours: line.workHours,
-      workContent: line.workContent?.trim()
+const applyPrevious = () => {
+  if (reuseDialog.personnel)
+    personnelLines.value = (previousRecord.value?.personnelLines || []).map((line) => ({
+      personName: line.personName,
+      roleTitle: line.roleTitle,
+      workHours: undefined,
+      workContent: ''
     }));
-  const equipmentPayload = equipmentLines.value
-    .filter((line) => line.equipmentName?.trim())
-    .map((line) => ({
-      equipmentName: line.equipmentName?.trim(),
-      usageHours: line.usageHours,
-      usageDesc: line.usageDesc?.trim()
+  if (reuseDialog.equipment)
+    equipmentLines.value = (previousRecord.value?.equipmentLines || []).map((line) => ({
+      equipmentName: line.equipmentName,
+      usageHours: undefined,
+      usageDesc: ''
     }));
-  await savePeriodRecordPersonnel(recordId, personnelPayload);
-  await savePeriodRecordEquipment(recordId, equipmentPayload);
+  if (reuseDialog.issues && reuseIssueText.value.trim()) {
+    form.value.progressSummary = [form.value.progressSummary, `${t('rpmProjectExecution.pendingIssuesPrefix')}\n${reuseIssueText.value.trim()}`]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  reuseDialog.visible = false;
+  proxy?.$modal.msgSuccess(t('rpmProjectExecution.reused'));
 };
 
 const handleAdd = () => {
   resetForm();
+  form.value.bizYearMonth = new Date().toLocaleDateString('sv-SE').slice(0, 7);
   dialog.visible = true;
   dialog.title = t('rpmPeriodRecord.dialogAdd');
 };
@@ -552,20 +657,28 @@ const submitForm = () => {
       if (hasEquipmentDetail.value) {
         form.value.equipmentUsage = summarizeEquipmentUsage();
       }
-      if (form.value.recordId) {
-        await updatePeriodRecord(form.value);
-        await saveDetailLines(form.value.recordId);
-        proxy?.$modal.msgSuccess(t('rpmMilestone.updateSuccess'));
-      } else {
-        await addPeriodRecord(form.value);
-        const newId = await resolveRecordIdAfterSave(effectivePid);
-        if (newId) {
-          await saveDetailLines(newId);
-        }
-        proxy?.$modal.msgSuccess(t('rpmBudgetItem.saveSuccess'));
-      }
+      await savePeriodDraft({
+        ...form.value,
+        personnelLines: personnelLines.value
+          .filter((line) => line.personName?.trim())
+          .map((line) => ({
+            personName: line.personName?.trim(),
+            roleTitle: line.roleTitle?.trim(),
+            workHours: line.workHours,
+            workContent: line.workContent?.trim()
+          })),
+        equipmentLines: equipmentLines.value
+          .filter((line) => line.equipmentName?.trim())
+          .map((line) => ({
+            equipmentName: line.equipmentName?.trim(),
+            usageHours: line.usageHours,
+            usageDesc: line.usageDesc?.trim()
+          }))
+      });
+      proxy?.$modal.msgSuccess(t('rpmBudgetItem.saveSuccess'));
       dialog.visible = false;
       await getList();
+      emit('changed');
     } finally {
       buttonLoading.value = false;
     }
@@ -578,6 +691,7 @@ const handleDelete = async (row?: PeriodRecordVO) => {
   await delPeriodRecord(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+  emit('changed');
 };
 
 const openGenerateStage = () => {
@@ -586,23 +700,31 @@ const openGenerateStage = () => {
     return;
   }
   generateForm.phaseName = '';
-  generateForm.bizYearMonth = undefined;
+  generateForm.reportFrom = undefined;
+  generateForm.reportTo = undefined;
   generateDialog.visible = true;
 };
 
 const submitGenerateStage = () => {
   generateFormRef.value?.validate(async (valid: boolean) => {
-    if (!valid || !queryParams.projectId || !generateForm.bizYearMonth) return;
+    if (!valid || !queryParams.projectId || !generateForm.reportFrom || !generateForm.reportTo) return;
+    if (generateForm.reportFrom > generateForm.reportTo) {
+      proxy?.$modal.msgWarning(t('rpmProjectExecution.rangeInvalid'));
+      return;
+    }
     generateLoading.value = true;
     try {
-      await generateStageReport({
+      const res = await previewPeriodReport({
         projectId: queryParams.projectId,
         phaseName: generateForm.phaseName.trim(),
-        bizYearMonth: generateForm.bizYearMonth
+        reportFrom: generateForm.reportFrom,
+        reportTo: generateForm.reportTo
       });
-      proxy?.$modal.msgSuccess(t('rpmPeriodRecord.generateStageSuccess'));
+      resetForm();
+      Object.assign(form.value, res.data);
       generateDialog.visible = false;
-      await getList();
+      dialog.title = t('rpmProjectExecution.previewReport');
+      dialog.visible = true;
     } finally {
       generateLoading.value = false;
     }
@@ -610,6 +732,10 @@ const submitGenerateStage = () => {
 };
 
 const goMilestone = () => {
+  if (props.embedded) {
+    emit('navigate', 'overview');
+    return;
+  }
   router.push({
     path: '/rpm/execution/milestone',
     query: queryParams.projectId ? { projectId: String(queryParams.projectId) } : {}
@@ -623,6 +749,10 @@ const goProjectManage = () => {
 const effectiveDialogProjectId = () => queryParams.projectId ?? form.value.projectId;
 
 const goAchievementRegister = () => {
+  if (props.embedded) {
+    emit('navigate', 'achievement');
+    return;
+  }
   const pid = effectiveDialogProjectId();
   router.push({
     path: '/rpm/achv/achievement',
@@ -638,9 +768,7 @@ const fillPhaseFromMilestone = async () => {
   }
   const res = await listProjectMilestone({ projectId: pid, pageNum: 1, pageSize: 100 });
   const named = (res.rows || []).filter((row) => row.milestoneName?.trim());
-  named.sort((a, b) =>
-    String(b.actualDate || b.planDate || '').localeCompare(String(a.actualDate || a.planDate || ''))
-  );
+  named.sort((a, b) => String(b.actualDate || b.planDate || '').localeCompare(String(a.actualDate || a.planDate || '')));
   const name = named[0]?.milestoneName?.trim();
   if (!name) {
     proxy?.$modal.msgWarning(t('rpmPeriodRecord.fillPhaseFromMilestoneEmpty'));
@@ -649,34 +777,75 @@ const fillPhaseFromMilestone = async () => {
   form.value.phaseName = name;
 };
 
-const applyRouteProjectFilter = async () => {
-  const q = route.query.projectId;
-  if (!q) return;
-  const id = Array.isArray(q) ? q[0] : q;
-  if (id == null || String(id) === '') return;
-  queryParams.projectId = id as string | number;
-  const inList = projectOptions.value.some((o) => String(o.value) === String(id));
-  if (inList) return;
-  try {
-    const res = await getProject(id as string | number);
-    const p = res.data;
-    if (p?.projectId) {
-      projectOptions.value = [
-        {
-          label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || String(p.projectId)),
-          value: p.projectId as string | number
-        },
-        ...projectOptions.value
-      ];
+const applyRouteProjectFilter = async (): Promise<boolean> => {
+  const id = resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded);
+  if (id == null) {
+    if (hasFixedProject.value) {
+      queryParams.projectId = undefined;
+      dataList.value = [];
+      total.value = 0;
     }
-  } catch {
-    proxy?.$modal.msgWarning(t('rpmPeriodRecord.projectNotInScopeWarn'));
+    return false;
   }
+  const unchanged = String(queryParams.projectId ?? '') === id;
+  if (!unchanged) {
+    const matched = projectOptions.value.find((o) => String(o.value) === id);
+    queryParams.projectId = matched ? matched.value : id;
+  }
+  const inList = projectOptions.value.some((o) => String(o.value) === id);
+  if (!inList && !hasFixedProject.value) {
+    try {
+      const res = await getProject(id);
+      const p = res.data;
+      if (p?.projectId) {
+        projectOptions.value = [
+          {
+            label: (p.projectNo ? p.projectNo + ' ' : '') + (p.projectName || String(p.projectId)),
+            value: p.projectId as string | number
+          },
+          ...projectOptions.value
+        ];
+        queryParams.projectId = p.projectId as string | number;
+      }
+    } catch {
+      proxy?.$modal.msgWarning(t('rpmPeriodRecord.projectNotInScopeWarn'));
+    }
+  }
+  return !unchanged;
 };
 
 onMounted(async () => {
-  await loadProjectOptions();
+  if (!hasFixedProject.value) await loadProjectOptions();
   await applyRouteProjectFilter();
   await getList();
 });
+
+watch(
+  () => [props.projectId, hasFixedProject.value ? undefined : route.query.projectId],
+  async () => {
+    dialog.visible = false;
+    generateDialog.visible = false;
+    reuseDialog.visible = false;
+    ids.value = [];
+    single.value = true;
+    multiple.value = true;
+    const changed = await applyRouteProjectFilter();
+    if (!changed) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>
+
+<style scoped>
+.report-sources {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow: auto;
+  margin-top: 16px;
+  line-height: 1.8;
+}
+</style>

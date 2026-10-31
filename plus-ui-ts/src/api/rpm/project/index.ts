@@ -51,17 +51,25 @@ export interface ProjectLifecycleNodeVO {
   note?: string;
 }
 
-export const getProjectLifecycle = (projectId: string | number): AxiosPromise<ProjectLifecycleNodeVO[]> => {
+export const getProjectLifecycle = (
+  projectId: string | number,
+  opts?: { silentError?: boolean }
+): AxiosPromise<ProjectLifecycleNodeVO[]> => {
   return request({
     url: '/rpm/project/' + projectId + '/lifecycle',
-    method: 'get'
+    method: 'get',
+    silentError: opts?.silentError
   });
 };
 
-export const getProjectManageOverview = (projectId: string | number): AxiosPromise<ProjectManageOverviewVO> => {
+export const getProjectManageOverview = (
+  projectId: string | number,
+  opts?: { silentError?: boolean }
+): AxiosPromise<ProjectManageOverviewVO> => {
   return request({
     url: '/rpm/project/manage/overview/' + projectId,
-    method: 'get'
+    method: 'get',
+    silentError: opts?.silentError
   });
 };
 
@@ -115,6 +123,17 @@ export const submitFormalApply = (projectId: string | number) => {
 export const submitProjectComplete = (projectId: string | number) => {
   return request({
     url: '/rpm/project/submit/complete/' + projectId,
+    method: 'put'
+  });
+};
+
+/**
+ * 正常 SYSTEM 项目确认归档（COMPLETED → ARCHIVED）。
+ * 权限：`rpm:projectArchive:confirm`；勿与历史补录 `PUT /rpm/projectArchive/confirm/{id}` 混用。
+ */
+export const confirmSystemArchive = (projectId: string | number) => {
+  return request({
+    url: '/rpm/project/archive/' + projectId,
     method: 'put'
   });
 };

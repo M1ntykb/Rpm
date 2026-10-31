@@ -11,6 +11,7 @@ import org.dromara.common.mybatis.core.domain.BaseEntity;
 import org.dromara.rpm.domain.RpmProjectPeriodRecord;
 
 import java.util.Date;
+import java.util.List;
 
 /**
  * 项目月度/阶段填报 BO
@@ -32,6 +33,16 @@ public class RpmProjectPeriodRecordBo extends BaseEntity {
     private String bizYearMonth;
 
     private String phaseName;
+
+    private String reportFrom;
+
+    private String reportTo;
+
+    private String sourceSnapshot;
+
+    private List<RpmProjectPeriodPersonnelLineBo> personnelLines;
+
+    private List<RpmProjectPeriodEquipmentLineBo> equipmentLines;
 
     private Date reportDate;
 

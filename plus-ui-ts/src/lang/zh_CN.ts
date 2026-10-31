@@ -1,4 +1,13 @@
+import { rpmProjectCorrectionZh } from './rpmProjectCorrection';
+import { rpmApplyContinuityZh } from './rpmApplyContinuity';
+import { rpmProjectWorkspaceZh } from './rpmProjectWorkspace';
+import { rpmProjectExecutionZh } from './rpmProjectExecution';
+
 export default {
+  rpmProjectCorrection: rpmProjectCorrectionZh,
+  rpmApplyContinuity: rpmApplyContinuityZh,
+  rpmProjectWorkspace: rpmProjectWorkspaceZh,
+  rpmProjectExecution: rpmProjectExecutionZh,
   // 路由国际化（key 与后端 menuName / meta.title 一致，供侧栏/面包屑/页签翻译）
   route: {
     dashboard: '首页',
@@ -587,9 +596,29 @@ export default {
     },
     detailPage: {
       title: '项目详情',
-      missingId: '缺少项目 ID 参数，请从项目管理列表进入。'
+      missingId: '缺少项目参数，请从项目管理列表进入。',
+      invalidId: '项目参数无效',
+      invalidIdHint: '当前链接中的项目参数无法识别，请返回列表重新打开，或确认链接来自系统内跳转。',
+      loadFailed: '项目详情加载失败，请返回列表后重试。',
+      backToList: '返回项目列表',
+      retry: '重新选择'
     },
     drawer: {
+      satellite: {
+        partialFailed: '部分附属信息未能加载：{modules}。核心项目信息仍可查看与操作。',
+        noAccess: '当前账号无该模块查询权限',
+        loadFailed: '该模块加载失败或无权限',
+        modules: {
+          overview: '概览指标',
+          milestone: '里程碑',
+          budgetExec: '预算执行',
+          achievement: '成果',
+          closure: '结题归档信息',
+          upgrade: '升类历史',
+          lifecycle: '生命周期',
+          accuracy: '申报表识别准确率'
+        }
+      },
       title: '项目详细信息',
       actions: {
         milestoneDetail: '进度里程碑',
@@ -609,7 +638,8 @@ export default {
         invoice: '账单上传',
         contract: '项目合同',
         projectMaterial: '项目材料',
-        startUpgrade: '发起升级'
+        startUpgrade: '发起升级',
+        confirmArchive: '确认归档'
       },
       metrics: {
         milestones: { title: '里程碑（已完成/总数）' },
@@ -851,7 +881,8 @@ export default {
       submitFormal: '正式申报'
     },
     detailDrawer: {
-      title: '项目详情'
+      title: '项目详情',
+      loadFailed: '项目详情加载失败，请稍后重试'
     },
     fundingGuide: {
       title: '经费入口说明',
@@ -1183,8 +1214,7 @@ export default {
     pageGuide: {
       title: '正式申报办理路径说明',
       ledgerOnly: '本页仅覆盖预申报 / 正式立项项目台账，不含变更、升类、结题等其它 7 类实例；那些请到「流程中心」实例列表办理。',
-      line1:
-        '「办理渠道」为流程中心（待办）时：请在「流程中心 → 待审批」中打开立项审批任务办理；本页「审批」通常不再作为主路径。',
+      line1: '「办理渠道」为流程中心（待办）时：请在「流程中心 → 待审批」中打开立项审批任务办理；本页「审批」通常不再作为主路径。',
       line2: '「办理渠道」为立项审批台账时：科研管理员可优先在本页使用「审批」办理；流程恢复后也可切换为待办路径。',
       linkTodo: '打开立项审批待办列表'
     },
@@ -1805,9 +1835,11 @@ export default {
   },
   /** RPM · 项目里程碑详情页 */
   rpmMilestoneDetail: {
-    missingProjectId: '缺少项目参数 projectId，请从「项目管理」或「项目里程碑」入口进入',
+    missingProjectId: '缺少项目参数，请从「项目管理」或「项目进度与里程碑」入口进入',
+    invalidProjectId: '项目参数无效',
+    invalidProjectIdHint: '当前链接中的项目参数无法识别，请返回列表重新打开，或从「项目进度与里程碑」选中项目后再进入。',
     missingProjectIdHint:
-      '本页按项目展示里程碑记录与结题相关入口。请在地址栏携带 ?projectId=项目主键，或从「项目管理」组合列表进入某项目，或在「项目进度与里程碑」中选中项目后打开「本项目进度详情页」。',
+      '本页按项目展示里程碑记录与结题相关入口。请从「项目管理」组合列表进入某项目，或在「项目进度与里程碑」中选中项目后打开「本项目进度详情页」。',
     goMilestoneList: '去项目进度与里程碑',
     backProjectManage: '返回项目管理',
     editMilestones: '维护里程碑记录',
@@ -2057,7 +2089,16 @@ export default {
     newStandardApplyMustBeC: '标准项目新报只允许 C 类，A/B 请走升类申报',
     projectKindInvalid: '项目赛道仅支持 STANDARD、OPEN_TOPIC、COOP_RD',
     openTopicExtRequired: '开放性课题须填写开放年度与指南名称后再提交',
-    coopRdExtRequired: '合作研发须填写合作单位与合作方式后再提交'
+    coopRdExtRequired: '合作研发须填写合作单位与合作方式后再提交',
+    systemArchiveStatusInvalid: '仅结题完成的正常项目可确认归档',
+    systemArchiveHistoricalForbidden: '历史补录项目请从「历史项目归档」确认，勿使用本入口',
+    systemArchiveRoleForbidden: '仅科研管理员或系统管理员可确认归档',
+    systemArchiveClosureRequired: '结题审批尚未完成，暂不可归档'
+  },
+  rpmSystemArchive: {
+    confirmTitle: '确认归档',
+    confirmMessage: '请先核对项目材料中是否已具备「验收材料清单」与「科技查新」等必要材料。确认后项目将归档锁定，仅保留查阅与追溯。是否继续？',
+    success: '已确认归档'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: '仅待审批的申请可办理',

@@ -21,6 +21,9 @@ public final class RpmWorkflowOutboxStatus {
     /** 尚未成功起流或已死信，业务侧不可视为流程已挂上。 */
     public static final Set<String> UNRESOLVED = Set.of(PENDING, PROCESSING, FAILED, DEAD);
 
+    /** 人工重试不得抢占正在消费的命令，也不得重新打开成功或已回退的命令。 */
+    public static final Set<String> MANUAL_RETRYABLE = Set.of(PENDING, FAILED, DEAD);
+
     private RpmWorkflowOutboxStatus() {
     }
 }

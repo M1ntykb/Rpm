@@ -293,6 +293,7 @@ import {
 } from '@/api/rpm/project/milestone';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
 import { safeExternalHttpUrl } from '@/utils/validate';
 
 const route = useRoute();
@@ -587,15 +588,32 @@ const goProjectManage = () => {
   router.push({ path: '/rpm/execution/projectManage' });
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    route.query.projectId,
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
   await loadProjectOptions();
-  const q = route.query.projectId;
-  const qid = Array.isArray(q) ? q[0] : q;
-  if (qid != null && String(qid) !== '') {
-    const matched = projectOptions.value.find((opt) => String(opt.value) === String(qid));
-    queryParams.projectId = matched ? matched.value : qid;
+  if (applyProjectIdFromRoute()) {
     queryParams.pageNum = 1;
   }
   await getList();
 });
+
+watch(
+  () => route.query.projectId,
+  async () => {
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

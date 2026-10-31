@@ -167,6 +167,7 @@ import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
 import { getProject } from '@/api/rpm/project';
 import type { ProjectVO } from '@/api/rpm/project/types';
 import { useI18n } from 'vue-i18n';
+import { applyRouteProjectIdToQuery, resolveRouteQueryId } from '@/utils/rpm/resolveRouteQueryId';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -276,14 +277,14 @@ const onSourceChange = () => {
 const openCreate = async () => {
   form.value = { toCategory: 'B' };
   await loadPlans();
-  const qid = route.query.projectId;
+  const qid = resolveRouteQueryId(route.query.projectId);
   if (qid) {
     try {
-      const pr = await getProject(qid as string);
+      const pr = await getProject(qid);
       form.value.toCategory = pr.data?.projectCategory === 'B' ? 'A' : 'B';
-      form.value.projectId = qid as string;
+      form.value.projectId = qid;
     } catch {
-      form.value.projectId = qid as string;
+      form.value.projectId = qid;
     }
   }
   if (form.value.toCategory) {
@@ -348,13 +349,27 @@ const openDetail = async (row: ProjectUpgradeVO) => {
   detailDialog.visible = true;
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(route.query.projectId, queryParams.projectId, (id) => {
+    queryParams.projectId = id;
+  });
+
 onMounted(async () => {
-  if (route.query.projectId) {
-    queryParams.projectId = route.query.projectId as string;
-  }
+  applyProjectIdFromRoute();
   await getList();
   if (route.query.autoCreate === '1') {
     await openCreate();
   }
 });
+
+watch(
+  () => route.query.projectId,
+  async () => {
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

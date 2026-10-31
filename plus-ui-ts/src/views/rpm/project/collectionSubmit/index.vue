@@ -1,10 +1,11 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmCollectionSubmit.title') }}</span>
           <el-select
+            v-if="!boundProject"
             v-model="queryParams.projectId"
             filterable
             clearable
@@ -115,7 +116,14 @@
           />
         </el-form-item>
       </el-form>
-      <el-alert v-if="!effectiveSubmitProjectId" type="warning" :closable="false" show-icon class="mb-2" :title="t('rpmCollectionSubmit.previewNeedProject')" />
+      <el-alert
+        v-if="!effectiveSubmitProjectId"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="mb-2"
+        :title="t('rpmCollectionSubmit.previewNeedProject')"
+      />
       <div v-else v-loading="previewLoading" class="mb-2">
         <div class="text-sm text-gray-600 mb-2">{{ t('rpmCollectionSubmit.previewTitle') }}</div>
         <el-descriptions :column="1" border size="small">
@@ -163,17 +171,22 @@
 import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import {
-  approveProjectChangeRequest,
-  listProjectChangeRequest,
-  ProjectChangeRequestVO
-} from '@/api/rpm/project/changeRequest';
+import { approveProjectChangeRequest, listProjectChangeRequest, ProjectChangeRequestVO } from '@/api/rpm/project/changeRequest';
 import { CollectionSubmitForm, submitCollectionSubmit } from '@/api/rpm/project/collectionSubmit';
 import { getAchievementStats } from '@/api/rpm/project/achievement';
 import { getBudgetOverview } from '@/api/rpm/project/budget';
 import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
+import { resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{
+  (e: 'changed'): void;
+  (e: 'navigate', target: ProjectWorkspaceKey): void;
+}>();
+const boundProject = computed(() => props.embedded || props.projectId != null);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -193,7 +206,7 @@ const submitRef = ref<ElFormInstance>();
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  projectId: undefined as string | number | undefined
+  projectId: resolveWorkspaceProjectId(props.projectId, undefined) as string | number | undefined
 });
 
 const submitDialog = reactive({ visible: false });
@@ -257,9 +270,7 @@ const loadSnapshotPreview = async () => {
       try {
         const res = await getBudgetOverview(pid);
         const ov = res.data;
-        previewBudgetName.value = ov?.budgetName
-          ? `${ov.versionNo != null ? 'v' + ov.versionNo + ' ' : ''}${ov.budgetName}`
-          : '';
+        previewBudgetName.value = ov?.budgetName ? `${ov.versionNo != null ? 'v' + ov.versionNo + ' ' : ''}${ov.budgetName}` : '';
         previewBudgetTotal.value = ov?.budgetTotalAmount != null ? String(ov.budgetTotalAmount) : '-';
         previewExecuted.value = ov?.executedAmount != null ? String(ov.executedAmount) : '-';
         previewRate.value = ov?.executionRatePercent != null ? `${ov.executionRatePercent}%` : '-';
@@ -292,6 +303,11 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
+  if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+    dataList.value = [];
+    total.value = 0;
+    return;
+  }
   loading.value = true;
   try {
     const params: Record<string, unknown> = {
@@ -337,6 +353,7 @@ const doSubmit = () => {
       proxy?.$modal.msgSuccess(t('rpmCollectionSubmit.submitSuccess'));
       submitDialog.visible = false;
       await getList();
+      emit('changed');
     } finally {
       submitLoading.value = false;
     }
@@ -362,19 +379,42 @@ const doApprove = async () => {
     proxy?.$modal.msgSuccess(t('rpmCollectionSubmit.approveSuccess'));
     approveDialog.visible = false;
     await getList();
+    emit('changed');
   } finally {
     approveLoading.value = false;
   }
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded),
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
-  await loadProjectOptions();
-  const q = route.query.projectId;
-  const id = Array.isArray(q) ? q[0] : q;
-  if (id != null && String(id) !== '') {
-    const matched = projectOptions.value.find((opt) => String(opt.value) === String(id));
-    queryParams.projectId = matched ? matched.value : id;
-  }
+  if (!boundProject.value) await loadProjectOptions();
+  applyProjectIdFromRoute();
   await getList();
 });
+
+watch(
+  () => [props.projectId, boundProject.value ? undefined : route.query.projectId],
+  async () => {
+    if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+      queryParams.projectId = undefined;
+      dataList.value = [];
+      total.value = 0;
+      return;
+    }
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

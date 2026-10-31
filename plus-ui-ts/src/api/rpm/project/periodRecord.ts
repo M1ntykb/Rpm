@@ -27,6 +27,9 @@ export interface PeriodRecordVO {
   recordModeLabel?: string;
   bizYearMonth?: string;
   phaseName?: string;
+  reportFrom?: string;
+  reportTo?: string;
+  sourceSnapshot?: string;
   reportDate?: string;
   progressSummary?: string;
   equipmentUsage?: string;
@@ -44,11 +47,16 @@ export interface PeriodRecordForm {
   recordMode?: string;
   bizYearMonth?: string;
   phaseName?: string;
+  reportFrom?: string;
+  reportTo?: string;
+  sourceSnapshot?: string;
   reportDate?: string;
   progressSummary?: string;
   equipmentUsage?: string;
   personnelNote?: string;
   remark?: string;
+  personnelLines?: PeriodRecordPersonnelLine[];
+  equipmentLines?: PeriodRecordEquipmentLine[];
 }
 
 export interface PeriodRecordQuery {
@@ -94,3 +102,19 @@ export interface GenerateStageForm {
 export const generateStageReport = (data: GenerateStageForm): AxiosPromise<number> => {
   return request({ url: '/rpm/project/periodRecord/generateStage', method: 'post', data });
 };
+
+export interface ReportPreviewForm {
+  projectId: string | number;
+  phaseName: string;
+  reportFrom: string;
+  reportTo: string;
+}
+
+export const previewPeriodReport = (data: ReportPreviewForm): AxiosPromise<PeriodRecordVO> =>
+  request({ url: '/rpm/project/periodRecord/previewReport', method: 'post', data });
+
+export const reusePreviousPeriod = (projectId: string | number, bizYearMonth: string): AxiosPromise<PeriodRecordVO> =>
+  request({ url: '/rpm/project/periodRecord/reusePrevious', method: 'get', params: { projectId, bizYearMonth } });
+
+export const savePeriodDraft = (data: PeriodRecordForm): AxiosPromise<string | number> =>
+  request({ url: '/rpm/project/periodRecord/saveDraft', method: 'post', data });

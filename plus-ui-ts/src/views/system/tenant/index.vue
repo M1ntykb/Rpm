@@ -210,12 +210,12 @@ const buttonLoading = ref(false);
 const loading = ref(true);
 const showSearch = ref(true);
 const ids = ref<Array<string | number>>([]);
-const selectedTenantIds = ref<string[]>([]);
+const selectedTenantIds = ref<Array<string | number>>([]);
 const single = ref(true);
 const multiple = ref(true);
 const total = ref(0);
 
-const isDefaultTenant = (tenantId?: string) => tenantId === DEFAULT_TENANT_ID;
+const isDefaultTenant = (tenantId?: string | number) => String(tenantId ?? '') === DEFAULT_TENANT_ID;
 
 const queryFormRef = ref<ElFormInstance>();
 const tenantFormRef = ref<ElFormInstance>();

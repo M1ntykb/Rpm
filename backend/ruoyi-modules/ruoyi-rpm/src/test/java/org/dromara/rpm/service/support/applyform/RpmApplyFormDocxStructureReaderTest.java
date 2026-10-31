@@ -30,6 +30,7 @@ class RpmApplyFormDocxStructureReaderTest {
     private static byte[] loadSampleDocx() throws Exception {
         // 优先 classpath 资源（CI 友好，已纳入 fixtures）
         String[] candidates = {
+            "/rpm/applyform/rpm_apply_members_sample.docx",
             "/rpm/applyform/科研项目申报表-科研项目管理系统.docx",
             "/rpm/applyform/rpm_apply_sample.docx"
         };

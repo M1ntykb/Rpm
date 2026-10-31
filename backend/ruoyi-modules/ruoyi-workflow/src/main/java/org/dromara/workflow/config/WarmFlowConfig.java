@@ -3,6 +3,7 @@ package org.dromara.workflow.config;
 import jakarta.annotation.PostConstruct;
 import org.dromara.warm.flow.core.FlowEngine;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.handler.WarmFlowDataFillHandler;
 import org.dromara.workflow.handler.WarmFlowTenantHandler;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,13 +17,14 @@ import org.springframework.context.annotation.Configuration;
 public class WarmFlowConfig {
 
     /**
-     * 挂载租户填充处理器（当前 warm-flow 1.8.5 该钩子空转，注册仅为未来启用兜底；
-     * 生产修复在 Outbox 消费者起流段退出租户忽略，见 RpmWorkflowOutboxConsumer）。
+     * 挂载租户与插入填充：TenantHandler 在 warm-flow 1.8.5 起流 INSERT 路径空转，
+     * 真正补 tenant_id 靠 {@link WarmFlowDataFillHandler}（WarmServiceImpl.save → insertFill）。
+     * Outbox 消费者起流段另需退出租户忽略（见 RpmWorkflowOutboxConsumer）。
      */
     @PostConstruct
-    public void initTenantHandler() {
+    public void initTenantAndDataFillHandlers() {
         FlowEngine.initTenantHandler(WarmFlowTenantHandler.class.getName());
+        FlowEngine.initDataFillHandler(WarmFlowDataFillHandler.class.getName());
     }
 
 }
-

@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Outbox 消费者：主库幂等起流 + 从库回写 {@code flowInstanceId}。
@@ -41,16 +40,16 @@ public class RpmWorkflowOutboxConsumer {
         }
         Date now = new Date();
         Date staleBefore = staleBefore(now);
-        AtomicInteger processed = new AtomicInteger();
-        TenantHelper.ignore(() -> RpmDataPermissionIgnores.ignore("workflow-outbox:scan", () -> {
-            List<Long> ids = outboxMapper.selectDueIds(now, staleBefore, properties.getBatchSize());
-            for (Long id : ids) {
-                if (processById(id)) {
-                    processed.incrementAndGet();
-                }
+        List<Long> ids = TenantHelper.ignore(() ->
+            RpmDataPermissionIgnores.ignore("workflow-outbox:scan", () ->
+                outboxMapper.selectDueIds(now, staleBefore, properties.getBatchSize())));
+        int processed = 0;
+        for (Long id : ids) {
+            if (processById(id)) {
+                processed++;
             }
-        }));
-        return processed.get();
+        }
+        return processed;
     }
 
     public boolean processById(Long outboxId) {
@@ -93,9 +92,11 @@ public class RpmWorkflowOutboxConsumer {
                 row.setFlowInstanceId(startedInstanceId);
             }
             Long instanceId = startedInstanceId;
-            withTenant(row.getTenantId(), () ->
+            // 后台回写没有 HTTP 登录上下文，按已认领的实体和租户定位即可；
+            // 只忽略用户数据范围，保留租户过滤，且不得把扫描阶段的 ignore 带入起流。
+            withTenant(row.getTenantId(), () -> RpmDataPermissionIgnores.ignore("workflow-outbox:write-back", () ->
                 slaveTransactionHelper.runInNewSlaveTransaction(() ->
-                    writeBack.writeFlowInstanceId(parseEntityType(row.getEntityType()), row.getEntityId(), instanceId)));
+                    writeBack.writeFlowInstanceId(parseEntityType(row.getEntityType()), row.getEntityId(), instanceId))));
             markSucceeded(row, instanceId);
             if (row.getAttemptCount() != null && row.getAttemptCount() > 1) {
                 log.info("[workflow-outbox] workflow_outbox_start_retry_total outboxId={} attempts={}",
@@ -212,18 +213,20 @@ public class RpmWorkflowOutboxConsumer {
     }
 
     private <T> T withTenant(String tenantId, java.util.function.Supplier<T> action) {
-        if (StringUtils.isBlank(tenantId) || !tenantEnabled()) {
+        String tid = StringUtils.blankToDefault(tenantId, RpmWorkflowOutboxKeys.DEFAULT_TENANT);
+        if (!tenantEnabled()) {
             return action.get();
         }
-        return TenantHelper.dynamic(tenantId, action);
+        return TenantHelper.dynamic(tid, action);
     }
 
     private void withTenant(String tenantId, Runnable action) {
-        if (StringUtils.isBlank(tenantId) || !tenantEnabled()) {
+        String tid = StringUtils.blankToDefault(tenantId, RpmWorkflowOutboxKeys.DEFAULT_TENANT);
+        if (!tenantEnabled()) {
             action.run();
             return;
         }
-        TenantHelper.dynamic(tenantId, action);
+        TenantHelper.dynamic(tid, action);
     }
 
     private static boolean tenantEnabled() {

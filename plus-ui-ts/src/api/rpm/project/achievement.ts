@@ -31,11 +31,15 @@ export interface AchievementForm {
   remark?: string;
 }
 
-export const listAchievement = (query?: Record<string, any>): AxiosPromise<AchievementVO[]> => {
+export const listAchievement = (
+  query?: Record<string, any>,
+  opts?: { silentError?: boolean }
+): AxiosPromise<AchievementVO[]> => {
   return request({
     url: '/rpm/project/achievement/list',
     method: 'get',
-    params: query
+    params: query,
+    silentError: opts?.silentError
   });
 };
 

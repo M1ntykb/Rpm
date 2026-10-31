@@ -2,11 +2,13 @@ package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.domain.RpmProject;
+import org.dromara.rpm.domain.bo.RpmHistoricalArchiveSaveBo;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.service.IRpmProjectClosureService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
+import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveErrorMessages;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
@@ -22,6 +24,8 @@ import java.util.Date;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +88,32 @@ class RpmHistoricalProjectArchiveServiceImplTest {
 
         verify(projectMapper).updateById(any(RpmProject.class));
         verify(statusLogService).save(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+
+    @Test
+    void saveSupplement_shouldEnforceWriteAffiliated_beforeHistoricalWritable() {
+        // HISTORICAL_DRAFT 在 ensureHistoricalArchiveWritable 会直接 return，须先写归属守卫
+        RpmHistoricalArchiveSaveBo bo = new RpmHistoricalArchiveSaveBo();
+        bo.setProjectId(PID);
+        doThrow(RpmApprovalErrorMessages.projectNotFound())
+            .when(projectService).ensureProjectWriteAffiliated(PID);
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.saveSupplement(bo));
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
+        verify(projectService).ensureProjectWriteAffiliated(PID);
+        verify(projectService, never()).ensureHistoricalArchiveWritable(PID);
+        verify(projectMapper, never()).selectByIdForUpdate(PID);
+    }
+
+    @Test
+    void confirmSupplement_shouldEnforceWriteAffiliated() {
+        doThrow(RpmApprovalErrorMessages.projectNotFound())
+            .when(projectService).ensureProjectWriteAffiliated(PID);
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.confirmSupplement(PID));
+        assertEquals(RpmApprovalErrorMessages.CODE_PROJECT_NOT_FOUND, ex.getCode());
+        verify(projectService).ensureProjectWriteAffiliated(PID);
+        verify(projectService, never()).ensureHistoricalArchiveWritable(PID);
     }
 
     private static RpmProject historicalDraft() {

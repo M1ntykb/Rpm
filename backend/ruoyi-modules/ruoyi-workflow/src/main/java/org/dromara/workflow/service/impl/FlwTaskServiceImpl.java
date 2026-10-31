@@ -45,6 +45,7 @@ import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.warm.flow.orm.mapper.FlowTaskMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.common.FlowInternalBypassFlags;
 import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.common.constant.FlowConstant;
 import org.dromara.workflow.common.enums.TaskAssigneeType;
@@ -537,10 +538,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         if (ObjectUtil.isNull(task)) {
             throw new ServiceException("任务不存在！");
         }
-        Map<String, Object> incoming = bo.getVariables();
-        incoming.remove(VAR_IGNORE);
-        incoming.remove(VAR_IGNORE_DEPUTE);
-        incoming.remove(VAR_IGNORE_COOPERATE);
+        FlowInternalBypassFlags.strip(bo.getVariables());
         assertTaskHandleAccess(taskId, false);
         Instance inst = insService.getById(task.getInstanceId());
         BusinessStatusEnum.checkBackStatus(inst.getFlowStatus());

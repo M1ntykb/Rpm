@@ -53,7 +53,7 @@ public final class RpmApplyConfigErrorMessages {
 
     public static final String RULE_NOT_FOUND = "申报规则不存在";
     public static final String RULE_CHECK_TYPE_INVALID =
-        "校验类型无效，允许：[REQUIRED, MIN, MAX, RANGE, REGEX, ENUM]";
+        "校验类型无效，允许：[REQUIRED, MIN, MAX, RANGE, REGEX, ENUM, MATERIAL_REQUIRED]";
     public static final String RULE_CATEGORY_REQUIRED = "项目类别不能为空";
     public static final String RULE_STAGE_REQUIRED = "适用阶段不能为空";
     public static final String RULE_CODE_DUPLICATE = "规则编码已存在：{}";

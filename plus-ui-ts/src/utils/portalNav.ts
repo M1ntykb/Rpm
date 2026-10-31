@@ -1,4 +1,4 @@
-import { RouteRecordRaw } from 'vue-router';
+import { LocationQueryRaw, RouteRecordRaw } from 'vue-router';
 import { getNormalPath } from '@/utils/ruoyi';
 import { isHttp } from '@/utils/validate';
 
@@ -11,7 +11,7 @@ export interface PortalMegaItem {
 
 export interface PortalLeafTarget {
   path: string;
-  query?: Record<string, unknown>;
+  query?: LocationQueryRaw;
 }
 
 export interface PortalMegaSection {
@@ -156,7 +156,7 @@ export const resolveSingleLeafTarget = (root: RouteRecordRaw | undefined): Porta
   try {
     const parsed = typeof leaf.query === 'string' ? JSON.parse(leaf.query) : leaf.query;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return { path: leaf.path, query: parsed as Record<string, unknown> };
+      return { path: leaf.path, query: parsed as LocationQueryRaw };
     }
   } catch {
     // 菜单 query 非法时仍进页面，忽略 query

@@ -42,7 +42,8 @@ public class RpmWorkflowOutboxOpsController extends BaseController {
     }
 
     /**
-     * 死信重放：DEAD → PENDING，默认重置 attempt_count，随后异步起流。
+     * 人工重试：待发送、失败或死信命令重新投递，默认重置 attempt_count。
+     * 已有关联实例时仅恢复业务回写，不重复起流。
      */
     @SaCheckRole(value = {TenantConstants.SUPER_ADMIN_ROLE_KEY, ROLE_RPM_ADMIN}, mode = SaMode.OR)
     @Log(title = "工作流Outbox重放", businessType = BusinessType.UPDATE)

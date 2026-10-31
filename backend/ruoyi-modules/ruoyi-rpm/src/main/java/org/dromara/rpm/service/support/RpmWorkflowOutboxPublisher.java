@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.Date;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
@@ -66,7 +65,9 @@ public class RpmWorkflowOutboxPublisher {
         row.setStatus(RpmWorkflowOutboxStatus.PENDING);
         row.setAttemptCount(0);
         row.setMaxAttempts(properties.getMaxAttempts());
-        row.setNextRetryTime(new Date());
+        // 首次投递立即可认领。DATETIME(0) 会把毫秒舍入到下一秒，
+        // 写入当前时间可能让 after-commit 首次认领误判为尚未到期。
+        row.setNextRetryTime(null);
         captureInitiator(row);
         try {
             outboxMapper.insert(row);

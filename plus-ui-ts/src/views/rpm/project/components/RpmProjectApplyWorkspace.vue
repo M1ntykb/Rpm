@@ -98,9 +98,7 @@
             }}</el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="[addPerm]" type="primary" plain icon="Plus" @click="handleAdd">{{
-              t('projectApply.actions.addDraft')
-            }}</el-button>
+            <el-button v-hasPermi="[addPerm]" type="primary" plain icon="Plus" @click="handleAdd">{{ t('projectApply.actions.addDraft') }}</el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button v-hasPermi="['rpm:project:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">
@@ -191,7 +189,8 @@
                 type="primary"
                 icon="Edit"
                 @click="handleUpdate(scope.row)"
-              >{{ t('projectApply.actions.edit') }}</el-button>
+                >{{ t('projectApply.actions.edit') }}</el-button
+              >
               <el-button
                 v-if="scope.row.editable && scope.row.applyStatus === '0'"
                 v-hasPermi="['rpm:project:remove']"
@@ -271,14 +270,7 @@
               </div>
             </template>
             <template #actions>
-              <el-button
-                v-if="row.editable"
-                v-hasPermi="['rpm:project:edit']"
-                link
-                type="primary"
-                size="small"
-                @click="handleUpdate(row)"
-              >
+              <el-button v-if="row.editable" v-hasPermi="['rpm:project:edit']" link type="primary" size="small" @click="handleUpdate(row)">
                 {{ t('projectApply.actions.edit') }}
               </el-button>
               <el-button
@@ -293,11 +285,7 @@
               </el-button>
             </template>
             <template #more>
-              <el-dropdown-item
-                v-if="row.editable && row.applyStatus === '0'"
-                v-hasPermi="['rpm:project:submitPre']"
-                @click="handleSubmitPre(row)"
-              >
+              <el-dropdown-item v-if="row.editable && row.applyStatus === '0'" v-hasPermi="['rpm:project:submitPre']" @click="handleSubmitPre(row)">
                 {{ t('projectApply.actions.submitPre') }}
               </el-dropdown-item>
               <el-dropdown-item
@@ -321,295 +309,317 @@
       :title="dialog.title"
       :width="dialogWidth"
       :top="dialogTop"
+      :close-on-click-modal="!applicationBusy"
+      :close-on-press-escape="!applicationBusy"
+      :show-close="!applicationBusy"
       append-to-body
       destroy-on-close
     >
-      <el-form ref="formRef" :model="form" :rules="formRules" :label-width="formLabelWidth">
+      <ProjectCorrectionHistory v-if="form.projectId" :project-id="form.projectId" @locate="locateCorrection" />
+      <section v-if="checkState !== 'idle'" class="mb-4" aria-live="polite">
+        <el-alert v-if="checkState === 'passed'" :title="t('rpmApplyContinuity.checkPassed')" type="success" :closable="false" show-icon />
+        <el-alert v-else-if="checkState === 'error'" :title="t('rpmApplyContinuity.checkFailed')" type="warning" :closable="false" show-icon />
+        <template v-else-if="checkIssues.length">
+          <p>{{ t('rpmApplyContinuity.checkTitle') }}（{{ checkIssues.length }}）</p>
+          <p class="text-sm text-[var(--el-text-color-secondary)]">{{ t('rpmApplyContinuity.checkHint') }}</p>
+          <ul class="m-0 pl-5">
+            <li v-for="(issue, index) in checkIssues" :key="issue.ruleCode + ':' + index">
+              <el-button v-if="issue.fieldCode" class="apply-issue-link" link type="danger" @click="locateIssue(issue.fieldCode)">{{
+                issue.message
+              }}</el-button>
+              <span v-else>{{ issue.message }}</span>
+            </li>
+          </ul>
+        </template>
+      </section>
+      <el-form v-loading="applicationBusy" ref="formRef" :model="form" :rules="formRules" :label-width="formLabelWidth">
         <el-tabs v-model="applyFormTab">
           <el-tab-pane :label="t('projectApply.form.tabs.basic')" name="basic">
             <el-row :gutter="16">
-          <el-col :xs="24" :span="12">
-            <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
-              <el-input v-model="form.projectName" :placeholder="t('projectApply.form.projectName.placeholder')" maxlength="200" show-word-limit />
-            </el-form-item>
-          </el-col>
-          <el-col :xs="24" :span="12">
-            <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
-              <el-input
-                :model-value="isSpecial ? t('rpmSpecial.categoryLocked') : form.projectCategory === 'C' ? t('projectApply.form.projectCategory.cLocked') : form.projectCategory"
-                disabled
-              />
-              <div class="text-gray-400 text-xs mt-1">
-                {{
-                  isSpecial
-                    ? t('rpmSpecial.categoryHelp')
-                    : form.projectCategory && form.projectCategory !== 'C'
-                      ? t('projectApply.form.projectCategory.legacyHint')
-                      : t('projectApply.form.projectCategory.cHelp')
-                }}
-              </div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.subjectAttribute.label')" prop="subjectAttribute">
-              <el-select v-model="form.subjectAttribute" :placeholder="t('projectApply.form.subjectAttribute.placeholder')">
-                <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
-              </el-select>
-              <!-- 「其他」课题属性：附带自定义内容，提交时拼入备注 -->
-              <el-input
-                v-if="form.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER"
-                v-model="subjectAttrOtherText"
-                class="mt-2"
-                maxlength="50"
-                show-word-limit
-                clearable
-                :placeholder="t('projectApply.form.subjectAttribute.otherInputPlaceholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.reportingUnit.label')" prop="reportingUnit">
-              <el-input
-                v-model="form.reportingUnit"
-                :placeholder="t('projectApply.form.reportingUnit.placeholder')"
-                maxlength="200"
-                show-word-limit
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.applyFillDate.label')" prop="applyFillDate">
-              <el-date-picker
-                v-model="form.applyFillDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                :placeholder="t('projectApply.form.applyFillDate.placeholder')"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.applicantName.label')" prop="applicantName">
-              <el-input
-                v-model="form.applicantName"
-                :placeholder="t('projectApply.form.applicantName.placeholder')"
-                maxlength="100"
-                show-word-limit
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.plan.label')" prop="planId">
-              <el-select v-model="form.planId" :placeholder="t('projectApply.form.plan.placeholder')" filterable clearable style="width: 100%">
-                <el-option v-for="p in filteredPlanOptions" :key="p.planId" :label="formatPlanLabel(p)" :value="p.planId" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
-              <el-select
-                v-model="form.undertakingDeptId"
-                filterable
-                clearable
-                :placeholder="t('projectApply.form.undertakingDept.placeholder')"
-                style="width: 100%"
-                @change="onDeptChange"
-              >
-                <el-option
-                  v-for="d in membershipDeptOptions"
-                  :key="d.deptId"
-                  :label="d.deptName"
-                  :value="d.deptId"
-                />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.leaderUserId.label')" prop="leaderUserId">
-              <el-select v-model="form.leaderUserId" :placeholder="t('projectApply.form.leaderUserId.placeholder')" filterable clearable>
-                <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.planStartDate.label')" prop="planStartDate">
-              <el-date-picker
-                v-model="form.planStartDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                :placeholder="t('projectApply.form.planStartDate.placeholder')"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.planEndDate.label')" prop="planEndDate">
-              <el-date-picker
-                v-model="form.planEndDate"
-                type="date"
-                value-format="YYYY-MM-DD"
-                :placeholder="t('projectApply.form.planEndDate.placeholder')"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.totalBudgetAmount.label')" prop="totalBudgetAmount">
-              <el-input-number
-                :model-value="totalBudgetWanFromExpense"
-                :min="0"
-                :precision="2"
-                :step="0.1"
-                disabled
-                controls-position="right"
-                class="budget-wan-readonly"
-                style="width: 100%"
-              />
-              <div class="text-gray-400 text-xs">{{ t('projectApply.form.totalBudgetAmount.help') }}</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="t('projectApply.form.appliedBudgetAmount.label')" prop="appliedBudgetAmount">
-              <el-input-number
-                :model-value="appliedBudgetWan"
-                :min="0"
-                :precision="2"
-                :step="0.1"
-                disabled
-                controls-position="right"
-                class="budget-wan-readonly"
-                style="width: 100%"
-              />
-              <div class="text-gray-400 text-xs">{{ t('projectApply.form.appliedBudgetAmount.help') }}</div>
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.keywords.label')" prop="keywords">
-              <el-input v-model="form.keywords" maxlength="300" show-word-limit :placeholder="t('projectApply.form.keywords.placeholder')" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+              <el-col :xs="24" :span="12">
+                <el-form-item :label="t('projectApply.form.projectName.label')" prop="projectName">
+                  <el-input
+                    v-model="form.projectName"
+                    :placeholder="t('projectApply.form.projectName.placeholder')"
+                    maxlength="200"
+                    show-word-limit
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :span="12">
+                <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
+                  <el-input
+                    :model-value="
+                      isSpecial
+                        ? t('rpmSpecial.categoryLocked')
+                        : form.projectCategory === 'C'
+                          ? t('projectApply.form.projectCategory.cLocked')
+                          : form.projectCategory
+                    "
+                    disabled
+                  />
+                  <div class="text-gray-400 text-xs mt-1">
+                    {{
+                      isSpecial
+                        ? t('rpmSpecial.categoryHelp')
+                        : form.projectCategory && form.projectCategory !== 'C'
+                          ? t('projectApply.form.projectCategory.legacyHint')
+                          : t('projectApply.form.projectCategory.cHelp')
+                    }}
+                  </div>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.subjectAttribute.label')" prop="subjectAttribute">
+                  <el-select v-model="form.subjectAttribute" :placeholder="t('projectApply.form.subjectAttribute.placeholder')">
+                    <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
+                  </el-select>
+                  <!-- 「其他」课题属性：附带自定义内容，提交时拼入备注 -->
+                  <el-input
+                    v-if="form.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER"
+                    v-model="subjectAttrOtherText"
+                    class="mt-2"
+                    maxlength="50"
+                    show-word-limit
+                    clearable
+                    :placeholder="t('projectApply.form.subjectAttribute.otherInputPlaceholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.reportingUnit.label')" prop="reportingUnit">
+                  <el-input
+                    v-model="form.reportingUnit"
+                    :placeholder="t('projectApply.form.reportingUnit.placeholder')"
+                    maxlength="200"
+                    show-word-limit
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.applyFillDate.label')" prop="applyFillDate">
+                  <el-date-picker
+                    v-model="form.applyFillDate"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    :placeholder="t('projectApply.form.applyFillDate.placeholder')"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.applicantName.label')" prop="applicantName">
+                  <el-input
+                    v-model="form.applicantName"
+                    :placeholder="t('projectApply.form.applicantName.placeholder')"
+                    maxlength="100"
+                    show-word-limit
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.plan.label')" prop="planId">
+                  <el-select v-model="form.planId" :placeholder="t('projectApply.form.plan.placeholder')" filterable clearable style="width: 100%">
+                    <el-option v-for="p in filteredPlanOptions" :key="p.planId" :label="formatPlanLabel(p)" :value="p.planId" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.undertakingDept.label')" prop="undertakingDeptId">
+                  <el-select
+                    v-model="form.undertakingDeptId"
+                    filterable
+                    clearable
+                    :placeholder="t('projectApply.form.undertakingDept.placeholder')"
+                    style="width: 100%"
+                    @change="onDeptChange"
+                  >
+                    <el-option v-for="d in membershipDeptOptions" :key="d.deptId" :label="d.deptName" :value="d.deptId" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.leaderUserId.label')" prop="leaderUserId">
+                  <el-select v-model="form.leaderUserId" :placeholder="t('projectApply.form.leaderUserId.placeholder')" filterable clearable>
+                    <el-option v-for="u in leaderOptions" :key="u.userId" :label="u.nickName" :value="u.userId" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.planStartDate.label')" prop="planStartDate">
+                  <el-date-picker
+                    v-model="form.planStartDate"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    :placeholder="t('projectApply.form.planStartDate.placeholder')"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.planEndDate.label')" prop="planEndDate">
+                  <el-date-picker
+                    v-model="form.planEndDate"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    :placeholder="t('projectApply.form.planEndDate.placeholder')"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.totalBudgetAmount.label')" prop="totalBudgetAmount">
+                  <el-input-number
+                    :model-value="totalBudgetWanFromExpense"
+                    :min="0"
+                    :precision="2"
+                    :step="0.1"
+                    disabled
+                    controls-position="right"
+                    class="budget-wan-readonly"
+                    style="width: 100%"
+                  />
+                  <div class="text-gray-400 text-xs">{{ t('projectApply.form.totalBudgetAmount.help') }}</div>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="t('projectApply.form.appliedBudgetAmount.label')" prop="appliedBudgetAmount">
+                  <el-input-number
+                    :model-value="appliedBudgetWan"
+                    :min="0"
+                    :precision="2"
+                    :step="0.1"
+                    disabled
+                    controls-position="right"
+                    class="budget-wan-readonly"
+                    style="width: 100%"
+                  />
+                  <div class="text-gray-400 text-xs">{{ t('projectApply.form.appliedBudgetAmount.help') }}</div>
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.keywords.label')" prop="keywords">
+                  <el-input v-model="form.keywords" maxlength="300" show-word-limit :placeholder="t('projectApply.form.keywords.placeholder')" />
+                </el-form-item>
+              </el-col>
+            </el-row>
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.body')" name="body">
             <el-row :gutter="16">
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.backgroundNecessity.label')" prop="backgroundNecessity">
-              <el-input
-                v-model="form.backgroundNecessity"
-                type="textarea"
-                :rows="6"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.backgroundNecessity.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.researchFoundation.label')" prop="researchFoundation">
-              <el-input
-                v-model="form.researchFoundation"
-                type="textarea"
-                :rows="5"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.researchFoundation.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.progressPlan.label')" prop="progressPlan">
-              <el-input
-                v-model="form.progressPlan"
-                type="textarea"
-                :rows="5"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.progressPlan.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.expectedTarget.label')" prop="expectedTarget">
-              <el-input
-                v-model="form.expectedTarget"
-                type="textarea"
-                :rows="5"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.expectedTarget.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.researchSummary.label')" prop="researchSummary">
-              <el-input
-                v-model="form.researchSummary"
-                type="textarea"
-                :rows="8"
-                maxlength="8000"
-                show-word-limit
-                :placeholder="t('projectApply.form.researchSummary.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.innovationPoints.label')" prop="innovationPoints">
-              <el-input
-                v-model="form.innovationPoints"
-                type="textarea"
-                :rows="6"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.innovationPoints.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.technicalRoute.label')" prop="technicalRoute">
-              <el-input
-                v-model="form.technicalRoute"
-                type="textarea"
-                :rows="6"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.technicalRoute.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.expectedBenefits.label')" prop="expectedBenefits">
-              <el-input
-                v-model="form.expectedBenefits"
-                type="textarea"
-                :rows="5"
-                maxlength="4000"
-                show-word-limit
-                :placeholder="t('projectApply.form.expectedBenefits.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="24">
-            <el-form-item :label="t('projectApply.form.remark.label')" prop="remark">
-              <el-input
-                v-model="form.remark"
-                type="textarea"
-                :rows="2"
-                maxlength="500"
-                show-word-limit
-                :placeholder="t('projectApply.form.remark.placeholder')"
-              />
-            </el-form-item>
-          </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.backgroundNecessity.label')" prop="backgroundNecessity">
+                  <el-input
+                    v-model="form.backgroundNecessity"
+                    type="textarea"
+                    :rows="6"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.backgroundNecessity.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.researchFoundation.label')" prop="researchFoundation">
+                  <el-input
+                    v-model="form.researchFoundation"
+                    type="textarea"
+                    :rows="5"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.researchFoundation.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.progressPlan.label')" prop="progressPlan">
+                  <el-input
+                    v-model="form.progressPlan"
+                    type="textarea"
+                    :rows="5"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.progressPlan.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.expectedTarget.label')" prop="expectedTarget">
+                  <el-input
+                    v-model="form.expectedTarget"
+                    type="textarea"
+                    :rows="5"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.expectedTarget.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.researchSummary.label')" prop="researchSummary">
+                  <el-input
+                    v-model="form.researchSummary"
+                    type="textarea"
+                    :rows="8"
+                    maxlength="8000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.researchSummary.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.innovationPoints.label')" prop="innovationPoints">
+                  <el-input
+                    v-model="form.innovationPoints"
+                    type="textarea"
+                    :rows="6"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.innovationPoints.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.technicalRoute.label')" prop="technicalRoute">
+                  <el-input
+                    v-model="form.technicalRoute"
+                    type="textarea"
+                    :rows="6"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.technicalRoute.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.expectedBenefits.label')" prop="expectedBenefits">
+                  <el-input
+                    v-model="form.expectedBenefits"
+                    type="textarea"
+                    :rows="5"
+                    maxlength="4000"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.expectedBenefits.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <el-form-item :label="t('projectApply.form.remark.label')" prop="remark">
+                  <el-input
+                    v-model="form.remark"
+                    type="textarea"
+                    :rows="2"
+                    maxlength="500"
+                    show-word-limit
+                    :placeholder="t('projectApply.form.remark.placeholder')"
+                  />
+                </el-form-item>
+              </el-col>
             </el-row>
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.members')" name="members">
-            <apply-form-members-section
-              v-model:member-list="form.memberList"
-              :dept-options="deptOptions"
-              :default-dept-id="form.undertakingDeptId"
-            />
+            <apply-form-members-section v-model:member-list="form.memberList" :dept-options="deptOptions" :default-dept-id="form.undertakingDeptId" />
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.budget')" name="budget">
@@ -673,8 +683,14 @@
           </el-tab-pane>
 
           <el-tab-pane :label="t('projectApply.form.tabs.attachment')" name="attachment">
+            <el-alert v-if="!form.projectId" type="info" :closable="false" :title="t('rpmApplyContinuity.uploadHint')" class="mb-3">
+              <el-button :loading="buttonLoading" type="primary" plain @click="persistForm(false)">{{
+                t('rpmApplyContinuity.createForUpload')
+              }}</el-button>
+            </el-alert>
             <el-form-item :label="t('projectApply.form.applyAttachment.label')" prop="applyAttachmentOssIds">
               <FileUpload
+                v-if="form.projectId"
                 v-model="form.applyAttachmentOssIds"
                 :upload-url="rpmOssUploadUrl"
                 :data="rpmOssData"
@@ -717,12 +733,40 @@
               </div>
             </el-form-item>
           </el-tab-pane>
+          <el-tab-pane
+            v-if="form.projectId && auth.hasPermi('rpm:projectFile:list')"
+            :label="t('rpmApplyContinuity.materialTab')"
+            name="materials"
+            lazy
+          >
+            <ProjectFilePage :key="String(form.projectId)" :project-id="form.projectId" embedded @changed="invalidateCheck" />
+          </el-tab-pane>
         </el-tabs>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">{{ t('projectApply.dialog.confirm') }}</el-button>
-          <el-button @click="cancel">{{ t('projectApply.dialog.cancel') }}</el-button>
+          <el-button :loading="buttonLoading" :disabled="applicationBusy" type="primary" @click="submitForm">{{
+            t('rpmApplyContinuity.saveContinue')
+          }}</el-button>
+          <el-button :loading="buttonLoading || checkLoading" @click="saveAndCheck">{{ t('rpmApplyContinuity.precheck') }}</el-button>
+          <el-button
+            v-if="isDraftApplyForm && auth.hasPermi('rpm:project:submitPre')"
+            :loading="buttonLoading || checkLoading"
+            type="warning"
+            @click="submitSavedApplication('1')"
+            >{{ t('rpmApplyContinuity.submitPre') }}</el-button
+          >
+          <el-button
+            v-else-if="form.applyStatus === '1' && auth.hasPermi('rpm:project:submitFormal')"
+            :loading="buttonLoading || checkLoading"
+            type="warning"
+            @click="submitSavedApplication('2')"
+            >{{ t('rpmApplyContinuity.submitFormal') }}</el-button
+          >
+          <el-button :loading="buttonLoading" :disabled="applicationBusy" @click="persistForm(true)">{{
+            t('rpmApplyContinuity.saveClose')
+          }}</el-button>
+          <el-button :disabled="applicationBusy" @click="cancel">{{ t('projectApply.dialog.cancel') }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -736,13 +780,10 @@
       class="project-readonly-detail-drawer"
     >
       <div v-loading="detailDrawer.loading" class="readonly-detail-body">
-        <el-descriptions v-if="detailDrawer.data" :column="isMobile ? 1 : 2" border>
-          <el-descriptions-item :label="t('projectApply.tableColumns.projectNo')">{{
-            detailDrawer.data.projectNo || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.tableColumns.projectName')">{{
-            detailDrawer.data.projectName || '-'
-          }}</el-descriptions-item>
+        <el-empty v-if="!detailDrawer.loading && !detailDrawer.data" :description="t('projectApply.detailDrawer.loadFailed')" />
+        <el-descriptions v-else-if="detailDrawer.data" :column="isMobile ? 1 : 2" border>
+          <el-descriptions-item :label="t('projectApply.tableColumns.projectNo')">{{ detailDrawer.data.projectNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.projectName')">{{ detailDrawer.data.projectName || '-' }}</el-descriptions-item>
           <el-descriptions-item v-if="!isSpecial" :label="t('projectApply.tableColumns.category')">
             <dict-tag :options="rpm_project_category" :value="detailDrawer.data.projectCategory" />
           </el-descriptions-item>
@@ -757,9 +798,7 @@
               <dict-tag :options="rpm_project_status" :value="detailDrawer.data.projectStatus" />
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.tableColumns.leader')">{{
-            detailDrawer.data.leaderNickName || '-'
-          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.leader')">{{ detailDrawer.data.leaderNickName || '-' }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectApply.tableColumns.applicantName')">{{
             detailDrawer.data.applicantName || '-'
           }}</el-descriptions-item>
@@ -772,12 +811,8 @@
           <el-descriptions-item :label="t('projectApply.form.planStartDate.label')">{{
             detailDrawer.data.planStartDate || '-'
           }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.form.planEndDate.label')">{{
-            detailDrawer.data.planEndDate || '-'
-          }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.tableColumns.createTime')">{{
-            detailDrawer.data.createTime || '-'
-          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.planEndDate.label')">{{ detailDrawer.data.planEndDate || '-' }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.tableColumns.createTime')">{{ detailDrawer.data.createTime || '-' }}</el-descriptions-item>
           <el-descriptions-item :label="t('projectApply.form.applyFillDate.label')">{{
             detailDrawer.data.applyFillDate || '-'
           }}</el-descriptions-item>
@@ -792,14 +827,7 @@
           }}</el-descriptions-item>
         </el-descriptions>
         <div v-if="detailDrawer.data?.editable" class="readonly-detail-actions">
-          <el-button
-            v-hasPermi="['rpm:project:edit']"
-            type="primary"
-            plain
-            size="small"
-            icon="Edit"
-            @click="handleUpdate(detailDrawer.data!)"
-          >
+          <el-button v-hasPermi="['rpm:project:edit']" type="primary" plain size="small" icon="Edit" @click="handleUpdate(detailDrawer.data!)">
             {{ t('projectApply.actions.edit') }}
           </el-button>
         </div>
@@ -824,6 +852,12 @@
 
 <script setup lang="ts">
 import { listProject, getProject, delProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
+import { previewApplyCheck, type ApplyCheckIssue } from '@/api/rpm/project/applyCheck';
+import ProjectCorrectionHistory from '@/components/rpm/ProjectCorrectionHistory.vue';
+import ProjectFilePage from '@/views/rpm/project/projectFile/index.vue';
+import { resolveApplyIssueTarget } from '@/utils/rpm/applyIssueTarget';
+import auth from '@/plugins/auth';
+import type { ProjectCorrectionItem } from '@/api/rpm/project/correction';
 import { parseApplyFormFromAttachment, recordApplyFormParseApply, type ApplyFormParseVO } from '@/api/rpm/project/applyForm';
 import { listByIds as listOssByIds } from '@/api/system/oss';
 import type { OssVO } from '@/api/system/oss/types';
@@ -952,6 +986,12 @@ const projectCategorySelectOptions = computed(() => {
 
 const dataList = ref<ProjectVO[]>([]);
 const buttonLoading = ref(false);
+const checkLoading = ref(false);
+const checkState = ref<'idle' | 'issues' | 'passed' | 'error'>('idle');
+const checkIssues = ref<ApplyCheckIssue[]>([]);
+const submittingApplication = ref(false);
+const applicationBusy = computed(() => buttonLoading.value || checkLoading.value || submittingApplication.value);
+let checkVersion = 0;
 const loading = ref(true);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
@@ -1068,12 +1108,8 @@ const isDraftApplyForm = computed(() => {
   return s == null || s === '' || s === '0';
 });
 
-const rpmOssUploadUrl = computed(() =>
-  form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
-const rpmOssData = computed(() =>
-  form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM' } : {}
-);
+const rpmOssUploadUrl = computed(() => (form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
+const rpmOssData = computed(() => (form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM' } : {}));
 
 const formRules = computed(() => (isDraftApplyForm.value ? buildDraftRules() : buildFullRules()));
 
@@ -1230,10 +1266,7 @@ const onParseProgressCancel = async () => {
  * 重新进入页面时按 project+oss 查活跃任务恢复进度（plan §6.4）。
  * 命中则打开进度对话框并接续轮询，避免重复提交（重复提交会被后端 409 拒绝）。
  */
-const resumeActiveParseIfNeeded = async (
-  projectId: string | number,
-  ossId: string | number
-): Promise<boolean> => {
+const resumeActiveParseIfNeeded = async (projectId: string | number, ossId: string | number): Promise<boolean> => {
   try {
     const res = await listActiveParseTasks(projectId, ossId);
     const list = (res.data as ApplyFormParseTaskVO[]) || [];
@@ -1371,6 +1404,13 @@ const detailDrawer = reactive<{
   data: null
 });
 
+/** 打开「修改」前关闭详情抽屉，避免空壳抽屉留在申报弹窗背后 */
+const closeDetailDrawer = () => {
+  detailDrawer.visible = false;
+  detailDrawer.loading = false;
+  detailDrawer.data = null;
+};
+
 const openDetailDrawer = async (row: ProjectVO) => {
   if (!row?.projectId) return;
   detailDrawer.visible = true;
@@ -1378,7 +1418,18 @@ const openDetailDrawer = async (row: ProjectVO) => {
   detailDrawer.data = null;
   try {
     const res = await getProject(row.projectId);
-    detailDrawer.data = res.data;
+    // 若期间已点「修改」关闭抽屉，勿再写回以免空抽屉重新出现
+    if (!detailDrawer.visible) return;
+    detailDrawer.data = res.data ?? null;
+    if (!detailDrawer.data) {
+      proxy?.$modal.msgWarning(t('projectApply.detailDrawer.loadFailed'));
+      closeDetailDrawer();
+    }
+  } catch {
+    if (detailDrawer.visible) {
+      proxy?.$modal.msgError(t('projectApply.detailDrawer.loadFailed'));
+      closeDetailDrawer();
+    }
   } finally {
     detailDrawer.loading = false;
   }
@@ -1536,10 +1587,7 @@ const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[
   for (const r of items) {
     const code = r.subjectCode != null ? String(r.subjectCode) : '';
     if (!isApplyBudgetOtherFamilyCode(code)) continue;
-    const amountWan =
-      r.amount != null
-        ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6
-        : Number(r.amountWan ?? 0);
+    const amountWan = r.amount != null ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : Number(r.amountWan ?? 0);
     const row: ApplyBudgetLine = {
       itemId: r.itemId,
       subjectCode: code,
@@ -1622,11 +1670,7 @@ const loadMembershipDepts = async () => {
   } catch {
     /* ignore */
   }
-  const ids = userStore.deptIds?.length
-    ? userStore.deptIds
-    : userStore.deptId != null && userStore.deptId !== ''
-      ? [userStore.deptId]
-      : [];
+  const ids = userStore.deptIds?.length ? userStore.deptIds : userStore.deptId != null && userStore.deptId !== '' ? [userStore.deptId] : [];
   if (!ids.length) {
     membershipDeptOptions.value = [];
     return;
@@ -1669,7 +1713,6 @@ const onDeptChange = () => {
     if (lab) form.value.reportingUnit = lab;
   }
 };
-
 
 const getList = async () => {
   loading.value = true;
@@ -1773,33 +1816,40 @@ const handleAdd = async () => {
 };
 
 const handleUpdate = async (row?: ProjectVO) => {
+  closeDetailDrawer();
   reset();
   const pid = row?.projectId ?? ids.value[0];
-  const res = await getProject(pid);
-  Object.assign(form.value, res.data);
-  applyKindLocks(form.value);
-  form.value.openExt = res.data.openExt || {};
-  form.value.coopExt = res.data.coopExt || {};
-  extractOtherFieldsFromRemark();
-  if (!form.value.memberList) {
-    form.value.memberList = [];
+  if (pid == null || pid === '') {
+    proxy?.$modal.msgWarning(t('projectManage.detailPage.missingId'));
+    return;
   }
-  await loadLeaders(form.value.undertakingDeptId);
-  await loadApplyBudgetForForm(pid);
-  await refreshParseAttachmentOptions();
-  dialog.visible = true;
-  dialog.title = form.value.applyStatus === '0' ? t('projectApply.dialog.titleDraft') : t('projectApply.dialog.titleFormal');
+  try {
+    const res = await getProject(pid);
+    Object.assign(form.value, res.data);
+    applyKindLocks(form.value);
+    form.value.openExt = res.data.openExt || {};
+    form.value.coopExt = res.data.coopExt || {};
+    extractOtherFieldsFromRemark();
+    if (!form.value.memberList) {
+      form.value.memberList = [];
+    }
+    await loadLeaders(form.value.undertakingDeptId);
+    await loadApplyBudgetForForm(pid);
+    await refreshParseAttachmentOptions();
+    dialog.visible = true;
+    dialog.title = form.value.applyStatus === '0' ? t('projectApply.dialog.titleDraft') : t('projectApply.dialog.titleFormal');
+  } catch {
+    proxy?.$modal.msgError(t('projectApply.detailDrawer.loadFailed'));
+  }
 };
 
-const persistForm = async () => {
+const persistForm = async (close = false): Promise<boolean> => {
+  if (buttonLoading.value) return false;
   applyKindLocks(form.value);
   mergeOtherFieldsIntoRemark();
   syncTotalFromLines();
-  const budgetPayload =
-    applyBudgetEditable.value && applyBudgetLines.value.length
-      ? prepareApplyBudgetLinesForSave(applyBudgetLines.value)
-      : [];
-  if (budgetPayload === null) return;
+  const budgetPayload = applyBudgetEditable.value && applyBudgetLines.value.length ? prepareApplyBudgetLinesForSave(applyBudgetLines.value) : [];
+  if (budgetPayload === null) return false;
   buttonLoading.value = true;
   try {
     if (form.value.projectId) {
@@ -1812,20 +1862,104 @@ const persistForm = async () => {
     } else {
       const res: any = await addProject(form.value);
       const newId = res.data as string | number;
+      // 先保留已创建的ID；预算保存失败时重试更新同一草稿，避免重复创建。
+      if (newId == null || newId === '') return false;
+      form.value.projectId = newId;
+      form.value.applyStatus = '0';
       if (newId != null && applyBudgetEditable.value && budgetPayload.length) {
         await saveApplyBudget(newId, budgetPayload);
         applyBudgetLines.value = budgetPayload;
       }
       proxy?.$modal.msgSuccess(t('projectApply.modal.success.add'));
     }
-    dialog.visible = false;
+    if (close) dialog.visible = false;
+    else await refreshParseAttachmentOptions();
     await getList();
+    return true;
   } finally {
     buttonLoading.value = false;
   }
 };
 
+const invalidateCheck = () => {
+  checkVersion++;
+  checkState.value = 'idle';
+  checkIssues.value = [];
+};
+
+const locateIssue = async (code: string) => {
+  const target = resolveApplyIssueTarget(code);
+  applyFormTab.value = target.tab === 'special' && !isSpecial.value ? 'basic' : target.tab;
+  await nextTick();
+  if (target.field) formRef.value?.scrollToField(target.field);
+};
+
+const locateCorrection = (item: ProjectCorrectionItem) => {
+  switch (item.targetType) {
+    case 'FIELD':
+      void locateIssue(item.targetCode);
+      break;
+    case 'MATERIAL':
+      void locateIssue('material:' + item.targetCode);
+      break;
+    case 'MEMBERS':
+      applyFormTab.value = 'members';
+      break;
+    case 'BUDGET':
+      applyFormTab.value = 'budget';
+      break;
+    default: {
+      const exhaustive: never = item.targetType;
+      throw new Error(String(exhaustive));
+    }
+  }
+};
+
+const checkSavedApplication = async (stage: '1' | '2'): Promise<boolean> => {
+  if (!form.value.projectId) return false;
+  await nextTick();
+  const version = checkVersion;
+  const projectId = form.value.projectId;
+  checkLoading.value = true;
+  try {
+    const response = await previewApplyCheck(projectId, stage);
+    if (version !== checkVersion || String(projectId) !== String(form.value.projectId)) return false;
+    checkIssues.value = response.data || [];
+    checkState.value = checkIssues.value.length ? 'issues' : 'passed';
+    return checkIssues.value.length === 0;
+  } catch {
+    if (version !== checkVersion) return false;
+    checkIssues.value = [];
+    checkState.value = 'error';
+    return false;
+  } finally {
+    checkLoading.value = false;
+  }
+};
+
+const saveAndCheck = async () => {
+  if (applicationBusy.value) return;
+  if (await persistForm(false)) await checkSavedApplication(isDraftApplyForm.value ? '1' : '2');
+};
+
+const submitSavedApplication = async (stage: '1' | '2') => {
+  if (applicationBusy.value) return;
+  submittingApplication.value = true;
+  try {
+    if (!(await persistForm(false)) || !(await checkSavedApplication(stage))) return;
+    const row = form.value as ProjectVO;
+    if (stage === '1') await handleSubmitPre(row);
+    else await handleSubmitFormal(row);
+    dialog.visible = false;
+  } finally {
+    submittingApplication.value = false;
+  }
+};
+
+watch([form, applyBudgetLines], invalidateCheck, { deep: true });
+
 const submitForm = () => {
+  if (applicationBusy.value) return;
   if (isDraftApplyForm.value) {
     persistForm();
     return;
@@ -1868,10 +2002,30 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dialog-footer .el-button + .el-button {
+  margin-left: 0;
+}
+.apply-issue-link {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+
 .mobile-card-clickable {
   cursor: pointer;
   border-radius: 12px;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
 }
 
 .mobile-card-clickable:active {

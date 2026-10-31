@@ -1,3 +1,5 @@
+import type { ProjectCorrectionItem } from '@/api/rpm/project/correction';
+
 export interface ApprovalManageVO extends BaseEntity {
   projectId?: string | number;
   projectNo?: string;
@@ -55,6 +57,7 @@ export interface ApprovalForm extends BaseEntity {
   committeeOpinion?: string;
   committeeDirectorOpinion?: string;
   remark?: string;
+  correctionItems?: ProjectCorrectionItem[];
 }
 
 /** 批量审批请求 */

@@ -84,23 +84,22 @@ public class RpmWorkflowOutboxOpsServiceImpl implements IRpmWorkflowOutboxOpsSer
             if (row == null) {
                 throw RpmApprovalErrorMessages.outboxNotFound();
             }
-            if (!RpmWorkflowOutboxStatus.DEAD.equals(row.getStatus())) {
-                throw RpmApprovalErrorMessages.outboxNotDead();
+            if (!RpmWorkflowOutboxStatus.MANUAL_RETRYABLE.contains(row.getStatus())) {
+                throw RpmApprovalErrorMessages.outboxNotRetryable();
             }
-            Date now = new Date();
             int n = outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
                 .set(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.PENDING)
-                .set(RpmWorkflowOutbox::getNextRetryTime, now)
+                .set(RpmWorkflowOutbox::getNextRetryTime, null)
                 .set(RpmWorkflowOutbox::getClaimToken, null)
                 .set(RpmWorkflowOutbox::getProcessedTime, null)
                 .set(resetAttemptCount, RpmWorkflowOutbox::getAttemptCount, 0)
                 .eq(RpmWorkflowOutbox::getOutboxId, outboxId)
-                .eq(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.DEAD));
+                .eq(RpmWorkflowOutbox::getStatus, row.getStatus()));
             if (n <= 0) {
-                throw RpmApprovalErrorMessages.outboxNotDead();
+                throw RpmApprovalErrorMessages.outboxNotRetryable();
             }
-            log.info("[workflow-outbox] replay DEAD->PENDING outboxId={} resetAttemptCount={} operator={}",
-                outboxId, resetAttemptCount, LoginHelper.getUserId());
+            log.info("[workflow-outbox] replay {}->PENDING outboxId={} resetAttemptCount={} operator={}",
+                row.getStatus(), outboxId, resetAttemptCount, LoginHelper.getUserId());
             scheduleReplay(outboxId);
             RpmWorkflowOutbox refreshed = outboxMapper.selectById(outboxId);
             return toAdminVo(refreshed != null ? refreshed : row);

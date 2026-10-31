@@ -121,14 +121,56 @@ class RpmWorkflowOutboxOpsServiceImplTest {
     }
 
     @Test
-    void replay_notDead_throws520160() {
+    void replay_processingCommandCannotBeStolen() {
         RpmWorkflowOutbox row = deadRow();
-        row.setStatus(RpmWorkflowOutboxStatus.FAILED);
+        row.setStatus(RpmWorkflowOutboxStatus.PROCESSING);
         when(outboxMapper.selectByIdForUpdate(9L)).thenReturn(row);
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
             stubAdmin(login);
             ServiceException ex = assertThrows(ServiceException.class, () -> opsService.replay(9L, true));
             assertEquals(RpmApprovalErrorMessages.CODE_OUTBOX_NOT_DEAD, ex.getCode());
+        }
+        verify(dispatcher, never()).processAfterCommit(any());
+    }
+
+    @Test
+    void replay_failedCommandPreservesExistingFlowAndSchedulesWriteBack() {
+        RpmWorkflowOutbox row = deadRow();
+        row.setStatus(RpmWorkflowOutboxStatus.FAILED);
+        row.setFlowInstanceId(901L);
+        when(outboxMapper.selectByIdForUpdate(9L)).thenReturn(row);
+        when(outboxMapper.selectById(9L)).thenReturn(row);
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            stubAdmin(login);
+            opsService.replay(9L, false);
+        }
+        assertEquals(901L, row.getFlowInstanceId());
+        verify(dispatcher).processAfterCommit(9L);
+        verify(projectMapper, never()).updateById(any(RpmProject.class));
+    }
+
+    @Test
+    void replay_pendingCommandCanRecoverMissedInitialDispatch() {
+        RpmWorkflowOutbox row = deadRow();
+        row.setStatus(RpmWorkflowOutboxStatus.PENDING);
+        row.setAttemptCount(0);
+        when(outboxMapper.selectByIdForUpdate(9L)).thenReturn(row);
+        when(outboxMapper.selectById(9L)).thenReturn(row);
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            stubAdmin(login);
+            opsService.replay(9L, false);
+        }
+        verify(dispatcher).processAfterCommit(9L);
+    }
+
+    @Test
+    void replay_successfulCommandMustNotReopen() {
+        RpmWorkflowOutbox row = deadRow();
+        row.setStatus(RpmWorkflowOutboxStatus.SUCCEEDED);
+        when(outboxMapper.selectByIdForUpdate(9L)).thenReturn(row);
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            stubAdmin(login);
+            assertThrows(ServiceException.class, () -> opsService.replay(9L, true));
         }
         verify(dispatcher, never()).processAfterCommit(any());
     }

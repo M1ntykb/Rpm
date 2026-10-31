@@ -2,10 +2,12 @@ package org.dromara.rpm.service.support;
 
 import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
 import org.dromara.common.core.domain.dto.StartProcessDTO;
 import org.dromara.common.core.domain.dto.StartProcessReturnDTO;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.service.WorkflowService;
+import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.rpm.config.RpmWorkflowOutboxProperties;
 import org.dromara.rpm.domain.RpmWorkflowOutbox;
 import org.dromara.rpm.domain.constant.RpmWorkflowOutboxEntityType;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -43,6 +46,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 @Tag("dev")
@@ -77,6 +81,39 @@ class RpmWorkflowOutboxConsumerTest {
         }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
         consumer = new RpmWorkflowOutboxConsumer(outboxMapper, properties, helper, writeBack, slaveTransactionHelper);
         when(outboxMapper.update(isNull(), any())).thenReturn(1);
+    }
+
+    @Test
+    void process_backgroundWriteBackIgnoresUserScopeButKeepsTenantFilter() {
+        RpmWorkflowOutbox row = pendingRow();
+        row.setFlowInstanceId(9001L);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        doAnswer(invocation -> {
+            assertTrue(InterceptorIgnoreHelper.willIgnoreDataPermission("rpm.writeBack"));
+            assertFalse(InterceptorIgnoreHelper.willIgnoreTenantLine("rpm.writeBack"));
+            return null;
+        }).when(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+
+        assertTrue(consumer.processById(1L));
+        assertFalse(InterceptorIgnoreHelper.willIgnoreDataPermission("rpm.writeBack"));
+        assertFalse(InterceptorIgnoreHelper.willIgnoreTenantLine("rpm.writeBack"));
+    }
+
+    @Test
+    void process_failedBackgroundWriteBackRestoresPermissionContext() {
+        RpmWorkflowOutbox row = pendingRow();
+        row.setFlowInstanceId(9001L);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        doAnswer(invocation -> {
+            assertTrue(InterceptorIgnoreHelper.willIgnoreDataPermission("rpm.writeBack"));
+            throw new IllegalStateException("write-back failed");
+        }).when(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+
+        assertFalse(consumer.processById(1L));
+        assertFalse(InterceptorIgnoreHelper.willIgnoreDataPermission("rpm.writeBack"));
+        assertFalse(InterceptorIgnoreHelper.willIgnoreTenantLine("rpm.writeBack"));
     }
 
     @Test
@@ -253,7 +290,46 @@ class RpmWorkflowOutboxConsumerTest {
         assertNotNull(decoded.getVariables().get("totalBudgetAmount"));
     }
 
-    @SuppressWarnings("unchecked")
+
+    @Test
+    void process_startsFlowInsideTenantDynamicContext() {
+        RpmWorkflowOutbox row = pendingRow();
+        row.setTenantId("000001");
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(null);
+        when(workflowService.startCompleteTask(any())).thenAnswer(inv -> {
+            when(workflowService.getInstanceIdByBusinessId(any())).thenReturn(9001L);
+            return true;
+        });
+
+        try (MockedStatic<TenantHelper> tenantHelper = mockStatic(TenantHelper.class)) {
+            tenantHelper.when(TenantHelper::isEnable).thenReturn(true);
+            tenantHelper.when(() -> TenantHelper.dynamic(eq("000001"), any(java.util.function.Supplier.class)))
+                .thenAnswer(inv -> inv.getArgument(1, java.util.function.Supplier.class).get());
+            tenantHelper.when(() -> TenantHelper.dynamic(eq("000001"), any(Runnable.class)))
+                .thenAnswer(inv -> {
+                    inv.getArgument(1, Runnable.class).run();
+                    return null;
+                });
+            // claim 阶段仍走 ignore；仅断言起流/回写包在 dynamic 内
+            tenantHelper.when(() -> TenantHelper.ignore(any(java.util.function.Supplier.class)))
+                .thenAnswer(inv -> inv.getArgument(0, java.util.function.Supplier.class).get());
+            tenantHelper.when(() -> TenantHelper.ignore(any(Runnable.class)))
+                .thenAnswer(inv -> {
+                    inv.getArgument(0, Runnable.class).run();
+                    return null;
+                });
+
+            assertTrue(consumer.processById(1L));
+
+            tenantHelper.verify(() -> TenantHelper.dynamic(eq("000001"), any(java.util.function.Supplier.class)), atLeastOnce());
+        }
+        verify(workflowService).startCompleteTask(any());
+        verify(writeBack).writeFlowInstanceId(RpmWorkflowOutboxEntityType.PROJECT, 10L, 9001L);
+    }
+
+@SuppressWarnings("unchecked")
     private Wrapper<RpmWorkflowOutbox> lastUpdate() {
         ArgumentCaptor<Wrapper<RpmWorkflowOutbox>> captor = ArgumentCaptor.forClass(Wrapper.class);
         verify(outboxMapper, atLeastOnce()).update(isNull(), captor.capture());

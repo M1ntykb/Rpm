@@ -117,6 +117,7 @@
         <el-form-item :label="t('workflowProcessComponents.approvalComment')">
           <el-input v-model="backForm.message" type="textarea" resize="none" />
         </el-form-item>
+        <slot name="reject-content" />
       </el-form>
       <template #footer>
         <div class="dialog-footer" style="float: right; padding-bottom: 20px">
@@ -155,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   completeTask,
@@ -168,7 +169,7 @@ import {
   getNextNodeList
 } from '@/api/workflow/task';
 import { FlowCopyVo, FlowTaskVO, TaskOperationBo } from '@/api/workflow/task/types';
-import UserSelect from '@/components/UserSelect';
+import UserSelect from '@/components/UserSelect/index.vue';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -184,6 +185,14 @@ const props = defineProps({
   taskVariables: {
     type: Object as () => Record<string, any>,
     default: () => {}
+  },
+  rejectVariables: {
+    type: Object as () => Record<string, unknown>,
+    default: undefined
+  },
+  validateReject: {
+    type: Function as PropType<() => boolean>,
+    default: undefined
   }
 });
 //遮罩层
@@ -366,7 +375,9 @@ const handleBackProcessOpen = async () => {
 };
 /** 驳回流程 */
 const handleBackProcess = async () => {
+  if (props.validateReject && !props.validateReject()) return;
   backForm.value.taskId = taskId.value;
+  if (props.rejectVariables) backForm.value.variables = props.rejectVariables;
   await proxy?.$modal.confirm(t('workflowProcessComponents.confirmBackApplicant'));
   loading.value = true;
   backLoading.value = true;

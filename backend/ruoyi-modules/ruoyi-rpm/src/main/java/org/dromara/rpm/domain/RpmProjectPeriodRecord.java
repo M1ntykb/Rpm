@@ -36,6 +36,14 @@ public class RpmProjectPeriodRecord extends TenantEntity {
 
     private String phaseName;
 
+    /** 报告覆盖区间（YYYY-MM）；月报为空。 */
+    private String reportFrom;
+
+    private String reportTo;
+
+    /** 生成预填内容时的来源快照，不随台账后续变化刷新。 */
+    private String sourceSnapshot;
+
     private Date reportDate;
 
     private String progressSummary;

@@ -109,7 +109,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     public Boolean updateDraft(RpmHistoricalArchiveSaveBo bo) {
         RpmProject exist = mustHistoricalDraft(bo.getProjectId());
         // 归属校验：仅补录创建人/负责人/成员或管理角色可改（防任意登录用户改他人补录草稿）
-        projectService.ensureProjectAffiliated(bo.getProjectId());
+        projectService.ensureProjectWriteAffiliated(bo.getProjectId());
         applyProjectFields(exist, bo);
         projectMapper.updateById(exist);
         saveProjectMembers(bo.getProjectId(), bo.getMemberList());
@@ -122,7 +122,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     @Transactional(rollbackFor = Exception.class)
     public Boolean confirmArchive(Long projectId) {
         RpmProject exist = mustHistoricalDraft(projectId);
-        projectService.ensureProjectAffiliated(projectId);
+        projectService.ensureProjectWriteAffiliated(projectId);
         validateBeforeConfirm(exist, projectId);
         String beforeStatus = exist.getProjectStatus();
         if (StringUtils.isBlank(exist.getProjectNo())) {
@@ -161,7 +161,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
                 throw RpmHistoricalArchiveErrorMessages.deleteForbidden();
             }
             // 删除为破坏性操作，收敛到归属人/管理角色
-            projectService.ensureProjectAffiliated(id);
+            projectService.ensureProjectWriteAffiliated(id);
         }
         return projectMapper.deleteByIds(ids) > 0;
     }
@@ -180,7 +180,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
             throw RpmHistoricalArchiveErrorMessages.supplementNotOpen();
         }
         // 仅项目归属人（负责人/创建人/申报人/成员）或管理角色可开启补全会话
-        projectService.ensureProjectAffiliated(projectId);
+        projectService.ensureProjectWriteAffiliated(projectId);
         supplementSessionStore.open(LoginHelper.getUserId(), projectId);
         return true;
     }
@@ -188,6 +188,8 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean saveSupplement(RpmHistoricalArchiveSaveBo bo) {
+        // HISTORICAL_DRAFT 在 ensureHistoricalArchiveWritable 会直接放行，须再套写归属守卫
+        projectService.ensureProjectWriteAffiliated(bo.getProjectId());
         projectService.ensureHistoricalArchiveWritable(bo.getProjectId());
         RpmProject exist = projectMapper.selectByIdForUpdate(bo.getProjectId());
         if (exist == null) {
@@ -208,6 +210,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean confirmSupplement(Long projectId) {
+        projectService.ensureProjectWriteAffiliated(projectId);
         projectService.ensureHistoricalArchiveWritable(projectId);
         RpmProject p = projectMapper.selectById(projectId);
         if (p == null) {

@@ -512,7 +512,7 @@ const design = async (row: FlowDefinitionVo) => {
     path: `/workflow/design/index`,
     query: {
       definitionId: row.id,
-      disabled: false,
+      disabled: 'false',
       activeName: activeName.value
     }
   });
@@ -527,7 +527,7 @@ const designView = async (row: FlowDefinitionVo) => {
     path: `/workflow/design/index`,
     query: {
       definitionId: row.id,
-      disabled: true,
+      disabled: 'true',
       activeName: activeName.value
     }
   });
@@ -543,7 +543,7 @@ const reset = () => {
 const handleAdd = async () => {
   reset();
   if (queryParams.value.category != '') {
-    form.value.category = queryParams.value.category;
+    form.value.category = String(queryParams.value.category ?? '');
   }
   form.value.modelValue = 'CLASSICS';
   form.value.formCustom = 'N';
@@ -571,7 +571,7 @@ const handleSubmit = async () => {
   defFormRef.value.validate(async (valid: boolean) => {
     if (valid) {
       loading.value = true;
-      const ext = {};
+      const ext: { autoPass?: boolean } = {};
       ext.autoPass = autoPass.value;
       form.value.ext = JSON.stringify(ext);
       if (form.value.id) {

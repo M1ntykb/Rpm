@@ -118,7 +118,7 @@ const filters = reactive({
   projectName: undefined as string | undefined,
   projectStatusEq: undefined as string | undefined
 });
-const baseQuery = (): ProjectQuery => ({
+const baseQuery = (): Omit<ProjectQuery, 'pageNum' | 'pageSize'> => ({
   projectKind: props.kind,
   applyStatusEq: '2',
   projectNo: filters.projectNo || undefined,

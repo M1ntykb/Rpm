@@ -5,7 +5,6 @@ import cn.hutool.core.util.IdUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.constant.Constants;
 import org.dromara.common.core.utils.DateUtils;
-import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.common.core.utils.file.FileUtils;
 import org.dromara.common.oss.constant.OssConstant;
@@ -16,8 +15,10 @@ import org.dromara.common.oss.properties.OssProperties;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
-import software.amazon.awssdk.core.async.BlockingInputStreamAsyncRequestBody;
+import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.ResponsePublisher;
+import software.amazon.awssdk.core.exception.ApiCallAttemptTimeoutException;
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3AsyncClient;
@@ -58,12 +59,8 @@ import java.util.function.Function;
  */
 @Slf4j
 public class OssClient {
-    /**
-     * 上传写流等待超时（秒）：
-     * 原 120 秒在 OSS 网络异常时会导致业务接口长时间阻塞，这里下调为 20 秒以便快速失败并提示用户重试。
-     */
-    private static final long DEFAULT_UPLOAD_SUBSCRIBE_TIMEOUT_SECONDS = 20L;
-    private static final String GLOBAL_UPLOAD_SUBSCRIBE_TIMEOUT_KEY = "oss.upload-subscribe-timeout-seconds";
+    /** 重名探测只读取响应头，不能因离线备端长时间阻塞上传表单。 */
+    private static final Duration EXISTS_TIMEOUT = Duration.ofSeconds(5);
 
     /** 主端连接失败后，多少毫秒内直接走备端（到期后自动回探主端） */
     private static final long PRIMARY_DOWN_TTL_MS = 60_000L;
@@ -144,7 +141,8 @@ public class OssClient {
                 .credentialsProvider(credentialsProvider)
                 .endpointOverride(URI.create(getEndpoint()))
                 .region(of())
-                .forcePathStyle(isStyle)
+                .serviceConfiguration(S3Configuration.builder().chunkedEncodingEnabled(false)
+                    .pathStyleAccessEnabled(isStyle).build())
                 .httpClient(NettyNioAsyncHttpClient.builder()
                     .connectionTimeout(Duration.ofSeconds(60))
                     .connectionAcquisitionTimeout(Duration.ofSeconds(30))
@@ -218,7 +216,8 @@ public class OssClient {
             .credentialsProvider(credentialsProvider)
             .endpointOverride(URI.create(endpoint))
             .region(region)
-            .forcePathStyle(isStyle)
+            .serviceConfiguration(S3Configuration.builder().chunkedEncodingEnabled(false)
+                .pathStyleAccessEnabled(isStyle).build())
             .httpClient(NettyNioAsyncHttpClient.builder()
                 .connectionTimeout(Duration.ofSeconds(60))
                 .connectionAcquisitionTimeout(Duration.ofSeconds(30))
@@ -277,7 +276,8 @@ public class OssClient {
         Throwable cause = e;
         while (cause != null) {
             if (cause instanceof ConnectException || cause instanceof SocketTimeoutException
-                || cause instanceof UnknownHostException) {
+                || cause instanceof UnknownHostException || cause instanceof ApiCallTimeoutException
+                || cause instanceof ApiCallAttemptTimeoutException) {
                 return true;
             }
             if (cause instanceof software.amazon.awssdk.core.exception.SdkClientException sdk) {
@@ -445,20 +445,12 @@ public class OssClient {
      * @throws OssException 如果上传失败，抛出自定义异常
      */
     public UploadResult upload(InputStream inputStream, String key, Long length, String contentType) {
-        // 如果输入流不是 ByteArrayInputStream，则将其读取为字节数组再创建 ByteArrayInputStream
-        final ByteArrayInputStream source = inputStream instanceof ByteArrayInputStream bas
-            ? bas : new ByteArrayInputStream(IoUtil.readBytes(inputStream));
+        // 故障转移本就需要缓存输入；直接使用可重复订阅的字节请求体，
+        // 避免阻塞写流在服务端提前拒绝请求时掩盖真实错误或等待订阅超时。
+        final byte[] content = IoUtil.readBytes(inputStream);
         return executeWithFailover("上传文件", false, t -> {
-            // 重试到备端时流已被读过，先复位（ByteArrayInputStream 支持 reset）
-            source.reset();
-            // 创建异步请求体（length如果为空会报错）
-            BlockingInputStreamAsyncRequestBody body = BlockingInputStreamAsyncRequestBody.builder()
-                .contentLength(length)
-                .subscribeTimeout(Duration.ofSeconds(resolveUploadSubscribeTimeoutSeconds()))
-                .build();
-
             Upload upload = t.transferManager().upload(
-                x -> x.requestBody(body).addTransferListener(LoggingTransferListener.create())
+                x -> x.requestBody(AsyncRequestBody.fromBytes(content)).addTransferListener(LoggingTransferListener.create())
                     .putObjectRequest(
                         y -> y.bucket(t.fallback() ? failoverBucket() : properties.getBucketName())
                             .key(key)
@@ -466,7 +458,6 @@ public class OssClient {
                             .build())
                     .build());
 
-            body.writeInputStream(source);
             CompletedUpload uploadResult = upload.completionFuture().join();
             String eTag = uploadResult.response().eTag();
             return UploadResult.builder().url(t.baseUrl() + StringUtils.SLASH + key).filename(key).eTag(eTag).build();
@@ -613,7 +604,9 @@ public class OssClient {
         OssException lastConn = null;
         for (OssTarget t : order) {
             try {
-                t.client().headObject(b -> b.bucket(t.fallback() ? failoverBucket() : properties.getBucketName()).key(key)).join();
+                t.client().headObject(b -> b.bucket(t.fallback() ? failoverBucket() : properties.getBucketName()).key(key)
+                    .overrideConfiguration(c -> c.apiCallTimeout(EXISTS_TIMEOUT)
+                        .apiCallAttemptTimeout(Duration.ofSeconds(2)))).join();
                 if (!t.fallback()) {
                     markPrimaryUp();
                 }
@@ -928,25 +921,6 @@ public class OssClient {
      */
     public boolean checkPropertiesSame(OssProperties properties) {
         return this.properties.equals(properties);
-    }
-
-    /**
-     * 上传超时时间优先级：
-     * 单个OSS配置 > 全局配置 > 默认值
-     */
-    private long resolveUploadSubscribeTimeoutSeconds() {
-        Long timeout = properties.getUploadSubscribeTimeoutSeconds();
-        if (timeout == null || timeout <= 0) {
-            timeout = SpringUtils.getProperty(
-                GLOBAL_UPLOAD_SUBSCRIBE_TIMEOUT_KEY,
-                Long.class,
-                DEFAULT_UPLOAD_SUBSCRIBE_TIMEOUT_SECONDS
-            );
-        }
-        if (timeout == null || timeout <= 0) {
-            return DEFAULT_UPLOAD_SUBSCRIBE_TIMEOUT_SECONDS;
-        }
-        return timeout;
     }
 
     /**

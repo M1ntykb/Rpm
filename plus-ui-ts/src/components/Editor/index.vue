@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import '@vueup/vue-quill/dist/vue-quill.snow.css';
 
-import { QuillEditor, Quill } from '@vueup/vue-quill';
+import { QuillEditor } from '@vueup/vue-quill';
 import { computed, toRaw } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { propTypes } from '@/utils/propTypes';
@@ -88,7 +88,8 @@ const quillOptions = computed(() => ({
           if (value) {
             uploadRef.value?.click();
           } else {
-            Quill.format('image', true);
+            const quill = quillEditorRef.value?.getQuill?.();
+            quill?.format('image', true);
           }
         }
       }

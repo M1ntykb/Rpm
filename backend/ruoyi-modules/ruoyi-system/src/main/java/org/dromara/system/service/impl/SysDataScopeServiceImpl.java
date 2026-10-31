@@ -15,6 +15,8 @@ import org.dromara.system.mapper.SysRoleDeptMapper;
 import org.dromara.system.service.ISysDataScopeService;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -28,7 +30,8 @@ import java.util.Set;
  * 例如: deptMapper.selectList 此 selectList 方法标注了`数据权限`注解 会出现循环解析的问题
  * <p>
  * 系统表（sys_dept / sys_role_dept）只存在于 master 主库，本服务可能被 @DS("slave") 的业务服务
- * （如 RpmProjectServiceImpl）通过 SpEL 模板间接调用，故强制锁定 master，避免跨库路由到从库。
+ * （如 RpmProjectServiceImpl）通过 SpEL 模板间接调用。除锁定 master 外，数据库读取还须
+ * 暂挂外层业务事务并开启独立只读事务，否则会复用已绑定的从库连接。
  *
  * @author Lion Li
  */
@@ -48,6 +51,7 @@ public class SysDataScopeServiceImpl implements ISysDataScopeService {
      */
     @Cacheable(cacheNames = CacheNames.SYS_ROLE_CUSTOM, key = "#roleId", condition = "#roleId != null")
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public String getRoleCustom(Long roleId) {
         if (ObjectUtil.isNull(roleId)) {
             return "-1";
@@ -70,6 +74,7 @@ public class SysDataScopeServiceImpl implements ISysDataScopeService {
      */
     @Cacheable(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, key = "#deptId", condition = "#deptId != null")
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public String getDeptAndChild(Long deptId) {
         if (ObjectUtil.isNull(deptId)) {
             return "-1";
@@ -94,6 +99,7 @@ public class SysDataScopeServiceImpl implements ISysDataScopeService {
      * 多个组织及其子组织并集
      */
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public String getDeptAndChildByIds(Collection<Long> deptIds) {
         if (CollUtil.isEmpty(deptIds)) {
             return "-1";

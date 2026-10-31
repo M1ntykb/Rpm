@@ -168,6 +168,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         bo.setToCategory(row.getToCategory());
         bo.setPlanId(row.getPlanId());
         bo.setUpgradeReason(row.getUpgradeReason());
+        hydrateBoFromAfterSnapshot(bo, row.getAfterSnapshot());
         fillAndValidate(project, bo, true);
         assertNoOpenUpgrade(project.getProjectId(), row.getUpgradeId());
         row.setFromCategory(project.getProjectCategory());
@@ -218,6 +219,8 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
             }
             String beforeCategory = project.getProjectCategory();
             project.setProjectCategory(row.getToCategory());
+            // 办结前再次校验 afterSnapshot 有效值，防止草稿期脏数据或内部调用绕过
+            assertAfterSnapshotBeforeApply(project, row);
             applyAfterSnapshot(project, row.getAfterSnapshot());
             projectMapper.updateById(project);
             projectStatusLogService.save(
@@ -234,13 +237,49 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         RpmProjectUpgradeRules.assertEligible(project.getApplyStatus(), project.getProjectStatus(), project.getProjectKind());
         RpmProjectUpgradeRules.assertUpgradePath(project.getProjectCategory(), to);
         bo.setToCategory(to);
+        assertTargetSnapshotFields(project, bo);
         if (requirePlan && bo.getPlanId() == null) {
             throw RpmApprovalErrorMessages.upgradePlanPurposeInvalid();
         }
         if (bo.getPlanId() != null) {
             RpmApplyPlan plan = applyPlanMapper.selectById(bo.getPlanId());
-            applyValidationService.validateUpgradePlan(plan, project, to);
+            // 用 afterSnapshot 有效值（BO 覆盖后的目标预算/截止日期）校验计划上限与日期，避免只验原 project
+            applyValidationService.validateUpgradePlan(plan, effectiveProjectForUpgrade(project, bo), to);
         }
+    }
+
+    /**
+     * 升类目标字段服务端校验（内部调用/工作流办结不可绕过 Bean Validation）。
+     */
+    private void assertTargetSnapshotFields(RpmProject project, RpmProjectUpgradeBo bo) {
+        if (bo.getTotalBudgetAmount() != null && bo.getTotalBudgetAmount().compareTo(BigDecimal.ZERO) < 0) {
+            throw RpmApprovalErrorMessages.upgradeBudgetInvalid();
+        }
+        Date effectiveEnd = bo.getPlanEndDate() != null ? bo.getPlanEndDate() : project.getPlanEndDate();
+        Date start = project.getPlanStartDate();
+        if (effectiveEnd != null && start != null && effectiveEnd.before(start)) {
+            throw RpmApprovalErrorMessages.upgradePlanEndInvalid();
+        }
+    }
+
+    /** 将 BO 中的目标预算/截止日期叠到项目副本上，供计划上限校验使用。 */
+    private static RpmProject effectiveProjectForUpgrade(RpmProject project, RpmProjectUpgradeBo bo) {
+        RpmProject effective = new RpmProject();
+        effective.setProjectId(project.getProjectId());
+        effective.setTenantId(project.getTenantId());
+        effective.setProjectCategory(project.getProjectCategory());
+        effective.setProjectKind(project.getProjectKind());
+        effective.setApplyStatus(project.getApplyStatus());
+        effective.setProjectStatus(project.getProjectStatus());
+        effective.setUndertakingDeptId(project.getUndertakingDeptId());
+        effective.setPlanStartDate(project.getPlanStartDate());
+        effective.setPlanEndDate(bo.getPlanEndDate() != null ? bo.getPlanEndDate() : project.getPlanEndDate());
+        if (bo.getTotalBudgetAmount() != null) {
+            effective.setTotalBudgetAmount(bo.getTotalBudgetAmount());
+        } else {
+            effective.setTotalBudgetAmount(project.getTotalBudgetAmount());
+        }
+        return effective;
     }
 
     private void assertNoOpenUpgrade(Long projectId, Long excludeId) {
@@ -303,6 +342,58 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
         }
         m.put("upgradeReason", bo.getUpgradeReason());
         return m;
+    }
+
+    private void hydrateBoFromAfterSnapshot(RpmProjectUpgradeBo bo, String afterJson) {
+        if (StringUtils.isBlank(afterJson)) {
+            return;
+        }
+        Map<String, Object> after = JsonUtils.parseMap(afterJson);
+        if (after == null) {
+            return;
+        }
+        Object budget = after.get("totalBudgetAmount");
+        if (budget instanceof Number n) {
+            bo.setTotalBudgetAmount(BigDecimal.valueOf(n.doubleValue()));
+        } else if (budget instanceof String s && StringUtils.isNotBlank(s)) {
+            try {
+                bo.setTotalBudgetAmount(new BigDecimal(s.trim()));
+            } catch (Exception ignored) {
+                // 非法快照预算交由后续 assert 拒绝
+            }
+        }
+        Object end = after.get("planEndDate");
+        if (end instanceof String s && StringUtils.isNotBlank(s)) {
+            try {
+                bo.setPlanEndDate(new SimpleDateFormat("yyyy-MM-dd").parse(s));
+            } catch (Exception ignored) {
+                // 非法日期交由后续校验
+            }
+        }
+        Object target = after.get("expectedTarget");
+        if (target instanceof String s && StringUtils.isNotBlank(s)) {
+            bo.setExpectedTarget(s);
+        }
+        Object progress = after.get("progressPlan");
+        if (progress instanceof String s && StringUtils.isNotBlank(s)) {
+            bo.setProgressPlan(s);
+        }
+    }
+
+    private void assertAfterSnapshotBeforeApply(RpmProject project, RpmProjectUpgrade row) {
+        RpmProjectUpgradeBo bo = new RpmProjectUpgradeBo();
+        bo.setProjectId(row.getProjectId());
+        bo.setToCategory(row.getToCategory());
+        bo.setPlanId(row.getPlanId());
+        bo.setUpgradeReason(row.getUpgradeReason());
+        hydrateBoFromAfterSnapshot(bo, row.getAfterSnapshot());
+        assertTargetSnapshotFields(project, bo);
+        if (row.getPlanId() != null) {
+            RpmApplyPlan plan = applyPlanMapper.selectById(row.getPlanId());
+            // 办结：不因申报窗口已截止/关闭失败；仍验预算上限等不变量
+            applyValidationService.validateUpgradePlan(
+                plan, effectiveProjectForUpgrade(project, bo), row.getToCategory(), false);
+        }
     }
 
     @SuppressWarnings("unchecked")

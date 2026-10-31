@@ -10,9 +10,13 @@ export interface ProjectClosureVO {
   archiveUserName?: string;
 }
 
-export const getProjectClosure = (projectId: string | number): AxiosPromise<ProjectClosureVO> => {
+export const getProjectClosure = (
+  projectId: string | number,
+  opts?: { silentError?: boolean }
+): AxiosPromise<ProjectClosureVO> => {
   return request({
     url: '/rpm/project/closure/' + projectId,
-    method: 'get'
+    method: 'get',
+    silentError: opts?.silentError
   });
 };

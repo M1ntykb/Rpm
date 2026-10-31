@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.utils.StringUtils;
+import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.mybatis.core.page.TableDataInfo;
 import org.dromara.common.satoken.utils.LoginHelper;
@@ -34,7 +35,7 @@ import java.util.Set;
 @Service
 @DS("slave")
 public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
-    private static final Set<String> CHECK_TYPES = Set.of("REQUIRED", "MIN", "MAX", "RANGE", "REGEX", "ENUM");
+    private static final Set<String> CHECK_TYPES = Set.of("REQUIRED", "MIN", "MAX", "RANGE", "REGEX", "ENUM", "MATERIAL_REQUIRED");
     private final RpmApplyRuleMapper ruleMapper;
     private final RpmApplyRuleCategoryMapper ruleCategoryMapper;
     private final RpmApplyRuleStageMapper ruleStageMapper;
@@ -143,6 +144,10 @@ public class RpmApplyRuleServiceImpl implements IRpmApplyRuleService {
                 throw RpmApplyConfigErrorMessages.ruleCheckTypeInvalid();
             }
             bo.setCheckType(t);
+            if ("MATERIAL_REQUIRED".equals(t)
+                && (bo.getCheckExpr() == null || !bo.getCheckExpr().matches("[A-Z][A-Z0-9_]{0,63}"))) {
+                throw new ServiceException("必需材料规则请填写有效材料类型编码，例如 TASK_BOOK");
+            }
         }
         Set<String> cats = normalizeCategories(bo.getProjectCategories());
         if (cats.isEmpty()) {

@@ -114,7 +114,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
 
     @Override
     public Boolean insertByBo(RpmProjectMilestoneBo bo) {
-        projectService.ensureProjectAffiliated(bo.getProjectId());
+        projectService.ensureProjectWriteAffiliated(bo.getProjectId());
         projectService.ensureInProgress(bo.getProjectId());
         RpmProjectMilestone add = milestoneFromBo(bo);
         validBeforeSave(add);
@@ -130,7 +130,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
     @Override
     public Boolean updateByBo(RpmProjectMilestoneBo bo) {
         RpmProjectMilestone exist = mustGet(bo.getMilestoneId());
-        projectService.ensureProjectAffiliated(exist.getProjectId());
+        projectService.ensureProjectWriteAffiliated(exist.getProjectId());
         projectService.ensureInProgress(exist.getProjectId());
         RpmProjectMilestone update = milestoneFromBo(bo);
         update.setProjectId(exist.getProjectId());
@@ -153,7 +153,7 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
                 throw RpmMilestoneErrorMessages.deletePartialMissing();
             }
             for (RpmProjectMilestone ms : list) {
-                projectService.ensureProjectAffiliated(ms.getProjectId());
+                projectService.ensureProjectWriteAffiliated(ms.getProjectId());
                 projectService.ensureInProgress(ms.getProjectId());
             }
         }

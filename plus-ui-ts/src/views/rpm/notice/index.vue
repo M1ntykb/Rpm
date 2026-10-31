@@ -223,7 +223,7 @@ const form = ref<RpmNoticeForm>({
 
 const rules = {
   title: [{ required: true, message: () => t('rpmNotice.titleRequired'), trigger: 'blur' }],
-  deptIds: [{ required: true, type: 'array', min: 1, message: () => t('rpmNotice.deptRequired'), trigger: 'change' }]
+  deptIds: [{ required: true, type: 'array' as const, min: 1, message: () => t('rpmNotice.deptRequired'), trigger: 'change' }]
 };
 
 const getList = async () => {

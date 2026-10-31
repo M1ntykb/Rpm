@@ -1,8 +1,8 @@
 import i18n from '@/lang';
 
-/** 与后端 {@code RpmProjectLifecycleErrorMessages} 对齐（5208xx）。 */
+/** 与后端 {@code RpmProjectLifecycleErrorMessages} 对齐（5208xx，含确认归档 520841–520844）。 */
 export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MIN = 520801;
-export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MAX = 520840;
+export const RPM_PROJECT_LIFECYCLE_ERROR_CODE_MAX = 520844;
 
 const CODE_TO_I18N_KEY: Record<number, string> = {
   520801: 'rpmProjectLifecycleError.closureSubmitterForbidden',
@@ -29,7 +29,11 @@ const CODE_TO_I18N_KEY: Record<number, string> = {
   520834: 'rpmProjectLifecycleError.newStandardApplyMustBeC',
   520835: 'rpmProjectLifecycleError.projectKindInvalid',
   520839: 'rpmProjectLifecycleError.openTopicExtRequired',
-  520840: 'rpmProjectLifecycleError.coopRdExtRequired'
+  520840: 'rpmProjectLifecycleError.coopRdExtRequired',
+  520841: 'rpmProjectLifecycleError.systemArchiveStatusInvalid',
+  520842: 'rpmProjectLifecycleError.systemArchiveHistoricalForbidden',
+  520843: 'rpmProjectLifecycleError.systemArchiveRoleForbidden',
+  520844: 'rpmProjectLifecycleError.systemArchiveClosureRequired'
 };
 
 export function isRpmProjectLifecycleErrorCode(code: unknown): code is number {

@@ -125,8 +125,8 @@ const showSearch = ref(true);
 const total = ref(0);
 const processInstanceList = ref<FlowInstanceVO[]>([]);
 const statusTab = ref('waiting,draft');
-const dateRange = ref<string[]>([]);
-const defaultTime = [new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)];
+const dateRange = ref<[string, string] | undefined>(undefined);
+const defaultTime: [Date, Date] = [new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)];
 const queryParams = ref<FlowInstanceQuery>({
   pageNum: 1,
   pageSize: 10,
@@ -149,7 +149,7 @@ const handleQuery = () => {
 
 const resetQuery = () => {
   searchPanelRef.value?.resetFields();
-  dateRange.value = [];
+  dateRange.value = undefined;
   queryParams.value.pageNum = 1;
   queryParams.value.pageSize = 10;
   handleQuery();

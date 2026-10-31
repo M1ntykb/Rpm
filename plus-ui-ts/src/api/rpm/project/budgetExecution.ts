@@ -27,11 +27,15 @@ export interface BudgetExecutionForm {
   changeReason?: string;
 }
 
-export const listBudgetExecution = (query?: Record<string, any>): AxiosPromise<BudgetExecutionVO[]> => {
+export const listBudgetExecution = (
+  query?: Record<string, any>,
+  opts?: { silentError?: boolean }
+): AxiosPromise<BudgetExecutionVO[]> => {
   return request({
     url: '/rpm/project/budgetExecution/list',
     method: 'get',
-    params: query
+    params: query,
+    silentError: opts?.silentError
   });
 };
 

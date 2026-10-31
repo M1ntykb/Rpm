@@ -142,8 +142,20 @@ public final class RpmProjectLifecycleErrorMessages {
     public static final int CODE_OPEN_TOPIC_EXT_REQUIRED = 520839;
     /** 合作研发提交前缺少必填扩展信息。 */
     public static final int CODE_COOP_RD_EXT_REQUIRED = 520840;
+    /** 正常项目确认归档：当前状态非 COMPLETED。 */
+    public static final int CODE_ARCHIVE_COMPLETED_ONLY = 520841;
+    /** 正常项目确认归档：历史补录来源不可走本接口。 */
+    public static final int CODE_ARCHIVE_HISTORICAL_FORBIDDEN = 520842;
+    /** 正常项目确认归档：仅科研管理员或超管。 */
+    public static final int CODE_ARCHIVE_CONFIRM_FORBIDDEN = 520843;
+    /** 正常项目确认归档：尚无通过的结题审批。 */
+    public static final int CODE_ARCHIVE_CLOSURE_NOT_APPROVED = 520844;
     public static final String OPEN_TOPIC_EXT_REQUIRED = "开放性课题须填写开放年度与指南名称后再提交";
     public static final String COOP_RD_EXT_REQUIRED = "合作研发须填写合作单位与合作方式后再提交";
+    public static final String ARCHIVE_COMPLETED_ONLY = "仅结题完成（COMPLETED）的正常项目可由科研管理员确认归档";
+    public static final String ARCHIVE_HISTORICAL_FORBIDDEN = "历史补录项目请使用历史归档确认接口，不可走正常项目归档";
+    public static final String ARCHIVE_CONFIRM_FORBIDDEN = "仅科研管理员或超管可确认正常项目归档";
+    public static final String ARCHIVE_CLOSURE_NOT_APPROVED = "结题审批尚未完成，不可确认归档";
 
     public static ServiceException closureSubmitterForbidden() {
         return new ServiceException(CLOSURE_SUBMITTER_FORBIDDEN, CODE_CLOSURE_SUBMITTER_FORBIDDEN);
@@ -313,5 +325,21 @@ public final class RpmProjectLifecycleErrorMessages {
 
     public static ServiceException coopRdExtRequired() {
         return new ServiceException(COOP_RD_EXT_REQUIRED, CODE_COOP_RD_EXT_REQUIRED);
+    }
+
+    public static ServiceException archiveCompletedOnly() {
+        return new ServiceException(ARCHIVE_COMPLETED_ONLY, CODE_ARCHIVE_COMPLETED_ONLY);
+    }
+
+    public static ServiceException archiveHistoricalForbidden() {
+        return new ServiceException(ARCHIVE_HISTORICAL_FORBIDDEN, CODE_ARCHIVE_HISTORICAL_FORBIDDEN);
+    }
+
+    public static ServiceException archiveConfirmForbidden() {
+        return new ServiceException(ARCHIVE_CONFIRM_FORBIDDEN, CODE_ARCHIVE_CONFIRM_FORBIDDEN);
+    }
+
+    public static ServiceException archiveClosureNotApproved() {
+        return new ServiceException(ARCHIVE_CLOSURE_NOT_APPROVED, CODE_ARCHIVE_CLOSURE_NOT_APPROVED);
     }
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-col gap-3">
@@ -7,7 +7,8 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.filterGroup') }}</span>
             <el-select
-              v-model="projectId"
+              v-if="!boundProject"
+              v-model="selectedProjectId"
               filterable
               clearable
               :placeholder="t('rpmCommon.filterProjectOptional')"
@@ -63,7 +64,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.actionGroup') }}</span>
             <el-button icon="Refresh" @click="loadTrace">{{ t('rpmProcessTrace.refresh') }}</el-button>
-            <el-tooltip v-if="!projectId" :content="t('rpmProcessTrace.exportNeedProject')" placement="top">
+            <el-tooltip v-if="!selectedProjectId" :content="t('rpmProcessTrace.exportNeedProject')" placement="top">
               <span class="inline-flex">
                 <el-button v-hasPermi="['rpm:processRecord:edit']" type="primary" plain icon="Download" disabled>
                   {{ t('rpmProcessTrace.exportExcel') }}
@@ -74,7 +75,7 @@
               {{ t('rpmProcessTrace.exportExcel') }}
             </el-button>
           </div>
-          <div v-if="projectId && flowInstanceOptions.length" class="flex flex-wrap items-center gap-2">
+          <div v-if="selectedProjectId && flowInstanceOptions.length" class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-gray-500 shrink-0">{{ t('rpmProcessTrace.flowGroup') }}</span>
             <el-select v-model="selectedFlowInstanceId" :placeholder="t('rpmProcessTrace.flowInstancePlaceholder')" class="page-filter-select">
               <el-option v-for="opt in flowInstanceOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
@@ -87,12 +88,12 @@
       </template>
 
       <feature-hint storage-key="rpm-processTrace-subtitle" :title="t('rpmProcessTrace.subtitle')" />
-      <feature-hint v-if="!projectId" storage-key="rpm-processTrace-portfolio" :title="t('rpmProcessTrace.portfolioAlert')" />
+      <feature-hint v-if="!selectedProjectId" storage-key="rpm-processTrace-portfolio" :title="t('rpmProcessTrace.portfolioAlert')" />
       <feature-hint storage-key="rpm-processTrace-readonly" :title="t('rpmProcessTrace.readOnlyHint')" />
 
       <div v-if="traceListAll.length" class="mb-2 flex flex-wrap items-center gap-2">
         <span class="text-sm text-gray-500">{{ t('rpmProcessTrace.recordCount', { count: traceListAll.length }) }}</span>
-        <span v-if="!projectId" class="text-sm text-gray-400">{{ t('rpmProcessTrace.portfolioCapHint', { count: 300 }) }}</span>
+        <span v-if="!selectedProjectId" class="text-sm text-gray-400">{{ t('rpmProcessTrace.portfolioCapHint', { count: 300 }) }}</span>
         <span v-if="traceType" class="text-sm text-gray-400">{{ t('rpmProcessTrace.filteredHint') }}</span>
         <template v-if="traceTypeDistribution.length > 1">
           <span class="text-sm text-gray-400">|</span>
@@ -113,7 +114,7 @@
         </template>
       </div>
 
-      <div v-if="!projectId" class="mb-3 flex flex-wrap gap-2">
+      <div v-if="!selectedProjectId" class="mb-3 flex flex-wrap gap-2">
         <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
           t('rpmProcessTrace.goProjectManage')
         }}</el-button>
@@ -126,7 +127,7 @@
         <el-timeline v-if="traceListAll.length">
           <el-timeline-item v-for="row in traceListAll" :key="traceRowKey(row)" :timestamp="row.occurTime || '-'" placement="top">
             <el-card shadow="never" class="trace-card">
-              <div v-if="!projectId && row.projectId" class="text-xs text-gray-500 mb-1">
+              <div v-if="!selectedProjectId && row.projectId" class="text-xs text-gray-500 mb-1">
                 {{ t('rpmProcessTrace.projectLabel') }}：
                 <el-button link type="primary" size="small" class="!align-baseline" @click="selectProjectFromTrace(row.projectId!)">
                   {{ row.projectNo || '' }} {{ row.projectName || '' }}
@@ -175,6 +176,14 @@ import { ProjectProcessTraceVO, ProjectQuery, ProjectVO } from '@/api/rpm/projec
 import { listUser, optionSelect } from '@/api/system/user';
 import { UserQuery, UserVO } from '@/api/system/user/types';
 import { download } from '@/utils/request';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
+import { projectWorkspaceForTrace, resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{
+  (e: 'navigate', target: ProjectWorkspaceKey): void;
+}>();
+const boundProject = computed(() => props.embedded || props.projectId != null);
 
 const route = useRoute();
 const router = useRouter();
@@ -184,7 +193,7 @@ const filterCollapsed = ref(true);
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
-const projectId = ref<string | number | undefined>(undefined);
+const selectedProjectId = ref<string | number | undefined>(resolveWorkspaceProjectId(props.projectId, undefined));
 const traceType = ref('');
 const operateTimeRange = ref<[string, string] | undefined>(undefined);
 const operatorUserId = ref<string | number | undefined>(undefined);
@@ -239,7 +248,7 @@ const traceExportParams = () => {
   return params;
 };
 
-const traceTagTypeMap: Record<string, '' | 'success' | 'warning' | 'danger' | 'info' | 'primary'> = {
+const traceTagTypeMap: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'primary'> = {
   STATUS_LOG: 'info',
   APPROVAL: 'warning',
   WORKFLOW_TASK: 'success',
@@ -258,7 +267,7 @@ const traceTagTypeMap: Record<string, '' | 'success' | 'warning' | 'danger' | 'i
   TERMINATE_EFFECT: 'danger'
 };
 
-const traceTagType = (type?: string) => traceTagTypeMap[type || ''] ?? '';
+const traceTagType = (type?: string): 'success' | 'warning' | 'danger' | 'info' | 'primary' => traceTagTypeMap[type || ''] ?? 'info';
 
 const traceRowKey = (row: ProjectProcessTraceVO) =>
   `${row.traceType ?? ''}-${row.refId ?? ''}-${row.projectId ?? ''}-${row.occurTime ?? ''}-${row.title ?? ''}`;
@@ -283,13 +292,13 @@ const emptyDescription = computed(() => {
     !!traceType.value ||
     !!(operateTimeRange.value && operateTimeRange.value.length === 2) ||
     (operatorUserId.value !== undefined && operatorUserId.value !== null && operatorUserId.value !== '');
-  if (!projectId.value && !hasFilter) {
+  if (!selectedProjectId.value && !hasFilter) {
     return t('rpmProcessTrace.emptyNoProject');
   }
   if (hasFilter) {
     return t('rpmProcessTrace.emptyFiltered');
   }
-  if (projectId.value) {
+  if (selectedProjectId.value) {
     return t('rpmProcessTrace.emptyProject');
   }
   return t('rpmProcessTrace.emptyNoProject');
@@ -305,7 +314,12 @@ const canJumpTrace = (type?: string) => isJumpableTraceType(type);
 const goSource = (row: ProjectProcessTraceVO) => {
   const type = row.traceType;
   if (!isJumpableTraceType(type)) return;
-  const pid = row.projectId ?? projectId.value;
+  if (props.embedded) {
+    const target = projectWorkspaceForTrace(type);
+    if (target) emit('navigate', target);
+    return;
+  }
+  const pid = row.projectId ?? selectedProjectId.value;
   const query: Record<string, string> = {};
   if (pid !== undefined && pid !== null && pid !== '') {
     query.projectId = String(pid);
@@ -352,9 +366,10 @@ const handleDateRangeChange = () => {
 };
 
 const syncRouteQuery = () => {
+  if (props.embedded) return;
   const query: Record<string, string> = {};
-  if (projectId.value !== undefined && projectId.value !== null && projectId.value !== '') {
-    query.projectId = String(projectId.value);
+  if (selectedProjectId.value !== undefined && selectedProjectId.value !== null && selectedProjectId.value !== '') {
+    query.projectId = String(selectedProjectId.value);
   }
   if (traceType.value) {
     query.traceType = traceType.value;
@@ -428,7 +443,7 @@ const ensureOperatorOption = async (userId: string | number) => {
 };
 
 const selectProjectFromTrace = (pid: string | number) => {
-  projectId.value = pid;
+  selectedProjectId.value = pid;
   handleProjectChange();
   syncRouteQuery();
 };
@@ -510,19 +525,25 @@ const loadProjectOptions = async () => {
 };
 
 const loadTrace = async () => {
+  if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+    traceListAll.value = [];
+    traceDistributionSource.value = [];
+    flowInstanceOptions.value = [];
+    return;
+  }
   loading.value = true;
   try {
     const params = traceQueryParams();
-    if (projectId.value === undefined || projectId.value === null || projectId.value === '') {
+    if (selectedProjectId.value === undefined || selectedProjectId.value === null || selectedProjectId.value === '') {
       traceListAll.value = [];
       flowInstanceOptions.value = [];
       selectedFlowInstanceId.value = undefined;
       const res = await listProjectProcessTraceQuery(params);
       traceListAll.value = res.data || [];
     } else {
-      const res = await listProjectProcessTrace(projectId.value, params);
+      const res = await listProjectProcessTrace(selectedProjectId.value, params);
       traceListAll.value = res.data || [];
-      await loadFlowInstanceOptions(projectId.value);
+      await loadFlowInstanceOptions(selectedProjectId.value);
     }
     mergeOperatorOptions(traceListAll.value);
     if (!traceType.value) {
@@ -539,12 +560,16 @@ const handleProjectChange = () => {
 };
 
 const exportTrace = () => {
-  if (!projectId.value) {
+  if (!selectedProjectId.value) {
     proxy?.$modal?.msgWarning(t('rpmProcessTrace.exportNeedProject'));
     return;
   }
   const params = traceExportParams();
-  download('/rpm/project/' + projectId.value + '/processTrace/export', params, `rpm_process_record_${projectId.value}_${Date.now()}.xlsx`);
+  download(
+    '/rpm/project/' + selectedProjectId.value + '/processTrace/export',
+    params,
+    `rpm_process_record_${selectedProjectId.value}_${Date.now()}.xlsx`
+  );
 };
 
 const goProjectManage = () => {
@@ -554,16 +579,26 @@ const goProjectManage = () => {
 const goProjectFile = () => {
   router.push({
     path: '/rpm/execution/projectFile',
-    query: projectId.value ? { projectId: String(projectId.value) } : {}
+    query: selectedProjectId.value ? { projectId: String(selectedProjectId.value) } : {}
   });
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded),
+    selectedProjectId.value,
+    (id) => {
+      selectedProjectId.value = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
-  await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    projectId.value = id as string | number;
+  if (!boundProject.value) await loadProjectOptions();
+  applyProjectIdFromRoute();
+  if (props.embedded) {
+    if (selectedProjectId.value) await loadTrace();
+    return;
   }
   const tt = route.query.traceType;
   if (tt) {
@@ -584,6 +619,22 @@ onMounted(async () => {
   }
   await loadTrace();
 });
+
+watch(
+  () => [props.projectId, boundProject.value ? undefined : route.query.projectId],
+  async () => {
+    if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+      selectedProjectId.value = undefined;
+      traceListAll.value = [];
+      traceDistributionSource.value = [];
+      return;
+    }
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    await loadTrace();
+  }
+);
 </script>
 
 <style scoped>

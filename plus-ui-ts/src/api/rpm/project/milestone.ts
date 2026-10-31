@@ -46,11 +46,15 @@ export interface ProjectMilestoneForm {
   changeReason?: string;
 }
 
-export const listProjectMilestone = (query?: Record<string, any>): AxiosPromise<ProjectMilestoneVO[]> => {
+export const listProjectMilestone = (
+  query?: Record<string, any>,
+  opts?: { silentError?: boolean }
+): AxiosPromise<ProjectMilestoneVO[]> => {
   return request({
     url: '/rpm/project/milestone/list',
     method: 'get',
-    params: query
+    params: query,
+    silentError: opts?.silentError
   });
 };
 

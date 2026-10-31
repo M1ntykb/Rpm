@@ -1,5 +1,6 @@
 package org.dromara.rpm.domain.bo;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -38,6 +39,8 @@ public class RpmProjectUpgradeBo extends BaseEntity {
 
     private Date planEndDate;
 
+    /** 目标总预算（元）；null 表示沿用项目原值。非空时须 >= 0（Bean 校验 + Service 双闸）。 */
+    @DecimalMin(value = "0", inclusive = true, message = "升类目标预算不能为负数", groups = {AddGroup.class, EditGroup.class})
     private BigDecimal totalBudgetAmount;
 
     /** 查询 */

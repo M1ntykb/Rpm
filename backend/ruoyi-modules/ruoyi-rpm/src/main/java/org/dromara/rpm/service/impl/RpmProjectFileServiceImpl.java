@@ -96,7 +96,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
 
     @Override
     public Boolean insertByBo(RpmProjectFileBo bo) {
-        projectService.ensureProjectAffiliated(bo.getProjectId());
+        projectService.ensureProjectWriteAffiliated(bo.getProjectId());
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureProjectFileWritable(bo.getProjectId());
         validDocType(bo.getDocTypeId());
@@ -107,7 +107,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
     @Override
     public Boolean updateByBo(RpmProjectFileBo bo) {
         RpmProjectFile exist = mustGet(bo.getFileId());
-        projectService.ensureProjectAffiliated(exist.getProjectId());
+        projectService.ensureProjectWriteAffiliated(exist.getProjectId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureProjectFileWritable(exist.getProjectId());
         validDocType(bo.getDocTypeId());
@@ -124,7 +124,7 @@ public class RpmProjectFileServiceImpl implements IRpmProjectFileService {
                 throw RpmProjectFileErrorMessages.deletePartialMissing();
             }
             for (RpmProjectFile entity : list) {
-                projectService.ensureProjectAffiliated(entity.getProjectId());
+                projectService.ensureProjectWriteAffiliated(entity.getProjectId());
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
                 projectService.ensureProjectFileWritable(entity.getProjectId());
             }

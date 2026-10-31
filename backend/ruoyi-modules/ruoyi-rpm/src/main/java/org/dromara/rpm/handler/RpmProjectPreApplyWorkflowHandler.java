@@ -27,6 +27,7 @@ public class RpmProjectPreApplyWorkflowHandler {
 
     private final RpmSlaveTransactionHelper slaveTransactionHelper;
     private final IRpmProjectService projectService;
+    private final RpmProjectCorrectionWorkflowHandler correctionHandler;
 
     @EventListener(condition = "#processEvent.flowCode == 'rpm_project_pre_apply'")
     public void onProcessEvent(ProcessEvent processEvent) {
@@ -52,6 +53,7 @@ public class RpmProjectPreApplyWorkflowHandler {
         Long instanceId = processEvent.getInstanceId();
 
         if (BusinessStatusEnum.FINISH.getStatus().equals(status)) {
+            correctionHandler.onProcessEvent(processEvent);
             projectService.finishPreApplyFromWorkflow(projectId, true, message, LoginHelper.getUserId(), instanceId);
             return;
         }
@@ -59,6 +61,9 @@ public class RpmProjectPreApplyWorkflowHandler {
             || BusinessStatusEnum.CANCEL.getStatus().equals(status)
             || BusinessStatusEnum.INVALID.getStatus().equals(status)
             || BusinessStatusEnum.TERMINATION.getStatus().equals(status)) {
+            if (BusinessStatusEnum.BACK.getStatus().equals(status)) {
+                correctionHandler.onProcessEvent(processEvent);
+            }
             projectService.finishPreApplyFromWorkflow(
                 projectId, false, StringUtils.blankToDefault(message, "流程驳回/撤销/终止"),
                 LoginHelper.getUserId(), instanceId);

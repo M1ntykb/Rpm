@@ -1,4 +1,13 @@
+import { rpmProjectCorrectionEn } from './rpmProjectCorrection';
+import { rpmApplyContinuityEn } from './rpmApplyContinuity';
+import { rpmProjectWorkspaceEn } from './rpmProjectWorkspace';
+import { rpmProjectExecutionEn } from './rpmProjectExecution';
+
 export default {
+  rpmProjectCorrection: rpmProjectCorrectionEn,
+  rpmApplyContinuity: rpmApplyContinuityEn,
+  rpmProjectWorkspace: rpmProjectWorkspaceEn,
+  rpmProjectExecution: rpmProjectExecutionEn,
   // Route i18n (keys match backend menuName / meta.title)
   route: {
     dashboard: 'Dashboard',
@@ -582,9 +591,29 @@ export default {
     },
     detailPage: {
       title: 'Project Detail',
-      missingId: 'Missing project ID. Please open from the project management list.'
+      missingId: 'Missing project parameter. Please open from the project management list.',
+      invalidId: 'Invalid project parameter',
+      invalidIdHint: 'The project parameter in this link is not recognized. Please go back to the list and open again.',
+      loadFailed: 'Failed to load project detail. Please go back to the list and try again.',
+      backToList: 'Back to project list',
+      retry: 'Choose again'
     },
     drawer: {
+      satellite: {
+        partialFailed: 'Some related modules failed to load: {modules}. Core project info remains available.',
+        noAccess: 'No query permission for this module',
+        loadFailed: 'Failed to load this module (or no permission)',
+        modules: {
+          overview: 'Overview metrics',
+          milestone: 'Milestones',
+          budgetExec: 'Budget execution',
+          achievement: 'Achievements',
+          closure: 'Closure / archive info',
+          upgrade: 'Upgrade history',
+          lifecycle: 'Lifecycle',
+          accuracy: 'Form parse accuracy'
+        }
+      },
       title: 'Project Details',
       actions: {
         milestoneDetail: 'Milestone Progress',
@@ -604,7 +633,8 @@ export default {
         invoice: 'Bill upload',
         contract: 'Project contracts',
         projectMaterial: 'Project materials',
-        startUpgrade: 'Start upgrade'
+        startUpgrade: 'Start upgrade',
+        confirmArchive: 'Confirm archive'
       },
       metrics: {
         milestones: { title: 'Milestones (Completed / Total)' },
@@ -758,7 +788,8 @@ export default {
     remark: 'Decision remark',
     confirmSubmit: 'Submit the upgrade for “{name}”? It will go to the department leader and RPM admin.',
     submitSuccess: 'Upgrade submitted. Continue in My Tasks.',
-    eligibleEmpty: 'No eligible source project. Need an approved standard C project (to B) or B project (to A) that is in progress, pending acceptance, or completed.',
+    eligibleEmpty:
+      'No eligible source project. Need an approved standard C project (to B) or B project (to A) that is in progress, pending acceptance, or completed.',
     snapshotDiff: 'Intended changes',
     snapshotField: 'Field',
     snapshotBefore: 'Before',
@@ -831,7 +862,8 @@ export default {
       submitFormal: 'Formal Submission'
     },
     detailDrawer: {
-      title: 'Project Details'
+      title: 'Project Details',
+      loadFailed: 'Failed to load project details. Please try again later.'
     },
     fundingGuide: {
       title: 'Funding entry points',
@@ -1187,8 +1219,7 @@ export default {
     listTitle: 'Approval list',
     pageGuide: {
       title: 'Formal application handling paths',
-      ledgerOnly:
-        'This page is only the pre-apply / formal approval project ledger. Change, upgrade, and closure instances belong in Flow Center.',
+      ledgerOnly: 'This page is only the pre-apply / formal approval project ledger. Change, upgrade, and closure instances belong in Flow Center.',
       line1:
         'When the handling channel is Flow Center (to-do): open the formal approval task under Flow Center → Pending. Approve on this page is usually not the primary path.',
       line2:
@@ -1816,9 +1847,12 @@ export default {
   },
   /** RPM · project milestone detail page */
   rpmMilestoneDetail: {
-    missingProjectId: 'Missing projectId. Please enter from Project Management or Project Milestones.',
+    missingProjectId: 'Missing project parameter. Please enter from Project Management or Project progress & milestones.',
+    invalidProjectId: 'Invalid project parameter',
+    invalidProjectIdHint:
+      'The project parameter in this link is not recognized. Please go back to the list and open again, or pick a project in Project progress & milestones.',
     missingProjectIdHint:
-      'This page shows milestone records and closure-related actions for one project. Use ?projectId=<id> in the URL, open a project from Project Management, or pick a project in Project progress & milestones and use “Open project progress detail page”.',
+      'This page shows milestone records and closure-related actions for one project. Open a project from Project Management, or pick a project in Project progress & milestones and use “Open project progress detail page”.',
     goMilestoneList: 'Go to project progress and milestones',
     backProjectManage: 'Back to Project Management',
     editMilestones: 'Maintain milestone records',
@@ -2414,7 +2448,17 @@ export default {
     newStandardApplyMustBeC: 'New standard projects must be category C; use upgrade for A/B',
     projectKindInvalid: 'Project kind must be STANDARD, OPEN_TOPIC, or COOP_RD',
     openTopicExtRequired: 'Open topics require an open year and guide name before submit',
-    coopRdExtRequired: 'Cooperative R&D requires a partner organization and cooperation mode before submit'
+    coopRdExtRequired: 'Cooperative R&D requires a partner organization and cooperation mode before submit',
+    systemArchiveStatusInvalid: 'Only completed normal projects can be confirmed for archive',
+    systemArchiveHistoricalForbidden: 'Historical backfill projects must use Historical Archive confirmation',
+    systemArchiveRoleForbidden: 'Only research admins or super admins can confirm archive',
+    systemArchiveClosureRequired: 'Closure approval is not finished yet; archive is not allowed'
+  },
+  rpmSystemArchive: {
+    confirmTitle: 'Confirm archive',
+    confirmMessage:
+      'Please verify that required materials such as the acceptance checklist and technology novelty search are in place. After confirmation the project will be archived and locked for viewing and trace only. Continue?',
+    success: 'Archive confirmed'
   },
   rpmApprovalError: {
     onlySubmittedCanApprove: 'Only pending requests can be processed',

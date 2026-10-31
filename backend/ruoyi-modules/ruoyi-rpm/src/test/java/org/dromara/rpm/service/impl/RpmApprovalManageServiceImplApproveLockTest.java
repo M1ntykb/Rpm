@@ -7,6 +7,7 @@ import org.dromara.rpm.domain.RpmProject;
 import org.dromara.rpm.domain.bo.RpmApprovalSubmitBo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
+import org.dromara.rpm.service.IRpmProjectCorrectionService;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmWorkflowOutboxPublisher;
 import org.dromara.workflow.service.IFlwInstanceService;
@@ -56,6 +57,8 @@ class RpmApprovalManageServiceImplApproveLockTest {
     private IFlwInstanceService flwInstanceService;
     @Mock
     private RpmWorkflowOutboxPublisher workflowOutboxPublisher;
+    @Mock
+    private IRpmProjectCorrectionService correctionService;
 
     @InjectMocks
     private RpmApprovalManageServiceImpl approvalManageService;

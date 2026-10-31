@@ -274,6 +274,7 @@ import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vu
 import { getProject } from '@/api/rpm/project';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
 
 const props = withDefaults(
   defineProps<{
@@ -726,20 +727,35 @@ function flattenForDiff(input: unknown, prefix: string): Record<string, string> 
   return out;
 }
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    route.query.projectId,
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
   await Promise.all([loadProjectOptions(), loadDeptTree(), loadMembershipDepts()]);
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    if (id != null && String(id) !== '') {
-      queryParams.projectId = id as string | number;
-    }
-  }
+  applyProjectIdFromRoute();
   await getList();
   if (memberFocus.value && route.query.autoSubmit === '1') {
     openSubmit();
   }
 });
+
+watch(
+  () => route.query.projectId,
+  async () => {
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 
 function getDeptIdLabelMap(nodes: DeptTreeVO[], map: Map<string, string> = new Map<string, string>()): Map<string, string> {
   for (const node of nodes || []) {

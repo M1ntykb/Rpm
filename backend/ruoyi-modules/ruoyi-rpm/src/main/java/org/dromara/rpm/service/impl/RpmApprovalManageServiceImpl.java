@@ -22,6 +22,7 @@ import org.dromara.rpm.domain.vo.RpmProjectVo;
 import org.dromara.rpm.mapper.RpmProjectApprovalMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmApprovalManageService;
+import org.dromara.rpm.service.IRpmProjectCorrectionService;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
@@ -72,6 +73,7 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
     private final RpmProjectApprovalMapper approvalMapper;
     private final ObjectProvider<IFlwInstanceService> flwInstanceServiceProvider;
     private final RpmWorkflowOutboxPublisher workflowOutboxPublisher;
+    private final IRpmProjectCorrectionService correctionService;
 
     @Override
     public TableDataInfo<RpmApprovalManageVo> queryPageList(RpmApprovalManageBo bo, PageQuery pageQuery) {
@@ -175,6 +177,13 @@ public class RpmApprovalManageServiceImpl implements IRpmApprovalManageService {
         approval.setApprovalTime(new Date());
         approval.setRemark(RpmApprovalCommonSupport.clipRemark(bo.getRemark()));
         approvalMapper.insert(approval);
+
+        if ("REJECT".equals(result)) {
+            correctionService.recordReject(project, stage, "APPROVAL_PAGE", "approval:" + approval.getApprovalId(),
+                project.getFlowInstanceId(), null, joinOpinions(bo), bo.getCorrectionItems());
+        } else {
+            correctionService.closeOutstanding(project.getProjectId());
+        }
 
         if (APPLY_PRE.equals(project.getApplyStatus())) {
             if ("PASS".equals(result)) {

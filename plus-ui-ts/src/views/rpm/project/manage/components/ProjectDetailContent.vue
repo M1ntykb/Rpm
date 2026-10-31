@@ -1,6 +1,24 @@
 <template>
   <div v-loading="loading" class="project-detail-content">
-    <template v-if="detail?.projectId">
+    <section v-if="detail?.projectId && !loadError" class="project-workspace" :aria-label="t('rpmProjectWorkspace.title')">
+      <p class="project-workspace__description">{{ t('rpmProjectWorkspace.description') }}</p>
+      <el-tabs :model-value="activeWorkspace" @tab-change="openWorkspace">
+        <el-tab-pane v-for="workspace in availableWorkspaces" :key="workspace" :name="workspace" :label="t('rpmProjectWorkspace.' + workspace)" />
+      </el-tabs>
+      <component
+        :is="activeWorkspaceComponent"
+        v-if="activeWorkspaceComponent"
+        :key="String(projectId) + ':' + activeWorkspace"
+        :project-id="projectId"
+        embedded
+        @changed="handleWorkspaceChanged"
+        @navigate="openWorkspace"
+      />
+    </section>
+    <el-empty v-if="!loading && loadError" :description="t('projectManage.detailPage.loadFailed')" />
+    <el-empty v-else-if="!loading && !detail?.projectId" :description="t('common.empty')" />
+    <template v-else-if="detail?.projectId && activeWorkspace === 'overview'">
+      <el-alert v-if="satelliteWarningText" class="mb-3" type="warning" :closable="false" show-icon :title="satelliteWarningText" />
       <div class="drawer-action-bar">
         <el-button type="primary" plain size="small" @click="openMilestoneDetail">{{ t('projectManage.drawer.actions.milestoneDetail') }}</el-button>
         <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain size="small" @click="goProcessRecord">
@@ -12,7 +30,7 @@
 
         <el-dropdown v-if="showDrawerFundingMenu" trigger="click" @command="onDrawerFundingCommand">
           <el-button type="primary" plain size="small">
-            {{ t('projectManage.drawer.actions.fundingMenu') }}
+            {{ t('rpmProjectWorkspace.advancedFunding') }}
             <el-icon class="el-icon--right"><ArrowDown /></el-icon>
           </el-button>
           <template #dropdown>
@@ -73,9 +91,21 @@
         >
           {{ t('rpmTerminate.restoreInProgress') }}
         </el-button>
+        <el-button
+          v-if="canShowConfirmArchive"
+          v-hasPermi="['rpm:projectArchive:confirm']"
+          type="warning"
+          plain
+          size="small"
+          :loading="archiveConfirmLoading"
+          :disabled="archiveConfirmLoading"
+          @click="handleConfirmSystemArchive"
+        >
+          {{ t('projectManage.drawer.actions.confirmArchive') }}
+        </el-button>
       </div>
 
-      <el-row :gutter="12" class="mb-3" v-if="overview">
+      <el-row :gutter="12" class="mb-3" v-if="overview && satelliteStatus.overview === 'ok'">
         <el-col :xs="24" :span="8">
           <el-card shadow="never" class="drawer-metric-card">
             <div class="drawer-metric-title">{{ t('projectManage.drawer.metrics.milestones.title') }}</div>
@@ -96,7 +126,7 @@
         </el-col>
       </el-row>
 
-      <div v-if="lifecycleNodes.length" class="drawer-section">
+      <div v-if="lifecycleNodes.length && satelliteStatus.lifecycle === 'ok'" class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.lifecycle') }}</div>
         <div class="lifecycle-track">
           <div
@@ -118,7 +148,7 @@
         </div>
       </div>
 
-      <div v-if="parseAccuracy && (parseAccuracy.appliedFieldCount ?? 0) > 0" class="drawer-section">
+      <div v-if="satelliteStatus.accuracy === 'ok' && parseAccuracy && (parseAccuracy.appliedFieldCount ?? 0) > 0" class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.parseAccuracy') }}</div>
         <div class="text-sm text-gray-600">
           {{
@@ -274,7 +304,7 @@
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestMilestones') }}</div>
-        <el-table v-if="!isMobile" :data="milestoneRows" border stripe size="small">
+        <el-table v-if="!isMobile && milestoneRows.length" :data="milestoneRows" border stripe size="small">
           <el-table-column
             :label="t('projectManage.drawer.latestMilestones.columns.name')"
             prop="milestoneName"
@@ -285,6 +315,7 @@
           <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.planDate')" prop="planDate" width="130" />
           <el-table-column :label="t('projectManage.drawer.latestMilestones.columns.actualDate')" prop="actualDate" width="130" />
         </el-table>
+        <el-empty v-else-if="!isMobile" :description="satelliteEmptyText('milestone')" />
         <div v-else class="mobile-card-list">
           <MobileDataCard
             v-for="row in milestoneRows"
@@ -296,13 +327,13 @@
               { label: t('projectManage.drawer.latestMilestones.columns.actualDate'), value: row.actualDate }
             ]"
           />
-          <el-empty v-if="!milestoneRows.length" :description="t('common.empty')" />
+          <el-empty v-if="!milestoneRows.length" :description="satelliteEmptyText('milestone')" />
         </div>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestBudgetExecutions') }}</div>
-        <el-table v-if="!isMobile" :data="budgetExecRows" border stripe size="small">
+        <el-table v-if="!isMobile && budgetExecRows.length" :data="budgetExecRows" border stripe size="small">
           <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.occurDate')" prop="occurDate" width="130" />
           <el-table-column :label="t('projectManage.drawer.latestBudgetExecutions.columns.amount')" prop="amount" width="120">
             <template #default="scope">
@@ -322,6 +353,7 @@
             show-overflow-tooltip
           />
         </el-table>
+        <el-empty v-else-if="!isMobile" :description="satelliteEmptyText('budgetExec')" />
         <div v-else class="mobile-card-list">
           <MobileDataCard
             v-for="(row, idx) in budgetExecRows"
@@ -333,13 +365,13 @@
               { label: t('projectManage.drawer.latestBudgetExecutions.columns.voucherNo'), value: row.voucherNo }
             ]"
           />
-          <el-empty v-if="!budgetExecRows.length" :description="t('common.empty')" />
+          <el-empty v-if="!budgetExecRows.length" :description="satelliteEmptyText('budgetExec')" />
         </div>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">{{ t('projectManage.drawer.sections.latestAchievements') }}</div>
-        <el-table v-if="!isMobile" :data="achievementRows" border stripe size="small">
+        <el-table v-if="!isMobile && achievementRows.length" :data="achievementRows" border stripe size="small">
           <el-table-column
             :label="t('projectManage.drawer.latestAchievements.columns.title')"
             prop="achvTitle"
@@ -355,6 +387,7 @@
             show-overflow-tooltip
           />
         </el-table>
+        <el-empty v-else-if="!isMobile" :description="satelliteEmptyText('achievement')" />
         <div v-else class="mobile-card-list">
           <MobileDataCard
             v-for="(row, idx) in achievementRows"
@@ -366,7 +399,7 @@
               { label: t('projectManage.drawer.latestAchievements.columns.publishOrg'), value: row.publishOrg }
             ]"
           />
-          <el-empty v-if="!achievementRows.length" :description="t('common.empty')" />
+          <el-empty v-if="!achievementRows.length" :description="satelliteEmptyText('achievement')" />
         </div>
       </div>
 
@@ -378,7 +411,7 @@
             <div v-if="row.upgradeReason" class="text-gray-500 text-xs mt-1">{{ row.upgradeReason }}</div>
           </el-timeline-item>
         </el-timeline>
-        <el-empty v-else :description="t('common.empty')" />
+        <el-empty v-else :description="satelliteEmptyText('upgrade')" />
       </div>
     </template>
 
@@ -435,7 +468,14 @@
 </template>
 
 <script setup lang="ts">
-import { getProject, getProjectLifecycle, getProjectManageOverview, listProjectStatusLogs, type ProjectLifecycleNodeVO } from '@/api/rpm/project';
+import {
+  confirmSystemArchive,
+  getProject,
+  getProjectLifecycle,
+  getProjectManageOverview,
+  listProjectStatusLogs,
+  type ProjectLifecycleNodeVO
+} from '@/api/rpm/project';
 import { getApplyFormAccuracyStats, type ApplyFormAccuracyStatsVO } from '@/api/rpm/project/applyForm';
 import { ProjectManageOverviewVO, ProjectStatusLogVO, ProjectVO } from '@/api/rpm/project/types';
 import { listProjectUpgrade } from '@/api/rpm/project/upgrade';
@@ -454,6 +494,18 @@ import { ArrowDown } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import auth from '@/plugins/auth';
 import { useI18n } from 'vue-i18n';
+import { defineAsyncComponent, type Component } from 'vue';
+import { canOpenProjectWorkspace, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+import { isValidJavaLongIdString } from '@/utils/rpm/resolveRouteQueryId';
+import { canConfirmSystemArchive } from '@/utils/rpm/canConfirmSystemArchive';
+import {
+  collectSatelliteWarningKeys,
+  resolveSatelliteRequestPlan,
+  satelliteSectionEmptyKind,
+  softLoadSatellite,
+  type ProjectDetailSatelliteKey,
+  type SatelliteLoadStatus
+} from '@/utils/rpm/projectDetailSatellite';
 
 const props = withDefaults(
   defineProps<{
@@ -477,9 +529,60 @@ const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 const descColumns = computed(() => (isMobile.value ? 1 : 2));
 const descSpan = computed(() => (isMobile.value ? 1 : 2));
 const router = useRouter();
+const workspaceModules = import.meta.glob<{ default: Component }>([
+  '../../periodRecord/index.vue',
+  '../../projectFile/index.vue',
+  '../../budgetExecution/index.vue',
+  '../../collectionSubmit/index.vue',
+  '../../achievement/index.vue',
+  '../../achievementCollection/index.vue',
+  '../../processTrace/index.vue',
+  '../../components/StartupPlanPanel.vue'
+]);
+const workspaceComponents: Partial<Record<ProjectWorkspaceKey, Component>> = {
+  periodRecord: defineAsyncComponent(workspaceModules['../../periodRecord/index.vue']),
+  projectFile: defineAsyncComponent(workspaceModules['../../projectFile/index.vue']),
+  budgetExecution: defineAsyncComponent(workspaceModules['../../budgetExecution/index.vue']),
+  collectionSubmit: defineAsyncComponent(workspaceModules['../../collectionSubmit/index.vue']),
+  achievement: defineAsyncComponent(workspaceModules['../../achievement/index.vue']),
+  achievementCollection: defineAsyncComponent(workspaceModules['../../achievementCollection/index.vue']),
+  processTrace: defineAsyncComponent(workspaceModules['../../processTrace/index.vue']),
+  startupPlan: defineAsyncComponent(workspaceModules['../../components/StartupPlanPanel.vue'])
+};
+const activeWorkspace = ref<ProjectWorkspaceKey>('overview');
+const workspaceOrder: ProjectWorkspaceKey[] = [
+  'overview',
+  'startupPlan',
+  'periodRecord',
+  'projectFile',
+  'budgetExecution',
+  'achievement',
+  'collectionSubmit',
+  'achievementCollection',
+  'processTrace'
+];
+const availableWorkspaces = computed(() =>
+  workspaceOrder.filter(
+    (key) => (key !== 'startupPlan' || detail.value?.projectStatus === 'IN_PROGRESS') && canOpenProjectWorkspace(key, (p) => auth.hasPermi(p))
+  )
+);
+const activeWorkspaceComponent = computed(() => workspaceComponents[activeWorkspace.value]);
+const openWorkspace = (target: string | number) => {
+  if (!availableWorkspaces.value.includes(target as ProjectWorkspaceKey)) {
+    proxy?.$modal.msgWarning(t('rpmProjectWorkspace.noAccess'));
+    return;
+  }
+  activeWorkspace.value = target as ProjectWorkspaceKey;
+};
+const handleWorkspaceChanged = async () => {
+  await loadDetail();
+  emit('refresh');
+};
 const { rpm_project_category, rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_category', 'rpm_project_status'));
 
-const loading = ref(false);
+const loading = ref(true);
+const loadError = ref(false);
+const archiveConfirmLoading = ref(false);
 const detail = ref<ProjectVO>();
 const overview = ref<ProjectManageOverviewVO>();
 const milestoneRows = ref<ProjectMilestoneVO[]>([]);
@@ -492,6 +595,55 @@ const parseAccuracy = ref<ApplyFormAccuracyStatsVO | null>(null);
 const statusLogVisible = ref(false);
 const statusLogLoading = ref(false);
 const statusLogRows = ref<ProjectStatusLogVO[]>([]);
+const satelliteStatus = reactive<Record<ProjectDetailSatelliteKey, SatelliteLoadStatus>>({
+  overview: 'ok',
+  milestone: 'ok',
+  budgetExec: 'ok',
+  achievement: 'ok',
+  closure: 'ok',
+  upgrade: 'ok',
+  lifecycle: 'ok',
+  accuracy: 'ok'
+});
+
+const SATELLITE_LABEL_KEY: Record<ProjectDetailSatelliteKey, string> = {
+  overview: 'projectManage.drawer.satellite.modules.overview',
+  milestone: 'projectManage.drawer.satellite.modules.milestone',
+  budgetExec: 'projectManage.drawer.satellite.modules.budgetExec',
+  achievement: 'projectManage.drawer.satellite.modules.achievement',
+  closure: 'projectManage.drawer.satellite.modules.closure',
+  upgrade: 'projectManage.drawer.satellite.modules.upgrade',
+  lifecycle: 'projectManage.drawer.satellite.modules.lifecycle',
+  accuracy: 'projectManage.drawer.satellite.modules.accuracy'
+};
+
+const satelliteWarningText = computed(() => {
+  const keys = collectSatelliteWarningKeys(satelliteStatus);
+  if (!keys.length) return '';
+  const names = keys.map((k) => t(SATELLITE_LABEL_KEY[k])).join('、');
+  return t('projectManage.drawer.satellite.partialFailed', { modules: names });
+});
+
+const satelliteEmptyText = (key: ProjectDetailSatelliteKey) => {
+  const kind = satelliteSectionEmptyKind(satelliteStatus[key]);
+  if (kind === 'noAccess') return t('projectManage.drawer.satellite.noAccess');
+  if (kind === 'loadFailed') return t('projectManage.drawer.satellite.loadFailed');
+  return t('common.empty');
+};
+
+const resetSatellites = () => {
+  overview.value = undefined;
+  milestoneRows.value = [];
+  budgetExecRows.value = [];
+  achievementRows.value = [];
+  upgradeRows.value = [];
+  closureInfo.value = undefined;
+  lifecycleNodes.value = [];
+  parseAccuracy.value = null;
+  (Object.keys(satelliteStatus) as ProjectDetailSatelliteKey[]).forEach((k) => {
+    satelliteStatus[k] = 'ok';
+  });
+};
 
 const canStartUpgrade = computed(() => {
   const d = detail.value;
@@ -538,33 +690,101 @@ const showDrawerFundingMenu = computed(
     auth.hasPermi('rpm:contract:list')
 );
 
+/** COMPLETED + 非 HISTORICAL；权限由 v-hasPermi 与后端角色双闸 */
+const canShowConfirmArchive = computed(() => canConfirmSystemArchive(detail.value || {}));
+let detailRequestVersion = 0;
+
 const loadDetail = async () => {
-  if (!props.projectId) return;
-  loading.value = true;
-  try {
-    const [detailRes, overviewRes, milestoneRes, budgetRes, achievementRes, closureRes, upgradeRes, lifecycleRes, accuracyRes] = await Promise.all([
-      getProject(props.projectId),
-      getProjectManageOverview(props.projectId),
-      listProjectMilestone({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
-      listBudgetExecution({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
-      listAchievement({ projectId: props.projectId, pageNum: 1, pageSize: 5 }),
-      getProjectClosure(props.projectId),
-      listProjectUpgrade({ projectId: props.projectId, pageNum: 1, pageSize: 20 }).catch(() => ({ rows: [] as ProjectUpgradeVO[] })),
-      getProjectLifecycle(props.projectId).catch(() => ({ data: [] as ProjectLifecycleNodeVO[] })),
-      getApplyFormAccuracyStats(props.projectId).catch(() => ({ data: null as ApplyFormAccuracyStatsVO | null }))
-    ]);
-    detail.value = detailRes.data;
-    overview.value = overviewRes.data;
-    milestoneRows.value = milestoneRes.rows || [];
-    budgetExecRows.value = budgetRes.rows || [];
-    achievementRows.value = achievementRes.rows || [];
-    closureInfo.value = closureRes.data;
-    upgradeRows.value = upgradeRes.rows || [];
-    lifecycleNodes.value = lifecycleRes.data || [];
-    parseAccuracy.value = accuracyRes.data || null;
-  } finally {
+  const version = ++detailRequestVersion;
+  const pid = props.projectId;
+  const isCurrent = () => version === detailRequestVersion && String(pid) === String(props.projectId);
+  if (!pid) return;
+  // 非法 ID 不得发详情/聚合请求（避免后端 Long 绑定失败与技术 toast）
+  if (!isValidJavaLongIdString(String(pid))) {
+    detail.value = undefined;
+    resetSatellites();
+    loadError.value = true;
     loading.value = false;
+    return;
   }
+  loading.value = true;
+  loadError.value = false;
+  const silent = { silentError: true as const };
+  try {
+    // 核心详情独立：成功后必须保留可操作页（含确认归档）
+    const detailRes = await getProject(pid);
+    if (!isCurrent()) return;
+    detail.value = detailRes.data;
+    if (!detail.value?.projectId) {
+      resetSatellites();
+      loadError.value = true;
+      return;
+    }
+  } catch {
+    if (!isCurrent()) return;
+    detail.value = undefined;
+    resetSatellites();
+    loadError.value = true;
+    return;
+  } finally {
+    if (isCurrent()) loading.value = false;
+  }
+
+  const plan = resolveSatelliteRequestPlan((p) => auth.hasPermi(p));
+  (Object.keys(plan) as ProjectDetailSatelliteKey[]).forEach((k) => {
+    if (!plan[k]) {
+      satelliteStatus[k] = 'skipped';
+    }
+  });
+  const [overviewSoft, milestoneSoft, budgetSoft, achievementSoft, closureSoft, upgradeSoft, lifecycleSoft, accuracySoft] = await Promise.all([
+    softLoadSatellite(
+      plan.overview,
+      async () => (await getProjectManageOverview(pid, silent)).data,
+      undefined as ProjectManageOverviewVO | undefined
+    ),
+    softLoadSatellite(
+      plan.milestone,
+      async () => ((await listProjectMilestone({ projectId: pid, pageNum: 1, pageSize: 5 }, silent)) as { rows?: ProjectMilestoneVO[] }).rows || [],
+      []
+    ),
+    softLoadSatellite(
+      plan.budgetExec,
+      async () => ((await listBudgetExecution({ projectId: pid, pageNum: 1, pageSize: 5 }, silent)) as { rows?: BudgetExecutionVO[] }).rows || [],
+      []
+    ),
+    softLoadSatellite(
+      plan.achievement,
+      async () => ((await listAchievement({ projectId: pid, pageNum: 1, pageSize: 5 }, silent)) as { rows?: AchievementVO[] }).rows || [],
+      []
+    ),
+    softLoadSatellite(plan.closure, async () => (await getProjectClosure(pid, silent)).data, undefined as ProjectClosureVO | undefined),
+    softLoadSatellite(
+      plan.upgrade,
+      async () => ((await listProjectUpgrade({ projectId: pid, pageNum: 1, pageSize: 20 }, silent)) as { rows?: ProjectUpgradeVO[] }).rows || [],
+      []
+    ),
+    softLoadSatellite(plan.lifecycle, async () => (await getProjectLifecycle(pid, silent)).data || [], [] as ProjectLifecycleNodeVO[]),
+    softLoadSatellite(plan.accuracy, async () => (await getApplyFormAccuracyStats(pid, silent)).data || null, null as ApplyFormAccuracyStatsVO | null)
+  ]);
+  if (!isCurrent()) return;
+
+  satelliteStatus.overview = overviewSoft.status;
+  satelliteStatus.milestone = milestoneSoft.status;
+  satelliteStatus.budgetExec = budgetSoft.status;
+  satelliteStatus.achievement = achievementSoft.status;
+  satelliteStatus.closure = closureSoft.status;
+  satelliteStatus.upgrade = upgradeSoft.status;
+  satelliteStatus.lifecycle = lifecycleSoft.status;
+  satelliteStatus.accuracy = accuracySoft.status;
+
+  overview.value = overviewSoft.data;
+  milestoneRows.value = milestoneSoft.data;
+  budgetExecRows.value = budgetSoft.data;
+  achievementRows.value = achievementSoft.data;
+  closureInfo.value = closureSoft.data;
+  upgradeRows.value = upgradeSoft.data;
+  lifecycleNodes.value = lifecycleSoft.data;
+  parseAccuracy.value = accuracySoft.data;
 };
 
 const formatAmount = (value: number | string | undefined | null) => {
@@ -584,11 +804,11 @@ const openMilestoneDetail = () => {
 };
 
 const goProjectFile = () => {
-  router.push({ path: '/rpm/execution/projectFile', query: { projectId: String(props.projectId) } });
+  openWorkspace('projectFile');
 };
 
 const goProcessRecord = () => {
-  router.push({ path: '/rpm/execution/processTrace', query: { projectId: String(props.projectId) } });
+  openWorkspace('processTrace');
 };
 
 const goUpgrade = () => {
@@ -602,7 +822,7 @@ const goUpgrade = () => {
 };
 
 const goAchievementCollection = () => {
-  router.push({ path: '/rpm/achv/achievementCollection', query: { projectId: String(props.projectId) } });
+  openWorkspace('achievementCollection');
 };
 
 type DrawerFundingCommand = 'budgetManage' | 'budget' | 'budgetItem' | 'budgetExecution' | 'invoice' | 'contract';
@@ -619,7 +839,7 @@ const onDrawerFundingCommand = (cmd: DrawerFundingCommand) => {
       router.push({ path: '/rpm/funding/budgetItem', query });
       break;
     case 'budgetExecution':
-      router.push({ path: '/rpm/funding/budgetExecution', query });
+      openWorkspace('budgetExecution');
       break;
     case 'invoice':
       router.push({ path: '/rpm/funding/invoice', query });
@@ -700,18 +920,64 @@ const handleRestoreFromTerminate = async () => {
   }
 };
 
+const handleConfirmSystemArchive = async () => {
+  const id = detail.value?.projectId;
+  if (!id || archiveConfirmLoading.value || !canConfirmSystemArchive(detail.value || {})) {
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(t('rpmSystemArchive.confirmMessage'), t('rpmSystemArchive.confirmTitle'), {
+      type: 'warning',
+      confirmButtonText: t('workflowProcessDefinition.msgBoxConfirm'),
+      cancelButtonText: t('workflowProcessDefinition.dialogCancel')
+    });
+  } catch {
+    return;
+  }
+  archiveConfirmLoading.value = true;
+  try {
+    await confirmSystemArchive(id);
+    proxy?.$modal.msgSuccess(t('rpmSystemArchive.success'));
+    await loadDetail();
+    emit('refresh');
+  } catch {
+    /* 业务错误由全局拦截器按 code 提示；勿改调历史补录确认接口 */
+  } finally {
+    archiveConfirmLoading.value = false;
+  }
+};
+
 watch(
   () => props.projectId,
   () => {
+    activeWorkspace.value = 'overview';
+    detail.value = undefined;
+    resetSatellites();
     loadDetail();
   },
   { immediate: true }
 );
+onBeforeUnmount(() => detailRequestVersion++);
 </script>
 
 <style lang="scss" scoped>
 .project-detail-content {
   min-height: 200px;
+}
+
+.project-workspace__description {
+  margin: 0 0 8px;
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-small);
+}
+
+.project-workspace :deep(.project-workspace-embedded) {
+  padding: 0;
+}
+
+.project-workspace :deep(.project-workspace-embedded > .el-card) {
+  border: 0;
+  box-shadow: none;
 }
 
 .drawer-metric-card {

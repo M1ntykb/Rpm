@@ -117,6 +117,10 @@ public final class RpmApprovalErrorMessages {
     public static final int CODE_UPGRADE_DRAFT_ONLY = 520156;
     public static final int CODE_UPGRADE_PLAN_PURPOSE_INVALID = 520157;
     public static final int CODE_UPGRADE_CATEGORY_MISMATCH = 520158;
+    /** 升类目标预算为负或非法。 */
+    public static final int CODE_UPGRADE_BUDGET_INVALID = 520165;
+    /** 升类目标计划截止日期早于计划开始日。 */
+    public static final int CODE_UPGRADE_PLAN_END_INVALID = 520166;
     /** Outbox 运维：记录不存在。 */
     public static final int CODE_OUTBOX_NOT_FOUND = 520159;
     /** Outbox 运维：当前不是 DEAD，不能重放/回退。 */
@@ -182,6 +186,8 @@ public final class RpmApprovalErrorMessages {
     public static final String UPGRADE_DRAFT_ONLY = "仅草稿状态的升类申报可修改或提交";
     public static final String UPGRADE_PLAN_PURPOSE_INVALID = "升级须选择用途为「升级窗口」的申报计划";
     public static final String UPGRADE_CATEGORY_MISMATCH = "升级目标类别与申报计划类别不匹配";
+    public static final String UPGRADE_BUDGET_INVALID = "升类目标预算不能为负数";
+    public static final String UPGRADE_PLAN_END_INVALID = "升类目标计划截止日期不能早于计划开始日期";
     public static final String OUTBOX_NOT_FOUND = "工作流 Outbox 记录不存在";
     public static final String OUTBOX_NOT_DEAD = "仅死信（DEAD）记录可重放或回退业务";
     public static final String OUTBOX_DEAD_NEEDS_REPLAY =
@@ -398,12 +404,24 @@ public final class RpmApprovalErrorMessages {
         return new ServiceException(UPGRADE_CATEGORY_MISMATCH, CODE_UPGRADE_CATEGORY_MISMATCH);
     }
 
+    public static ServiceException upgradeBudgetInvalid() {
+        return new ServiceException(UPGRADE_BUDGET_INVALID, CODE_UPGRADE_BUDGET_INVALID);
+    }
+
+    public static ServiceException upgradePlanEndInvalid() {
+        return new ServiceException(UPGRADE_PLAN_END_INVALID, CODE_UPGRADE_PLAN_END_INVALID);
+    }
+
     public static ServiceException outboxNotFound() {
         return new ServiceException(OUTBOX_NOT_FOUND, CODE_OUTBOX_NOT_FOUND);
     }
 
     public static ServiceException outboxNotDead() {
         return new ServiceException(OUTBOX_NOT_DEAD, CODE_OUTBOX_NOT_DEAD);
+    }
+
+    public static ServiceException outboxNotRetryable() {
+        return new ServiceException("仅待发送、失败或死信的起流任务允许手动重试", CODE_OUTBOX_NOT_DEAD);
     }
 
     public static ServiceException outboxDeadNeedsReplay() {

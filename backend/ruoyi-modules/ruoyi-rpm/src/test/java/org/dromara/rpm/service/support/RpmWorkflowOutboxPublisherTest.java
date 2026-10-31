@@ -22,6 +22,7 @@ import org.springframework.dao.DuplicateKeyException;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -66,6 +67,7 @@ class RpmWorkflowOutboxPublisherTest {
         verify(outboxMapper).insert(captor.capture());
         RpmWorkflowOutbox saved = captor.getValue();
         assertEquals(RpmWorkflowOutboxStatus.PENDING, saved.getStatus());
+        assertNull(saved.getNextRetryTime(), "首次投递立即可用，不应受 DATETIME 秒精度舍入影响");
         assertEquals("000000|88:rpm_project_pre_apply:0", saved.getIdempotencyKey());
         assertEquals(RpmWorkflowOutboxEntityType.PROJECT.name(), saved.getEntityType());
         verify(dispatcher).processAfterCommit(42L);

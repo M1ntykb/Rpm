@@ -22,6 +22,7 @@ import org.dromara.rpm.mapper.RpmProjectMemberMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusLogMapper;
 import org.dromara.rpm.service.IRpmApplyValidationService;
+import org.dromara.rpm.handler.RpmProjectCorrectionWorkflowHandler;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
@@ -103,6 +104,8 @@ class RpmProjectServiceImplWritePathLockTest {
     private RpmProjectClosureWorkflowSupport closureWorkflowSupport;
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
+    @Mock
+    private RpmProjectCorrectionWorkflowHandler correctionHandler;
     @Mock
     private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
 
@@ -266,6 +269,26 @@ class RpmProjectServiceImplWritePathLockTest {
         assertNull(updated.getFlowInstanceId());
         verify(projectStatusLogService, org.mockito.Mockito.times(2))
             .save(any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void correctionFailureStopsApprovalStateWrite() {
+        RpmProject p = new RpmProject();
+        p.setProjectId(PID);
+        p.setApplyStatus("2");
+        p.setProjectStatus("APPROVING");
+        when(baseMapper.selectByIdForUpdate(PID)).thenReturn(p);
+        ProcessEvent event = new ProcessEvent();
+        event.setFlowCode(FLOW_RPM_PROJECT_APPROVAL);
+        event.setBusinessId(String.valueOf(PID));
+        event.setStatus("back");
+        org.mockito.Mockito.doThrow(new ServiceException("补正记录保存失败"))
+            .when(correctionHandler).onProcessEvent(event);
+
+        assertThrows(ServiceException.class, () -> projectService.handleProjectApprovalEvent(event));
+
+        assertEquals("APPROVING", p.getProjectStatus());
+        verify(baseMapper, never()).updateById(any(RpmProject.class));
     }
 
     private static RpmProject draftProject(long id) {

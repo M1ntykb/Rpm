@@ -139,6 +139,8 @@ service.interceptors.response.use(
     if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
       return res.data;
     }
+    // 附属软失败：调用方传 silentError（不进请求头、不依赖 axios 模块增强）
+    const silentError = Boolean((res.config as { silentError?: boolean } | undefined)?.silentError);
     if (code === 401) {
       // prettier-ignore
       if (!isRelogin.show) {
@@ -164,19 +166,26 @@ service.interceptors.response.use(
       }
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。');
     } else if (code === HttpStatus.SERVER_ERROR) {
-      ElMessage({ message: msg, type: 'error' });
+      if (!silentError) {
+        ElMessage({ message: msg, type: 'error' });
+      }
       return Promise.reject(new Error(msg));
     } else if (code === HttpStatus.WARN) {
-      ElMessage({ message: msg, type: 'warning' });
+      if (!silentError) {
+        ElMessage({ message: msg, type: 'warning' });
+      }
       return Promise.reject(new Error(msg));
     } else if (code !== HttpStatus.SUCCESS) {
-      ElNotification.error({ title: msg });
+      if (!silentError) {
+        ElNotification.error({ title: msg });
+      }
       return Promise.reject('error');
     } else {
       return Promise.resolve(res.data);
     }
   },
   (error: any) => {
+    const silentError = Boolean((error?.config as { silentError?: boolean } | undefined)?.silentError);
     let { message } = error;
     if (message == 'Network Error') {
       message = '后端接口连接异常';
@@ -187,7 +196,9 @@ service.interceptors.response.use(
       const statusCode = Number(message.substr(message.length - 3));
       message = HTTP_STATUS_MESSAGES[statusCode] ?? '系统接口异常，请稍后重试';
     }
-    ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    if (!silentError) {
+      ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    }
     return Promise.reject(error);
   }
 );

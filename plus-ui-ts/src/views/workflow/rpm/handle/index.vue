@@ -157,7 +157,18 @@
         </template>
       </template>
     </el-card>
-    <submitVerify ref="submitVerifyRef" :task-variables="taskVariables" @submit-callback="submitCallback" />
+    <ProjectCorrectionHistory v-if="isApplicationFlow && projectDetail" :project-id="projectDetail.projectId" :can-locate="false" class="mt-4" />
+    <submitVerify
+      ref="submitVerifyRef"
+      :task-variables="taskVariables"
+      :reject-variables="correctionRejectVariables"
+      :validate-reject="validateCorrectionReject"
+      @submit-callback="submitCallback"
+    >
+      <template v-if="isApplicationFlow" #reject-content>
+        <ProjectCorrectionEditor ref="correctionEditorRef" v-model="correctionItems" />
+      </template>
+    </submitVerify>
     <approvalRecord ref="approvalRecordRef" />
     <flow-route-dialog ref="routeDialogRef" />
   </div>
@@ -181,6 +192,9 @@ import type { OssVO } from '@/api/system/oss/types';
 import { getTask } from '@/api/workflow/task';
 import type { FlowTaskVO } from '@/api/workflow/task/types';
 import SubmitVerify from '@/components/Process/submitVerify.vue';
+import ProjectCorrectionEditor from '@/components/rpm/ProjectCorrectionEditor.vue';
+import ProjectCorrectionHistory from '@/components/rpm/ProjectCorrectionHistory.vue';
+import type { ProjectCorrectionItem } from '@/api/rpm/project/correction';
 import ApprovalRecord from '@/components/Process/approvalRecord.vue';
 import ApprovalButton from '@/components/Process/approvalButton.vue';
 import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
@@ -216,6 +230,11 @@ const changeRequestSummary = ref<ProjectChangeRequestVO | null>(null);
 const closureRequestSummary = ref<ClosureRequestVO | null>(null);
 const upgradeRequestSummary = ref<ProjectUpgradeVO | null>(null);
 const taskVariables = ref<Record<string, unknown>>({});
+const correctionItems = ref<ProjectCorrectionItem[]>([]);
+const correctionEditorRef = ref<InstanceType<typeof ProjectCorrectionEditor>>();
+const isApplicationFlow = computed(() => [FLOW_PROJECT_APPROVAL, FLOW_PRE_APPLY].includes(resolvedFlowCode.value));
+const correctionRejectVariables = computed(() => (isApplicationFlow.value ? { rpmCorrectionItems: correctionItems.value } : undefined));
+const validateCorrectionReject = () => !isApplicationFlow.value || Boolean(correctionEditorRef.value?.validate());
 const taskBanner = ref<{ title: string; desc: string } | null>(null);
 const statusRequestAttachments = ref<OssVO[]>([]);
 

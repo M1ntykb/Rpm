@@ -6,6 +6,10 @@ export default {
   msg(content: any) {
     ElMessage.info(content);
   },
+  // 信息消息（与 msg 同语义，兼容历史调用）
+  msgInfo(content: any) {
+    ElMessage.info(content);
+  },
   // 错误消息
   msgError(content: any) {
     ElMessage.error(content);

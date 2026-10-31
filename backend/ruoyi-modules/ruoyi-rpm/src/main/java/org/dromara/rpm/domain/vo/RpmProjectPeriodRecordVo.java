@@ -38,6 +38,12 @@ public class RpmProjectPeriodRecordVo implements Serializable {
 
     private String phaseName;
 
+    private String reportFrom;
+
+    private String reportTo;
+
+    private String sourceSnapshot;
+
     private Date reportDate;
 
     private String progressSummary;

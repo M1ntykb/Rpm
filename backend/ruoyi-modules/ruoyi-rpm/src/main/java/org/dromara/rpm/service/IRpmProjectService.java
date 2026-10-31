@@ -27,6 +27,9 @@ public interface IRpmProjectService {
 
     RpmProjectVo queryById(Long projectId);
 
+    /** 申请人预检专用：校验写入归属后读取原实体，保留租户等规则上下文，不直接返回给客户端。 */
+    RpmProject queryForApplyCheck(Long projectId);
+
     /**
      * 项目管理-详情聚合概览
      */
@@ -221,11 +224,29 @@ public interface IRpmProjectService {
     void ensureProjectAccessible(Long projectId);
 
     /**
-     * 项目归属校验（子资源按 ID 读写前调用，防 IDOR）：
-     * 超管与科研管理角色（rpm_admin/rpm_manager）豁免；个人申报草稿走草稿隔离；
-     * 其余要求当前用户为项目负责人/创建人/申报人/项目成员。不可访问时与「项目不存在」同口径。
+     * 项目归属只读校验（附属资源按 ID 查询 / lifecycle 前调用，防 IDOR）。
+     * <p>超管与科研管理角色（rpm_admin/rpm_manager）例外；含个人申报草稿口径；
+     * 标准项目仍要求当前用户为创建人/负责人/申报人/项目成员（STANDARD 口径不放宽）。</p>
+     * <p>专项（OPEN_TOPIC/COOP_RD）：在 {@code selectById} 数据权限已放行时即视为可读，
+     * 与专项管理列表可见性对齐（不误用标准列表的 STANDARD 过滤；
+     * {@link #ensureProjectAccessible(Long)} 同样仅 selectById，不走 queryList）。</p>
+     * <p>写入请用 {@link #ensureProjectWriteAffiliated(Long)}。</p>
+     * <p>不可访问时与「项目不存在」同口径。</p>
      */
     void ensureProjectAffiliated(Long projectId);
+
+    /**
+     * 项目归属写入校验（成果/材料/月报等增删改前调用）。
+     * <p>专项与标准一致：须为创建人/负责人/申报人/项目成员，或超管/科研管理角色；
+     * 不因专项可读而放行非成员写入。不可访问时与「项目不存在」同口径。</p>
+     */
+    void ensureProjectWriteAffiliated(Long projectId);
+
+    /**
+     * 普通 SYSTEM 项目：科研管理员核对材料后确认归档（COMPLETED → ARCHIVED）。
+     * <p>与历史补录 {@code PUT /rpm/projectArchive/confirm/{id}} 数据通道不同；已 ARCHIVED 直接成功且不重复写日志。</p>
+     */
+    Boolean confirmSystemArchive(Long projectId);
 
     /**
      * 生成租户内项目编号（立项/历史归档确认时复用）。

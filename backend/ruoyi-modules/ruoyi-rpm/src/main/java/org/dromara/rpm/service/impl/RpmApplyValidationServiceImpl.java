@@ -25,6 +25,7 @@ import org.dromara.rpm.domain.constant.RpmProjectKind;
 import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
+import org.dromara.rpm.service.support.RpmApplyMaterialSupport;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -52,6 +53,33 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
     private final RpmApplyRuleMapper applyRuleMapper;
     private final RpmApplyValidateLogMapper validateLogMapper;
     private final RpmProjectMapper projectMapper;
+    private final RpmApplyMaterialSupport materialSupport;
+
+    @Override
+    public List<Map<String, String>> preview(RpmProject project, String applyStage) {
+        if (!STAGE_PRE.equals(applyStage) && !STAGE_FORMAL.equals(applyStage)) {
+            throw new ServiceException("申报阶段必须为预申报或正式申报");
+        }
+        List<Map<String, String>> fails = new ArrayList<>();
+        RpmProjectApply pa = projectApplyMapper.selectOne(
+            Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, project.getProjectId()));
+        RpmApplyPlan plan = pa == null ? null : applyPlanMapper.selectById(pa.getPlanId());
+        if (pa == null) {
+            addFail(fails, "PLAN_NOT_SELECTED", "未关联申报计划");
+        } else if (plan == null) {
+            addFail(fails, "PLAN_MISSING", "申报计划不存在");
+        } else {
+            validatePlanPurposeForNewApply(plan, project, fails);
+            validatePlanWindow(plan, project, applyStage, STAGE_PRE.equals(applyStage), true, fails);
+            validateBudgetLimits(plan, project, fails);
+        }
+        // 即使计划未选，也一次返回已配置的字段/材料问题。
+        validateRules(project, applyStage, fails);
+        if (STAGE_FORMAL.equals(applyStage)) {
+            fails.addAll(materialSupport.formalFailures(project));
+        }
+        return fails;
+    }
 
     @Override
     public RpmProjectApply validatePreApply(RpmProject project) {
@@ -94,6 +122,11 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
 
     @Override
     public void validateUpgradePlan(RpmApplyPlan plan, RpmProject project, String toCategory) {
+        validateUpgradePlan(plan, project, toCategory, true);
+    }
+
+    @Override
+    public void validateUpgradePlan(RpmApplyPlan plan, RpmProject project, String toCategory, boolean requireOpenWindow) {
         if (plan == null) {
             throw RpmApplyConfigErrorMessages.validationPlanMissing();
         }
@@ -106,7 +139,10 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
             throw RpmApprovalErrorMessages.upgradeCategoryMismatch();
         }
         List<Map<String, String>> fails = new ArrayList<>();
-        validatePlanWindow(plan, project, STAGE_FORMAL, false, false, fails);
+        // 提交：完整窗口；办结：不因计划截止/关闭失败，仍保留预算等不变量
+        if (requireOpenWindow) {
+            validatePlanWindow(plan, project, STAGE_FORMAL, false, false, fails);
+        }
         validateBudgetLimits(plan, project, fails);
         if (!fails.isEmpty()) {
             String msg = fails.stream().map(m -> m.get("message")).filter(Objects::nonNull).findFirst().orElse("升级计划校验未通过");
@@ -175,7 +211,8 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
             addFail(fails, "SINGLE_BUDGET", "项目预算超过计划单项目上限");
         }
         if (plan.getAnnualBudgetLimit() != null) {
-            BigDecimal sum = sumBudgetOnPlan(plan.getPlanId());
+            // 合计须叠入当前校验项目的有效预算（升类目标快照），避免只按库内旧值漏算
+            BigDecimal sum = sumBudgetOnPlan(plan.getPlanId(), project);
             if (sum.compareTo(plan.getAnnualBudgetLimit()) > 0) {
                 addFail(fails, "ANNUAL_BUDGET", "本计划关联项目预算合计已超过计划年度总预算上限");
             }
@@ -183,20 +220,35 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
     }
 
     /**
-     * 本计划下所有关联项目的预算合计
+     * 本计划下关联项目预算合计；若传入 effectiveProject，则用其目标预算替换/补入同 projectId 行。
      */
-    private BigDecimal sumBudgetOnPlan(Long planId) {
+    private BigDecimal sumBudgetOnPlan(Long planId, RpmProject effectiveProject) {
         List<RpmProjectApply> applies = projectApplyMapper.selectList(
             Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getPlanId, planId));
-        if (applies.isEmpty()) {
-            return BigDecimal.ZERO;
-        }
         BigDecimal sum = BigDecimal.ZERO;
+        Long effectiveId = effectiveProject == null ? null : effectiveProject.getProjectId();
+        boolean effectiveCounted = false;
         for (RpmProjectApply pa : applies) {
+            if (pa.getProjectId() == null) {
+                continue;
+            }
+            if (effectiveId != null && effectiveId.equals(pa.getProjectId())) {
+                BigDecimal b = effectiveProject.getTotalBudgetAmount() == null
+                    ? BigDecimal.ZERO : effectiveProject.getTotalBudgetAmount();
+                sum = sum.add(b);
+                effectiveCounted = true;
+                continue;
+            }
             RpmProject p = projectMapper.selectById(pa.getProjectId());
             if (p != null && p.getTotalBudgetAmount() != null) {
                 sum = sum.add(p.getTotalBudgetAmount());
             }
+        }
+        // 升类目标项目通常尚未挂到升级计划的 project_apply：补入有效预算
+        if (effectiveProject != null && !effectiveCounted) {
+            BigDecimal b = effectiveProject.getTotalBudgetAmount() == null
+                ? BigDecimal.ZERO : effectiveProject.getTotalBudgetAmount();
+            sum = sum.add(b);
         }
         return sum;
     }
@@ -206,8 +258,8 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
         List<RpmApplyRule> rules = applyRuleMapper.selectList(
             Wrappers.<RpmApplyRule>lambdaQuery()
                 .eq(RpmApplyRule::getTenantId, tenantId)
-                .inSql(RpmApplyRule::getRuleId, "select rule_id from rpm_apply_rule_category where project_category = '" + project.getProjectCategory() + "'")
-                .inSql(RpmApplyRule::getRuleId, "select rule_id from rpm_apply_rule_stage where apply_stage = '" + applyStage + "'")
+                .apply("rule_id IN (select rule_id from rpm_apply_rule_category where project_category = {0})", project.getProjectCategory())
+                .apply("rule_id IN (select rule_id from rpm_apply_rule_stage where apply_stage = {0})", applyStage)
                 .eq(RpmApplyRule::getStatus, "0")
                 .orderByAsc(RpmApplyRule::getSortOrder)
                 .orderByAsc(RpmApplyRule::getRuleId));
@@ -215,7 +267,7 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
             if (!checkOneRule(project, rule)) {
                 Map<String, String> m = new HashMap<>(4);
                 m.put("ruleCode", rule.getRuleCode());
-                m.put("fieldCode", rule.getFieldCode());
+                m.put("fieldCode", "MATERIAL_REQUIRED".equals(rule.getCheckType()) ? "material:" + rule.getCheckExpr() : rule.getFieldCode());
                 m.put("message", rule.getErrorMessage());
                 fails.add(m);
             }
@@ -223,6 +275,9 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
     }
 
     private boolean checkOneRule(RpmProject project, RpmApplyRule rule) {
+        if ("MATERIAL_REQUIRED".equalsIgnoreCase(rule.getCheckType())) {
+            return materialSupport.hasMaterial(project, rule.getCheckExpr());
+        }
         String fieldCamel = toFieldCamel(rule.getFieldCode());
         Object value = BeanUtil.getProperty(project, fieldCamel);
         String type = rule.getCheckType() == null ? "" : rule.getCheckType().trim().toUpperCase();
@@ -343,7 +398,11 @@ public class RpmApplyValidationServiceImpl implements IRpmApplyValidationService
     private void addFail(List<Map<String, String>> fails, String code, String message) {
         Map<String, String> m = new HashMap<>(4);
         m.put("ruleCode", code);
-        m.put("fieldCode", "");
+        m.put("fieldCode", switch (code) {
+            case "SINGLE_BUDGET", "ANNUAL_BUDGET" -> "totalBudgetAmount";
+            case "DEPT_MISMATCH" -> "undertakingDeptId";
+            default -> "planId";
+        });
         m.put("message", message);
         fails.add(m);
     }

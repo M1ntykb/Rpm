@@ -1,6 +1,8 @@
 package org.dromara.rpm.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
@@ -17,6 +19,7 @@ import org.dromara.rpm.domain.bo.RpmProjectPeriodGenerateStageBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodEquipmentLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodPersonnelLineBo;
 import org.dromara.rpm.domain.bo.RpmProjectPeriodRecordBo;
+import org.dromara.rpm.domain.bo.RpmProjectReportPreviewBo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodEquipmentVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodPersonnelVo;
 import org.dromara.rpm.domain.vo.RpmProjectPeriodRecordVo;
@@ -66,6 +69,28 @@ public class RpmProjectPeriodRecordController extends BaseController {
     public R<Long> generateStage(@Validated @RequestBody RpmProjectPeriodGenerateStageBo bo) {
         Long recordId = periodRecordService.generateStageReport(bo.getProjectId(), bo.getPhaseName(), bo.getBizYearMonth());
         return R.ok(recordId);
+    }
+
+    @SaCheckPermission("rpm:periodRecord:add")
+    @PostMapping("/previewReport")
+    public R<RpmProjectPeriodRecordVo> previewReport(@Validated @RequestBody RpmProjectReportPreviewBo bo) {
+        return R.ok(periodRecordService.previewReport(bo));
+    }
+
+    @SaCheckPermission("rpm:periodRecord:add")
+    @GetMapping("/reusePrevious")
+    public R<RpmProjectPeriodRecordVo> reusePrevious(@NotNull Long projectId, String bizYearMonth) {
+        return R.ok(periodRecordService.reusePrevious(projectId, bizYearMonth));
+    }
+
+    @SaCheckPermission(value = {"rpm:periodRecord:add", "rpm:periodRecord:edit"}, mode = SaMode.OR)
+    @Log(title = "周期填报确认保存", businessType = BusinessType.UPDATE)
+    @RepeatSubmit
+    @PostMapping("/saveDraft")
+    public R<Long> saveDraft(@Validated(AddGroup.class) @RequestBody RpmProjectPeriodRecordBo bo) {
+        // 新增和修改分别校验权限，不能用 OR 权限绕过编辑限制。
+        StpUtil.checkPermission(bo.getRecordId() == null ? "rpm:periodRecord:add" : "rpm:periodRecord:edit");
+        return R.ok(periodRecordService.saveDraft(bo));
     }
 
     @SaCheckPermission("rpm:periodRecord:edit")

@@ -1,10 +1,11 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmProjectFile.title') }}</span>
           <el-select
+            v-if="!boundProject"
             v-model="queryParams.projectId"
             filterable
             clearable
@@ -19,8 +20,12 @@
 
       <feature-hint v-if="!queryParams.projectId" storage-key="rpm-projectFile-portfolio" :title="t('rpmProjectFile.portfolioOverviewHint')" />
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmProjectFile.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmProjectFile.goProcessTrace') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+          t('rpmProjectFile.goProjectManage')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{
+          t('rpmProjectFile.goProcessTrace')
+        }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">
@@ -50,12 +55,7 @@
         <el-table-column :label="t('rpmProjectFile.file')" min-width="200">
           <template #default="scope">
             <template v-if="scope.row.ossId">
-              <el-button
-                v-if="canPreviewRow(scope.row)"
-                link
-                type="primary"
-                @click="handlePreview(scope.row)"
-              >{{ t('upload.preview') }}</el-button>
+              <el-button v-if="canPreviewRow(scope.row)" link type="primary" @click="handlePreview(scope.row)">{{ t('upload.preview') }}</el-button>
               <el-link v-if="scope.row.ossUrl" type="primary" :href="scope.row.ossUrl" target="_blank" class="ml-2">{{
                 t('rpmProjectFile.downloadOpen')
               }}</el-link>
@@ -91,13 +91,7 @@
           ]"
         >
           <template #actions>
-            <el-button
-              v-if="row.ossId && canPreviewRow(row)"
-              link
-              type="primary"
-              size="small"
-              @click="handlePreview(row)"
-            >
+            <el-button v-if="row.ossId && canPreviewRow(row)" link type="primary" size="small" @click="handlePreview(row)">
               {{ t('upload.preview') }}
             </el-button>
             <el-link v-if="row.ossId && row.ossUrl" type="primary" :href="row.ossUrl" target="_blank" class="text-sm">
@@ -120,13 +114,7 @@
     <el-dialog v-model="dialog.visible" :title="dialog.title" width="560px" append-to-body destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="form.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="form.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -138,13 +126,7 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('rpmProjectFile.file')" required>
-          <FileUpload
-            v-model="ossIdStr"
-            :upload-url="rpmOssUploadUrl"
-            :data="rpmOssData"
-            :limit="1"
-            :file-size="50"
-          />
+          <FileUpload v-model="ossIdStr" :upload-url="rpmOssUploadUrl" :data="rpmOssData" :limit="1" :file-size="50" />
         </el-form-item>
         <el-form-item :label="t('rpmProjectFile.fileNameDesc')" prop="fileName">
           <el-input v-model="form.fileName" maxlength="500" show-word-limit :placeholder="t('rpmProjectFile.fileNameDescPh')" />
@@ -174,12 +156,22 @@ import {
   listProjectFile,
   ProjectDocTypeVO,
   ProjectFileForm,
+  ProjectFileQuery,
   ProjectFileVO,
   updateProjectFile
 } from '@/api/rpm/project/projectFile';
 import { isPreviewableFileName, isPreviewEnabled, openFilePreview } from '@/utils/filePreview';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
+import { resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{
+  (e: 'changed'): void;
+  (e: 'navigate', target: ProjectWorkspaceKey): void;
+}>();
+const boundProject = computed(() => props.embedded || props.projectId != null);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -199,13 +191,13 @@ const single = ref(true);
 const multiple = ref(true);
 const formRef = ref<ElFormInstance>();
 const dialog = reactive<DialogOption>({ visible: false, title: '' });
-/** file-upload 绑定为 OSS id 字符串（单文件） */
-const ossIdStr = ref<string | number | object | Array<string | number | object>>('');
+/** file-upload 绑定为 OSS id 字符串（单文件，Long 保真） */
+const ossIdStr = ref<string>('');
 
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  projectId: undefined as string | number | undefined
+  projectId: resolveWorkspaceProjectId(props.projectId, undefined) as string | number | undefined
 });
 
 const initForm: ProjectFileForm = {
@@ -220,9 +212,7 @@ const initForm: ProjectFileForm = {
 const form = ref<ProjectFileForm>({ ...initForm });
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
-const rpmOssUploadUrl = computed(() =>
-  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
+const rpmOssUploadUrl = computed(() => (effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
 const rpmOssData = computed(() => {
   if (!effectiveProjectId.value) {
     return {};
@@ -342,6 +332,11 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
+  if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+    dataList.value = [];
+    total.value = 0;
+    return;
+  }
   loading.value = true;
   try {
     const q: ProjectFileQuery = {
@@ -369,6 +364,10 @@ const goProjectManage = () => {
 };
 
 const goProcessTrace = () => {
+  if (props.embedded) {
+    emit('navigate', 'processTrace');
+    return;
+  }
   const query: Record<string, string> = {};
   const pid = queryParams.projectId;
   if (pid !== undefined && pid !== null && pid !== '') {
@@ -428,6 +427,7 @@ const submitForm = () => {
       }
       dialog.visible = false;
       await getList();
+      emit('changed');
     } finally {
       buttonLoading.value = false;
     }
@@ -440,6 +440,7 @@ const handleDelete = async (row?: ProjectFileVO) => {
   await delProjectFile(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+  emit('changed');
 };
 
 const canPreviewRow = (row: ProjectFileVO) => {
@@ -456,16 +457,37 @@ const handlePreview = async (row: ProjectFileVO) => {
   await openFilePreview(row.ossId);
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded),
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
   await loadDocTypes();
-  await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    if (id != null && String(id) !== '') {
-      queryParams.projectId = id as string | number;
-    }
-  }
+  if (!boundProject.value) await loadProjectOptions();
+  applyProjectIdFromRoute();
   await getList();
 });
+
+watch(
+  () => [props.projectId, boundProject.value ? undefined : route.query.projectId],
+  async () => {
+    if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+      queryParams.projectId = undefined;
+      dataList.value = [];
+      total.value = 0;
+      return;
+    }
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

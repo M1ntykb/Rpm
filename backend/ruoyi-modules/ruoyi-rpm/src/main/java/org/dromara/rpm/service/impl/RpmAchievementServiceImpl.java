@@ -162,7 +162,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
 
     @Override
     public Boolean insertByBo(RpmAchievementBo bo) {
-        projectService.ensureProjectAffiliated(bo.getProjectId());
+        projectService.ensureProjectWriteAffiliated(bo.getProjectId());
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmAchievement add = achievementFromBo(bo);
@@ -173,7 +173,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     @Override
     public Boolean updateByBo(RpmAchievementBo bo) {
         RpmAchievement exist = mustGet(bo.getAchievementId());
-        projectService.ensureProjectAffiliated(exist.getProjectId());
+        projectService.ensureProjectWriteAffiliated(exist.getProjectId());
         projectService.ensureInProgressOrCompleted(exist.getProjectId());
         projectService.ensureNotCompleted(exist.getProjectId());
         RpmAchievement update = achievementFromBo(bo);
@@ -186,7 +186,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean publishAchievement(Long achievementId) {
         RpmAchievement entity = mustGet(achievementId);
-        projectService.ensureProjectAffiliated(entity.getProjectId());
+        projectService.ensureProjectWriteAffiliated(entity.getProjectId());
         projectService.ensureInProgressOrCompleted(entity.getProjectId());
         if ("1".equals(entity.getIsPublished())) {
             throw RpmAchievementErrorMessages.alreadyPublished();
@@ -222,7 +222,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
                 throw RpmAchievementErrorMessages.deletePartialMissing();
             }
             for (RpmAchievement entity : list) {
-                projectService.ensureProjectAffiliated(entity.getProjectId());
+                projectService.ensureProjectWriteAffiliated(entity.getProjectId());
                 projectService.ensureInProgressOrCompleted(entity.getProjectId());
                 projectService.ensureNotCompleted(entity.getProjectId());
             }

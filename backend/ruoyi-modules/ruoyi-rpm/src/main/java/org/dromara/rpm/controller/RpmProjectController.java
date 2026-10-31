@@ -133,6 +133,17 @@ public class RpmProjectController extends BaseController {
         return toAjax(rpmProjectService.submitComplete(projectId));
     }
 
+    /**
+     * 正常 SYSTEM 项目确认归档（COMPLETED → ARCHIVED）。仅科研管理员/超管；权限码复用 rpm:projectArchive:confirm。
+     */
+    @SaCheckPermission("rpm:projectArchive:confirm")
+    @Log(title = "正常项目确认归档", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 2, timeUnit = TimeUnit.SECONDS)
+    @PutMapping("/archive/{projectId}")
+    public R<Void> confirmSystemArchive(@NotNull(message = "主键不能为空") @PathVariable Long projectId) {
+        return toAjax(rpmProjectService.confirmSystemArchive(projectId));
+    }
+
     @SaCheckPermission("rpm:project:submitTerminate")
     @Log(title = "在研项目终止申请", businessType = BusinessType.INSERT)
     @PutMapping("/submit/terminate/{projectId}")

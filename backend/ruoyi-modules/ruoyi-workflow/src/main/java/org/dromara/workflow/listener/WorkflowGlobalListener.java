@@ -186,6 +186,13 @@ public class WorkflowGlobalListener implements GlobalListener {
             // 办理意见
             params.put("message", flowParams.getMessage());
             variable = flowParams.getVariable();
+            // 科研申报补正随本次真实办理事件传递，通用流程变量和流转规则保持原有语义。
+            if (("rpm_project_approval".equals(definition.getFlowCode())
+                || "rpm_project_pre_apply".equals(definition.getFlowCode()))) {
+                params.put("rpmCorrectionItems", variable == null ? null : variable.get("rpmCorrectionItems"));
+                params.put("taskId", task == null ? null : task.getId());
+                params.put("taskNodeCode", task == null ? null : task.getNodeCode());
+            }
         }
         //申请人提交事件
         Boolean submit = MapUtil.getBool(variable, FlowConstant.SUBMIT);

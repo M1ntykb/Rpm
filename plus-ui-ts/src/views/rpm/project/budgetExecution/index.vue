@@ -1,10 +1,11 @@
 <template>
-  <div class="page-container">
+  <div :class="embedded ? 'project-workspace-embedded' : 'page-container'">
     <el-card shadow="hover">
       <template #header>
         <div class="flex flex-wrap items-center gap-3">
           <span>{{ t('rpmBudgetExecution.title') }}</span>
           <el-select
+            v-if="!boundProject"
             v-model="queryParams.projectId"
             filterable
             clearable
@@ -17,11 +18,21 @@
         </div>
       </template>
 
-      <feature-hint v-if="!queryParams.projectId && !isMobile" storage-key="rpm-budgetExecution-portfolio" :title="t('rpmBudgetManage.portfolioOverviewHint')" />
+      <feature-hint
+        v-if="!queryParams.projectId && !isMobile"
+        storage-key="rpm-budgetExecution-portfolio"
+        :title="t('rpmBudgetManage.portfolioOverviewHint')"
+      />
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain size="small" @click="goBudgetManage">{{ t('rpmBudget.goBudgetManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain size="small" @click="goBudgetList">{{ t('rpmBudget.goProjectBudget') }}</el-button>
-        <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain size="small" @click="goBudgetItem">{{ t('rpmBudgetExecution.goBudgetItem') }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetManage:query']" type="primary" plain size="small" @click="goBudgetManage">{{
+          t('rpmBudget.goBudgetManage')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budget:list']" type="primary" plain size="small" @click="goBudgetList">{{
+          t('rpmBudget.goProjectBudget')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:budgetItem:list']" type="primary" plain size="small" @click="goBudgetItem">{{
+          t('rpmBudgetExecution.goBudgetItem')
+        }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">
@@ -30,10 +41,8 @@
             t('workflowProcessDefinition.add')
           }}</el-button>
         </el-col>
-        <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:invoice:list']" type="primary" plain @click="goInvoice">{{
-            t('rpmBudgetExecution.goInvoice')
-          }}</el-button>
+        <el-col v-if="!embedded" :span="1.5">
+          <el-button v-hasPermi="['rpm:invoice:list']" type="primary" plain @click="goInvoice">{{ t('rpmBudgetExecution.goInvoice') }}</el-button>
         </el-col>
         <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:budgetExec:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
@@ -48,34 +57,34 @@
       </el-row>
 
       <el-table v-if="!isMobile" v-loading="loading" border :data="dataList" @selection-change="handleSelectionChange">
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('rpmBudgetExecution.occurDate')" prop="occurDate" width="120" />
-          <el-table-column :label="t('rpmBudgetExecution.amountYuan')" prop="amount" width="120" />
-          <el-table-column :label="t('rpmBudgetExecution.executionType')" prop="executionType" width="110">
-            <template #default="scope">
-              <dict-tag :options="rpm_budget_execution_type" :value="scope.row.executionType || 'DAILY'" />
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmBudgetExecution.budgetItem')" min-width="150" show-overflow-tooltip>
-            <template #default="scope">
-              {{ resolveBudgetItemLabel(scope.row) }}
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('rpmBudgetExecution.voucherNo')" prop="voucherNo" min-width="120" show-overflow-tooltip />
-          <el-table-column :label="t('rpmBudgetExecution.summary')" prop="summary" min-width="160" show-overflow-tooltip />
-          <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
-            <template #default="scope">
-              <el-button v-hasPermi="['rpm:budgetExec:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-                t('workflowProcessDefinition.edit')
-              }}</el-button>
-              <el-button v-hasPermi="['rpm:budgetExec:remove']" link type="danger" @click="handleDelete(scope.row)">{{
-                t('workflowProcessDefinition.delete')
-              }}</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column :label="t('projectManage.tableColumns.projectNo')" prop="projectNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('projectManage.tableColumns.projectName')" prop="projectName" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('rpmBudgetExecution.occurDate')" prop="occurDate" width="120" />
+        <el-table-column :label="t('rpmBudgetExecution.amountYuan')" prop="amount" width="120" />
+        <el-table-column :label="t('rpmBudgetExecution.executionType')" prop="executionType" width="110">
+          <template #default="scope">
+            <dict-tag :options="rpm_budget_execution_type" :value="scope.row.executionType || 'DAILY'" />
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmBudgetExecution.budgetItem')" min-width="150" show-overflow-tooltip>
+          <template #default="scope">
+            {{ resolveBudgetItemLabel(scope.row) }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('rpmBudgetExecution.voucherNo')" prop="voucherNo" min-width="120" show-overflow-tooltip />
+        <el-table-column :label="t('rpmBudgetExecution.summary')" prop="summary" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('workflowTaskWait.actions')" width="140" fixed="right">
+          <template #default="scope">
+            <el-button v-hasPermi="['rpm:budgetExec:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
+              t('workflowProcessDefinition.edit')
+            }}</el-button>
+            <el-button v-hasPermi="['rpm:budgetExec:remove']" link type="danger" @click="handleDelete(scope.row)">{{
+              t('workflowProcessDefinition.delete')
+            }}</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
 
       <div v-else v-loading="loading" class="mobile-card-list">
         <MobileDataCard
@@ -104,7 +113,7 @@
         </MobileDataCard>
         <el-empty v-if="!loading && !dataList.length" :description="$t('common.empty')" />
       </div>
-        <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
+      <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
     <el-dialog v-model="dialog.visible" :title="dialog.title" :width="isMobile ? '92%' : '520px'" append-to-body destroy-on-close>
@@ -155,9 +164,8 @@
             {{ t('rpmBudgetExecution.budgetItemExecutableHint') }}
           </div>
           <div v-else-if="selectedItemBalance" class="text-xs text-[var(--el-text-color-secondary)] mt-1">
-            {{ t('rpmBudgetExecution.itemBudgetYuan') }} {{ selectedItemBalance.budget }} ·
-            {{ t('rpmBudgetExecution.itemExecutedYuan') }} {{ selectedItemBalance.executed }} ·
-            {{ t('rpmBudgetExecution.itemRemainingYuan') }} {{ selectedItemBalance.remaining }}
+            {{ t('rpmBudgetExecution.itemBudgetYuan') }} {{ selectedItemBalance.budget }} · {{ t('rpmBudgetExecution.itemExecutedYuan') }}
+            {{ selectedItemBalance.executed }} · {{ t('rpmBudgetExecution.itemRemainingYuan') }} {{ selectedItemBalance.remaining }}
           </div>
           <div v-if="itemOverBudget" class="text-xs text-[var(--el-color-warning)] mt-1">{{ t('rpmBudgetExecution.itemOverBudgetWarn') }}</div>
           <div v-if="!form.budgetItemId" class="text-xs text-[var(--el-text-color-secondary)] mt-1">{{ t('rpmBudgetExecution.noItemHint') }}</div>
@@ -211,6 +219,15 @@ import { getProjectBudgetItem, listProjectBudgetItem, ProjectBudgetItemVO } from
 import { isExecutableBudgetItemSubjectCode } from '@/api/rpm/project/applyBudget/types';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
+import { resolveWorkspaceProjectId, type ProjectWorkspaceKey } from '@/utils/rpm/projectWorkspace';
+
+const props = withDefaults(defineProps<{ projectId?: string | number; embedded?: boolean }>(), { embedded: false });
+const emit = defineEmits<{
+  (e: 'changed'): void;
+  (e: 'navigate', target: ProjectWorkspaceKey): void;
+}>();
+const boundProject = computed(() => props.embedded || props.projectId != null);
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -245,7 +262,7 @@ const dialog = reactive<DialogOption>({ visible: false, title: '' });
 const queryParams = reactive({
   pageNum: 1,
   pageSize: 10,
-  projectId: undefined as string | number | undefined
+  projectId: resolveWorkspaceProjectId(props.projectId, undefined) as string | number | undefined
 });
 
 const initForm: BudgetExecutionForm = {
@@ -430,6 +447,11 @@ const loadProjectOptions = async () => {
 };
 
 const getList = async () => {
+  if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+    dataList.value = [];
+    total.value = 0;
+    return;
+  }
   loading.value = true;
   try {
     const params: Record<string, unknown> = {
@@ -550,6 +572,7 @@ const submitForm = () => {
       }
       dialog.visible = false;
       await getList();
+      emit('changed');
     } finally {
       buttonLoading.value = false;
     }
@@ -562,17 +585,39 @@ const handleDelete = async (row?: BudgetExecutionVO) => {
   await delBudgetExecution(_ids);
   proxy?.$modal.msgSuccess(t('rpmMilestone.deleteSuccess'));
   await getList();
+  emit('changed');
 };
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    resolveWorkspaceProjectId(props.projectId, route.query.projectId, props.embedded),
+    queryParams.projectId,
+    (id) => {
+      queryParams.projectId = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
-  await loadProjectOptions();
-  const q = route.query.projectId;
-  if (q) {
-    const id = Array.isArray(q) ? q[0] : q;
-    if (id != null && String(id) !== '') {
-      queryParams.projectId = id as string | number;
-    }
-  }
+  if (!boundProject.value) await loadProjectOptions();
+  applyProjectIdFromRoute();
   await getList();
 });
+
+watch(
+  () => [props.projectId, boundProject.value ? undefined : route.query.projectId],
+  async () => {
+    if (boundProject.value && !resolveWorkspaceProjectId(props.projectId, undefined)) {
+      queryParams.projectId = undefined;
+      dataList.value = [];
+      total.value = 0;
+      return;
+    }
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    queryParams.pageNum = 1;
+    await getList();
+  }
+);
 </script>

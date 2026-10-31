@@ -200,6 +200,7 @@ import { BudgetManageDashboardVO, getBudgetManageDashboard, getBudgetManagePortf
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
 import { getCssVar } from '@/utils/theme';
+import { applyRouteProjectIdToQuery } from '@/utils/rpm/resolveRouteQueryId';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t, locale } = useI18n();
@@ -378,17 +379,32 @@ watch(
   }
 );
 
+const applyProjectIdFromRoute = (): boolean =>
+  applyRouteProjectIdToQuery(
+    route.query.projectId,
+    projectId.value,
+    (id) => {
+      projectId.value = id;
+    },
+    projectOptions.value
+  );
+
 onMounted(async () => {
   await loadProjectOptions();
-  const q = route.query.projectId;
-  const id = Array.isArray(q) ? q[0] : q;
-  if (id != null && String(id) !== '') {
-    const matched = projectOptions.value.find((opt) => String(opt.value) === String(id));
-    projectId.value = matched ? matched.value : id;
-  }
+  applyProjectIdFromRoute();
   await loadDashboard();
   window.addEventListener('resize', onWindowResize);
 });
+
+watch(
+  () => route.query.projectId,
+  async () => {
+    if (!applyProjectIdFromRoute()) {
+      return;
+    }
+    await loadDashboard();
+  }
+);
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onWindowResize);

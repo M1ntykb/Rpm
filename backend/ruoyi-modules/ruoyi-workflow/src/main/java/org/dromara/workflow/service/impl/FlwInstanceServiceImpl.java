@@ -41,6 +41,7 @@ import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
+import org.dromara.workflow.common.FlowInternalBypassFlags;
 import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.common.RpmFlowCatalog;
 import org.dromara.workflow.common.enums.TaskStatusEnum;
@@ -514,6 +515,9 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
             throw new ServiceException(ExceptionCons.NOT_FOUNT_INSTANCE);
         }
         assertInstanceAccess(flowInstance);
+        if (FlowInternalBypassFlags.isProtectedKey(bo.getKey())) {
+            throw new ServiceException("不允许通过 HTTP 修改流程内部绕过标志");
+        }
         Map<String, Object> variableMap = new HashMap<>(Optional.ofNullable(flowInstance.getVariableMap()).orElse(Collections.emptyMap()));
         if (!variableMap.containsKey(bo.getKey())) {
             log.error("变量不存在: {}", bo.getKey());

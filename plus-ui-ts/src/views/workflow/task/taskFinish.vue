@@ -85,7 +85,7 @@ import FlowRouteDialog from '@/components/Process/FlowRouteDialog.vue';
 import { resolveCategory, rpmFlowOptions, statusTag, statusText as toStatusText } from '@/utils/flowWorkbench';
 import workflowCommon from '@/api/workflow/workflowCommon';
 import { RouterJumpVo } from '@/api/workflow/workflowCommon/types';
-import UserSelect from '@/components/UserSelect';
+import UserSelect from '@/components/UserSelect/index.vue';
 import { UserVO } from '@/api/system/user/types';
 
 const searchPanelRef = ref<{ resetFields: () => void }>();

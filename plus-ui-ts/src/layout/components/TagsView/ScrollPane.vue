@@ -11,7 +11,10 @@ import { useTagsViewStore } from '@/store/modules/tagsView';
 const tagAndTagSpacing = ref(4);
 
 const scrollContainerRef = ref<ElScrollbarInstance>();
-const scrollWrapper = computed(() => scrollContainerRef.value?.$refs.wrapRef);
+const scrollWrapper = computed<HTMLElement | undefined>(() => {
+  const wrap = scrollContainerRef.value?.$refs.wrapRef;
+  return wrap instanceof HTMLElement ? wrap : undefined;
+});
 
 onMounted(() => {
   scrollWrapper.value?.addEventListener('scroll', emitScroll, true);
@@ -21,8 +24,9 @@ onBeforeUnmount(() => {
 });
 
 const handleScroll = (e: WheelEvent) => {
-  const eventDelta = (e as any).wheelDelta || -e.deltaY * 40;
+  const eventDelta = (e as WheelEvent & { wheelDelta?: number }).wheelDelta || -e.deltaY * 40;
   const $scrollWrapper = scrollWrapper.value;
+  if (!$scrollWrapper) return;
   $scrollWrapper.scrollLeft = $scrollWrapper.scrollLeft + eventDelta / 4;
 };
 const emits = defineEmits(['scroll']);
@@ -47,26 +51,28 @@ const moveToTarget = (currentTag: RouteLocationNormalized) => {
     lastTag = visitedViews.value[visitedViews.value.length - 1];
   }
 
+  if (!$scrollWrapper) return;
+
   if (firstTag === currentTag) {
     $scrollWrapper.scrollLeft = 0;
   } else if (lastTag === currentTag) {
     $scrollWrapper.scrollLeft = $scrollWrapper.scrollWidth - $containerWidth;
   } else {
-    const tagListDom: any = document.getElementsByClassName('tags-view-item');
+    const tagListDom = Array.from(document.getElementsByClassName('tags-view-item')) as HTMLElement[];
     const currentIndex = visitedViews.value.findIndex((item) => item === currentTag);
-    let prevTag = null;
-    let nextTag = null;
+    let prevTag: HTMLElement | undefined;
+    let nextTag: HTMLElement | undefined;
 
-    for (const k in tagListDom) {
-      if (k !== 'length' && Object.hasOwnProperty.call(tagListDom, k)) {
-        if (tagListDom[k].dataset.path === visitedViews.value[currentIndex - 1].path) {
-          prevTag = tagListDom[k];
-        }
-        if (tagListDom[k].dataset.path === visitedViews.value[currentIndex + 1].path) {
-          nextTag = tagListDom[k];
-        }
+    for (const el of tagListDom) {
+      if (el.dataset.path === visitedViews.value[currentIndex - 1]?.path) {
+        prevTag = el;
+      }
+      if (el.dataset.path === visitedViews.value[currentIndex + 1]?.path) {
+        nextTag = el;
       }
     }
+
+    if (!prevTag || !nextTag) return;
 
     // the tag's offsetLeft after of nextTag
     const afterNextTagOffsetLeft = nextTag.offsetLeft + nextTag.offsetWidth + tagAndTagSpacing.value;

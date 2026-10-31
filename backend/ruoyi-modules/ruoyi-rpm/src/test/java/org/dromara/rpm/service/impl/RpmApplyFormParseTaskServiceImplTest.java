@@ -1,6 +1,8 @@
 package org.dromara.rpm.service.impl;
 
+import cn.hutool.extra.spring.SpringUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.satoken.utils.LoginHelper;
 import org.dromara.common.tenant.helper.TenantHelper;
@@ -14,6 +16,7 @@ import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormOcrAsyncExecutor;
 import org.dromara.system.domain.vo.SysOssVo;
 import org.dromara.system.service.ISysOssService;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.support.GenericApplicationContext;
 
 import java.util.Collections;
 import java.util.List;
@@ -42,11 +46,21 @@ import static org.mockito.Mockito.when;
 
 /**
  * 申报表异步解析任务服务单测：幂等拦截、状态机（PENDING/RUNNING/SUCCESS/FAILED/CANCELED）、取消语义。
- * <p>独立运行：mock OSS 下载与异步执行器，不依赖真实 MinIO/tessdata/Spring 上下文。
+ * <p>独立运行：mock OSS 下载与异步执行器，仅注册 JSON 序列化器，不启动 Boot/MinIO/tessdata。
  */
 @Tag("dev")
 @ExtendWith(MockitoExtension.class)
 class RpmApplyFormParseTaskServiceImplTest {
+
+    @BeforeAll
+    static void initializeJsonMapperBeforeFileSizeValidation() {
+        // 文件大小校验会首次触发 JsonUtils 静态初始化。提前注册真实 ObjectMapper，
+        // 避免初始化失败被兜底逻辑吞掉后，整个测试 JVM 中该类永久处于错误状态。
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.registerBean("objectMapper", ObjectMapper.class, () -> new ObjectMapper());
+        context.refresh();
+        new SpringUtil().setApplicationContext(context);
+    }
 
     private static final long PID = 100L;
     private static final long OSS_ID = 200L;

@@ -10,28 +10,54 @@
       </div>
     </el-card>
 
-    <el-alert v-if="!projectId" type="warning" :closable="false" show-icon :title="t('projectManage.detailPage.missingId')" class="mb-4" />
+    <template v-if="!projectId">
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="paramIssue === 'invalid' ? t('projectManage.detailPage.invalidId') : t('projectManage.detailPage.missingId')"
+        class="mb-4"
+      />
+      <el-empty
+        :description="paramIssue === 'invalid' ? t('projectManage.detailPage.invalidIdHint') : t('projectManage.detailPage.missingId')"
+      >
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <el-button type="primary" @click="goBack">{{ t('projectManage.detailPage.backToList') }}</el-button>
+          <el-button plain @click="retryEntry">{{ t('projectManage.detailPage.retry') }}</el-button>
+        </div>
+      </el-empty>
+    </template>
 
-    <project-detail-content v-if="projectId" :project-id="projectId" active-tab="inProgress" />
+    <project-detail-content v-else :project-id="projectId" active-tab="inProgress" />
   </div>
 </template>
 
 <script setup name="RpmProjectDetail" lang="ts">
 import ProjectDetailContent from './components/ProjectDetailContent.vue';
 import { useI18n } from 'vue-i18n';
+import { resolveRouteEntityId, resolveRouteQueryId } from '@/utils/rpm/resolveRouteQueryId';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-const projectId = computed(() => {
-  const q = route.query.projectId;
-  const id = Array.isArray(q) ? q[0] : q;
-  return id == null || String(id) === '' ? undefined : String(id);
+const projectId = computed(() => resolveRouteEntityId(route.query.projectId));
+
+const paramIssue = computed<'missing' | 'invalid'>(() => {
+  const raw = resolveRouteQueryId(route.query.projectId);
+  if (raw == null) {
+    return 'missing';
+  }
+  return projectId.value == null ? 'invalid' : 'missing';
 });
 
 const goBack = () => {
   router.push({ path: '/rpm/execution/projectManage' });
+};
+
+/** 非法参数时「重试」回到列表重新选择；合法缺失时同样回列表 */
+const retryEntry = () => {
+  goBack();
 };
 </script>
 
