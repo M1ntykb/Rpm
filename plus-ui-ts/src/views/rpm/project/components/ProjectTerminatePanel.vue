@@ -2,23 +2,9 @@
   <div>
     <el-alert type="warning" :closable="false" show-icon class="mb-3" :title="t('rpmTerminate.alert')" />
 
-    <el-alert
-      v-if="projectStatus === 'TERMINATED'"
-      type="info"
-      :closable="false"
-      show-icon
-      class="mb-3"
-      :title="t('rpmTerminate.restoreHint')"
-    >
+    <el-alert v-if="projectStatus === 'TERMINATED'" type="info" :closable="false" show-icon class="mb-3" :title="t('rpmTerminate.restoreHint')">
       <template #default>
-        <el-button
-          v-hasPermi="['rpm:terminate:approve']"
-          type="primary"
-          plain
-          class="mt-2"
-          :loading="restoreLoading"
-          @click="openRestore"
-        >
+        <el-button v-hasPermi="['rpm:terminate:approve']" type="primary" plain class="mt-2" :loading="restoreLoading" @click="openRestore">
           {{ t('rpmTerminate.restoreInProgress') }}
         </el-button>
       </template>
@@ -26,15 +12,9 @@
 
     <el-row :gutter="10" class="mb8">
       <el-col :span="1.5">
-        <el-button
-          v-if="projectStatus !== 'TERMINATED'"
-          v-hasPermi="['rpm:terminate:add']"
-          type="warning"
-          plain
-          icon="Plus"
-          @click="openSubmit"
-          >{{ t('rpmTerminate.submitApply') }}</el-button
-        >
+        <el-button v-if="projectStatus !== 'TERMINATED'" v-hasPermi="['rpm:terminate:add']" type="warning" plain icon="Plus" @click="openSubmit">{{
+          t('rpmTerminate.submitApply')
+        }}</el-button>
       </el-col>
     </el-row>
 

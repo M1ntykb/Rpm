@@ -91,9 +91,7 @@ const number = ref(0);
 const uploadList = ref<UploadFileItem[]>([]);
 
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
-const uploadFileUrl = computed(() =>
-  props.uploadUrl ? props.uploadUrl : baseUrl + '/resource/oss/upload'
-);
+const uploadFileUrl = computed(() => (props.uploadUrl ? props.uploadUrl : baseUrl + '/resource/oss/upload'));
 const headers = ref(globalHeaders());
 
 const fileList = ref<UploadFileItem[]>([]);

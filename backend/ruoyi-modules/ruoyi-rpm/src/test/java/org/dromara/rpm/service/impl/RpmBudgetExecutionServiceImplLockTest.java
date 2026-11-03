@@ -3,6 +3,7 @@ package org.dromara.rpm.service.impl;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.domain.bo.RpmBudgetExecutionBo;
 import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
+import org.dromara.rpm.mapper.RpmInvoiceRecordMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetItemMapper;
 import org.dromara.rpm.mapper.RpmProjectBudgetMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
@@ -26,6 +27,8 @@ class RpmBudgetExecutionServiceImplLockTest {
 
     @Mock
     private RpmBudgetExecutionMapper executionMapper;
+    @Mock
+    private RpmInvoiceRecordMapper invoiceMapper;
     @Mock
     private RpmProjectBudgetItemMapper budgetItemMapper;
     @Mock

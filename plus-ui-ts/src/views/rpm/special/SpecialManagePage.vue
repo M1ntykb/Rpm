@@ -8,10 +8,20 @@
           <el-input v-model="filters.projectNo" :placeholder="t('projectManage.filters.projectNo.placeholder')" clearable @keyup.enter="loadAll" />
         </el-form-item>
         <el-form-item :label="t('projectManage.filters.projectName.label')">
-          <el-input v-model="filters.projectName" :placeholder="t('projectManage.filters.projectName.placeholder')" clearable @keyup.enter="loadAll" />
+          <el-input
+            v-model="filters.projectName"
+            :placeholder="t('projectManage.filters.projectName.placeholder')"
+            clearable
+            @keyup.enter="loadAll"
+          />
         </el-form-item>
         <el-form-item :label="t('projectManage.filters.projectStatus.label')">
-          <el-select v-model="filters.projectStatusEq" :placeholder="t('projectManage.filters.projectStatus.placeholder')" clearable style="width: 140px">
+          <el-select
+            v-model="filters.projectStatusEq"
+            :placeholder="t('projectManage.filters.projectStatus.placeholder')"
+            clearable
+            style="width: 140px"
+          >
             <el-option v-for="d in rpm_project_status" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
@@ -83,7 +93,6 @@
         </el-tab-pane>
       </el-tabs>
     </el-card>
-
   </div>
 </template>
 

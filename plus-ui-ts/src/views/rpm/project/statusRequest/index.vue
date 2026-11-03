@@ -27,8 +27,12 @@
         <feature-hint storage-key="rpm-statusRequest" :title="t('rpmStatusRequest.alert')" />
 
         <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-          <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmStatusRequest.goProjectManage') }}</el-button>
-          <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmStatusRequest.goProcessTrace') }}</el-button>
+          <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+            t('rpmStatusRequest.goProjectManage')
+          }}</el-button>
+          <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{
+            t('rpmStatusRequest.goProcessTrace')
+          }}</el-button>
         </div>
 
         <el-row :gutter="10" class="mb8">
@@ -120,13 +124,7 @@
     <el-dialog v-model="submitDialog.visible" :title="t('rpmStatusRequest.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="submitForm.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="submitForm.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>

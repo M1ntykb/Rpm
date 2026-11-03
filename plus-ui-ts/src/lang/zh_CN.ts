@@ -2039,6 +2039,7 @@ export default {
     executionBudgetItemNotFound: '关联预算明细不存在',
     executionItemProjectMismatch: '预算执行关联的预算明细不属于当前项目',
     executionItemBalanceExceeded: '预算执行累计金额超出预算明细额度，当前明细可执行余额不足',
+    executionInvoiceNotInProject: '关联发票不存在或不属于当前项目',
     budgetDeletePartialMissing: '部分预算记录不存在或已删除',
     budgetStatusInvalid: '预算状态无效',
     applyBudgetLocked: '该申报预算版本已锁定，无法修改',

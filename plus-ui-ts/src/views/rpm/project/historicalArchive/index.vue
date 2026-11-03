@@ -110,14 +110,7 @@
       <pagination v-show="total > 0" v-model:page="queryParams.pageNum" v-model:limit="queryParams.pageSize" :total="total" @pagination="getList" />
     </el-card>
 
-    <el-drawer
-      v-model="editor.visible"
-      :title="editor.title"
-      :size="editorDrawerSize"
-      destroy-on-close
-      append-to-body
-      @closed="onEditorClosed"
-    >
+    <el-drawer v-model="editor.visible" :title="editor.title" :size="editorDrawerSize" destroy-on-close append-to-body @closed="onEditorClosed">
       <el-tabs v-model="editor.activeTab">
         <el-tab-pane :label="t('historicalArchive.editor.tabs.basic')" name="basic">
           <el-form ref="formRef" :model="form" :rules="rules" :label-width="formLabelWidth" :disabled="editor.readonly">
@@ -161,12 +154,7 @@
                     :placeholder="t('projectApply.form.undertakingDept.placeholder')"
                     @change="loadLeaders"
                   >
-                    <el-option
-                      v-for="d in membershipDeptOptions"
-                      :key="d.deptId"
-                      :label="d.deptName"
-                      :value="d.deptId"
-                    />
+                    <el-option v-for="d in membershipDeptOptions" :key="d.deptId" :label="d.deptName" :value="d.deptId" />
                   </el-select>
                 </el-form-item>
               </el-col>
@@ -423,14 +411,8 @@ const initForm = (): HistoricalArchiveSaveForm => ({
 const form = ref<HistoricalArchiveSaveForm>(initForm());
 const formRef = ref<ElFormInstance>();
 
-const rpmOssUploadUrl = computed(() =>
-  form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
-const rpmOssData = computed(() =>
-  form.value.projectId
-    ? { projectId: form.value.projectId, category: 'APPLY_FORM', zone: 'rpm-archive' }
-    : {}
-);
+const rpmOssUploadUrl = computed(() => (form.value.projectId ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
+const rpmOssData = computed(() => (form.value.projectId ? { projectId: form.value.projectId, category: 'APPLY_FORM', zone: 'rpm-archive' } : {}));
 
 const rules = {
   projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],
@@ -479,10 +461,7 @@ const mergeApplyBudgetFromApi = (items: (ApplyBudgetLine & { amount?: number })[
   for (const r of items) {
     const code = r.subjectCode != null ? String(r.subjectCode) : '';
     if (!isApplyBudgetOtherFamilyCode(code)) continue;
-    const amountWan =
-      r.amount != null
-        ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6
-        : Number(r.amountWan ?? 0);
+    const amountWan = r.amount != null ? Math.round((Number(r.amount) / BUDGET_YUAN_PER_WAN) * 1e6) / 1e6 : Number(r.amountWan ?? 0);
     const row: ApplyBudgetLine = {
       itemId: r.itemId,
       subjectCode: code,
@@ -842,10 +821,7 @@ const onParseProgressCancel = async () => {
  * 重新进入编辑器时按 project+oss 查活跃任务恢复进度（plan §6.4）。
  * 命中则打开进度对话框并接续轮询，避免重复提交（重复提交会被后端 409 拒绝）。
  */
-const resumeActiveParseIfNeeded = async (
-  projectId: string | number,
-  ossId: string | number
-): Promise<boolean> => {
+const resumeActiveParseIfNeeded = async (projectId: string | number, ossId: string | number): Promise<boolean> => {
   try {
     const res = await listActiveParseTasks(projectId, ossId);
     const list = (res.data as ApplyFormParseTaskVO[]) || [];
@@ -909,11 +885,7 @@ const loadMembershipDepts = async () => {
   } catch {
     /* ignore */
   }
-  const ids = userStore.deptIds?.length
-    ? userStore.deptIds
-    : userStore.deptId != null && userStore.deptId !== ''
-      ? [userStore.deptId]
-      : [];
+  const ids = userStore.deptIds?.length ? userStore.deptIds : userStore.deptId != null && userStore.deptId !== '' ? [userStore.deptId] : [];
   if (!ids.length) {
     membershipDeptOptions.value = [];
     return;

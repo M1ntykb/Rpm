@@ -40,9 +40,7 @@ export default defineConfig(({ mode, command }) => {
               }
               proxyReq.setHeader('X-Forwarded-Proto', 'http');
               const rawIp =
-                (req.headers['x-forwarded-for'] as string | undefined) ||
-                (req.socket && (req.socket.remoteAddress as string | undefined)) ||
-                '';
+                (req.headers['x-forwarded-for'] as string | undefined) || (req.socket && (req.socket.remoteAddress as string | undefined)) || '';
               const clientIp = rawIp.split(',')[0]?.trim() || '';
               if (clientIp) {
                 proxyReq.setHeader('X-Forwarded-For', clientIp);
@@ -75,6 +73,24 @@ export default defineConfig(({ mode, command }) => {
             }
           }
         ]
+      }
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('element-plus')) return 'element-plus';
+            if (id.includes('echarts')) return 'echarts';
+            if (id.includes('vxe-table') || id.includes('xe-utils')) return 'vxe';
+            if (id.includes('highlight.js')) return 'highlight';
+            if (id.includes('@vueup') || id.includes('quill')) return 'editor';
+            if (id.includes(`${path.sep}vue${path.sep}`) || id.includes('vue-router') || id.includes(`${path.sep}pinia${path.sep}`) || id.includes('@vue')) {
+              return 'vue-vendor';
+            }
+            return 'vendor';
+          }
+        }
       }
     },
     // 预编译

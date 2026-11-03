@@ -8,7 +8,13 @@
             <el-option label="B" value="B" />
             <el-option label="A" value="A" />
           </el-select>
-          <el-select v-model="queryParams.upgradeStatusEq" clearable :placeholder="t('rpmUpgrade.filterStatus')" style="width: 160px" @change="getList">
+          <el-select
+            v-model="queryParams.upgradeStatusEq"
+            clearable
+            :placeholder="t('rpmUpgrade.filterStatus')"
+            style="width: 160px"
+            @change="getList"
+          >
             <el-option v-for="d in rpm_upgrade_status" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </div>
@@ -89,23 +95,14 @@
             style="width: 100%"
             @change="onSourceChange"
           >
-            <el-option
-              v-for="p in eligibleOptions"
-              :key="p.projectId"
-              :label="`${p.projectNo || '-'} / ${p.projectName}`"
-              :value="p.projectId"
-            />
+            <el-option v-for="p in eligibleOptions" :key="p.projectId" :label="`${p.projectNo || '-'} / ${p.projectName}`" :value="p.projectId" />
           </el-select>
-          <div v-if="eligibleLoaded && !eligibleOptions.length" class="text-gray-400 text-xs mt-1">{{
-            t('rpmUpgrade.eligibleEmpty')
-          }}</div>
+          <div v-if="eligibleLoaded && !eligibleOptions.length" class="text-gray-400 text-xs mt-1">{{ t('rpmUpgrade.eligibleEmpty') }}</div>
         </el-form-item>
         <el-descriptions v-if="selectedSource" :column="2" border class="mb-3">
           <el-descriptions-item :label="t('rpmUpgrade.fromCategory')">{{ selectedSource.projectCategory }}</el-descriptions-item>
           <el-descriptions-item :label="t('rpmUpgrade.currentNo')">{{ selectedSource.projectNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.form.projectName.label')" :span="2">{{
-            selectedSource.projectName
-          }}</el-descriptions-item>
+          <el-descriptions-item :label="t('projectApply.form.projectName.label')" :span="2">{{ selectedSource.projectName }}</el-descriptions-item>
         </el-descriptions>
         <el-form-item :label="t('rpmUpgrade.plan')" prop="planId">
           <el-select v-model="form.planId" filterable :placeholder="t('rpmUpgrade.planPh')" style="width: 100%">
@@ -160,7 +157,15 @@
 </template>
 
 <script setup lang="ts">
-import { addProjectUpgrade, delProjectUpgrade, getProjectUpgrade, listProjectUpgrade, listUpgradeEligible, submitProjectUpgrade, updateProjectUpgrade } from '@/api/rpm/project/upgrade';
+import {
+  addProjectUpgrade,
+  delProjectUpgrade,
+  getProjectUpgrade,
+  listProjectUpgrade,
+  listUpgradeEligible,
+  submitProjectUpgrade,
+  updateProjectUpgrade
+} from '@/api/rpm/project/upgrade';
 import type { ProjectUpgradeForm, ProjectUpgradeVO } from '@/api/rpm/project/upgrade';
 import { listPublishedApplyPlans } from '@/api/rpm/apply/plan';
 import type { ApplyPlanOption } from '@/api/rpm/apply/plan/types';
@@ -205,9 +210,7 @@ const formRules = computed(() => ({
   upgradeReason: [{ required: true, message: t('rpmUpgrade.rules.reason'), trigger: 'blur' }]
 }));
 
-const upgradePlans = computed(() =>
-  planOptions.value.filter((p) => p.planPurpose === 'UPGRADE' && p.projectCategory === form.value.toCategory)
-);
+const upgradePlans = computed(() => planOptions.value.filter((p) => p.planPurpose === 'UPGRADE' && p.projectCategory === form.value.toCategory));
 
 const selectedSource = computed(() => eligibleOptions.value.find((p) => String(p.projectId) === String(form.value.projectId)));
 

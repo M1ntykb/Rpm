@@ -40,12 +40,7 @@
           style="width: min(100%, 420px)"
           size="small"
         >
-          <el-option
-            v-for="c in getApplyBudgetBlockFilterOptionCodes(block, lines)"
-            :key="c"
-            :label="applyLineLabel(c)"
-            :value="c"
-          />
+          <el-option v-for="c in getApplyBudgetBlockFilterOptionCodes(block, lines)" :key="c" :label="applyLineLabel(c)" :value="c" />
         </el-select>
       </div>
       <el-table v-show="majorEnabled[block.key]" :data="budgetRowsForBlock(block)" border size="small" max-height="360" class="mb-0">
@@ -91,21 +86,11 @@
         </el-table-column>
         <el-table-column :label="t('projectApply.budget.tableColumns.remark')" min-width="140">
           <template #default="scope">
-            <el-input
-              v-if="editable"
-              v-model="scope.row.remark"
-              :placeholder="t('projectApply.budget.placeholders.optional')"
-              maxlength="500"
-            />
+            <el-input v-if="editable" v-model="scope.row.remark" :placeholder="t('projectApply.budget.placeholders.optional')" maxlength="500" />
             <span v-else>{{ scope.row.remark || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="editable"
-          :label="t('projectApply.budget.tableColumns.actions')"
-          width="90"
-          align="center"
-        >
+        <el-table-column v-if="editable" :label="t('projectApply.budget.tableColumns.actions')" width="90" align="center">
           <template #default="scope">
             <el-button
               v-if="isApplyBudgetCustomSubjectRow(scope.row.subjectCode)"

@@ -9,22 +9,8 @@
     class="file-preview-dialog"
     @closed="handleClosed"
   >
-    <el-alert
-      v-if="previewDialogState.previewHint"
-      class="!mb-3"
-      type="info"
-      :closable="false"
-      show-icon
-      :title="previewDialogState.previewHint"
-    />
-    <el-alert
-      v-if="previewDialogState.ocrUsed"
-      class="!mb-3"
-      type="warning"
-      :closable="false"
-      show-icon
-      :title="t('upload.previewOcrHint')"
-    />
+    <el-alert v-if="previewDialogState.previewHint" class="!mb-3" type="info" :closable="false" show-icon :title="previewDialogState.previewHint" />
+    <el-alert v-if="previewDialogState.ocrUsed" class="!mb-3" type="warning" :closable="false" show-icon :title="t('upload.previewOcrHint')" />
 
     <div v-if="previewDialogState.previewMode === 'native-image' && previewDialogState.nativeUrl" class="file-preview-image-wrap">
       <img :src="previewDialogState.nativeUrl" class="file-preview-image" :alt="previewDialogState.title" />
@@ -44,7 +30,13 @@
     </div>
 
     <div v-else-if="previewDialogState.previewUrl" class="file-preview-frame-wrap">
-      <iframe :src="previewDialogState.previewUrl" class="file-preview-frame" title="file-preview" sandbox="allow-same-origin allow-scripts allow-popups allow-forms" @error="handleFrameError" />
+      <iframe
+        :src="previewDialogState.previewUrl"
+        class="file-preview-frame"
+        title="file-preview"
+        sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+        @error="handleFrameError"
+      />
     </div>
 
     <el-empty v-else :description="t('upload.previewFailed')" />
@@ -141,7 +133,7 @@ const handleFrameError = () => {
   overflow-wrap: break-word;
 }
 
-:deep(.oss-doc-preview-shell .oss-doc-table td[style*="text-align:center"]) {
+:deep(.oss-doc-preview-shell .oss-doc-table td[style*='text-align:center']) {
   text-align: center;
 }
 

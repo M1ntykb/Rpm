@@ -51,10 +51,7 @@ export interface ProjectLifecycleNodeVO {
   note?: string;
 }
 
-export const getProjectLifecycle = (
-  projectId: string | number,
-  opts?: { silentError?: boolean }
-): AxiosPromise<ProjectLifecycleNodeVO[]> => {
+export const getProjectLifecycle = (projectId: string | number, opts?: { silentError?: boolean }): AxiosPromise<ProjectLifecycleNodeVO[]> => {
   return request({
     url: '/rpm/project/' + projectId + '/lifecycle',
     method: 'get',
@@ -62,10 +59,7 @@ export const getProjectLifecycle = (
   });
 };
 
-export const getProjectManageOverview = (
-  projectId: string | number,
-  opts?: { silentError?: boolean }
-): AxiosPromise<ProjectManageOverviewVO> => {
+export const getProjectManageOverview = (projectId: string | number, opts?: { silentError?: boolean }): AxiosPromise<ProjectManageOverviewVO> => {
   return request({
     url: '/rpm/project/manage/overview/' + projectId,
     method: 'get',

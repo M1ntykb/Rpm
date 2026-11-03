@@ -166,6 +166,8 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         projectService.ensureInProgressOrCompleted(bo.getProjectId());
         projectService.ensureNotCompleted(bo.getProjectId());
         RpmAchievement add = achievementFromBo(bo);
+        add.setIsPublished("0");
+        add.setPublishTime(null);
         validBeforeSave(add);
         return achievementMapper.insert(add) > 0;
     }
@@ -178,6 +180,8 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         projectService.ensureNotCompleted(exist.getProjectId());
         RpmAchievement update = achievementFromBo(bo);
         update.setProjectId(exist.getProjectId());
+        update.setIsPublished(exist.getIsPublished());
+        update.setPublishTime(exist.getPublishTime());
         validBeforeSave(update);
         return achievementMapper.updateById(update) > 0;
     }
@@ -262,12 +266,6 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
         e.setMainOssId(bo.getMainOssId());
         e.setExtraOssIds(bo.getExtraOssIds());
         e.setRemark(bo.getRemark());
-        e.setIsPublished(bo.getIsPublished());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

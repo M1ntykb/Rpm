@@ -23,10 +23,14 @@ describe('projectDetailSatellite', () => {
 
   it('softLoadSatellite skips without calling loader when disabled', async () => {
     let called = false;
-    const res = await softLoadSatellite(false, async () => {
-      called = true;
-      return [1];
-    }, []);
+    const res = await softLoadSatellite(
+      false,
+      async () => {
+        called = true;
+        return [1];
+      },
+      []
+    );
     expect(called).toBe(false);
     expect(res).toEqual({ status: 'skipped', data: [] });
   });

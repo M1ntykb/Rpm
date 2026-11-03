@@ -94,13 +94,7 @@
     <el-dialog v-model="submitDialog.visible" :title="t('rpmAcceptance.submitDialogTitle')" width="520px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="110px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="submitForm.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="submitForm.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -129,13 +123,7 @@
 import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import {
-  approveAcceptance,
-  AcceptanceForm,
-  AcceptanceVO,
-  listAcceptance,
-  submitAcceptance
-} from '@/api/rpm/project/acceptance';
+import { approveAcceptance, AcceptanceForm, AcceptanceVO, listAcceptance, submitAcceptance } from '@/api/rpm/project/acceptance';
 import RpmApproveDialog from '@/views/rpm/project/components/RpmApproveDialog.vue';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';

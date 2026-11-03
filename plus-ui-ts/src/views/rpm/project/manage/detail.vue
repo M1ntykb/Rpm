@@ -18,9 +18,7 @@
         :title="paramIssue === 'invalid' ? t('projectManage.detailPage.invalidId') : t('projectManage.detailPage.missingId')"
         class="mb-4"
       />
-      <el-empty
-        :description="paramIssue === 'invalid' ? t('projectManage.detailPage.invalidIdHint') : t('projectManage.detailPage.missingId')"
-      >
+      <el-empty :description="paramIssue === 'invalid' ? t('projectManage.detailPage.invalidIdHint') : t('projectManage.detailPage.missingId')">
         <div class="mt-2 flex flex-wrap justify-center gap-2">
           <el-button type="primary" @click="goBack">{{ t('projectManage.detailPage.backToList') }}</el-button>
           <el-button plain @click="retryEntry">{{ t('projectManage.detailPage.retry') }}</el-button>

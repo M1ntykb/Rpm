@@ -36,10 +36,7 @@ export const APPLY_FORM_PARSE_POLL_INTERVAL_MS = 2000;
 export const APPLY_FORM_PARSE_POLL_TIMEOUT_MS = 15 * 60 * 1000;
 
 /** 提交异步解析任务 */
-export const submitParseTask = (
-  projectId: string | number,
-  ossId: string | number
-): AxiosPromise<ApplyFormParseTaskVO> => {
+export const submitParseTask = (projectId: string | number, ossId: string | number): AxiosPromise<ApplyFormParseTaskVO> => {
   return request({
     url: '/rpm/project/applyForm/parseTask',
     method: 'post',
@@ -64,10 +61,7 @@ export const cancelParseTask = (taskId: string | number): AxiosPromise<void> => 
 };
 
 /** 查询项目的活跃解析任务（重新进入页面时恢复进度） */
-export const listActiveParseTasks = (
-  projectId: string | number,
-  ossId?: string | number
-): AxiosPromise<ApplyFormParseTaskVO[]> => {
+export const listActiveParseTasks = (projectId: string | number, ossId?: string | number): AxiosPromise<ApplyFormParseTaskVO[]> => {
   return request({
     url: '/rpm/project/applyForm/parseTask/active',
     method: 'get',

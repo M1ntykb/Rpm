@@ -71,10 +71,9 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
     @Override
     public Boolean insertByBo(RpmApplyPlanBo bo) {
         RpmApplyPlan add = applyPlanFromBo(bo);
+        add.setPlanStatus(PLAN_DRAFT);
+        add.setPublishTime(null);
         validEntityBeforeSave(add, null, true);
-        if (StringUtils.isBlank(add.getPlanStatus())) {
-            add.setPlanStatus("0");
-        }
         if (StringUtils.isBlank(add.getCanPreApply())) {
             add.setCanPreApply("Y");
         }
@@ -93,9 +92,8 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
             throw RpmApplyConfigErrorMessages.planNotFound();
         }
         RpmApplyPlan update = applyPlanFromBo(bo);
-        if (update.getPublishTime() == null) {
-            update.setPublishTime(exist.getPublishTime());
-        }
+        update.setPlanStatus(exist.getPlanStatus());
+        update.setPublishTime(exist.getPublishTime());
         validEntityBeforeSave(update, exist.getPlanId(), false);
         touchPublishTimeOnRelease(exist, update);
         return applyPlanMapper.updateById(update) > 0;
@@ -186,11 +184,6 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         e.setGuideContent(bo.getGuideContent());
         e.setAttachmentOssIds(bo.getAttachmentOssIds());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

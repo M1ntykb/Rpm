@@ -2,10 +2,9 @@ spring:
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://172.16.17.102:3306/base_hk_project_v2?serverTimezone=Asia/Shanghai
-    # 安全：凭据经环境变量注入（旧密码已泄露须轮换）
-    username: ${RPM_MYSQL_USER:root}
-    password: ${RPM_MYSQL_PASSWORD:}
+    url: jdbc:mysql://${SNAIL_JOB_DB_HOST:localhost}:${SNAIL_JOB_DB_PORT:3306}/${SNAIL_JOB_DB_NAME:ry_vue_5.x}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${SNAIL_JOB_DB_USER:root}
+    password: ${SNAIL_JOB_DB_PASSWORD:123456}
     hikari:
       connection-timeout: 30000
       validation-timeout: 5000

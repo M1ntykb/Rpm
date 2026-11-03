@@ -297,11 +297,6 @@ public class RpmProjectBudgetItemServiceImpl implements IRpmProjectBudgetItemSer
         e.setRatioPercent(bo.getRatioPercent());
         e.setSortOrder(bo.getSortOrder());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

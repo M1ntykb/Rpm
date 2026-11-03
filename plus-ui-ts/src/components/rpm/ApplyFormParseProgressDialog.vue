@@ -10,24 +10,13 @@
     @closed="emit('closed')"
   >
     <div class="parse-progress">
-      <el-alert
-        :type="alertType"
-        :closable="false"
-        show-icon
-        class="!mb-3"
-        :title="alertTitle"
-      />
+      <el-alert :type="alertType" :closable="false" show-icon class="!mb-3" :title="alertTitle" />
 
       <div class="mb-2 flex items-center justify-between text-sm">
         <span class="font-medium text-gray-700">{{ stageLabel }}</span>
         <span class="text-gray-500">{{ progress }}%</span>
       </div>
-      <el-progress
-        :percentage="progress"
-        :status="progressStatus"
-        :stroke-width="14"
-        :indeterminate="progress < 5"
-      />
+      <el-progress :percentage="progress" :status="progressStatus" :stroke-width="14" :indeterminate="progress < 5" />
 
       <div v-if="elapsedSeconds !== null" class="mt-2 text-xs text-gray-500">
         {{ t('projectApply.parse.async.elapsed') }} {{ elapsedSeconds }}{{ t('projectApply.parse.async.secondsSuffix') }}
@@ -39,11 +28,7 @@
     </div>
 
     <template #footer>
-      <el-button
-        v-if="canCancel"
-        :loading="canceling"
-        @click="onCancel"
-      >
+      <el-button v-if="canCancel" :loading="canceling" @click="onCancel">
         {{ t('projectApply.parse.async.cancel') }}
       </el-button>
       <el-button v-else @click="visible = false">

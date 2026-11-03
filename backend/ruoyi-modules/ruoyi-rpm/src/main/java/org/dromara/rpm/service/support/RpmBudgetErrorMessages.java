@@ -49,6 +49,8 @@ public final class RpmBudgetErrorMessages {
     public static final int CODE_EXECUTION_ITEM_PROJECT_MISMATCH = 520215;
     /** 执行累计超出预算明细额度。 */
     public static final int CODE_EXECUTION_ITEM_BALANCE_EXCEEDED = 520216;
+    /** 关联发票不存在，或不属于当前项目。 */
+    public static final int CODE_EXECUTION_INVOICE_NOT_IN_PROJECT = 520217;
 
     // --- 预算主表 (520220~520229) ---
 
@@ -108,6 +110,7 @@ public final class RpmBudgetErrorMessages {
     public static final String EXECUTION_ITEM_PROJECT_MISMATCH = "预算执行关联的预算明细不属于当前项目";
     public static final String EXECUTION_ITEM_BALANCE_EXCEEDED =
         "预算执行累计金额超出预算明细额度，当前明细可执行余额不足";
+    public static final String EXECUTION_INVOICE_NOT_IN_PROJECT = "关联发票不存在或不属于当前项目";
 
     public static final String BUDGET_DELETE_PARTIAL_MISSING = "预算记录不存在或已删除";
     public static final String BUDGET_STATUS_INVALID = "预算状态仅支持 0/1/2/3";
@@ -196,6 +199,10 @@ public final class RpmBudgetErrorMessages {
 
     public static ServiceException executionItemBalanceExceeded() {
         return new ServiceException(EXECUTION_ITEM_BALANCE_EXCEEDED, CODE_EXECUTION_ITEM_BALANCE_EXCEEDED);
+    }
+
+    public static ServiceException executionInvoiceNotInProject() {
+        return new ServiceException(EXECUTION_INVOICE_NOT_IN_PROJECT, CODE_EXECUTION_INVOICE_NOT_IN_PROJECT);
     }
 
     public static ServiceException budgetDeletePartialMissing() {

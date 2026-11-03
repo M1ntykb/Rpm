@@ -242,7 +242,14 @@
           </el-col>
         </el-row>
         <el-form-item :label="t('rpmContract.mainClauses')" prop="mainClauses">
-          <el-input v-model="form.mainClauses" type="textarea" :rows="3" maxlength="2000" show-word-limit :placeholder="t('rpmContract.mainClausesPh')" />
+          <el-input
+            v-model="form.mainClauses"
+            type="textarea"
+            :rows="3"
+            maxlength="2000"
+            show-word-limit
+            :placeholder="t('rpmContract.mainClausesPh')"
+          />
         </el-form-item>
         <el-collapse v-model="extraSections" class="mb-3">
           <el-collapse-item :title="t('rpmContract.sectionContacts')" name="contacts">
@@ -405,12 +412,8 @@ const rules = computed(() => ({
 }));
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
-const rpmOssUploadUrl = computed(() =>
-  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
-const rpmOssData = computed(() =>
-  effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'OTHER' } : {}
-);
+const rpmOssUploadUrl = computed(() => (effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
+const rpmOssData = computed(() => (effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'OTHER' } : {}));
 
 const recalcAmount = () => {
   const excl = Number(form.value.amountExclTax);
@@ -618,11 +621,7 @@ const handleExport = () => {
   if (queryParams.projectId != null && queryParams.projectId !== '') {
     params.projectId = queryParams.projectId;
   }
-  proxy?.download(
-    'rpm/project/contract/export',
-    params,
-    `rpm_contract_${new Date().getTime()}.xlsx`
-  );
+  proxy?.download('rpm/project/contract/export', params, `rpm_contract_${new Date().getTime()}.xlsx`);
 };
 
 const applyProjectIdFromRoute = (): boolean =>

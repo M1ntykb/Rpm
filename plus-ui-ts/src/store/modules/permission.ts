@@ -73,10 +73,7 @@ const prioritizeResearchRoutes = (routes: RouteRecordRaw[]): RouteRecordRaw[] =>
     const title = routeTitle(route);
     const path = String(route.path ?? '').toLowerCase();
     const isResearchRoute =
-      PRIORITY_MENU_TITLES.includes(title) ||
-      path.startsWith('/rpm') ||
-      path.includes('/rpm/') ||
-      path.startsWith('/rpmapproval');
+      PRIORITY_MENU_TITLES.includes(title) || path.startsWith('/rpm') || path.includes('/rpm/') || path.startsWith('/rpmapproval');
     if (isResearchRoute) {
       prioritized.push(route);
     } else {
@@ -124,9 +121,7 @@ export const usePermissionStore = defineStore('permission', () => {
     const sdata = JSON.parse(JSON.stringify(data));
     const rdata = JSON.parse(JSON.stringify(data));
     const defaultData = JSON.parse(JSON.stringify(data));
-    const sidebarRoutes = prioritizeResearchRoutes(
-      removeDemoMenuRoutes(removeBrandMenuRoutes(filterAsyncRouter(sdata)))
-    );
+    const sidebarRoutes = prioritizeResearchRoutes(removeDemoMenuRoutes(removeBrandMenuRoutes(filterAsyncRouter(sdata))));
     const rewriteRoutes = removeDemoMenuRoutes(filterAsyncRouter(rdata, undefined, true));
     const defaultRoutes = removeDemoMenuRoutes(filterAsyncRouter(defaultData));
     const asyncRoutes = filterDynamicRoutes(dynamicRoutes);

@@ -12,12 +12,7 @@
         :show-after="400"
         :disabled="fullTitle(item) === shortTitle(item)"
       >
-        <button
-          type="button"
-          class="portal-rail__item"
-          :class="{ 'is-active': isActive(item.path) }"
-          @click="onSelect(item.path)"
-        >
+        <button type="button" class="portal-rail__item" :class="{ 'is-active': isActive(item.path) }" @click="onSelect(item.path)">
           <svg-icon :icon-class="iconOf(item)" class="portal-rail__icon" />
           <span class="portal-rail__label">{{ shortTitle(item) }}</span>
         </button>

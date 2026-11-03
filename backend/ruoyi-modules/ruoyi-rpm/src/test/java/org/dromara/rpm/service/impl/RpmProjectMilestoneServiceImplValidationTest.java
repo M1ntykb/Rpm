@@ -10,6 +10,7 @@ import org.dromara.rpm.service.support.RpmMilestoneErrorMessages;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
@@ -55,6 +57,28 @@ class RpmProjectMilestoneServiceImplValidationTest {
 
         assertEquals(RpmMilestoneErrorMessages.CODE_STATUS_INVALID, ex.getCode());
         verify(milestoneMapper, never()).insert(any(RpmProjectMilestone.class));
+    }
+
+    @Test
+    void insertByBo_ignoresClientAuditFields() {
+        doNothing().when(projectService).ensureInProgress(PROJECT_ID);
+        when(milestoneMapper.insert(any(RpmProjectMilestone.class))).thenReturn(1);
+
+        RpmProjectMilestoneBo bo = new RpmProjectMilestoneBo();
+        bo.setProjectId(PROJECT_ID);
+        bo.setMilestoneName("smoke-ms");
+        bo.setMilestoneStatus("0");
+        bo.setCreateBy(987654321L);
+        bo.setCreateDept(876543210L);
+        bo.setCreateTime(new Date(0L));
+
+        milestoneService.insertByBo(bo);
+
+        ArgumentCaptor<RpmProjectMilestone> saved = ArgumentCaptor.forClass(RpmProjectMilestone.class);
+        verify(milestoneMapper).insert(saved.capture());
+        assertNull(saved.getValue().getCreateBy());
+        assertNull(saved.getValue().getCreateDept());
+        assertNull(saved.getValue().getCreateTime());
     }
 
     @Test

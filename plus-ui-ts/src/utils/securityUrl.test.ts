@@ -52,6 +52,18 @@ describe('resolveTrustedIframeUrl', () => {
     expect(resolveTrustedIframeUrl('https://trusted.example/frame', ['trusted.example'], ORIGIN)).toBe('https://trusted.example/frame');
   });
 
+  it('本机页面允许回环 HTTP 的监控与调度地址', () => {
+    expect(resolveTrustedIframeUrl('http://127.0.0.1:9090/admin/applications', [], 'http://127.0.0.1')).toBe(
+      'http://127.0.0.1:9090/admin/applications'
+    );
+    expect(resolveTrustedIframeUrl('http://localhost:8800/snail-job', [], 'http://localhost')).toBe('http://localhost:8800/snail-job');
+  });
+
+  it('公网页面不得嵌入本机回环地址', () => {
+    expect(resolveTrustedIframeUrl('http://127.0.0.1:9090/admin/applications', [], 'https://app.example.com')).toBe('');
+    expect(resolveTrustedIframeUrl('http://localhost:8800/snail-job', [], 'http://evil.example')).toBe('');
+  });
+
   it.each([
     ['http://trusted.example/frame', ['trusted.example']],
     ['javascript:alert(1)', ['trusted.example']],

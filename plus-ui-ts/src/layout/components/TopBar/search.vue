@@ -1,16 +1,7 @@
 <template>
-  <div
-    ref="rootRef"
-    class="top-search"
-    :class="{ 'is-open': panelOpen, 'is-focused': focused, 'is-mobile-open': mobileOpen }"
-  >
+  <div ref="rootRef" class="top-search" :class="{ 'is-open': panelOpen, 'is-focused': focused, 'is-mobile-open': mobileOpen }">
     <div class="top-search__bar" @click="focusInput">
-      <button
-        type="button"
-        class="top-search__type"
-        :title="t('topSearch.switchTypeHint')"
-        @click.stop="toggleSearchType"
-      >
+      <button type="button" class="top-search__type" :title="t('topSearch.switchTypeHint')" @click.stop="toggleSearchType">
         <span>{{ t(currentTypeLabelKey) }}</span>
         <el-icon class="top-search__type-icon"><Sort /></el-icon>
       </button>
@@ -124,15 +115,9 @@ const recentList = ref<SearchRouteItem[]>([]);
 const activeIndex = ref(-1);
 let contentSearchSeq = 0;
 
-const currentTypeLabelKey = computed(() =>
-  searchType.value === 'content' ? 'topSearch.typeContent' : 'topSearch.typeFeature'
-);
-const currentPlaceholderKey = computed(() =>
-  searchType.value === 'content' ? 'topSearch.placeholderContent' : 'topSearch.placeholderFeature'
-);
-const currentNoResultKey = computed(() =>
-  searchType.value === 'content' ? 'topSearch.noResultContent' : 'topSearch.noResultFeature'
-);
+const currentTypeLabelKey = computed(() => (searchType.value === 'content' ? 'topSearch.typeContent' : 'topSearch.typeFeature'));
+const currentPlaceholderKey = computed(() => (searchType.value === 'content' ? 'topSearch.placeholderContent' : 'topSearch.placeholderFeature'));
+const currentNoResultKey = computed(() => (searchType.value === 'content' ? 'topSearch.noResultContent' : 'topSearch.noResultFeature'));
 
 const filteredRoutes = computed(() => {
   void locale.value;
@@ -459,7 +444,9 @@ defineExpose({ openSearch });
   padding: 12px 0 8px;
   border-radius: 10px;
   background: var(--bg-card, #ffffff);
-  box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-light);
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 1px var(--border-light);
   overflow: hidden;
   display: flex;
   flex-direction: column;

@@ -8,7 +8,10 @@
 
     <el-popover shadow="none" :visible="visible" placement="bottom-end" trigger="click" :width="450">
       <template #reference>
-        <div class="cursor-pointer text-[var(--el-text-color-secondary)] absolute right-[10px] top-0 height-[32px] leading-[32px]" @click="visible = !visible">
+        <div
+          class="cursor-pointer text-[var(--el-text-color-secondary)] absolute right-[10px] top-0 height-[32px] leading-[32px]"
+          @click="visible = !visible"
+        >
           <i-ep-caret-top v-show="visible"></i-ep-caret-top>
           <i-ep-caret-bottom v-show="!visible"></i-ep-caret-bottom>
         </div>

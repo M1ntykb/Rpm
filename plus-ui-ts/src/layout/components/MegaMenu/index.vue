@@ -8,13 +8,7 @@
             <svg-icon v-if="rootIcon" :icon-class="rootIcon" class="mr-2" />
             <span>{{ panelTitle }}</span>
           </div>
-          <el-input
-            v-model="keyword"
-            clearable
-            class="portal-mega__search"
-            :placeholder="t('portal.filterPlaceholder')"
-            :prefix-icon="Search"
-          />
+          <el-input v-model="keyword" clearable class="portal-mega__search" :placeholder="t('portal.filterPlaceholder')" :prefix-icon="Search" />
           <el-button text class="portal-mega__close" @click="close">
             <el-icon :size="18"><Close /></el-icon>
           </el-button>
@@ -27,13 +21,7 @@
                 <span>{{ menuTitle(section.title) }}</span>
               </h4>
               <div class="portal-mega__items">
-                <button
-                  v-for="item in section.items"
-                  :key="item.path"
-                  type="button"
-                  class="portal-mega__item"
-                  @click="goItem(item)"
-                >
+                <button v-for="item in section.items" :key="item.path" type="button" class="portal-mega__item" @click="goItem(item)">
                   <svg-icon :icon-class="item.icon || 'menu'" />
                   <span>{{ menuTitle(item.title) }}</span>
                 </button>

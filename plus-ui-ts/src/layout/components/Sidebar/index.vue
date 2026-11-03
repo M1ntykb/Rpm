@@ -32,12 +32,7 @@
           mode="vertical"
           class="sidebar-menu"
         >
-          <sidebar-item
-            v-for="(r, index) in sidebarRouters"
-            :key="r.path + index"
-            :item="r"
-            :base-path="menuBasePath(r)"
-          />
+          <sidebar-item v-for="(r, index) in sidebarRouters" :key="r.path + index" :item="r" :base-path="menuBasePath(r)" />
         </el-menu>
       </transition>
     </el-scrollbar>
@@ -69,16 +64,13 @@ const permissionStore = usePermissionStore();
 const portalStore = usePortalStore();
 const sidebarRouters = computed<RouteRecordRaw[]>(() => permissionStore.getSidebarRoutes());
 const portalRoots = computed(() => portalStore.roots);
-const showMobileRoots = computed(
-  () => settingsStore.portalNav && appStore.device === 'mobile' && portalRoots.value.length > 0
-);
+const showMobileRoots = computed(() => settingsStore.portalNav && appStore.device === 'mobile' && portalRoots.value.length > 0);
 // 门户模式下 Logo 在图标轨顶部，侧栏不再重复
 const showLogo = computed(() => settingsStore.sidebarLogo && !settingsStore.portalNav);
 
 /** 门户域内侧栏：子路由为相对 path，base 取当前一级根（保证 leading /） */
 const menuBasePath = (r: RouteRecordRaw) => {
-  const raw =
-    settingsStore.portalNav && portalStore.activeRootPath ? portalStore.activeRootPath : r.path;
+  const raw = settingsStore.portalNav && portalStore.activeRootPath ? portalStore.activeRootPath : r.path;
   const p = String(raw || '');
   if (!p || p.startsWith('http') || p.startsWith('/')) return p;
   return `/${p}`;

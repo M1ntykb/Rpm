@@ -103,12 +103,7 @@ html,body{margin:0;background:#e8e8e8;color:#1f2329;font-family:'Microsoft YaHei
 }
 
 function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function isSafePreviewUrl(rawUrl: string): boolean {
@@ -141,20 +136,12 @@ export async function openFilePreview(ossId: string | number, _mode: FilePreview
     applyPreviewData(data);
 
     // docx / pdf / LibreOffice 转 PDF：统一进应用内预览页（保证浏览器标签与页眉显示原文件名）
-    if (
-      data.previewMode === 'docx-preview' ||
-      data.previewMode === 'native-pdf' ||
-      data.previewMode === 'office-pdf'
-    ) {
+    if (data.previewMode === 'docx-preview' || data.previewMode === 'native-pdf' || data.previewMode === 'office-pdf') {
       openAppPreviewPage(ossId);
       return true;
     }
 
-    if (
-      data.previewMode === 'content-html' ||
-      data.previewMode === 'content-text' ||
-      data.previewMode === 'native-image'
-    ) {
+    if (data.previewMode === 'content-html' || data.previewMode === 'content-text' || data.previewMode === 'native-image') {
       if (!openContentPreviewInWindow(data)) {
         ElMessage.error(i18n.global.t('upload.previewFailed'));
         return false;

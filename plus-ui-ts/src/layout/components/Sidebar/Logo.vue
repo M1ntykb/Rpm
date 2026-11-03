@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="sidebar-logo-container"
-    :class="{ collapse: collapse, 'is-dark': sideTheme === 'theme-dark', 'is-light': sideTheme === 'theme-light' }"
-  >
+  <div class="sidebar-logo-container" :class="{ collapse: collapse, 'is-dark': sideTheme === 'theme-dark', 'is-light': sideTheme === 'theme-light' }">
     <transition :enter-active-class="proxy?.animate.logoAnimate.enter" mode="out-in">
       <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
         <img v-if="logo" :src="logo" class="sidebar-logo" alt="logo" />

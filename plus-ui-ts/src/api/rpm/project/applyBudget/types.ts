@@ -135,11 +135,7 @@ export function isApplyBudgetCustomSubjectRow(subjectCode?: string): boolean {
 /**
  * OTHER 族行是否应展示：金额 > 0，或名称非空且非旧占位「可修改费用项目名称」。
  */
-export function shouldDisplayOtherFamilyRow(row: {
-  subjectName?: string;
-  amountWan?: number;
-  amount?: number;
-}): boolean {
+export function shouldDisplayOtherFamilyRow(row: { subjectName?: string; amountWan?: number; amount?: number }): boolean {
   const name = (row.subjectName ?? '').trim();
   const amt = Number(row.amountWan ?? row.amount ?? 0);
   if (amt > 0) return true;
@@ -246,9 +242,7 @@ export function getApplyBudgetRowsForBlockFull(lines: ApplyBudgetLine[], block: 
     return [...(block.childCodes.map((c) => pick(c)).filter(Boolean) as ApplyBudgetLine[]), ...otherRows];
   }
   if (block.standaloneLeaf) {
-    const rows = [pick(block.parentCode), ...(block.extraLeafCodes ?? []).map((c) => pick(c)).filter(Boolean)].filter(
-      Boolean
-    ) as ApplyBudgetLine[];
+    const rows = [pick(block.parentCode), ...(block.extraLeafCodes ?? []).map((c) => pick(c)).filter(Boolean)].filter(Boolean) as ApplyBudgetLine[];
     return [...rows, ...otherRows];
   }
   const parent = pick(block.parentCode);
@@ -274,8 +268,7 @@ export function getApplyBudgetRowsForBlock(lines: ApplyBudgetLine[], block: Appl
     if (APPLY_BUDGET_EXPENSE_PARENT_CODES.has(code)) {
       const children = block.childCodes;
       const anyChild = children.some((ch) => sel.has(ch));
-      const anyOther =
-        block.otherFamilyBase != null && [...sel].some((c) => applyBudgetOtherFamilyBase(c) === block.otherFamilyBase);
+      const anyOther = block.otherFamilyBase != null && [...sel].some((c) => applyBudgetOtherFamilyBase(c) === block.otherFamilyBase);
       if (anyChild || anyOther) out.push(r);
       continue;
     }

@@ -87,10 +87,7 @@ export const exportContract = (query?: Record<string, any>) => {
 };
 
 /** 合同附件识别填单（启发式，后续可按真实模版精调） */
-export const parseContractAttachment = (data: {
-  projectId: string | number;
-  ossIds: Array<string | number>;
-}): AxiosPromise<ProjectContractVO> => {
+export const parseContractAttachment = (data: { projectId: string | number; ossIds: Array<string | number> }): AxiosPromise<ProjectContractVO> => {
   return request({
     url: '/rpm/project/contract/parse',
     method: 'post',

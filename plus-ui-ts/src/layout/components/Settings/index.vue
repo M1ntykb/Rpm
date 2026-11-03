@@ -73,12 +73,7 @@
     <div class="drawer-item">
       <span>{{ t('settings.topNav') }}</span>
       <span class="comp-style">
-        <el-switch
-          v-model="settingsStore.topNav"
-          class="drawer-switch"
-          :disabled="settingsStore.portalNav"
-          @change="topNavChange"
-        />
+        <el-switch v-model="settingsStore.topNav" class="drawer-switch" :disabled="settingsStore.portalNav" @change="topNavChange" />
       </span>
     </div>
 

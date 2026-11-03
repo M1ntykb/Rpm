@@ -2399,6 +2399,7 @@ export default {
     executionBudgetItemNotFound: 'Linked budget line item not found',
     executionItemProjectMismatch: 'The linked budget line item does not belong to this project',
     executionItemBalanceExceeded: 'Cumulative execution exceeds the budget line limit; insufficient remaining balance',
+    executionInvoiceNotInProject: 'The linked invoice does not exist or does not belong to this project',
     budgetDeletePartialMissing: 'Some budget records are missing or already deleted',
     budgetStatusInvalid: 'Invalid budget status',
     applyBudgetLocked: 'This application budget version is locked and cannot be edited',

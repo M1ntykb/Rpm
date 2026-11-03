@@ -31,9 +31,7 @@
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button v-hasPermi="['rpm:invoice:add']" type="primary" plain icon="Plus" @click="handleAdd">{{
-            t('rpmInvoice.add')
-          }}</el-button>
+          <el-button v-hasPermi="['rpm:invoice:add']" type="primary" plain icon="Plus" @click="handleAdd">{{ t('rpmInvoice.add') }}</el-button>
         </el-col>
         <el-col v-if="!isMobile" :span="1.5">
           <el-button v-hasPermi="['rpm:invoice:edit']" type="success" plain icon="Edit" :disabled="single" @click="handleUpdate()">{{
@@ -86,9 +84,7 @@
         </el-table-column>
         <el-table-column :label="t('workflowTaskWait.actions')" width="160" fixed="right">
           <template #default="scope">
-            <el-button v-hasPermi="['rpm:invoice:edit']" link type="primary" @click="handleUpdate(scope.row)">{{
-              t('rpmInvoice.edit')
-            }}</el-button>
+            <el-button v-hasPermi="['rpm:invoice:edit']" link type="primary" @click="handleUpdate(scope.row)">{{ t('rpmInvoice.edit') }}</el-button>
             <el-button v-hasPermi="['rpm:invoice:remove']" link type="danger" @click="handleDelete(scope.row)">{{
               t('rpmInvoice.remove')
             }}</el-button>
@@ -235,13 +231,7 @@
                 </el-select>
               </el-form-item>
               <el-form-item v-if="isPaymentOther" :label="t('rpmInvoice.paymentOtherDetail')" prop="paymentMethodOther" :rules="paymentOtherRules">
-                <el-input
-                  v-model="paymentMethodOther"
-                  maxlength="50"
-                  show-word-limit
-                  clearable
-                  :placeholder="t('rpmInvoice.paymentOtherDetailPh')"
-                />
+                <el-input v-model="paymentMethodOther" maxlength="50" show-word-limit clearable :placeholder="t('rpmInvoice.paymentOtherDetailPh')" />
               </el-form-item>
             </el-col>
             <el-col :span="12">
@@ -332,11 +322,7 @@ import { useI18n } from 'vue-i18n';
 import { listProject } from '@/api/rpm/project';
 import { RPM_PROJECT_STATUS_IN_RESEARCH_MODULES } from '@/api/rpm/project/projectStatusFilters';
 import { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
-import {
-  APPLY_BUDGET_MAJOR_BLOCKS,
-  DEFAULT_APPLY_BUDGET_TEMPLATE,
-  isExecutableBudgetItemSubjectCode
-} from '@/api/rpm/project/applyBudget/types';
+import { APPLY_BUDGET_MAJOR_BLOCKS, DEFAULT_APPLY_BUDGET_TEMPLATE, isExecutableBudgetItemSubjectCode } from '@/api/rpm/project/applyBudget/types';
 import { listProjectBudget, ProjectBudgetVO } from '@/api/rpm/project/budget';
 import { listProjectBudgetItem, ProjectBudgetItemVO } from '@/api/rpm/project/budgetItem';
 import {
@@ -501,12 +487,8 @@ watch(
 );
 
 const effectiveProjectId = computed(() => queryParams.projectId ?? form.value.projectId);
-const rpmOssUploadUrl = computed(() =>
-  effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''
-);
-const rpmOssData = computed(() =>
-  effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'OTHER' } : {}
-);
+const rpmOssUploadUrl = computed(() => (effectiveProjectId.value ? import.meta.env.VITE_APP_BASE_API + '/rpm/oss/upload' : ''));
+const rpmOssData = computed(() => (effectiveProjectId.value ? { projectId: effectiveProjectId.value, category: 'OTHER' } : {}));
 
 watch(formOssIds, (val) => {
   const first = String(val || '')
@@ -796,9 +778,7 @@ const handleToExecution = async () => {
       const codes = [...new Set(selected.map((r) => r.subjectCode).filter((c): c is string => !!c))];
       if (codes.length === 1) {
         const major = codes[0];
-        const matches = postBudgetItemOptions.value.filter(
-          (it) => it.subjectCode === major || String(it.subjectCode || '').startsWith(major)
-        );
+        const matches = postBudgetItemOptions.value.filter((it) => it.subjectCode === major || String(it.subjectCode || '').startsWith(major));
         if (matches.length === 1) {
           postBudgetItemId.value = matches[0].itemId;
         }

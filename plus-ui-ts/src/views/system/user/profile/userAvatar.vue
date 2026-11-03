@@ -34,13 +34,7 @@
         </div>
       </div>
       <div class="avatar-toolbar">
-        <el-upload
-          action="#"
-          :http-request="requestUpload"
-          :show-file-list="false"
-          :before-upload="beforeUpload"
-          class="avatar-toolbar__upload"
-        >
+        <el-upload action="#" :http-request="requestUpload" :show-file-list="false" :before-upload="beforeUpload" class="avatar-toolbar__upload">
           <el-button>
             {{ t('common.choose') }}
             <el-icon class="el-icon--right">

@@ -1,12 +1,6 @@
 <template>
   <div class="navbar">
-    <hamburger
-      v-if="!hideHamburger"
-      id="hamburger-container"
-      :is-active="sidebarActive"
-      class="hamburger-container"
-      @toggle-click="toggleSideBar"
-    />
+    <hamburger v-if="!hideHamburger" id="hamburger-container" :is-active="sidebarActive" class="hamburger-container" @toggle-click="toggleSideBar" />
     <top-nav v-if="settingsStore.topNav && !settingsStore.portalNav" id="topmenu-container" class="topmenu-container" />
 
     <div class="navbar-search">

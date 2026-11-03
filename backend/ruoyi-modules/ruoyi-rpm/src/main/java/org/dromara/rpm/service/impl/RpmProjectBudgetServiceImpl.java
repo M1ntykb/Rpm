@@ -391,11 +391,6 @@ public class RpmProjectBudgetServiceImpl implements IRpmProjectBudgetService {
         e.setBudgetStatus(bo.getBudgetStatus());
         e.setLockTime(bo.getLockTime());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

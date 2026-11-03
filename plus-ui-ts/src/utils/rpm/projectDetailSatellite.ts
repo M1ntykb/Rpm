@@ -2,15 +2,7 @@
  * 项目详情附属模块：按查询权限决定是否请求；失败不拖垮核心详情。
  */
 
-export type ProjectDetailSatelliteKey =
-  | 'overview'
-  | 'milestone'
-  | 'budgetExec'
-  | 'achievement'
-  | 'closure'
-  | 'upgrade'
-  | 'lifecycle'
-  | 'accuracy';
+export type ProjectDetailSatelliteKey = 'overview' | 'milestone' | 'budgetExec' | 'achievement' | 'closure' | 'upgrade' | 'lifecycle' | 'accuracy';
 
 /** ok=成功；skipped=无权限未请求；unavailable=已请求但失败（权限/网络/业务） */
 export type SatelliteLoadStatus = 'ok' | 'skipped' | 'unavailable';
@@ -51,11 +43,7 @@ export type SoftSatelliteResult<T> = {
 /**
  * 无权限 → skipped；有权限则执行 loader，失败 → unavailable（不抛出）。
  */
-export const softLoadSatellite = async <T>(
-  enabled: boolean,
-  loader: () => Promise<T>,
-  empty: T
-): Promise<SoftSatelliteResult<T>> => {
+export const softLoadSatellite = async <T>(enabled: boolean, loader: () => Promise<T>, empty: T): Promise<SoftSatelliteResult<T>> => {
   if (!enabled) {
     return { status: 'skipped', data: empty };
   }
@@ -68,7 +56,9 @@ export const softLoadSatellite = async <T>(
 };
 
 /** 顶部提示：仅汇总「已请求但失败」的附属模块（skipped 在区块内单独标明无权限） */
-export const collectSatelliteWarningKeys = (statusMap: Partial<Record<ProjectDetailSatelliteKey, SatelliteLoadStatus>>): ProjectDetailSatelliteKey[] => {
+export const collectSatelliteWarningKeys = (
+  statusMap: Partial<Record<ProjectDetailSatelliteKey, SatelliteLoadStatus>>
+): ProjectDetailSatelliteKey[] => {
   const keys = Object.keys(statusMap) as ProjectDetailSatelliteKey[];
   return keys.filter((k) => statusMap[k] === 'unavailable');
 };

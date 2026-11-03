@@ -237,11 +237,6 @@ public class RpmProjectMilestoneServiceImpl implements IRpmProjectMilestoneServi
         e.setAttachmentOssIds(bo.getAttachmentOssIds());
         e.setSortOrder(bo.getSortOrder());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

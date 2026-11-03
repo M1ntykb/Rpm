@@ -8,9 +8,7 @@
         class="mb-4"
         :title="paramIssue === 'invalid' ? t('rpmMilestoneDetail.invalidProjectIdHint') : t('rpmMilestoneDetail.missingProjectIdHint')"
       />
-      <el-empty
-        :description="paramIssue === 'invalid' ? t('rpmMilestoneDetail.invalidProjectId') : t('rpmMilestoneDetail.missingProjectId')"
-      >
+      <el-empty :description="paramIssue === 'invalid' ? t('rpmMilestoneDetail.invalidProjectId') : t('rpmMilestoneDetail.missingProjectId')">
         <div class="mt-2 flex flex-wrap justify-center gap-2">
           <el-button type="primary" @click="goManage">{{ t('rpmMilestoneDetail.backProjectManage') }}</el-button>
           <el-button v-hasPermi="['rpm:milestone:list']" plain type="primary" @click="goMilestoneList">{{

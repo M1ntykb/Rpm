@@ -196,6 +196,7 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
         }
         RpmInvoiceRecord update = fromBo(bo);
         update.setProjectId(exist.getProjectId());
+        update.setBudgetExecutionId(exist.getBudgetExecutionId());
         RpmProjectDataScopeSync.fromProject(project, update);
         boolean ok = invoiceMapper.updateById(update) > 0;
         if (ok) {
@@ -381,7 +382,6 @@ public class RpmInvoiceRecordServiceImpl implements IRpmInvoiceRecordService {
         RpmInvoiceRecord e = new RpmInvoiceRecord();
         e.setInvoiceId(bo.getInvoiceId());
         e.setProjectId(bo.getProjectId());
-        e.setBudgetExecutionId(bo.getBudgetExecutionId());
         e.setOssId(bo.getOssId());
         e.setInvoiceType(bo.getInvoiceType());
         e.setInvoiceCode(bo.getInvoiceCode());

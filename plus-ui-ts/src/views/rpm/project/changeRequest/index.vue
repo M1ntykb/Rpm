@@ -21,8 +21,12 @@
       <feature-hint storage-key="rpm-changeRequest" :title="pageAlert" />
 
       <div v-if="!queryParams.projectId" class="mb-3 flex flex-wrap gap-2">
-        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{ t('rpmChangeRequest.goProjectManage') }}</el-button>
-        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{ t('rpmChangeRequest.goProcessTrace') }}</el-button>
+        <el-button v-hasPermi="['rpm:project:list']" type="primary" plain @click="goProjectManage">{{
+          t('rpmChangeRequest.goProjectManage')
+        }}</el-button>
+        <el-button v-hasPermi="['rpm:processRecord:query']" type="primary" plain @click="goProcessTrace">{{
+          t('rpmChangeRequest.goProcessTrace')
+        }}</el-button>
       </div>
 
       <el-row :gutter="10" class="mb8">
@@ -113,13 +117,7 @@
     <el-dialog v-model="submitDialog.visible" :title="t('rpmChangeRequest.submitDialogTitle')" width="680px" append-to-body destroy-on-close>
       <el-form ref="submitRef" :model="submitForm" :rules="submitRules" label-width="130px">
         <el-form-item v-if="!queryParams.projectId" :label="t('rpmCommon.ownerProject')" prop="projectId">
-          <el-select
-            v-model="submitForm.projectId"
-            filterable
-            clearable
-            :placeholder="t('rpmCommon.validationProjectRequired')"
-            style="width: 100%"
-          >
+          <el-select v-model="submitForm.projectId" filterable clearable :placeholder="t('rpmCommon.validationProjectRequired')" style="width: 100%">
             <el-option v-for="opt in projectOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
@@ -163,12 +161,7 @@
               style="width: 100%"
               @change="handleTargetDeptChange"
             >
-              <el-option
-                v-for="d in membershipDeptOptions"
-                :key="d.deptId"
-                :label="d.deptName"
-                :value="d.deptId"
-              />
+              <el-option v-for="d in membershipDeptOptions" :key="d.deptId" :label="d.deptName" :value="d.deptId" />
             </el-select>
             <div v-if="recentDeptItems.length" class="mt-1 flex flex-wrap items-center gap-2">
               <span class="text-xs text-gray-500">{{ t('rpmChangeRequest.recentDepts') }}</span>
@@ -290,17 +283,11 @@ const router = useRouter();
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
 
-const memberFocus = computed(
-  () => props.memberFocus || route.path.includes('memberChange') || route.query.memberFocus === '1'
-);
+const memberFocus = computed(() => props.memberFocus || route.path.includes('memberChange') || route.query.memberFocus === '1');
 
-const pageTitle = computed(() =>
-  memberFocus.value ? t('rpmMemberChange.title') : t('rpmChangeRequest.title')
-);
+const pageTitle = computed(() => (memberFocus.value ? t('rpmMemberChange.title') : t('rpmChangeRequest.title')));
 
-const pageAlert = computed(() =>
-  memberFocus.value ? t('rpmMemberChange.alert') : t('rpmChangeRequest.alert')
-);
+const pageAlert = computed(() => (memberFocus.value ? t('rpmMemberChange.alert') : t('rpmChangeRequest.alert')));
 
 const isMemberChangeRow = (row: ProjectChangeRequestVO) => {
   const diffs = row.snapshotDiffs || [];
@@ -311,9 +298,7 @@ const isMemberChangeRow = (row: ProjectChangeRequestVO) => {
   return title.includes('成员') || title.toLowerCase().includes('member');
 };
 
-const displayList = computed(() =>
-  memberFocus.value ? dataList.value.filter(isMemberChangeRow) : dataList.value
-);
+const displayList = computed(() => (memberFocus.value ? dataList.value.filter(isMemberChangeRow) : dataList.value));
 const RECENT_DEPT_KEY = 'rpm_change_recent_depts';
 const RECENT_DEPT_LIMIT = 5;
 const projectOptions = ref<{ label: string; value: string | number }[]>([]);
@@ -441,11 +426,7 @@ const loadMembershipDepts = async () => {
   } catch {
     /* ignore */
   }
-  const ids = userStore.deptIds?.length
-    ? userStore.deptIds
-    : userStore.deptId != null && userStore.deptId !== ''
-      ? [userStore.deptId]
-      : [];
+  const ids = userStore.deptIds?.length ? userStore.deptIds : userStore.deptId != null && userStore.deptId !== '' ? [userStore.deptId] : [];
   if (!ids.length) {
     membershipDeptOptions.value = [];
     return;
@@ -581,15 +562,7 @@ const doSubmit = () => {
     }
     if (scopes.includes('members')) {
       const rowsWithContent = submitMemberList.value.filter(
-        (m) =>
-          String(m.name || '').trim() ||
-          m.gender ||
-          m.age ||
-          m.education ||
-          m.major ||
-          m.title ||
-          m.position ||
-          m.projectRole
+        (m) => String(m.name || '').trim() || m.gender || m.age || m.education || m.major || m.title || m.position || m.projectRole
       );
       if (rowsWithContent.some((m) => !String(m.name || '').trim())) {
         proxy?.$modal.msgWarning(t('rpmChangeRequest.validationMemberNameRequired'));

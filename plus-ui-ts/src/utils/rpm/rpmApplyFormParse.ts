@@ -134,9 +134,7 @@ function stringifyParseField(data: ApplyFormParseVO, key: string): string {
         .filter(Boolean)
         .join(',');
     case 'budgetLines':
-      return (data.budgetLines ?? [])
-        .map((l) => `${l.subjectCode ?? ''}:${l.amountWan ?? ''}`)
-        .join(',');
+      return (data.budgetLines ?? []).map((l) => `${l.subjectCode ?? ''}:${l.amountWan ?? ''}`).join(',');
     default: {
       const v = (data as Record<string, unknown>)[key];
       return v == null ? '' : String(v);

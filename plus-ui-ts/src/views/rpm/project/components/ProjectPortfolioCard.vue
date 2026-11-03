@@ -37,7 +37,9 @@
       <span class="footer-item">{{ t('projectManage.card.approvePassTime') }}: {{ project.approvePassTime || '-' }}</span>
       <div class="card-actions" @click.stop>
         <el-button link type="primary" size="small" @click="emit('detail', project)">{{ t('projectManage.tableActions.detail') }}</el-button>
-        <el-button link type="primary" size="small" @click="emit('milestone', project)">{{ t('projectManage.tableActions.milestoneDetail') }}</el-button>
+        <el-button link type="primary" size="small" @click="emit('milestone', project)">{{
+          t('projectManage.tableActions.milestoneDetail')
+        }}</el-button>
         <el-dropdown v-if="hasMoreActions" trigger="click">
           <el-button link type="primary" size="small">
             {{ $t('common.more') }}

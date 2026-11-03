@@ -16,6 +16,11 @@ const configuredTrustedHosts = (): string[] => {
     .filter(Boolean);
 };
 
+const isLoopbackHost = (hostname: string): boolean => {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+};
+
 const matchesTrustedHost = (hostname: string, trustedHosts: string[]): boolean => {
   const normalizedHostname = hostname.toLowerCase();
   return trustedHosts.some((trustedHost) => {
@@ -107,7 +112,12 @@ export const resolveTrustedIframeUrl = (
 
   try {
     const url = new URL(value, origin);
+    const page = new URL(origin);
     if (url.username || url.password) return '';
+    // 本机开发才允许回环 HTTP（监控中心、调度中心）。公网页面不得嵌入这些地址。
+    if (url.protocol === 'http:' && page.protocol === 'http:' && isLoopbackHost(url.hostname) && isLoopbackHost(page.hostname)) {
+      return url.toString();
+    }
     if (ABSOLUTE_HTTP_URL_PATTERN.test(value) && url.protocol !== 'https:') return '';
     if (url.origin === new URL(origin).origin) {
       return url.pathname + url.search + url.hash;

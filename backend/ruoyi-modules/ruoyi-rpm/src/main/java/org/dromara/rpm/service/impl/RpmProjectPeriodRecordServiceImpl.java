@@ -620,11 +620,6 @@ public class RpmProjectPeriodRecordServiceImpl implements IRpmProjectPeriodRecor
         e.setEquipmentUsage(bo.getEquipmentUsage());
         e.setPersonnelNote(bo.getPersonnelNote());
         e.setRemark(bo.getRemark());
-        e.setCreateDept(bo.getCreateDept());
-        e.setCreateBy(bo.getCreateBy());
-        e.setCreateTime(bo.getCreateTime());
-        e.setUpdateBy(bo.getUpdateBy());
-        e.setUpdateTime(bo.getUpdateTime());
         return e;
     }
 

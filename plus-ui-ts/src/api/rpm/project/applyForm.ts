@@ -71,10 +71,7 @@ export const recordApplyFormParseApply = (data: ApplyFormParseApplyPayload) => {
 };
 
 /** 申报表识别准确率（未修订 / 已回填） */
-export const getApplyFormAccuracyStats = (
-  projectId: string | number,
-  opts?: { silentError?: boolean }
-): AxiosPromise<ApplyFormAccuracyStatsVO> => {
+export const getApplyFormAccuracyStats = (projectId: string | number, opts?: { silentError?: boolean }): AxiosPromise<ApplyFormAccuracyStatsVO> => {
   return request({
     url: '/rpm/project/applyForm/accuracyStats',
     method: 'get',
