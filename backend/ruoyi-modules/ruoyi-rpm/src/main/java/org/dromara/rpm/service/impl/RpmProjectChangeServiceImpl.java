@@ -30,6 +30,7 @@ import org.dromara.rpm.mapper.RpmProjectChangeMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectChangeService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
@@ -77,7 +78,7 @@ public class RpmProjectChangeServiceImpl implements IRpmProjectChangeService {
         if (bo.getProjectId() != null) {
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         }
-        LambdaQueryWrapper<RpmProjectChange> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmProjectChange> lqw = RpmActiveProjectQueries.lambdaQuery(RpmProjectChange::getProjectId);
         if (bo.getProjectId() != null) {
             lqw.eq(RpmProjectChange::getProjectId, bo.getProjectId());
         }

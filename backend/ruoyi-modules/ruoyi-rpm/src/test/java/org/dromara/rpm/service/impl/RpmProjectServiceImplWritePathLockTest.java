@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.impl;
 
 import org.dromara.common.core.domain.event.ProcessEvent;
+import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.rpm.service.support.RpmSlaveTransactionHelper;
@@ -25,6 +26,7 @@ import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.handler.RpmProjectCorrectionWorkflowHandler;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
 import org.dromara.rpm.service.support.RpmProjectClosureWorkflowSupport;
+import org.dromara.rpm.service.support.RpmProjectWorkflowDeletion;
 import org.dromara.rpm.service.support.RpmWorkflowVariableSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -48,6 +50,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -108,6 +111,8 @@ class RpmProjectServiceImplWritePathLockTest {
     private RpmProjectCorrectionWorkflowHandler correctionHandler;
     @Mock
     private org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
+    @Mock
+    private RpmProjectWorkflowDeletion workflowDeletion;
 
     @InjectMocks
     private RpmProjectServiceImpl projectService;
@@ -159,42 +164,64 @@ class RpmProjectServiceImplWritePathLockTest {
     }
 
     @Test
-    void deleteWithValidByIds_lockMissing_shouldReject() {
+    void deleteByIds_lockMissing_shouldReject() {
         when(baseMapper.selectByIdForUpdate(1L)).thenReturn(null);
 
         ServiceException ex = assertThrows(ServiceException.class,
-            () -> projectService.deleteWithValidByIds(List.of(1L), true));
+            () -> projectService.deleteByIds(List.of(1L)));
 
         assertEquals("无权删除所选项目或数据已不存在", ex.getMessage());
         verify(baseMapper).selectByIdForUpdate(1L);
     }
 
     @Test
-    void deleteWithValidByIds_skipValidation_shouldNotLock() {
-        when(baseMapper.deleteByIds(any())).thenReturn(1);
+    void deleteByIds_mixedOwnershipRejectsEntireBatch() {
+        RpmProject owned = draftProject(1L);
+        owned.setApplicantUserId(23L);
+        owned.setApplyStatus("2");
+        RpmProject other = draftProject(2L);
+        other.setApplicantUserId(45L);
+        other.setApplyStatus("2");
+        when(baseMapper.selectByIdForUpdate(1L)).thenReturn(owned);
+        when(baseMapper.selectByIdForUpdate(2L)).thenReturn(other);
 
-        assertTrue(projectService.deleteWithValidByIds(List.of(1L), false));
+        LoginUser applicant = new LoginUser();
+        applicant.setUserId(23L);
+        try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
+            login.when(LoginHelper::getLoginUser).thenReturn(applicant);
+            assertThrows(ServiceException.class, () -> projectService.deleteByIds(List.of(1L, 2L)));
+        }
 
-        verify(baseMapper, never()).selectByIdForUpdate(any());
+        verifyNoInteractions(workflowDeletion);
+        verify(baseMapper, never()).deleteByIds(any());
     }
 
     @Test
-    void deleteWithValidByIds_draft_shouldLockInSortedOrderThenDelete() {
+    void deleteByIds_ownerCanDeleteSubmittedAndDraftWithoutRemovingHistory() {
         RpmProject p2 = draftProject(2L);
+        p2.setApplyStatus("2");
+        p2.setProjectStatus("APPROVING");
+        p2.setLeaderUserId(23L);
         RpmProject p1 = draftProject(1L);
+        p1.setApplicantUserId(23L);
         when(baseMapper.selectByIdForUpdate(1L)).thenReturn(p1);
         when(baseMapper.selectByIdForUpdate(2L)).thenReturn(p2);
         when(baseMapper.deleteByIds(any())).thenReturn(2);
 
+        LoginUser owner = new LoginUser();
+        owner.setUserId(23L);
         try (MockedStatic<LoginHelper> login = Mockito.mockStatic(LoginHelper.class)) {
-            login.when(LoginHelper::isSuperAdmin).thenReturn(true);
-            assertTrue(projectService.deleteWithValidByIds(List.of(2L, 1L), true));
+            login.when(LoginHelper::getLoginUser).thenReturn(owner);
+            assertTrue(projectService.deleteByIds(List.of(2L, 1L, 2L)));
         }
 
-        var inOrder = Mockito.inOrder(baseMapper);
+        var inOrder = Mockito.inOrder(baseMapper, workflowDeletion);
         inOrder.verify(baseMapper).selectByIdForUpdate(1L);
         inOrder.verify(baseMapper).selectByIdForUpdate(2L);
-        inOrder.verify(baseMapper).deleteByIds(any());
+        inOrder.verify(workflowDeletion).enqueue(p1);
+        inOrder.verify(workflowDeletion).enqueue(p2);
+        inOrder.verify(baseMapper).deleteByIds(List.of(1L, 2L));
+        verifyNoInteractions(projectApplyMapper, projectMemberMapper);
     }
 
     @Test

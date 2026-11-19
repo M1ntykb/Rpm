@@ -1,6 +1,7 @@
 package org.dromara.rpm.service.support;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,9 +16,14 @@ import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Outbox 消费者：主库幂等起流 + 从库回写 {@code flowInstanceId}。
@@ -59,8 +65,10 @@ public class RpmWorkflowOutboxConsumer {
         // 认领与读取在「忽略租户」下进行（调度/运维线程无租户上下文）；
         // 起流与回写必须退出忽略，让租户插件正常写入/过滤 flow_* 的 tenant_id，
         // 否则 flow_instance/flow_task/flow_user tenant_id 恒 NULL，待办列表按租户过滤查不到。
-        RpmWorkflowOutbox row = TenantHelper.ignore(() ->
-            RpmDataPermissionIgnores.ignore("workflow-outbox:process", () -> claimAndLoad(outboxId)));
+        AtomicReference<RpmWorkflowOutbox> claimed = new AtomicReference<>();
+        slaveTransactionHelper.runInNewSlaveTransaction(() -> claimed.set(TenantHelper.ignore(() ->
+            RpmDataPermissionIgnores.ignore("workflow-outbox:process", () -> claimAndLoad(outboxId)))));
+        RpmWorkflowOutbox row = claimed.get();
         if (row == null) {
             return false;
         }
@@ -86,10 +94,14 @@ public class RpmWorkflowOutboxConsumer {
     private boolean doProcess(RpmWorkflowOutbox row) {
         Long startedInstanceId = row.getFlowInstanceId();
         try {
+            if (RpmWorkflowOutboxEntityType.PROJECT_DELETE.name().equals(row.getEntityType())) {
+                processProjectDeletion(row);
+                markSucceeded(row, null);
+                return true;
+            }
+            startedInstanceId = startFlowAndPersist(row);
             if (startedInstanceId == null) {
-                startedInstanceId = startFlow(row);
-                persistFlowInstanceId(row.getOutboxId(), startedInstanceId);
-                row.setFlowInstanceId(startedInstanceId);
+                return false;
             }
             Long instanceId = startedInstanceId;
             // 后台回写没有 HTTP 登录上下文，按已认领的实体和租户定位即可；
@@ -112,25 +124,87 @@ public class RpmWorkflowOutboxConsumer {
 
     private Long startFlow(RpmWorkflowOutbox row) {
         StartProcessDTO dto = RpmWorkflowOutboxPayloadCodec.decode(row.getPayloadJson());
-        StartProcessReturnDTO ret = withTenant(row.getTenantId(), () ->
-            workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(
-                dto, row.getInitiatorUserId(), row.getInitiatorDeptId()));
+        StartProcessReturnDTO ret = workflowMasterTransactionHelper.startWorkFlowInNewMasterTransaction(
+            dto, row.getInitiatorUserId(), row.getInitiatorDeptId());
         if (ret == null || ret.getProcessInstanceId() == null) {
             throw new IllegalStateException("workflow start returned empty instanceId");
         }
         return ret.getProcessInstanceId();
     }
 
-    private void persistFlowInstanceId(Long outboxId, Long flowInstanceId) {
-        slaveTransactionHelper.runInNewSlaveTransaction(() ->
-            outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
-                .set(RpmWorkflowOutbox::getFlowInstanceId, flowInstanceId)
-                .eq(RpmWorkflowOutbox::getOutboxId, outboxId)));
+    private Long startFlowAndPersist(RpmWorkflowOutbox row) {
+        return withTenant(row.getTenantId(), () -> {
+            Long[] instanceId = {null};
+            slaveTransactionHelper.runInNewSlaveTransaction(() -> {
+                RpmWorkflowOutbox locked = outboxMapper.selectByIdForUpdate(row.getOutboxId());
+                if (locked == null || !RpmWorkflowOutboxStatus.PROCESSING.equals(locked.getStatus())
+                    || !Objects.equals(locked.getClaimToken(), row.getClaimToken())) {
+                    return;
+                }
+                boolean deleting = outboxMapper.exists(Wrappers.<RpmWorkflowOutbox>lambdaQuery()
+                    .eq(RpmWorkflowOutbox::getProjectId, row.getProjectId())
+                    .eq(RpmWorkflowOutbox::getEntityType, RpmWorkflowOutboxEntityType.PROJECT_DELETE.name()));
+                if (deleting || !writeBack.projectExists(row.getProjectId())) {
+                    // 旧版本已经删除且没有清理命令时，从业务键找回可能已起流但未完成回写的实例。
+                    if (!deleting) {
+                        Long linked = locked.getFlowInstanceId();
+                        workflowMasterTransactionHelper.closeRemovedProjectWorkflows(row.getProjectId(),
+                            linked == null ? Set.of() : Set.of(linked), Set.of(row.getBusinessId()), row.getInitiatorUserId());
+                    }
+                    outboxMapper.update(null, cancelStartCommands().eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())
+                        .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken()));
+                    return;
+                }
+                instanceId[0] = locked.getFlowInstanceId();
+                if (instanceId[0] == null) {
+                    // 与删除清理使用同一行锁。主库起流返回后才允许清理锁定并终止刚创建的实例。
+                    instanceId[0] = startFlow(row);
+                    row.setFlowInstanceId(instanceId[0]);
+                    outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
+                        .set(RpmWorkflowOutbox::getFlowInstanceId, instanceId[0])
+                        .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId()));
+                }
+            });
+            return instanceId[0];
+        });
+    }
+
+    private void processProjectDeletion(RpmWorkflowOutbox row) {
+        StartProcessDTO payload = RpmWorkflowOutboxPayloadCodec.decode(row.getPayloadJson());
+        Set<Long> instanceIds = new LinkedHashSet<>();
+        if (payload.getVariables().get(RpmProjectWorkflowDeletion.INSTANCE_IDS) instanceof Collection<?> linkedIds) {
+            linkedIds.forEach(id -> instanceIds.add(Long.valueOf(id.toString())));
+        }
+        withTenant(row.getTenantId(), () -> slaveTransactionHelper.runInNewSlaveTransaction(() -> {
+            List<RpmWorkflowOutbox> starts = outboxMapper.selectProjectStartCommandsForUpdate(row.getProjectId());
+            Set<String> businessIds = new LinkedHashSet<>();
+            for (RpmWorkflowOutbox start : starts) {
+                businessIds.add(start.getBusinessId());
+                if (start.getFlowInstanceId() != null) {
+                    instanceIds.add(start.getFlowInstanceId());
+                }
+            }
+            workflowMasterTransactionHelper.closeRemovedProjectWorkflows(
+                row.getProjectId(), instanceIds, businessIds, row.getInitiatorUserId());
+            outboxMapper.update(null, cancelStartCommands()
+                .eq(RpmWorkflowOutbox::getProjectId, row.getProjectId())
+                .ne(RpmWorkflowOutbox::getEntityType, RpmWorkflowOutboxEntityType.PROJECT_DELETE.name())
+                .in(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.UNRESOLVED));
+        }));
+    }
+
+    private static LambdaUpdateWrapper<RpmWorkflowOutbox> cancelStartCommands() {
+        return Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
+            .set(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.CANCELLED)
+            .set(RpmWorkflowOutbox::getClaimToken, null)
+            .set(RpmWorkflowOutbox::getLastError, null)
+            .set(RpmWorkflowOutbox::getNextRetryTime, null)
+            .set(RpmWorkflowOutbox::getProcessedTime, new Date());
     }
 
     private void markSucceeded(RpmWorkflowOutbox row, Long flowInstanceId) {
         Date now = new Date();
-        int n = slaveUpdate(() ->
+        int n = withTenant(row.getTenantId(), () -> slaveUpdate(() ->
             outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
                 .set(RpmWorkflowOutbox::getStatus, RpmWorkflowOutboxStatus.SUCCEEDED)
                 .set(RpmWorkflowOutbox::getFlowInstanceId, flowInstanceId)
@@ -138,7 +212,7 @@ public class RpmWorkflowOutboxConsumer {
                 .set(RpmWorkflowOutbox::getLastError, null)
                 .set(RpmWorkflowOutbox::getNextRetryTime, null)
                 .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())
-                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken())));
+                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken()))));
         if (n <= 0) {
             log.warn("[workflow-outbox] markSucceeded skipped claim-token mismatch outboxId={}", row.getOutboxId());
         }
@@ -152,14 +226,14 @@ public class RpmWorkflowOutboxConsumer {
         Date next = dead ? null : RpmWorkflowOutboxBackoff.nextRetryTime(
             attempts, properties.getInitialBackoffMs(), properties.getMaxBackoffMs(), System.currentTimeMillis());
         String err = clipError(ex);
-        int n = slaveUpdate(() ->
+        int n = withTenant(row.getTenantId(), () -> slaveUpdate(() ->
             outboxMapper.update(null, Wrappers.<RpmWorkflowOutbox>lambdaUpdate()
                 .set(RpmWorkflowOutbox::getStatus, status)
                 .set(RpmWorkflowOutbox::getLastError, err)
                 .set(RpmWorkflowOutbox::getNextRetryTime, next)
                 .set(startedInstanceId != null, RpmWorkflowOutbox::getFlowInstanceId, startedInstanceId)
                 .eq(RpmWorkflowOutbox::getOutboxId, row.getOutboxId())
-                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken())));
+                .eq(RpmWorkflowOutbox::getClaimToken, row.getClaimToken()))));
         if (n <= 0) {
             log.warn("[workflow-outbox] markFailed skipped claim-token mismatch outboxId={}", row.getOutboxId());
             return;
@@ -214,7 +288,7 @@ public class RpmWorkflowOutboxConsumer {
 
     private <T> T withTenant(String tenantId, java.util.function.Supplier<T> action) {
         String tid = StringUtils.blankToDefault(tenantId, RpmWorkflowOutboxKeys.DEFAULT_TENANT);
-        if (!tenantEnabled()) {
+        if (!tenantEnabled() || Objects.equals(tid, TenantHelper.getTenantId())) {
             return action.get();
         }
         return TenantHelper.dynamic(tid, action);
@@ -222,7 +296,7 @@ public class RpmWorkflowOutboxConsumer {
 
     private void withTenant(String tenantId, Runnable action) {
         String tid = StringUtils.blankToDefault(tenantId, RpmWorkflowOutboxKeys.DEFAULT_TENANT);
-        if (!tenantEnabled()) {
+        if (!tenantEnabled() || Objects.equals(tid, TenantHelper.getTenantId())) {
             action.run();
             return;
         }

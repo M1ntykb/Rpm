@@ -1166,7 +1166,8 @@ export default {
         submitFormal: '已提交正式申报'
       },
       confirm: {
-        deleteSelected: '是否确认删除选中的项目？',
+        deleteOne: '确认删除「{projectName}」？删除后项目和关联数据将从各业务页面移除，历史记录会保留。',
+        deleteSelected: '确认删除选中的 {count} 个项目？删除后项目和关联数据将从各业务页面移除，历史记录会保留。',
         submitPre: '确认将「{projectName}」从草稿提交为预申报？',
         submitFormal: '确认将「{projectName}」提交正式申报？提交前须具备：申报表、实施方案、带项目编号的任务书。提交后将进入立项审批状态。'
       }
@@ -2890,7 +2891,7 @@ export default {
     newPasswordRequired: '新密码不能为空',
     confirmPasswordRequired: '确认密码不能为空',
     passwordLength: '长度在 6 到 20 个字符',
-    passwordPattern: '不能包含非法字符：< > " \' \\ |',
+    passwordPattern: "不能包含非法字符：< > \" ' \\\\ {'|'}",
     passwordNotMatch: '两次输入的密码不一致',
     uploadAvatarTitle: '点击上传头像',
     deviceType: '设备类型',
@@ -3083,7 +3084,7 @@ export default {
     statusSuccess: '{text}成功',
     resetPwdPrompt: '请输入"{userName}"的新密码',
     passwordLength: '用户密码长度必须介于 5 和 20 之间',
-    illegalChars: '不能包含非法字符：< > " \' \\ |',
+    illegalChars: "不能包含非法字符：< > \" ' \\\\ {'|'}",
     resetPwdSuccess: '修改成功，新密码是：{password}',
     importTitle: '用户导入',
     importResult: '导入结果',

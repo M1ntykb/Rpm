@@ -84,7 +84,9 @@ public interface IRpmProjectService {
      */
     void refreshChildDataScopeForProject(Long projectId);
 
-    Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid);
+    Boolean deleteByIds(Collection<Long> ids);
+
+    Boolean deleteHistoricalDraftByIds(Collection<Long> ids);
 
     /**
      * 草稿 → 预申报

@@ -18,7 +18,7 @@ SELECT 2001, menu_id
 FROM sys_menu
 WHERE menu_id IN (1700, 1850, 1860, 1930, 11616, 11618, 11619, 11620, 11629, 11632, 11633, 11700, 11821, 11850, 1601)
    OR perms IN (
-  'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit',
+  'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit','rpm:project:remove',
   'rpm:project:export',
   'rpm:project:submitPre','rpm:project:submitFormal','rpm:project:submitClosure','rpm:project:submitTerminate',
   'rpm:plan:list','rpm:plan:query',

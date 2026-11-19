@@ -16,6 +16,7 @@ import org.dromara.rpm.mapper.RpmApplyPlanMapper;
 import org.dromara.rpm.mapper.RpmProjectApplyMapper;
 import org.dromara.rpm.domain.constant.RpmPlanPurpose;
 import org.dromara.rpm.service.IRpmApplyPlanService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApplyConfigErrorMessages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -105,7 +106,7 @@ public class RpmApplyPlanServiceImpl implements IRpmApplyPlanService {
         if (isValid) {
             for (Long planId : ids) {
                 long cnt = projectApplyMapper.selectCount(
-                    Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getPlanId, planId));
+                    RpmActiveProjectQueries.lambdaQuery(RpmProjectApply::getProjectId).eq(RpmProjectApply::getPlanId, planId));
                 if (cnt > 0) {
                     throw RpmApplyConfigErrorMessages.planDeleteReferenced(planId);
                 }

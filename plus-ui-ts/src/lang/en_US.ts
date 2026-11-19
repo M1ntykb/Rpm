@@ -1171,7 +1171,9 @@ export default {
         submitFormal: 'Formal submission submitted successfully'
       },
       confirm: {
-        deleteSelected: 'Are you sure you want to delete the selected projects?',
+        deleteOne: 'Delete “{projectName}”? The project and related data will be removed from business pages. Historical records will be retained.',
+        deleteSelected:
+          'Delete the {count} selected projects? The projects and related data will be removed from business pages. Historical records will be retained.',
         submitPre: 'Confirm to submit "{projectName}" from draft to pre-submission?',
         submitFormal:
           'Confirm to submit "{projectName}" for formal submission? Required materials: application form, implementation plan, and task book with project number. After submission, it will enter the project approval phase.'
@@ -2912,7 +2914,7 @@ export default {
     newPasswordRequired: 'New password is required',
     confirmPasswordRequired: 'Please confirm the password',
     passwordLength: 'Length must be 6 to 20 characters',
-    passwordPattern: 'Cannot contain illegal characters: < > " \' \\ |',
+    passwordPattern: "Cannot contain illegal characters: < > \" ' \\\\ {'|'}",
     passwordNotMatch: 'The two passwords do not match',
     uploadAvatarTitle: 'Click to upload avatar',
     deviceType: 'Device Type',
@@ -3108,7 +3110,7 @@ export default {
     statusSuccess: '{text} succeeded',
     resetPwdPrompt: 'Enter new password for "{userName}"',
     passwordLength: 'Password length must be between 5 and 20',
-    illegalChars: 'Cannot contain illegal characters: < > " \' \\ |',
+    illegalChars: "Cannot contain illegal characters: < > \" ' \\\\ {'|'}",
     resetPwdSuccess: 'Updated successfully. New password: {password}',
     importTitle: 'Import users',
     importResult: 'Import result',

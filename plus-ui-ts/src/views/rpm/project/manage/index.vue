@@ -88,16 +88,6 @@
             <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('projectManage.filters.subjectAttribute.label')">
-          <el-select
-            v-model="filters.subjectAttribute"
-            :placeholder="t('projectManage.filters.subjectAttribute.placeholder')"
-            clearable
-            style="width: 140px"
-          >
-            <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
-          </el-select>
-        </el-form-item>
         <el-form-item :label="t('projectManage.filters.undertakingDept.label')">
           <el-tree-select
             v-model="filters.undertakingDeptId"
@@ -194,6 +184,16 @@
                 <el-button v-if="checkPermi(['rpm:processRecord:query'])" link type="primary" @click="goProcessRecord(scope.row)">{{
                   t('projectManage.tableActions.processRecord')
                 }}</el-button>
+                <el-button
+                  v-if="scope.row.deletable === true"
+                  v-hasPermi="['rpm:project:remove']"
+                  link
+                  type="danger"
+                  :disabled="deleting"
+                  @click="handleDelete(scope.row)"
+                >
+                  {{ t('projectApply.actions.delete') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -205,11 +205,12 @@
                   :overview="overviewMap[String(item.projectId)]"
                   :category-options="rpm_project_category"
                   :status-options="rpm_project_status"
-                  :subject-attribute-options="rpm_subject_attribute"
+                  :deleting="deleting"
                   show-change-actions
                   @detail="openDetail"
                   @milestone="openMilestoneDetail"
                   @process-record="goProcessRecord"
+                  @delete="handleDelete"
                 />
               </el-col>
             </el-row>
@@ -263,6 +264,16 @@
                 <el-button v-if="checkPermi(['rpm:projectArchive:supplement'])" link type="primary" @click="goHistoricalSupplement(scope.row)">{{
                   t('projectManage.tableActions.supplementArchive')
                 }}</el-button>
+                <el-button
+                  v-if="scope.row.deletable === true"
+                  v-hasPermi="['rpm:project:remove']"
+                  link
+                  type="danger"
+                  :disabled="deleting"
+                  @click="handleDelete(scope.row)"
+                >
+                  {{ t('projectApply.actions.delete') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -274,10 +285,11 @@
                   :overview="overviewMap[String(item.projectId)]"
                   :category-options="rpm_project_category"
                   :status-options="rpm_project_status"
-                  :subject-attribute-options="rpm_subject_attribute"
+                  :deleting="deleting"
                   @detail="openDetail"
                   @milestone="openMilestoneDetail"
                   @process-record="goProcessRecord"
+                  @delete="handleDelete"
                 />
               </el-col>
             </el-row>
@@ -304,6 +316,7 @@ import ProjectStatusTag from '../components/ProjectStatusTag.vue';
 import ProjectPortfolioCard from '../components/ProjectPortfolioCard.vue';
 import FeatureHint from '@/components/Page/FeatureHint.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { useProjectDeletion } from '@/composables/rpm/useProjectDeletion';
 import { useI18n } from 'vue-i18n';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
 import { checkPermi } from '@/utils/permission';
@@ -315,12 +328,13 @@ const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
 // 直接 SQL 改字典不会清 Redis；清掉 Pinia 缓存以便进入本页时重新拉取（若后端仍旧缓存，ProjectStatusTag 对「已归档」仍有前端兜底）
 useDictStore().removeDict('rpm_project_status');
-const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
-  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
+const { rpm_project_category, rpm_project_status, rpm_project_entry_source } = toRefs<any>(
+  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_project_entry_source')
 );
 const router = useRouter();
 
 const { isMobile } = useMobileListView({ collapseSearchOnMobile: false });
+const { deleting, deleteProjects } = useProjectDeletion();
 const activeTab = ref('inProgress');
 const viewMode = ref<'table' | 'card'>('card');
 const filterCollapsed = ref(true);
@@ -353,7 +367,6 @@ const filters = reactive({
   projectNo: '',
   projectName: '',
   projectCategory: '',
-  subjectAttribute: '',
   undertakingDeptId: undefined as string | number | undefined,
   leaderUserId: undefined as string | number | undefined,
   projectStatusEq: '',
@@ -410,7 +423,6 @@ const loadInProgress = async () => {
       projectNo: filters.projectNo || undefined,
       projectName: filters.projectName || undefined,
       projectCategory: filters.projectCategory || undefined,
-      subjectAttribute: filters.subjectAttribute || undefined,
       undertakingDeptId: filters.undertakingDeptId,
       leaderUserId: filters.leaderUserId,
       projectStatusEq: filters.projectStatusEq || undefined,
@@ -437,7 +449,6 @@ const loadArchived = async () => {
       projectNo: filters.projectNo || undefined,
       projectName: filters.projectName || undefined,
       projectCategory: filters.projectCategory || undefined,
-      subjectAttribute: filters.subjectAttribute || undefined,
       undertakingDeptId: filters.undertakingDeptId,
       leaderUserId: filters.leaderUserId,
       projectStatusEq: filters.projectStatusEq || undefined,
@@ -459,6 +470,13 @@ const loadAll = async () => {
   inProgressPage.pageNum = 1;
   archivedPage.pageNum = 1;
   await Promise.all([loadInProgress(), loadArchived()]);
+};
+
+const handleDelete = async (row: ProjectVO) => {
+  if (!(await deleteProjects([row]))) return;
+  delete overviewMap.value[String(row.projectId)];
+  loadedOverviewBatchKeys.value.clear();
+  await loadAll();
 };
 
 const openMilestoneDetail = (row: ProjectVO) => {
@@ -493,7 +511,6 @@ const resetFilters = () => {
   filters.projectNo = '';
   filters.projectName = '';
   filters.projectCategory = '';
-  filters.subjectAttribute = '';
   filters.undertakingDeptId = undefined;
   filters.leaderUserId = undefined;
   filters.projectStatusEq = '';

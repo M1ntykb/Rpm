@@ -3,6 +3,7 @@ package org.dromara.workflow.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.satoken.utils.LoginHelper;
@@ -11,6 +12,7 @@ import org.dromara.common.tenant.helper.TenantHelper;
 import org.dromara.warm.flow.core.FlowEngine;
 import org.dromara.warm.flow.core.dto.FlowParams;
 import org.dromara.warm.flow.core.entity.Definition;
+import org.dromara.warm.flow.core.entity.Task;
 import org.dromara.warm.flow.core.json.JsonConvert;
 import org.dromara.warm.flow.core.service.DefService;
 import org.dromara.warm.flow.core.service.InsService;
@@ -40,6 +42,7 @@ import org.mockito.MockitoAnnotations;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -129,6 +132,34 @@ class FlwInstanceServiceAuthTest {
         instance.setBusinessId("biz-" + id);
         instance.setDefinitionId(1L);
         return instance;
+    }
+
+    @Test
+    void closeRemovedProjectInstancesTerminatesLinkedRpmWorkAndSkipsUnrelatedLegacyKey() {
+        FlowInstance linked = instance(1L, TENANT_A, USER_1);
+        FlowInstance unrelated = instance(2L, TENANT_A, USER_2);
+        unrelated.setBusinessId("10");
+        unrelated.setDefinitionId(2L);
+        Definition rpmDefinition = mock(Definition.class);
+        Definition unrelatedDefinition = mock(Definition.class);
+        when(rpmDefinition.getFlowCode()).thenReturn("rpm_project_change");
+        when(unrelatedDefinition.getFlowCode()).thenReturn("other_workflow");
+        when(flowInstanceMapper.selectList(any())).thenReturn(List.of(linked, unrelated));
+        when(defService.getById(1L)).thenReturn(rpmDefinition);
+        when(defService.getById(2L)).thenReturn(unrelatedDefinition);
+        when(taskService.getByInsId(1L)).thenReturn(List.of(mock(Task.class)));
+        linked.setFlowStatus(BusinessStatusEnum.TERMINATION.getStatus());
+        when(taskService.terminationByInsId(eq(1L), any())).thenReturn(linked);
+
+        service.closeRemovedProjectInstances(10L, Set.of(1L), Set.of(), 1001L);
+
+        ArgumentCaptor<FlowParams> params = ArgumentCaptor.forClass(FlowParams.class);
+        verify(taskService).terminationByInsId(eq(1L), params.capture());
+        assertEquals("1001", params.getValue().getHandler());
+        assertEquals(BusinessStatusEnum.TERMINATION.getStatus(), params.getValue().getFlowStatus());
+        assertTrue(params.getValue().isIgnore());
+        verify(taskService, never()).terminationByInsId(eq(2L), any());
+        verifyNoInteractions(flowHisTaskMapper);
     }
 
     @Test

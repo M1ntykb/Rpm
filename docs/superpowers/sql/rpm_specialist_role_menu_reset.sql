@@ -22,8 +22,8 @@ WHERE menu_id IN (
   1700, 1850, 1860, 1930, 11618,
   -- 我的任务
   11619, 11629, 11632, 11633, 11821,
-  -- 项目申报 / 管理
-  1701, 1702, 1703, 1704, 1706, 1707, 1795, 1796, 1935,
+  -- 项目申报 / 管理（删除由后端校验项目归属）
+  1701, 1702, 1703, 1704, 1705, 1706, 1707, 1795, 1796, 1935,
   1770, 1771,
   -- 申报计划只读
   1708, 1709,
@@ -59,7 +59,7 @@ SELECT 2001, m.menu_id
 FROM sys_menu m
 WHERE m.status = '0'
   AND m.menu_id NOT IN (
-    1705, 1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717,
+    1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717,
     1780, 1781, 1782, 1783,
     1840, 1841, 1842, 1845, 1846,
     1873, 1882, 1883, 1884, 1885, 1886,
@@ -69,7 +69,7 @@ WHERE m.status = '0'
   AND (
     m.menu_id IN (1700, 1850, 1860, 1930, 11616, 11618, 11619, 11620, 11629, 11632, 11633, 11700, 11850, 1601)
     OR m.perms IN (
-      'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit',
+      'rpm:project:list','rpm:project:query','rpm:project:add','rpm:project:edit','rpm:project:remove',
       'rpm:project:export','rpm:project:submitPre','rpm:project:submitFormal',
       'rpm:project:submitClosure','rpm:project:submitTerminate',
       'rpm:plan:list','rpm:plan:query',

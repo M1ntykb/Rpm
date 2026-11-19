@@ -99,7 +99,6 @@ public class RpmProjectExportServiceImpl implements IRpmProjectExportService {
             e.setProjectNo(v.getProjectNo());
             e.setProjectName(v.getProjectName());
             e.setProjectCategory(v.getProjectCategory());
-            e.setSubjectAttribute(v.getSubjectAttribute());
             e.setApplyStatus(v.getApplyStatus());
             e.setProjectStatus(v.getProjectStatus());
             e.setLeaderNickName(v.getLeaderNickName());

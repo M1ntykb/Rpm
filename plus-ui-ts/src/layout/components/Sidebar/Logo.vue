@@ -75,7 +75,7 @@ const sideTheme = computed(() => settingsStore.sideTheme);
     width: 30px;
     height: 30px;
     flex-shrink: 0;
-    border-radius: 8px;
+    border-radius: 4px;
     object-fit: contain;
     /* 相对文字略下移，与标题光学对齐 */
     margin-top: 3px;

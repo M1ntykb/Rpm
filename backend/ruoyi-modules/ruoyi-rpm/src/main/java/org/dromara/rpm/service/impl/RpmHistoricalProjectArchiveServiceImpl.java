@@ -69,6 +69,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
         lqw.orderByDesc(RpmProject::getUpdateTime);
         lqw.orderByDesc(RpmProject::getCreateTime);
         Page<RpmProjectVo> page = projectMapper.selectVoPage(pageQuery.build(), lqw);
+        page.getRecords().forEach(RpmProjectServiceImpl::fillProjectOperationFlags);
         return TableDataInfo.build(page);
     }
 
@@ -152,18 +153,7 @@ public class RpmHistoricalProjectArchiveServiceImpl implements IRpmHistoricalPro
         if (ids == null || ids.isEmpty()) {
             return true;
         }
-        for (Long id : ids) {
-            RpmProject p = projectMapper.selectById(id);
-            if (p == null) {
-                continue;
-            }
-            if (!projectService.isHistoricalDraft(p)) {
-                throw RpmHistoricalArchiveErrorMessages.deleteForbidden();
-            }
-            // 删除为破坏性操作，收敛到归属人/管理角色
-            projectService.ensureProjectWriteAffiliated(id);
-        }
-        return projectMapper.deleteByIds(ids) > 0;
+        return projectService.deleteHistoricalDraftByIds(ids);
     }
 
     @Override

@@ -52,6 +52,16 @@
                 <el-button v-hasPermi="['rpm:processRecord:query']" link type="primary" @click="goProcessRecord(scope.row)">{{
                   t('rpmSpecial.processJump')
                 }}</el-button>
+                <el-button
+                  v-if="scope.row.deletable === true"
+                  v-hasPermi="['rpm:project:remove']"
+                  link
+                  type="danger"
+                  :disabled="deleting"
+                  @click="handleDelete(scope.row)"
+                >
+                  {{ t('projectApply.actions.delete') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -80,6 +90,16 @@
                 <el-button v-hasPermi="['rpm:processRecord:query']" link type="primary" @click="goProcessRecord(scope.row)">{{
                   t('rpmSpecial.processJump')
                 }}</el-button>
+                <el-button
+                  v-if="scope.row.deletable === true"
+                  v-hasPermi="['rpm:project:remove']"
+                  link
+                  type="danger"
+                  :disabled="deleting"
+                  @click="handleDelete(scope.row)"
+                >
+                  {{ t('projectApply.actions.delete') }}
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -100,6 +120,7 @@
 import { listProject } from '@/api/rpm/project';
 import type { ProjectQuery, ProjectVO } from '@/api/rpm/project/types';
 import { RPM_PROJECT_STATUS_ACTIVE_NON_TERMINAL } from '@/api/rpm/project/projectStatusFilters';
+import { useProjectDeletion } from '@/composables/rpm/useProjectDeletion';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -109,6 +130,7 @@ const props = defineProps<{
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
+const { deleting, deleteProjects } = useProjectDeletion();
 const router = useRouter();
 const { rpm_project_status } = toRefs<any>(proxy?.useDict('rpm_project_status'));
 
@@ -171,6 +193,10 @@ const loadAll = async () => {
   inProgressPage.pageNum = 1;
   archivedPage.pageNum = 1;
   await Promise.all([loadInProgress(), loadArchived()]);
+};
+
+const handleDelete = async (row: ProjectVO) => {
+  if (await deleteProjects([row])) await loadAll();
 };
 
 const resetFilters = () => {

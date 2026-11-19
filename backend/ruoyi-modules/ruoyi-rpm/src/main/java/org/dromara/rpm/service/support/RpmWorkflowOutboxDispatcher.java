@@ -17,6 +17,15 @@ public class RpmWorkflowOutboxDispatcher {
 
     @Async("workflowOutboxAsyncPool")
     public void processAfterCommit(Long outboxId) {
+        process(outboxId);
+    }
+
+    /** 优先在删除请求返回前关闭待办；Outbox 调度器会接手需要重试的命令。 */
+    public void processDeletionAfterCommit(Long outboxId) {
+        process(outboxId);
+    }
+
+    private void process(Long outboxId) {
         try {
             consumer.processById(outboxId);
         } catch (Exception ex) {

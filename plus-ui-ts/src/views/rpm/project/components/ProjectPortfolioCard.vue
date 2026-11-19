@@ -12,10 +12,6 @@
         {{ t('projectManage.card.category') }}:
         <dict-tag :options="categoryOptions" :value="project.projectCategory" />
       </el-tag>
-      <el-tag size="small" type="info" round>
-        {{ t('projectManage.card.subjectAttribute') }}:
-        <dict-tag :options="subjectAttributeOptions" :value="project.subjectAttribute" />
-      </el-tag>
       <el-tag size="small" type="info" round>{{ t('projectManage.card.leader') }}: {{ project.leaderNickName || '-' }}</el-tag>
       <el-tag size="small" type="info" round>{{ t('projectManage.card.dept') }}: {{ project.undertakingDeptName || '-' }}</el-tag>
     </div>
@@ -53,6 +49,9 @@
               <el-dropdown-item v-if="canProcessRecord" @click="emit('processRecord', project)">
                 {{ t('projectManage.tableActions.processRecord') }}
               </el-dropdown-item>
+              <el-dropdown-item v-if="canDelete" :disabled="deleting" @click="emit('delete', project)">
+                {{ t('projectApply.actions.delete') }}
+              </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -75,7 +74,7 @@ const props = withDefaults(
     overview?: ProjectManageOverviewVO;
     categoryOptions: any[];
     statusOptions: any[];
-    subjectAttributeOptions: any[];
+    deleting?: boolean;
     /** 在研卡片展示「变动申请」入口；归档卡片默认不展示 */
     showChangeActions?: boolean;
   }>(),
@@ -86,6 +85,7 @@ const emit = defineEmits<{
   detail: [ProjectVO];
   milestone: [ProjectVO];
   processRecord: [ProjectVO];
+  delete: [ProjectVO];
 }>();
 
 const { t } = useI18n();
@@ -102,7 +102,8 @@ const hasPerm = (perm: string | string[]) => (Array.isArray(perm) ? perm.some((p
 
 const changeItems = computed(() => (props.showChangeActions ? changeMenuDefs.filter((item) => hasPerm(item.perm)) : []));
 const canProcessRecord = computed(() => auth.hasPermi('rpm:processRecord:query'));
-const hasMoreActions = computed(() => changeItems.value.length > 0 || canProcessRecord.value);
+const canDelete = computed(() => props.project.deletable === true && auth.hasPermi('rpm:project:remove'));
+const hasMoreActions = computed(() => changeItems.value.length > 0 || canProcessRecord.value || canDelete.value);
 
 const onChangeCommand = (kind: ProjectChangeNavKind) => {
   if (props.project.projectId === undefined || props.project.projectId === null || props.project.projectId === '') {

@@ -2,9 +2,11 @@ package org.dromara.workflow.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.convert.Convert;
+import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.service.UserService;
 import org.dromara.common.satoken.utils.LoginHelper;
+import org.dromara.warm.flow.core.entity.Definition;
 import org.dromara.warm.flow.core.entity.Instance;
 import org.dromara.warm.flow.core.entity.Task;
 import org.dromara.warm.flow.core.service.DefService;
@@ -12,6 +14,8 @@ import org.dromara.warm.flow.core.service.HisTaskService;
 import org.dromara.warm.flow.core.service.InsService;
 import org.dromara.warm.flow.core.service.NodeService;
 import org.dromara.warm.flow.core.service.TaskService;
+import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.dromara.warm.flow.orm.entity.FlowTask;
 import org.dromara.warm.flow.orm.mapper.FlowHisTaskMapper;
 import org.dromara.warm.flow.orm.mapper.FlowInstanceMapper;
 import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
@@ -214,6 +218,29 @@ class FlwTaskServiceAuthTest {
         boolean ignore = Convert.toBool(vars.getOrDefault(FlowConstant.VAR_IGNORE, false));
         assertTrue(ignore);
         assertDoesNotThrow(() -> service.assertTaskHandleAccess(99L, ignore));
+    }
+
+    @Test
+    void completingRpmTaskCannotAdvanceInstanceTerminatedWhileWaitingForLock() {
+        CompleteTaskBo command = new CompleteTaskBo();
+        command.setTaskId(99L);
+        command.getVariables().put(FlowConstant.VAR_IGNORE, true);
+        FlowTask task = new FlowTask();
+        task.setId(99L);
+        task.setInstanceId(INSTANCE_ID);
+        task.setDefinitionId(3L);
+        when(flowTaskMapper.selectById(99L)).thenReturn(task);
+        Definition definition = mock(Definition.class);
+        when(definition.getFlowCode()).thenReturn("rpm_project_pre_apply");
+        when(defService.getById(3L)).thenReturn(definition);
+        FlowInstance terminated = new FlowInstance();
+        terminated.setFlowStatus(BusinessStatusEnum.TERMINATION.getStatus());
+        when(flowInstanceMapper.selectOne(any())).thenReturn(terminated);
+
+        ServiceException error = assertThrows(ServiceException.class, () -> service.completeTask(command));
+
+        assertEquals("流程实例已结束，无法办理当前任务", error.getMessage());
+        verifyNoInteractions(taskService);
     }
 
     /**

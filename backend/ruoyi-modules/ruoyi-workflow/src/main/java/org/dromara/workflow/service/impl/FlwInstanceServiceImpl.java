@@ -54,6 +54,7 @@ import org.dromara.workflow.domain.vo.FlowHisTaskVo;
 import org.dromara.workflow.domain.vo.FlowInstanceRouteVo;
 import org.dromara.workflow.domain.vo.FlowInstanceVo;
 import org.dromara.workflow.handler.FlowProcessEventHandler;
+import org.dromara.workflow.listener.WorkflowGlobalListener;
 import org.dromara.workflow.mapper.FlwCategoryMapper;
 import org.dromara.workflow.mapper.FlwInstanceBizExtMapper;
 import org.dromara.workflow.mapper.FlwInstanceMapper;
@@ -613,6 +614,63 @@ public class FlwInstanceServiceImpl implements IFlwInstanceService {
     @Transactional(rollbackFor = Exception.class)
     public boolean terminateInstanceInternal(Long instanceId, String comment) {
         return doTerminate(instanceId, comment);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void closeRemovedProjectInstances(Long projectId, Set<Long> instanceIds, Set<String> businessIds,
+                                             Long operatorId) {
+        String legacyId = projectId.toString();
+        String tenantId = TenantHelper.getTenantId();
+        String preApplyKey = legacyId + ":rpm_project_pre_apply";
+        String approvalKey = legacyId + ":rpm_project_approval";
+        List<FlowInstance> instances = flowInstanceMapper.selectList(Wrappers.<FlowInstance>lambdaQuery()
+            .eq(FlowInstance::getDelFlag, "0")
+            .eq(StringUtils.isNotBlank(tenantId), FlowInstance::getTenantId, tenantId)
+            .in(FlowInstance::getFlowStatus, BusinessStatusEnum.runningStatus())
+            .and(q -> q.eq(FlowInstance::getBusinessId, legacyId)
+                .or().eq(FlowInstance::getBusinessId, preApplyKey)
+                .or().eq(FlowInstance::getBusinessId, approvalKey)
+                .or().likeRight(FlowInstance::getBusinessId, preApplyKey + ":")
+                .or().likeRight(FlowInstance::getBusinessId, approvalKey + ":")
+                .or(!businessIds.isEmpty(), w -> w.in(FlowInstance::getBusinessId, businessIds))
+                .or(!instanceIds.isEmpty(), w -> w.in(FlowInstance::getId, instanceIds)))
+            .orderByAsc(FlowInstance::getId)
+            .last(" FOR UPDATE"));
+        for (FlowInstance instance : instances) {
+            Definition definition = defService.getById(instance.getDefinitionId());
+            boolean linked = instanceIds.contains(instance.getId()) || businessIds.contains(instance.getBusinessId());
+            if (definition == null && linked) {
+                throw new ServiceException("关联科研流程定义不存在，无法关闭该流程");
+            }
+            if (definition == null || !RpmFlowCatalog.isRpm(definition.getFlowCode())) {
+                continue;
+            }
+            if (!linked && !"rpm_project_pre_apply".equals(definition.getFlowCode())
+                && !"rpm_project_approval".equals(definition.getFlowCode())) {
+                continue;
+            }
+            if (CollUtil.isEmpty(taskService.getByInsId(instance.getId()))) {
+                // 历史数据中若实例已失去活动任务，直接收口实例状态。
+                flowInstanceMapper.update(null, Wrappers.<FlowInstance>lambdaUpdate()
+                    .eq(FlowInstance::getId, instance.getId())
+                    .set(FlowInstance::getFlowStatus, BusinessStatusEnum.TERMINATION.getStatus())
+                    .set(FlowInstance::getUpdateTime, new Date()));
+                continue;
+            }
+            FlowParams params = FlowParams.build()
+                .handler(Objects.toString(operatorId, null))
+                .message("科研项目已删除，关闭关联待办")
+                .flowStatus(BusinessStatusEnum.TERMINATION.getStatus())
+                .hisStatus(TaskStatusEnum.TERMINATION.getStatus())
+                .ignore(true);
+            WorkflowGlobalListener.runAfterBusinessRemoval(() -> {
+                Instance terminated = taskService.terminationByInsId(instance.getId(), params);
+                if (terminated == null || !BusinessStatusEnum.TERMINATION.getStatus().equals(terminated.getFlowStatus())) {
+                    throw new ServiceException("关联科研流程尚未终止");
+                }
+            });
+        }
     }
 
     private boolean doTerminate(Long instanceId, String comment) {

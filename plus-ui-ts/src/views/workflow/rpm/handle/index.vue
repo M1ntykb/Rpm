@@ -208,6 +208,13 @@ const FLOW_PRE_APPLY = 'rpm_project_pre_apply';
 const FLOW_CLOSURE = 'rpm_project_closure';
 const FLOW_UPGRADE = 'rpm_project_upgrade';
 
+/** 业务键是 entityId:flowCode[:version]，详情接口只要实体主键。历史纯数字主键保持不变。 */
+const entityIdOf = (businessId: string) => {
+  const trimmed = businessId.trim();
+  const colon = trimmed.indexOf(':');
+  return colon < 0 ? trimmed : trimmed.slice(0, colon);
+};
+
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const route = useRoute();
 const { t, locale } = useI18n();
@@ -473,12 +480,14 @@ const loadPage = async () => {
     return;
   }
 
+  const entityId = entityIdOf(workflowBizId.value);
+
   try {
     if (fc === FLOW_PROJECT_APPROVAL || fc === FLOW_PRE_APPLY) {
-      const res = await getProject(workflowBizId.value);
+      const res = await getProject(entityId);
       projectDetail.value = res.data;
     } else if (fc === FLOW_STATUS_REQUEST) {
-      const sr = await getStatusRequest(workflowBizId.value);
+      const sr = await getStatusRequest(entityId);
       statusRequestSummary.value = sr.data;
       const idList = sr.data?.attachmentOssIdList || [];
       const ids = idList.length ? idList.join(',') : sr.data?.attachmentOssIds?.replace(/\s+/g, '').trim();
@@ -498,7 +507,7 @@ const loadPage = async () => {
         projectDetail.value = pr.data;
       }
     } else if (fc === FLOW_PROJECT_CHANGE) {
-      const cr = await getProjectChangeRequest(workflowBizId.value);
+      const cr = await getProjectChangeRequest(entityId);
       changeRequestSummary.value = cr.data;
       const pid = cr.data?.projectId;
       if (!pid) {
@@ -508,7 +517,7 @@ const loadPage = async () => {
         projectDetail.value = pr.data;
       }
     } else if (fc === FLOW_CLOSURE) {
-      const cr = await getClosureRequest(workflowBizId.value);
+      const cr = await getClosureRequest(entityId);
       closureRequestSummary.value = cr.data;
       const pid = cr.data?.projectId;
       if (!pid) {
@@ -518,7 +527,7 @@ const loadPage = async () => {
         projectDetail.value = pr.data;
       }
     } else if (fc === FLOW_UPGRADE) {
-      const ur = await getProjectUpgrade(workflowBizId.value);
+      const ur = await getProjectUpgrade(entityId);
       upgradeRequestSummary.value = ur.data;
       const pid = ur.data?.projectId;
       if (!pid) {

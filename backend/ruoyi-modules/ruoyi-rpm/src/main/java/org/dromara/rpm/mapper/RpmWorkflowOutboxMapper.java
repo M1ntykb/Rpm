@@ -53,6 +53,32 @@ public interface RpmWorkflowOutboxMapper extends BaseMapper<RpmWorkflowOutbox> {
         """)
     List<Long> selectDueIds(@Param("now") Date now, @Param("staleBefore") Date staleBefore, @Param("limit") int limit);
 
+    /**
+     * 收集可能早于 Outbox 引入的子模块流程关联。保留租户过滤，包括已删除的历史申请。
+     */
+    @Select("""
+        SELECT flow_instance_id FROM rpm_project_closure_request WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        UNION
+        SELECT flow_instance_id FROM rpm_project_status_request WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        UNION
+        SELECT flow_instance_id FROM rpm_project_change WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        UNION
+        SELECT flow_instance_id FROM rpm_project_acceptance WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        UNION
+        SELECT flow_instance_id FROM rpm_project_terminate WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        UNION
+        SELECT flow_instance_id FROM rpm_project_upgrade WHERE project_id = #{projectId} AND flow_instance_id IS NOT NULL
+        """)
+    List<Long> selectLinkedInstanceIds(@Param("projectId") Long projectId);
+
+    default List<RpmWorkflowOutbox> selectProjectStartCommandsForUpdate(Long projectId) {
+        return selectList(Wrappers.<RpmWorkflowOutbox>lambdaQuery()
+            .eq(RpmWorkflowOutbox::getProjectId, projectId)
+            .ne(RpmWorkflowOutbox::getEntityType, "PROJECT_DELETE")
+            .orderByAsc(RpmWorkflowOutbox::getOutboxId)
+            .last(" FOR UPDATE"));
+    }
+
     @InterceptorIgnore(tenantLine = "true")
     default RpmWorkflowOutbox selectByIdForUpdate(Long outboxId) {
         return selectOne(Wrappers.<RpmWorkflowOutbox>lambdaQuery()

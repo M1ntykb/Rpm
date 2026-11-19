@@ -8,12 +8,15 @@ import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.service.WorkflowService;
 import org.dromara.common.core.utils.StringUtils;
 import org.dromara.workflow.common.constant.FlowConstant;
+import org.dromara.workflow.service.IFlwInstanceService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 将 Warm-Flow 起流固定到主库并在<strong>新事务</strong>中执行，避免与 {@code @DS("slave")} 科研业务方法的外层事务绑在同一连接上。
@@ -28,6 +31,14 @@ import java.util.Map;
 public class RpmWorkflowMasterTransactionHelper {
 
     private final WorkflowService workflowService;
+    private final ObjectProvider<IFlwInstanceService> flwInstanceService;
+
+    @DS("master")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public void closeRemovedProjectWorkflows(Long projectId, Set<Long> instanceIds,
+                                            Set<String> businessIds, Long operatorId) {
+        flwInstanceService.getObject().closeRemovedProjectInstances(projectId, instanceIds, businessIds, operatorId);
+    }
 
     @DS("master")
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)

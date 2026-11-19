@@ -75,24 +75,7 @@ export default defineConfig(({ mode, command }) => {
         ]
       }
     },
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('element-plus')) return 'element-plus';
-            if (id.includes('echarts')) return 'echarts';
-            if (id.includes('vxe-table') || id.includes('xe-utils')) return 'vxe';
-            if (id.includes('highlight.js')) return 'highlight';
-            if (id.includes('@vueup') || id.includes('quill')) return 'editor';
-            if (id.includes(`${path.sep}vue${path.sep}`) || id.includes('vue-router') || id.includes(`${path.sep}pinia${path.sep}`) || id.includes('@vue')) {
-              return 'vue-vendor';
-            }
-            return 'vendor';
-          }
-        }
-      }
-    },
+    // 依照导入关系自动分包，避免手动把共享依赖拆入相互引用的入口包。
     // 预编译
     optimizeDeps: {
       include: [

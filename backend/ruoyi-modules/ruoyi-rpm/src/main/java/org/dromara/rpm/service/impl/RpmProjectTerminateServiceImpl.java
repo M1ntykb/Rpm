@@ -26,6 +26,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectTerminateMapper;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectTerminateService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
@@ -66,7 +67,7 @@ public class RpmProjectTerminateServiceImpl implements IRpmProjectTerminateServi
             projectService.ensureProjectAffiliated(bo.getProjectId());
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         }
-        LambdaQueryWrapper<RpmProjectTerminate> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmProjectTerminate> lqw = RpmActiveProjectQueries.lambdaQuery(RpmProjectTerminate::getProjectId);
         if (bo.getProjectId() != null) {
             lqw.eq(RpmProjectTerminate::getProjectId, bo.getProjectId());
         }

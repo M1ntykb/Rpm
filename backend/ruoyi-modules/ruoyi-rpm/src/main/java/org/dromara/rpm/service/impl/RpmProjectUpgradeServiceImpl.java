@@ -30,6 +30,7 @@ import org.dromara.rpm.service.IRpmApplyValidationService;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectUpgradeService;
 import org.dromara.rpm.service.RpmProjectStatusLogService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
@@ -72,7 +73,7 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
 
     @Override
     public TableDataInfo<RpmProjectUpgradeVo> queryPageList(RpmProjectUpgradeBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<RpmProjectUpgrade> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmProjectUpgrade> lqw = RpmActiveProjectQueries.lambdaQuery(RpmProjectUpgrade::getProjectId);
         lqw.eq(bo.getProjectId() != null, RpmProjectUpgrade::getProjectId, bo.getProjectId());
         lqw.eq(StringUtils.isNotBlank(bo.getUpgradeStatusEq()), RpmProjectUpgrade::getUpgradeStatus, bo.getUpgradeStatusEq());
         lqw.eq(StringUtils.isNotBlank(bo.getToCategory()), RpmProjectUpgrade::getToCategory, bo.getToCategory());
@@ -87,7 +88,8 @@ public class RpmProjectUpgradeServiceImpl implements IRpmProjectUpgradeService {
 
     @Override
     public RpmProjectUpgradeVo queryById(Long upgradeId) {
-        RpmProjectUpgrade row = upgradeMapper.selectById(upgradeId);
+        RpmProjectUpgrade row = upgradeMapper.selectOne(RpmActiveProjectQueries.lambdaQuery(RpmProjectUpgrade::getProjectId)
+            .eq(RpmProjectUpgrade::getUpgradeId, upgradeId));
         if (row == null) {
             throw RpmApprovalErrorMessages.requestNotFound();
         }

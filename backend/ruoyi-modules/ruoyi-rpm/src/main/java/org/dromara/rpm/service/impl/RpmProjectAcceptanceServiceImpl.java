@@ -26,6 +26,7 @@ import org.dromara.rpm.mapper.RpmProjectAcceptanceMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectAcceptanceService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
@@ -66,7 +67,7 @@ public class RpmProjectAcceptanceServiceImpl implements IRpmProjectAcceptanceSer
         if (bo.getProjectId() != null) {
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         }
-        LambdaQueryWrapper<RpmProjectAcceptance> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmProjectAcceptance> lqw = RpmActiveProjectQueries.lambdaQuery(RpmProjectAcceptance::getProjectId);
         if (bo.getProjectId() != null) {
             lqw.eq(RpmProjectAcceptance::getProjectId, bo.getProjectId());
         }

@@ -59,6 +59,7 @@ export interface ProjectVO extends BaseEntity {
   archiveConfirmByName?: string;
   /** 当前登录用户是否可编辑/申报该项目（后端按负责人/创建人/申报人+rpm_admin+超管计算） */
   editable?: boolean;
+  deletable?: boolean;
   openExt?: ProjectOpenExt;
   coopExt?: ProjectCoopExt;
 }

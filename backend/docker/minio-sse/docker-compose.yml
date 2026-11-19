@@ -7,6 +7,9 @@ services:
     container_name: rpm-minio-sse
     command: server /data --console-address ":9001"
     ports:
+      # 主机端口必须保持 9000/9001：应用 sys_oss_config 与本地脚本都指向这里。
+      # Windows 若把这两口划进 WinNAT 动态排除段，compose start 会报 access permissions。
+      # 先运行 backend/script/shell/rpm_reserve_minio_ports.ps1，再启动本文件。
       - "${MINIO_API_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:

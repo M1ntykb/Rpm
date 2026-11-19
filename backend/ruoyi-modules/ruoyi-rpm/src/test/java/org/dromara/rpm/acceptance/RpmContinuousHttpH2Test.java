@@ -19,6 +19,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 import org.dromara.common.core.domain.model.LoginUser;
 import org.dromara.common.core.domain.dto.UserDTO;
 import org.dromara.common.core.domain.event.ProcessEvent;
+import org.dromara.common.core.enums.BusinessStatusEnum;
 import org.dromara.common.core.utils.SpringUtils;
 import org.dromara.common.json.config.JacksonConfig;
 import org.dromara.common.satoken.core.service.SaPermissionImpl;
@@ -94,6 +95,7 @@ import java.sql.Timestamp;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -508,6 +510,122 @@ class RpmContinuousHttpH2Test {
         } finally { token = owner; }
     }
 
+    @Test @Order(10)
+    void deletingOwnedProjectHidesRelatedRowsAndUpdatesDashboard() throws Exception {
+        String owner = call("POST", "/__fixture/login/owner", null).path("data").asText();
+        token = owner;
+        long removedProject = PROJECT + 3;
+        long survivingProject = PROJECT + 4;
+        for (long id : List.of(removedProject, survivingProject)) {
+            db.update("INSERT INTO rpm_project(project_id,tenant_id,project_name,project_no,project_kind,project_category,"
+                + "project_status,apply_status,leader_user_id,applicant_user_id,create_by) "
+                + "VALUES(?,'000000','虚构删除联调项目',?,'STANDARD','C','IN_PROGRESS','2',9001,9001,9001)", id, "FICTION-" + id);
+            db.update("INSERT INTO rpm_achievement(achievement_id,tenant_id,project_id,achv_title,is_published) "
+                + "VALUES(?,'000000',?,'虚构已发布成果','1')", id, id);
+            db.update("INSERT INTO rpm_project_change(change_id,tenant_id,project_id,change_title) "
+                + "VALUES(?,'000000',?,'虚构项目变更')", id, id);
+            db.update("INSERT INTO rpm_project_closure(closure_id,tenant_id,project_id,closure_summary) "
+                + "VALUES(?,'000000',?,'虚构结题依据')", id, id);
+            db.update("INSERT INTO rpm_budget_execution(execution_id,tenant_id,project_id,amount) "
+                + "VALUES(?,'000000',?,97.25)", id, id);
+        }
+        String summaryUrl = "/rpm/project/dashboard/summary";
+        String publishedUrl = "/rpm/project/achievement/published/list?pageNum=1&pageSize=100";
+        String changesUrl = "/rpm/project/changeRequest/list?pageNum=1&pageSize=100";
+        String closureUrl = "/rpm/project/closure/" + removedProject;
+        assertTrue(ok(call("GET", "/rpm/project/" + removedProject, null)).path("deletable").asBoolean());
+        assertEquals("虚构结题依据", ok(call("GET", closureUrl, null)).path("closureSummary").asText());
+        JsonNode beforeSummary = ok(call("GET", summaryUrl, null));
+        assertIdInPage(publishedUrl, "projectId", removedProject, true);
+        assertIdInPage(changesUrl, "projectId", removedProject, true);
+
+        token = call("POST", "/__fixture/login/reviewer", null).path("data").asText();
+        assertFalse(ok(call("GET", "/rpm/project/" + removedProject, null)).path("deletable").asBoolean());
+        rejected(call("DELETE", "/rpm/project/" + removedProject, null), "无权删除");
+        assertIdInPage(publishedUrl, "projectId", removedProject, true);
+        token = owner;
+        ok(call("DELETE", "/rpm/project/" + removedProject, null));
+
+        assertEquals("1", db.queryForObject("SELECT del_flag FROM rpm_project WHERE project_id=?", String.class, removedProject));
+        JsonNode removedDetail = ok(call("GET", "/rpm/project/" + removedProject, null));
+        assertTrue(removedDetail.isMissingNode() || removedDetail.isNull(), removedDetail.toPrettyString());
+        assertFalse(ok(call("GET", closureUrl, null)).hasNonNull("closureSummary"));
+        for (String url : List.of(publishedUrl, changesUrl)) {
+            assertIdInPage(url, "projectId", removedProject, false);
+            assertIdInPage(url, "projectId", survivingProject, true);
+        }
+        JsonNode afterSummary = ok(call("GET", summaryUrl, null));
+        assertEquals(beforeSummary.path("totalProjectCount").asLong() - 1, afterSummary.path("totalProjectCount").asLong());
+        assertEquals(beforeSummary.path("achievementCount").asLong() - 1, afterSummary.path("achievementCount").asLong());
+        assertEquals(0, new BigDecimal("97.25").compareTo(
+            new BigDecimal(beforeSummary.path("budgetExecutionTotalAmount").asText())
+                .subtract(new BigDecimal(afterSummary.path("budgetExecutionTotalAmount").asText()))));
+        assertEquals("0", db.queryForObject("SELECT del_flag FROM rpm_achievement WHERE achievement_id=?", String.class, removedProject));
+        assertEquals("0", db.queryForObject("SELECT del_flag FROM rpm_budget_execution WHERE execution_id=?", String.class, removedProject));
+    }
+
+    @Test @Order(11)
+    void deletingProjectWithActiveReviewClosesTaskAndPreservesHistory() throws Exception {
+        long projectId = PROJECT + 5;
+        db.update("INSERT INTO rpm_project(project_id,tenant_id,project_name,project_no,project_kind,project_category,"
+            + "project_status,apply_status,plan_start_date,plan_end_date,leader_user_id,applicant_user_id,create_by,"
+            + "undertaking_dept_id,total_budget_amount) VALUES(?,'000000','虚构待办删除项目','FICTION-DELETE-FLOW',"
+            + "'STANDARD','C','PREPARING','0',TIMESTAMP '2025-12-01 00:00:00',TIMESTAMP '2026-01-31 00:00:00',9001,9001,9001,900,1000)",
+            projectId);
+        db.update("INSERT INTO rpm_apply_plan(plan_id,tenant_id,plan_name,plan_purpose,plan_year,plan_status,"
+            + "apply_start_time,apply_end_time) VALUES(101,'000000','虚构待办删除计划','NEW_APPLY',2026,"
+            + "'1',TIMESTAMP '2020-01-01 00:00:00',TIMESTAMP '2030-01-01 00:00:00')");
+        db.update("INSERT INTO rpm_project_apply(apply_id,tenant_id,project_id,plan_id,submit_count) "
+            + "VALUES(101,'000000',?,101,0)", projectId);
+        String owner = call("POST", "/__fixture/login/owner", null).path("data").asText();
+        token = owner;
+        ok(call("PUT", "/rpm/project/submit/pre/" + projectId, null));
+        ok(call("POST", "/__fixture/deliver", null));
+        Long instanceId = db.queryForObject("SELECT flow_instance_id FROM rpm_project WHERE project_id=?", Long.class, projectId);
+        assertNotNull(instanceId);
+        Long taskId = db.queryForObject("SELECT id FROM flow_task WHERE instance_id=? AND del_flag='0'", Long.class, instanceId);
+        List<Long> originalHistory = db.queryForList("SELECT id FROM flow_his_task WHERE instance_id=?", Long.class, instanceId);
+        assertFalse(originalHistory.isEmpty());
+        String reviewer = call("POST", "/__fixture/login/reviewer", null).path("data").asText();
+        String todosUrl = "/workflow/task/pageByTaskWait?pageNum=1&pageSize=100";
+        token = reviewer;
+        assertIdInPage(todosUrl, "id", taskId, true);
+
+        token = owner;
+        RpmWorkflowOutboxProperties properties = context.getBean(RpmWorkflowOutboxProperties.class);
+        properties.setEnabled(true);
+        try {
+            ok(call("DELETE", "/rpm/project/" + projectId, null));
+        } finally {
+            properties.setEnabled(false);
+        }
+
+        assertEquals("SUCCEEDED", db.queryForObject("SELECT status FROM rpm_workflow_outbox "
+            + "WHERE project_id=? AND entity_type='PROJECT_DELETE'", String.class, projectId));
+        assertEquals(BusinessStatusEnum.TERMINATION.getStatus(), db.queryForObject(
+            "SELECT flow_status FROM flow_instance WHERE id=? AND del_flag='0'", String.class, instanceId));
+        assertEquals(0L, db.queryForObject("SELECT count(*) FROM flow_task WHERE instance_id=? AND del_flag='0'", Long.class, instanceId));
+        assertTrue(db.queryForList("SELECT id FROM flow_his_task WHERE instance_id=?", Long.class, instanceId)
+            .containsAll(originalHistory));
+        assertEquals("0", db.queryForObject("SELECT del_flag FROM rpm_project_apply WHERE project_id=?", String.class, projectId));
+        token = reviewer;
+        assertIdInPage(todosUrl, "id", taskId, false);
+    }
+
+    private void assertIdInPage(String path, String key, long id, boolean expected) throws Exception {
+        JsonNode response = call("GET", path, null);
+        assertEquals(200, response.path("code").asInt(), response.toPrettyString());
+        assertTrue(response.path("rows").isArray(), response.toPrettyString());
+        boolean found = false;
+        for (JsonNode row : response.path("rows")) {
+            if (row.path(key).asLong() == id) {
+                found = true;
+                break;
+            }
+        }
+        assertEquals(expected, found, response.toPrettyString());
+    }
+
     private long count(String table) {
         return db.queryForObject("SELECT count(*) FROM " + table, Long.class);
     }
@@ -545,6 +663,7 @@ class RpmContinuousHttpH2Test {
     @Import({SpringUtils.class, GlobalExceptionHandler.class, SaTokenExceptionHandler.class,
         RpmProjectApplyCheckController.class, RpmProjectController.class, RpmProjectStartupController.class,
         RpmProjectPeriodRecordController.class, RpmProjectCorrectionController.class, RpmApprovalManageController.class, FixtureLogin.class,
+        RpmAchievementController.class, RpmProjectChangeController.class, RpmProjectClosureController.class,
         FlowAutoConfig.class, org.dromara.warm.plugin.modes.sb.utils.SpringUtil.class, FlwTaskController.class})
     static class IsolatedConfig implements WebMvcConfigurer {
         private static final List<Class<?>> REAL = List.of(RpmProjectServiceImpl.class,
@@ -552,6 +671,8 @@ class RpmContinuousHttpH2Test {
             RpmProjectCorrectionWorkflowHandler.class, RpmProjectPreApplyWorkflowHandler.class,
             RpmProjectStartupService.class, RpmProjectMilestoneServiceImpl.class,
             RpmProjectPeriodRecordServiceImpl.class, RpmProjectWorkflowCoordinatorImpl.class,
+            RpmProjectWorkflowDeletion.class, RpmProjectDashboardServiceImpl.class, RpmAchievementServiceImpl.class,
+            RpmProjectChangeServiceImpl.class, RpmProjectClosureServiceImpl.class,
             RpmWorkflowOutboxPublisher.class, RpmWorkflowVariableSupport.class, RpmApplyMaterialSupport.class,
             RpmProjectSpecialExtSupport.class, RpmSlaveTransactionHelper.class, RpmProjectStatusLogService.class,
             RpmWorkflowOutboxConsumer.class, RpmWorkflowMasterTransactionHelper.class, RpmWorkflowOutboxWriteBack.class,
@@ -581,6 +702,12 @@ class RpmContinuousHttpH2Test {
                     RootBeanDefinition bean = new RootBeanDefinition(type);
                     bean.setInstanceSupplier(() -> {
                         Object instance = mock(type);
+                        if (instance instanceof RpmWorkflowOutboxDispatcher dispatcher) {
+                            doAnswer(invocation -> {
+                                factory.getBean(RpmWorkflowOutboxConsumer.class).processById(invocation.getArgument(0));
+                                return null;
+                            }).when(dispatcher).processDeletionAfterCommit(anyLong());
+                        }
                         if (instance instanceof IFlwCommonService common) when(common.applyNodeCode(anyLong())).thenReturn("apply");
                         if (instance instanceof org.dromara.common.core.service.UserService users) {
                             when(users.selectListByIds(anyList())).thenAnswer(invocation -> {

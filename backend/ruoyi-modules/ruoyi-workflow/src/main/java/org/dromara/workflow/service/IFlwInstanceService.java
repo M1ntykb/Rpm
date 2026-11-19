@@ -12,6 +12,7 @@ import org.dromara.workflow.domain.vo.FlowInstanceVo;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 流程实例 服务层
@@ -204,4 +205,10 @@ public interface IFlwInstanceService {
      * @return 是否调用成功
      */
     boolean terminateInstanceInternal(Long instanceId, String comment);
+
+    /**
+     * 科研业务删除提交后关闭关联的活动实例，保留流程实例和历史。
+     * 仅供已完成项目删除授权的应用服务调用，必须使用该项目的租户上下文。
+     */
+    void closeRemovedProjectInstances(Long projectId, Set<Long> instanceIds, Set<String> businessIds, Long operatorId);
 }

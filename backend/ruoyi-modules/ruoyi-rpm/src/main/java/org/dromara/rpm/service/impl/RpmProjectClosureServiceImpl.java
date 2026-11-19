@@ -12,6 +12,7 @@ import org.dromara.rpm.domain.vo.RpmProjectClosureVo;
 import org.dromara.rpm.mapper.RpmProjectClosureMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmProjectClosureService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class RpmProjectClosureServiceImpl implements IRpmProjectClosureService {
     @Override
     public RpmProjectClosureVo queryByProjectId(Long projectId) {
         RpmProjectClosure entity = closureMapper.selectOne(
-            Wrappers.<RpmProjectClosure>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectClosure::getProjectId)
                 .eq(RpmProjectClosure::getProjectId, projectId)
                 .orderByDesc(RpmProjectClosure::getArchiveTime)
                 .orderByDesc(RpmProjectClosure::getClosureId)

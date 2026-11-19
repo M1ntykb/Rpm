@@ -74,7 +74,7 @@ public class RpmWorkflowOutboxPublisher {
         } catch (DuplicateKeyException ex) {
             return handleDuplicate(idempotencyKey, ex);
         }
-        scheduleProcess(row.getOutboxId());
+        scheduleProcess(row.getOutboxId(), command.entityType() == RpmWorkflowOutboxEntityType.PROJECT_DELETE);
         return row.getOutboxId();
     }
 
@@ -106,7 +106,8 @@ public class RpmWorkflowOutboxPublisher {
         if (RpmWorkflowOutboxStatus.OPEN.contains(status)) {
             log.info("[workflow-outbox] duplicate open command reused outboxId={} status={} key={}",
                 existing.getOutboxId(), status, idempotencyKey);
-            scheduleProcess(existing.getOutboxId());
+            scheduleProcess(existing.getOutboxId(),
+                RpmWorkflowOutboxEntityType.PROJECT_DELETE.name().equals(existing.getEntityType()));
             return existing.getOutboxId();
         }
         throw RpmApprovalErrorMessages.outboxDeadNeedsReplay();
@@ -135,13 +136,17 @@ public class RpmWorkflowOutboxPublisher {
         }
     }
 
-    private void scheduleProcess(Long outboxId) {
+    private void scheduleProcess(Long outboxId, boolean projectDeletion) {
         if (outboxId == null || !properties.isEnabled()) {
             return;
         }
         Runnable task = () -> {
             try {
-                dispatcher.processAfterCommit(outboxId);
+                if (projectDeletion) {
+                    dispatcher.processDeletionAfterCommit(outboxId);
+                } else {
+                    dispatcher.processAfterCommit(outboxId);
+                }
             } catch (RejectedExecutionException ex) {
                 log.warn("[workflow-outbox] async queue full, scheduler will drain outboxId={}", outboxId);
             } catch (Exception ex) {

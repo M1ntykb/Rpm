@@ -19,6 +19,7 @@ import org.dromara.rpm.mapper.RpmBudgetExecutionMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.service.IRpmProjectDashboardService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -61,17 +62,17 @@ public class RpmProjectDashboardServiceImpl implements IRpmProjectDashboardServi
         vo.setMonthNewCount(projectMapper.selectCount(
             Wrappers.<RpmProject>lambdaQuery().ge(RpmProject::getCreateTime, firstDayDate)));
 
-        vo.setAchievementCount(achievementMapper.selectCount(Wrappers.<RpmAchievement>lambdaQuery()));
-        vo.setMilestoneCount(milestoneMapper.selectCount(Wrappers.<RpmProjectMilestone>lambdaQuery()));
+        vo.setAchievementCount(achievementMapper.selectCount(RpmActiveProjectQueries.lambdaQuery(RpmAchievement::getProjectId)));
+        vo.setMilestoneCount(milestoneMapper.selectCount(RpmActiveProjectQueries.lambdaQuery(RpmProjectMilestone::getProjectId)));
 
         Date now = new Date();
         vo.setOverdueMilestoneCount(milestoneMapper.selectCount(
-            Wrappers.<RpmProjectMilestone>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectMilestone::getProjectId)
                 .lt(RpmProjectMilestone::getPlanDate, now)
                 .ne(RpmProjectMilestone::getMilestoneStatus, "2")));
 
         List<Object> sumResult = budgetExecutionMapper.selectObjs(
-            Wrappers.<RpmBudgetExecution>query()
+            RpmActiveProjectQueries.<RpmBudgetExecution>query()
                 .select("COALESCE(SUM(amount), 0)"));
         BigDecimal totalExecAmount = BigDecimal.ZERO;
         if (sumResult != null && !sumResult.isEmpty() && sumResult.get(0) != null) {
@@ -86,7 +87,7 @@ public class RpmProjectDashboardServiceImpl implements IRpmProjectDashboardServi
         Date now = new Date();
 
         List<RpmProjectMilestone> overdueMilestones = milestoneMapper.selectList(
-            Wrappers.<RpmProjectMilestone>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectMilestone::getProjectId)
                 .lt(RpmProjectMilestone::getPlanDate, now)
                 .ne(RpmProjectMilestone::getMilestoneStatus, "2")
                 .orderByAsc(RpmProjectMilestone::getPlanDate)
@@ -176,7 +177,7 @@ public class RpmProjectDashboardServiceImpl implements IRpmProjectDashboardServi
                     .lt(RpmProject::getCreateTime, nextMonthStartDate));
 
             List<Object> sumResult = budgetExecutionMapper.selectObjs(
-                Wrappers.<RpmBudgetExecution>query()
+                RpmActiveProjectQueries.<RpmBudgetExecution>query()
                     .select("COALESCE(SUM(amount), 0)")
                     .ge("occur_date", monthStartDate)
                     .lt("occur_date", nextMonthStartDate));

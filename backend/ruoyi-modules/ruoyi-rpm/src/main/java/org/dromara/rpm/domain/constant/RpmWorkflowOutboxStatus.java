@@ -12,6 +12,8 @@ public final class RpmWorkflowOutboxStatus {
     public static final String FAILED = "FAILED";
     public static final String SUCCEEDED = "SUCCEEDED";
     public static final String DEAD = "DEAD";
+    /** 项目删除后放弃起流；保留原命令和流程关联供审计。 */
+    public static final String CANCELLED = "CANCELLED";
     /** 死信后已回退业务、释放幂等键，允许重新提交。 */
     public static final String REVERTED = "REVERTED";
 

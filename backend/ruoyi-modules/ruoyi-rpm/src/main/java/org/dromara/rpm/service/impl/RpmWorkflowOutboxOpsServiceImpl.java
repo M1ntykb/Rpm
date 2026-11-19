@@ -154,7 +154,7 @@ public class RpmWorkflowOutboxOpsServiceImpl implements IRpmWorkflowOutboxOpsSer
         switch (type) {
             case PROJECT -> revertProject(row);
             case UPGRADE -> revertUpgrade(row);
-            case CLOSURE_REQUEST, STATUS_REQUEST, CHANGE, ACCEPTANCE, TERMINATE ->
+            case CLOSURE_REQUEST, STATUS_REQUEST, CHANGE, ACCEPTANCE, TERMINATE, PROJECT_DELETE ->
                 throw RpmApprovalErrorMessages.outboxRevertUnsupported();
         }
     }

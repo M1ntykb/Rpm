@@ -34,6 +34,10 @@ public class RpmWorkflowOutboxWriteBack {
     private final RpmProjectTerminateMapper terminateMapper;
     private final RpmProjectUpgradeMapper upgradeMapper;
 
+    public boolean projectExists(Long projectId) {
+        return RpmDataPermissionIgnores.ignore("workflow-outbox:project-exists", () -> projectMapper.selectById(projectId) != null);
+    }
+
     public void writeFlowInstanceId(RpmWorkflowOutboxEntityType entityType, Long entityId, Long flowInstanceId) {
         if (entityType == null || entityId == null || flowInstanceId == null) {
             throw new IllegalArgumentException("write-back requires entityType, entityId and flowInstanceId");
@@ -46,6 +50,7 @@ public class RpmWorkflowOutboxWriteBack {
             case ACCEPTANCE -> writeAcceptance(entityId, flowInstanceId);
             case TERMINATE -> writeTerminate(entityId, flowInstanceId);
             case UPGRADE -> writeUpgrade(entityId, flowInstanceId);
+            case PROJECT_DELETE -> throw new IllegalArgumentException("project deletion has no flow instance to write back");
         }
     }
 

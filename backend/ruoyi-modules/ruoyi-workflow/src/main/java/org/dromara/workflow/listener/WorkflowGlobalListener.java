@@ -48,6 +48,18 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class WorkflowGlobalListener implements GlobalListener {
 
+    private static final ThreadLocal<Boolean> BUSINESS_REMOVED = new ThreadLocal<>();
+
+    /** 关闭已删除业务的流程时保留引擎历史，避免触发正常审批的回写和通知。 */
+    public static void runAfterBusinessRemoval(Runnable action) {
+        try {
+            BUSINESS_REMOVED.set(true);
+            action.run();
+        } finally {
+            BUSINESS_REMOVED.remove();
+        }
+    }
+
     private final IFlwTaskService flwTaskService;
     private final IFlwInstanceService flwInstanceService;
     private final FlowProcessEventHandler flowProcessEventHandler;
@@ -171,6 +183,9 @@ public class WorkflowGlobalListener implements GlobalListener {
      */
     @Override
     public void finish(ListenerVariable listenerVariable) {
+        if (Boolean.TRUE.equals(BUSINESS_REMOVED.get())) {
+            return;
+        }
         Instance instance = listenerVariable.getInstance();
         Definition definition = listenerVariable.getDefinition();
         Task task = listenerVariable.getTask();

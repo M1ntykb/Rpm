@@ -17,12 +17,12 @@ VALUES
 -- ========================================
 -- 科研专员权限
 -- ========================================
--- 项目申报（浏览、查询、新增、编辑、预申报、正式申报）
+-- 项目申报（浏览、查询、新增、编辑、删除、预申报、正式申报）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT 2001, m.menu_id
 FROM sys_menu m
 WHERE m.perms IN (
-  'rpm:project:list', 'rpm:project:query', 'rpm:project:add', 'rpm:project:edit',
+  'rpm:project:list', 'rpm:project:query', 'rpm:project:add', 'rpm:project:edit', 'rpm:project:remove',
   'rpm:project:export',
   'rpm:project:submitPre', 'rpm:project:submitFormal', 'rpm:project:submitClosure',
   'rpm:milestone:list', 'rpm:milestone:query', 'rpm:milestone:add', 'rpm:milestone:edit', 'rpm:milestone:remove',

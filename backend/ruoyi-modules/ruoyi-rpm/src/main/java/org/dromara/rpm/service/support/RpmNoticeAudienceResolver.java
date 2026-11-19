@@ -10,6 +10,8 @@ import org.dromara.system.mapper.SysDeptMapper;
 import org.dromara.system.mapper.SysUserDeptMapper;
 import org.dromara.system.mapper.SysUserMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -86,7 +88,12 @@ public class RpmNoticeAudienceResolver {
         return userIds;
     }
 
+    /**
+     * 发布公告的外层事务绑在科研从库。这里必须新开主库事务，否则部门展开仍走从库，
+     * 而从库没有 sys_dept。
+     */
     @DS("master")
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public Set<Long> resolveUserIdsForSelectedDepts(Collection<Long> selectedDeptIds) {
         return resolveUserIdsByDeptIds(expandDeptIdsWithChildren(selectedDeptIds));
     }

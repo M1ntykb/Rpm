@@ -25,6 +25,7 @@ import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.handler.RpmProjectStatusRequestWorkflowHandler;
 import org.dromara.rpm.service.IRpmProjectService;
 import org.dromara.rpm.service.IRpmProjectStatusRequestService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmApprovalCommonSupport;
 import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
@@ -67,7 +68,7 @@ public class RpmProjectStatusRequestServiceImpl implements IRpmProjectStatusRequ
         if (bo.getProjectId() != null) {
             projectService.ensureInProgressOrCompleted(bo.getProjectId());
         }
-        LambdaQueryWrapper<RpmProjectStatusRequest> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmProjectStatusRequest> lqw = RpmActiveProjectQueries.lambdaQuery(RpmProjectStatusRequest::getProjectId);
         if (bo.getProjectId() != null) {
             lqw.eq(RpmProjectStatusRequest::getProjectId, bo.getProjectId());
         }

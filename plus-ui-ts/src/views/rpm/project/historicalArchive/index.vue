@@ -15,7 +15,16 @@
             <el-button v-hasPermi="['rpm:projectArchive:add']" type="primary" plain icon="Plus" @click="handleCreateDraft">
               {{ t('historicalArchive.actions.createDraft') }}
             </el-button>
-            <el-button v-hasPermi="['rpm:projectArchive:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete">
+            <el-button
+              v-if="archiveTab === 'draft' && !isMobile"
+              v-hasPermi="['rpm:projectArchive:remove']"
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="!canDeleteSelection"
+              :loading="deleting"
+              @click="handleDelete()"
+            >
               {{ t('historicalArchive.actions.deleteDraft') }}
             </el-button>
           </div>
@@ -74,6 +83,9 @@
             >
               {{ t('historicalArchive.actions.confirm') }}
             </el-button>
+            <el-button v-if="canDeleteRow(scope.row)" link type="danger" :disabled="deleting" @click="handleDelete(scope.row)">
+              {{ t('projectApply.actions.delete') }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -84,7 +96,7 @@
           :key="row.projectId"
           :title="row.projectName"
           :subtitle="row.projectNo"
-          :more-visible="archiveTab === 'draft'"
+          :more-visible="(archiveTab === 'draft' && canConfirmDraft) || canDeleteRow(row)"
           :fields="[
             { label: t('projectApply.tableColumns.category'), value: dictLabel(rpm_project_category, row.projectCategory) },
             { label: t('historicalArchive.columns.entrySource'), value: dictLabel(rpm_project_entry_source, row.entrySource || 'HISTORICAL') },
@@ -100,8 +112,11 @@
             </el-button>
           </template>
           <template #more>
-            <el-dropdown-item v-hasPermi="['rpm:projectArchive:confirm']" @click="handleConfirm(row)">
+            <el-dropdown-item v-if="archiveTab === 'draft' && canConfirmDraft" @click="handleConfirm(row)">
               {{ t('historicalArchive.actions.confirm') }}
+            </el-dropdown-item>
+            <el-dropdown-item v-if="canDeleteRow(row)" :disabled="deleting" @click="handleDelete(row)">
+              {{ t('projectApply.actions.delete') }}
             </el-dropdown-item>
           </template>
         </MobileDataCard>
@@ -129,13 +144,6 @@
                 <el-form-item :label="t('projectApply.form.projectCategory.label')" prop="projectCategory">
                   <el-select v-model="form.projectCategory" class="w-full">
                     <el-option v-for="d in rpm_project_category" :key="d.value" :label="d.label" :value="d.value" />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :xs="24" :span="8">
-                <el-form-item :label="t('projectApply.form.subjectAttribute.label')">
-                  <el-select v-model="form.subjectAttribute" clearable class="w-full">
-                    <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
                   </el-select>
                 </el-form-item>
               </el-col>
@@ -334,6 +342,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { useProjectDeletion } from '@/composables/rpm/useProjectDeletion';
+import { checkPermi } from '@/utils/permission';
+import { getDeletableProjectIds } from '@/utils/rpm/projectDeletion';
 
 const { proxy } = getCurrentInstance() as ComponentInternalInstance;
 const { t } = useI18n();
@@ -351,8 +362,8 @@ const editorDrawerSize = computed(() => (isMobile.value ? '100%' : '85%'));
 const formLabelWidth = computed(() => (isMobile.value ? '96px' : '120px'));
 const formLabelWidthWide = computed(() => (isMobile.value ? '96px' : '140px'));
 
-const { rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_project_entry_source } = toRefs<any>(
-  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_project_entry_source')
+const { rpm_project_category, rpm_project_status, rpm_project_entry_source } = toRefs<any>(
+  proxy?.useDict('rpm_project_category', 'rpm_project_status', 'rpm_project_entry_source')
 );
 
 const dictLabel = (options: Array<{ label: string; value: string | number }> | undefined, value: string | number | undefined) => {
@@ -366,8 +377,12 @@ const loading = ref(false);
 const saving = ref(false);
 const dataList = ref<ProjectVO[]>([]);
 const total = ref(0);
-const ids = ref<Array<string | number>>([]);
-const multiple = ref(true);
+const selectedProjects = ref<ProjectVO[]>([]);
+const canDeleteSelection = computed(() => getDeletableProjectIds(selectedProjects.value).length > 0);
+const canConfirmDraft = computed(() => checkPermi(['rpm:projectArchive:confirm']));
+const canDeleteRow = (row: ProjectVO) =>
+  row.deletable === true && checkPermi([archiveTab.value === 'draft' ? 'rpm:projectArchive:remove' : 'rpm:project:remove']);
+const { deleting, deleteProjects } = useProjectDeletion();
 const deptOptions = ref<DeptTreeVO[]>([]);
 const membershipDeptOptions = ref<DeptVO[]>([]);
 const userStore = useUserStore();
@@ -495,6 +510,7 @@ const getList = async () => {
 
 const handleQuery = () => {
   queryParams.pageNum = 1;
+  selectedProjects.value = [];
   getList();
 };
 
@@ -505,8 +521,7 @@ const resetQuery = () => {
 };
 
 const handleSelectionChange = (selection: ProjectVO[]) => {
-  ids.value = selection.map((x) => x.projectId!);
-  multiple.value = !selection.length;
+  selectedProjects.value = selection;
 };
 
 const loadLeaders = async (deptId?: string | number) => {
@@ -674,17 +689,14 @@ const handleCreateDraft = async () => {
   editor.visible = true;
 };
 
-const handleDelete = async () => {
-  try {
-    await proxy?.$modal.confirm(t('historicalArchive.confirmDelete'));
-    await deleteHistoricalDraft(ids.value);
-    proxy?.$modal.msgSuccess(t('historicalArchive.msg.deleteOk'));
-    await getList();
-  } catch (e) {
-    if (e !== 'cancel') {
-      proxy?.$modal.msgError(t('historicalArchive.msg.deleteFail'));
-    }
-  }
+const handleDelete = async (row?: ProjectVO) => {
+  const rows = row ? [row] : selectedProjects.value;
+  if (!rows.every(canDeleteRow)) return;
+  const remove = archiveTab.value === 'draft' ? deleteHistoricalDraft : undefined;
+  if (!(await deleteProjects(rows, remove))) return;
+  selectedProjects.value = [];
+  queryParams.pageNum = 1;
+  await getList();
 };
 
 const applyParseToForm = (data: ApplyFormParseVO, options?: { selectedFields?: string[]; overwrite?: boolean }) => {

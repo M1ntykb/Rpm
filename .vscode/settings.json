@@ -17,5 +17,7 @@
   "[json]": {
     "files.eol": "\n",
     "editor.defaultFormatter": "vscode.json-language-features"
-  }
+  },
+  "java.compile.nullAnalysis.mode": "automatic",
+  "git.ignoreLimitWarning": true
 }

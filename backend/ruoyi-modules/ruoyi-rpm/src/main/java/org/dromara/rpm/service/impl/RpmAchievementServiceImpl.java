@@ -19,6 +19,7 @@ import org.dromara.rpm.mapper.RpmAchievementMapper;
 import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.service.IRpmAchievementService;
 import org.dromara.rpm.service.IRpmProjectService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmAchievementErrorMessages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -204,7 +205,7 @@ public class RpmAchievementServiceImpl implements IRpmAchievementService {
 
     @Override
     public TableDataInfo<RpmAchievementVo> queryPublishedPageList(RpmAchievementBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<RpmAchievement> lqw = Wrappers.lambdaQuery();
+        LambdaQueryWrapper<RpmAchievement> lqw = RpmActiveProjectQueries.lambdaQuery(RpmAchievement::getProjectId);
         lqw.eq(RpmAchievement::getIsPublished, "1");
         if (bo != null) {
             lqw.eq(bo.getProjectId() != null, RpmAchievement::getProjectId, bo.getProjectId());

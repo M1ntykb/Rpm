@@ -25,11 +25,6 @@
                 <el-option v-for="d in projectCategorySelectOptions" :key="d.value" :label="d.label" :value="d.value" />
               </el-select>
             </el-form-item>
-            <el-form-item :label="t('projectApply.labels.subjectAttribute')" prop="subjectAttribute">
-              <el-select v-model="queryParams.subjectAttribute" :placeholder="t('projectApply.placeholders.all')" clearable>
-                <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
-              </el-select>
-            </el-form-item>
             <el-form-item :label="t('projectApply.labels.applyStatus')" prop="applyStatusEq">
               <el-select v-model="queryParams.applyStatusEq" :placeholder="t('projectApply.placeholders.all')" clearable>
                 <el-option v-for="d in rpm_apply_status" :key="d.value" :label="d.label" :value="d.value" />
@@ -106,9 +101,17 @@
             </el-button>
           </el-col>
           <el-col :span="1.5">
-            <el-button v-hasPermi="['rpm:project:remove']" type="danger" plain icon="Delete" :disabled="multiple" @click="handleDelete()">{{
-              t('projectApply.actions.delete')
-            }}</el-button>
+            <el-button
+              v-hasPermi="['rpm:project:remove']"
+              type="danger"
+              plain
+              icon="Delete"
+              :disabled="!canDeleteSelection"
+              :loading="deleting"
+              @click="handleDelete()"
+            >
+              {{ t('projectApply.actions.delete') }}
+            </el-button>
           </el-col>
           <right-toolbar v-model:show-search="showSearch" @query-table="getList"></right-toolbar>
         </el-row>
@@ -133,11 +136,6 @@
           <template #default="scope">
             <span v-if="scope.row.projectCategory === RPM_PROJECT_CATEGORY_OTHER">{{ t('projectApply.form.projectCategory.otherOption') }}</span>
             <dict-tag v-else :options="rpm_project_category" :value="scope.row.projectCategory" />
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('projectApply.tableColumns.subjectAttribute')" align="center" prop="subjectAttribute" width="120">
-          <template #default="scope">
-            <dict-tag :options="rpm_subject_attribute" :value="scope.row.subjectAttribute" />
           </template>
         </el-table-column>
         <el-table-column :label="t('projectApply.tableColumns.applyStatus')" align="center" prop="applyStatus" width="100">
@@ -192,11 +190,12 @@
                 >{{ t('projectApply.actions.edit') }}</el-button
               >
               <el-button
-                v-if="scope.row.editable && scope.row.applyStatus === '0'"
+                v-if="scope.row.deletable === true"
                 v-hasPermi="['rpm:project:remove']"
                 link
                 type="danger"
                 icon="Delete"
+                :disabled="deleting"
                 @click="handleDelete(scope.row)"
               >
                 {{ t('projectApply.actions.delete') }}
@@ -251,12 +250,6 @@
                 </span>
               </div>
               <div class="mobile-data-card__field">
-                <span class="label">{{ t('projectApply.tableColumns.subjectAttribute') }}</span>
-                <span class="value">
-                  <dict-tag :options="rpm_subject_attribute" :value="row.subjectAttribute" />
-                </span>
-              </div>
-              <div class="mobile-data-card__field">
                 <span class="label">{{ t('projectApply.tableColumns.leader') }}</span>
                 <span class="value">{{ row.leaderNickName || '—' }}</span>
               </div>
@@ -274,11 +267,12 @@
                 {{ t('projectApply.actions.edit') }}
               </el-button>
               <el-button
-                v-if="row.editable && row.applyStatus === '0'"
+                v-if="row.deletable === true"
                 v-hasPermi="['rpm:project:remove']"
                 link
                 type="danger"
                 size="small"
+                :disabled="deleting"
                 @click="handleDelete(row)"
               >
                 {{ t('projectApply.actions.delete') }}
@@ -367,23 +361,6 @@
                           : t('projectApply.form.projectCategory.cHelp')
                     }}
                   </div>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item :label="t('projectApply.form.subjectAttribute.label')" prop="subjectAttribute">
-                  <el-select v-model="form.subjectAttribute" :placeholder="t('projectApply.form.subjectAttribute.placeholder')">
-                    <el-option v-for="d in rpm_subject_attribute" :key="d.value" :label="d.label" :value="d.value" />
-                  </el-select>
-                  <!-- 「其他」课题属性：附带自定义内容，提交时拼入备注 -->
-                  <el-input
-                    v-if="form.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER"
-                    v-model="subjectAttrOtherText"
-                    class="mt-2"
-                    maxlength="50"
-                    show-word-limit
-                    clearable
-                    :placeholder="t('projectApply.form.subjectAttribute.otherInputPlaceholder')"
-                  />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
@@ -787,9 +764,6 @@
           <el-descriptions-item v-if="!isSpecial" :label="t('projectApply.tableColumns.category')">
             <dict-tag :options="rpm_project_category" :value="detailDrawer.data.projectCategory" />
           </el-descriptions-item>
-          <el-descriptions-item :label="t('projectApply.tableColumns.subjectAttribute')">
-            <dict-tag :options="rpm_subject_attribute" :value="detailDrawer.data.subjectAttribute" />
-          </el-descriptions-item>
           <el-descriptions-item :label="t('projectApply.tableColumns.applyStatus')">
             <dict-tag :options="rpm_apply_status" :value="detailDrawer.data.applyStatus" />
           </el-descriptions-item>
@@ -851,7 +825,7 @@
 </template>
 
 <script setup lang="ts">
-import { listProject, getProject, delProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
+import { listProject, getProject, addProject, updateProject, submitPreApply, submitFormalApply } from '@/api/rpm/project';
 import { previewApplyCheck, type ApplyCheckIssue } from '@/api/rpm/project/applyCheck';
 import ProjectCorrectionHistory from '@/components/rpm/ProjectCorrectionHistory.vue';
 import ProjectFilePage from '@/views/rpm/project/projectFile/index.vue';
@@ -893,6 +867,8 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import MobileDataCard from '@/components/Page/MobileDataCard.vue';
 import { useMobileListView } from '@/composables/useMobileListView';
+import { useProjectDeletion } from '@/composables/rpm/useProjectDeletion';
+import { getDeletableProjectIds } from '@/utils/rpm/projectDeletion';
 
 const props = withDefaults(
   defineProps<{
@@ -925,19 +901,14 @@ const goFundingBudgetExecution = () => router.push({ path: '/rpm/funding/budgetE
 const goFundingDashboard = () => router.push({ path: '/rpm/funding/budgetManage' });
 const goApplyPlan = () => router.push({ path: '/rpm/apply/applyPlan' });
 const goApplyRule = () => router.push({ path: '/rpm/apply/applyRule' });
-const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_subject_attribute, rpm_coop_mode } = toRefs<any>(
-  proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_subject_attribute', 'rpm_coop_mode')
+const { rpm_apply_status, rpm_project_category, rpm_project_status, rpm_coop_mode } = toRefs<any>(
+  proxy?.useDict('rpm_apply_status', 'rpm_project_category', 'rpm_project_status', 'rpm_coop_mode')
 );
-
-/** 课题属性「其他」字典值 */
-const SUBJECT_ATTRIBUTE_OTHER = 'OTHER';
 
 /** 「其他」自定义内容的备注行前缀（提交时拼入 remark，编辑时解析回显） */
 const OTHER_REMARK_PREFIX_CATEGORY = '[其他-项目类别]';
-const OTHER_REMARK_PREFIX_SUBJECT = '[其他-课题属性]';
 
 const categoryOtherText = ref('');
-const subjectAttrOtherText = ref('');
 
 /** 提交前：把「其他」自定义内容以固定前缀行拼入备注（幂等，重复提交不重复追加） */
 const mergeOtherFieldsIntoRemark = () => {
@@ -945,13 +916,10 @@ const mergeOtherFieldsIntoRemark = () => {
   if (form.value.projectCategory === RPM_PROJECT_CATEGORY_OTHER && categoryOtherText.value.trim()) {
     lines.push(`${OTHER_REMARK_PREFIX_CATEGORY} ${categoryOtherText.value.trim()}`);
   }
-  if (form.value.subjectAttribute === SUBJECT_ATTRIBUTE_OTHER && subjectAttrOtherText.value.trim()) {
-    lines.push(`${OTHER_REMARK_PREFIX_SUBJECT} ${subjectAttrOtherText.value.trim()}`);
-  }
   // 剥离 remark 中已有的前缀行，再统一前置拼接
   const existing = String(form.value.remark || '')
     .split('\n')
-    .filter((line) => !line.startsWith(OTHER_REMARK_PREFIX_CATEGORY) && !line.startsWith(OTHER_REMARK_PREFIX_SUBJECT))
+    .filter((line) => !line.startsWith(OTHER_REMARK_PREFIX_CATEGORY))
     .join('\n')
     .trim();
   form.value.remark = [...lines, existing].filter(Boolean).join('\n');
@@ -965,13 +933,11 @@ const extractOtherFieldsFromRemark = () => {
   for (const line of remark.split('\n')) {
     if (line.startsWith(OTHER_REMARK_PREFIX_CATEGORY)) {
       categoryOtherText.value = line.slice(OTHER_REMARK_PREFIX_CATEGORY.length).trim();
-    } else if (line.startsWith(OTHER_REMARK_PREFIX_SUBJECT)) {
-      subjectAttrOtherText.value = line.slice(OTHER_REMARK_PREFIX_SUBJECT.length).trim();
     } else {
       restLines.push(line);
     }
   }
-  if (categoryOtherText.value || subjectAttrOtherText.value) {
+  if (categoryOtherText.value) {
     form.value.remark = restLines.join('\n').trim();
   }
 };
@@ -995,7 +961,9 @@ let checkVersion = 0;
 const loading = ref(true);
 const ids = ref<Array<string | number>>([]);
 const single = ref(true);
-const multiple = ref(true);
+const selectedProjects = ref<ProjectVO[]>([]);
+const canDeleteSelection = computed(() => getDeletableProjectIds(selectedProjects.value).length > 0);
+const { deleting, deleteProjects } = useProjectDeletion();
 const total = ref(0);
 const deptOptions = ref<DeptTreeVO[]>([]);
 /** 当前登录用户主+兼职组织（申报承担组织可选范围） */
@@ -1076,7 +1044,6 @@ const buildFullRules = () => {
   return {
     projectName: [{ required: true, message: t('projectApply.validation.projectNameRequired'), trigger: 'blur' }],
     projectCategory: [{ required: true, message: t('projectApply.validation.projectCategoryRequired'), trigger: 'change' }],
-    subjectAttribute: [{ required: true, message: t('projectApply.validation.subjectAttributeRequired'), trigger: 'change' }],
     reportingUnit: [{ required: true, message: t('projectApply.validation.reportingUnitRequired'), trigger: 'blur' }],
     undertakingDeptId: [{ required: true, message: t('projectApply.validation.undertakingDeptRequired'), trigger: 'change' }],
     leaderUserId: [{ required: true, message: t('projectApply.validation.leaderRequired'), trigger: 'change' }],
@@ -1442,7 +1409,6 @@ const buildInitFormData = (): ProjectForm => ({
   projectName: undefined,
   projectCategory: isSpecial.value ? 'O' : 'C',
   projectKind: props.kind,
-  subjectAttribute: undefined,
   reportingUnit: undefined,
   applyFillDate: undefined,
   leaderUserId: undefined,
@@ -1480,8 +1446,7 @@ const data = reactive<PageData<ProjectForm, ProjectQuery>>({
     projectStatusEq: undefined,
     undertakingDeptId: undefined,
     projectCategory: isSpecial.value ? undefined : 'C',
-    projectKind: props.kind,
-    subjectAttribute: undefined
+    projectKind: props.kind
   },
   rules: {}
 });
@@ -1745,7 +1710,6 @@ const reset = () => {
   applyBudgetLines.value = [];
   applyBudgetEditable.value = true;
   categoryOtherText.value = '';
-  subjectAttrOtherText.value = '';
   applyFormTab.value = 'basic';
 };
 
@@ -1766,7 +1730,7 @@ const resetQuery = () => {
 const handleSelectionChange = (selection: ProjectVO[]) => {
   ids.value = selection.map((item) => item.projectId!);
   single.value = selection.length != 1;
-  multiple.value = !selection.length;
+  selectedProjects.value = selection;
 };
 
 const applyCurrentUserToForm = async () => {
@@ -1972,10 +1936,9 @@ const submitForm = () => {
 };
 
 const handleDelete = async (row?: ProjectVO) => {
-  const _ids = row?.projectId ?? ids.value;
-  await proxy?.$modal.confirm(t('projectApply.modal.confirm.deleteSelected'));
-  await delProject(_ids);
-  proxy?.$modal.msgSuccess(t('projectApply.modal.success.delete'));
+  if (!(await deleteProjects(row ? [row] : selectedProjects.value))) return;
+  handleSelectionChange([]);
+  queryParams.value.pageNum = 1;
   await getList();
 };
 

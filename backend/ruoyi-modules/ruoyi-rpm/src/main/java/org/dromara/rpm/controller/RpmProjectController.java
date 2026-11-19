@@ -109,7 +109,7 @@ public class RpmProjectController extends BaseController {
     @Log(title = "科研项目申报", businessType = BusinessType.DELETE)
     @DeleteMapping("/{projectIds}")
     public R<Void> remove(@PathVariable Long[] projectIds) {
-        return toAjax(rpmProjectService.deleteWithValidByIds(Arrays.asList(projectIds), true));
+        return toAjax(rpmProjectService.deleteByIds(Arrays.asList(projectIds)));
     }
 
     @SaCheckPermission("rpm:project:submitPre")

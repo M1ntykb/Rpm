@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.util.HashMap;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -71,6 +72,32 @@ class RpmWorkflowOutboxPublisherTest {
         assertEquals("000000|88:rpm_project_pre_apply:0", saved.getIdempotencyKey());
         assertEquals(RpmWorkflowOutboxEntityType.PROJECT.name(), saved.getEntityType());
         verify(dispatcher).processAfterCommit(42L);
+    }
+
+    @Test
+    void enqueueProjectDeletionStoresParentAndChildWorkflowLinks() {
+        RpmProject project = new RpmProject();
+        project.setProjectId(88L);
+        project.setTenantId("000000");
+        project.setFlowInstanceId(902L);
+        when(outboxMapper.selectLinkedInstanceIds(88L)).thenReturn(List.of(903L, 902L));
+        when(outboxMapper.insert(any(RpmWorkflowOutbox.class))).thenAnswer(inv -> {
+            RpmWorkflowOutbox row = inv.getArgument(0);
+            row.setOutboxId(42L);
+            return 1;
+        });
+
+        new RpmProjectWorkflowDeletion(outboxMapper, publisher).enqueue(project);
+
+        ArgumentCaptor<RpmWorkflowOutbox> captor = ArgumentCaptor.forClass(RpmWorkflowOutbox.class);
+        verify(outboxMapper).insert(captor.capture());
+        RpmWorkflowOutbox saved = captor.getValue();
+        assertEquals(RpmWorkflowOutboxEntityType.PROJECT_DELETE.name(), saved.getEntityType());
+        assertEquals("000000|88:rpm_project_deleted", saved.getIdempotencyKey());
+        StartProcessDTO payload = RpmWorkflowOutboxPayloadCodec.decode(saved.getPayloadJson());
+        assertEquals(List.of("903", "902"), payload.getVariables().get(RpmProjectWorkflowDeletion.INSTANCE_IDS));
+        verify(dispatcher).processDeletionAfterCommit(42L);
+        verify(dispatcher, never()).processAfterCommit(anyLong());
     }
 
     @Test

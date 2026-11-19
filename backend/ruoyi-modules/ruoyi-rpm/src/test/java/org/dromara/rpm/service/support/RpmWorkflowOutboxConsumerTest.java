@@ -15,6 +15,7 @@ import org.dromara.rpm.domain.constant.RpmWorkflowOutboxStatus;
 import org.dromara.rpm.mapper.RpmWorkflowOutboxMapper;
 import org.dromara.rpm.support.RpmMybatisPlusLambdaTestSupport;
 import org.dromara.workflow.common.constant.FlowConstant;
+import org.dromara.workflow.service.IFlwInstanceService;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -26,12 +27,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -59,6 +62,10 @@ class RpmWorkflowOutboxConsumerTest {
     @Mock
     private WorkflowService workflowService;
     @Mock
+    private ObjectProvider<IFlwInstanceService> instanceServiceProvider;
+    @Mock
+    private IFlwInstanceService instanceService;
+    @Mock
     private RpmWorkflowOutboxWriteBack writeBack;
     @Mock
     private RpmSlaveTransactionHelper slaveTransactionHelper;
@@ -74,13 +81,71 @@ class RpmWorkflowOutboxConsumerTest {
     @BeforeEach
     void setUp() {
         properties = new RpmWorkflowOutboxProperties();
-        RpmWorkflowMasterTransactionHelper helper = new RpmWorkflowMasterTransactionHelper(workflowService);
+        RpmWorkflowMasterTransactionHelper helper = new RpmWorkflowMasterTransactionHelper(workflowService, instanceServiceProvider);
         doAnswer(inv -> {
             inv.getArgument(0, Runnable.class).run();
             return null;
         }).when(slaveTransactionHelper).runInNewSlaveTransaction(any());
         consumer = new RpmWorkflowOutboxConsumer(outboxMapper, properties, helper, writeBack, slaveTransactionHelper);
         when(outboxMapper.update(isNull(), any())).thenReturn(1);
+        when(writeBack.projectExists(any())).thenReturn(true);
+        when(outboxMapper.selectByIdForUpdate(any())).thenAnswer(invocation ->
+            outboxMapper.selectById(invocation.getArgument(0, Long.class)));
+    }
+
+    @Test
+    void processStartDoesNotCreateWorkflowAfterDeletionHasCommitted() {
+        RpmWorkflowOutbox row = pendingRow();
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(outboxMapper.exists(any())).thenReturn(true);
+
+        assertFalse(consumer.processById(1L));
+
+        verify(workflowService, never()).startCompleteTask(any());
+        verify(writeBack, never()).writeFlowInstanceId(any(), any(), any());
+        assertTrue(lastUpdateSets(RpmWorkflowOutboxStatus.CANCELLED));
+    }
+
+    @Test
+    void processStartRecoversAndCancelsForProjectsDeletedBeforeCleanupWasIntroduced() {
+        RpmWorkflowOutbox row = pendingRow();
+        row.setFlowInstanceId(9001L);
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(row);
+        when(writeBack.projectExists(10L)).thenReturn(false);
+        when(instanceServiceProvider.getObject()).thenReturn(instanceService);
+
+        assertFalse(consumer.processById(1L));
+
+        verify(instanceService).closeRemovedProjectInstances(10L, Set.of(9001L), Set.of(row.getBusinessId()), 7L);
+        verify(workflowService, never()).startCompleteTask(any());
+        assertTrue(lastUpdateSets(RpmWorkflowOutboxStatus.CANCELLED));
+    }
+
+    @Test
+    void processDeletionClosesExistingWorkflowsAndCancelsUnresolvedStartCommands() {
+        RpmWorkflowOutbox start = pendingRow();
+        start.setFlowInstanceId(9001L);
+        RpmWorkflowOutbox deletion = pendingRow();
+        deletion.setEntityType(RpmWorkflowOutboxEntityType.PROJECT_DELETE.name());
+        StartProcessDTO payload = sampleDto();
+        payload.getVariables().put(RpmProjectWorkflowDeletion.INSTANCE_IDS, List.of("9002"));
+        deletion.setPayloadJson(RpmWorkflowOutboxPayloadCodec.encode(payload));
+        when(outboxMapper.claim(eq(1L), any(), any(), any())).thenReturn(1);
+        when(outboxMapper.selectById(1L)).thenReturn(deletion);
+        when(outboxMapper.selectProjectStartCommandsForUpdate(10L)).thenReturn(List.of(start));
+        when(instanceServiceProvider.getObject()).thenReturn(instanceService);
+
+        assertTrue(consumer.processById(1L));
+
+        verify(instanceService).closeRemovedProjectInstances(10L, Set.of(9001L, 9002L), Set.of(start.getBusinessId()), 7L);
+        verify(workflowService, never()).startCompleteTask(any());
+        verify(writeBack, never()).writeFlowInstanceId(any(), any(), any());
+        ArgumentCaptor<Wrapper<RpmWorkflowOutbox>> updates = ArgumentCaptor.forClass(Wrapper.class);
+        verify(outboxMapper, times(2)).update(isNull(), updates.capture());
+        assertTrue(wrapperValues(updates.getAllValues().getFirst()).containsValue(RpmWorkflowOutboxStatus.CANCELLED));
+        assertTrue(lastUpdateSets(RpmWorkflowOutboxStatus.SUCCEEDED));
     }
 
     @Test

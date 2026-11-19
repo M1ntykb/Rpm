@@ -3,6 +3,7 @@ package org.dromara.rpm.job;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.config.RpmApprovalUrgeProperties;
 import org.dromara.rpm.constant.RpmMessageBizTypes;
@@ -100,7 +101,7 @@ public class RpmApprovalUrgeScheduler {
 
     private int urgeTerminate(Date threshold, String urgeDate, Set<Long> approverUserIds) {
         List<RpmProjectTerminate> rows = RpmDataPermissionIgnores.ignore(() -> terminateMapper.selectList(
-            Wrappers.<RpmProjectTerminate>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectTerminate::getProjectId)
                 .eq(RpmProjectTerminate::getTerminateStatus, RpmProjectTerminateStatus.SUBMITTED)
                 .lt(RpmProjectTerminate::getSubmitTime, threshold)));
         int count = 0;
@@ -113,7 +114,7 @@ public class RpmApprovalUrgeScheduler {
 
     private int urgeChange(Date threshold, String urgeDate, Set<Long> approverUserIds) {
         List<RpmProjectChange> rows = RpmDataPermissionIgnores.ignore(() -> changeMapper.selectList(
-            Wrappers.<RpmProjectChange>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectChange::getProjectId)
                 .eq(RpmProjectChange::getChangeStatus, RpmProjectChangeStatus.APPROVING)
                 .lt(RpmProjectChange::getApplyTime, threshold)));
         int count = 0;
@@ -126,7 +127,7 @@ public class RpmApprovalUrgeScheduler {
 
     private int urgeStatusRequest(Date threshold, String urgeDate, Set<Long> approverUserIds) {
         List<RpmProjectStatusRequest> rows = RpmDataPermissionIgnores.ignore(() -> statusRequestMapper.selectList(
-            Wrappers.<RpmProjectStatusRequest>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectStatusRequest::getProjectId)
                 .eq(RpmProjectStatusRequest::getRequestStatus, RpmProjectStatusRequestStatus.SUBMITTED)
                 .lt(RpmProjectStatusRequest::getSubmitTime, threshold)));
         int count = 0;
@@ -139,7 +140,7 @@ public class RpmApprovalUrgeScheduler {
 
     private int urgeAcceptance(Date threshold, String urgeDate, Set<Long> approverUserIds) {
         List<RpmProjectAcceptance> rows = RpmDataPermissionIgnores.ignore(() -> acceptanceMapper.selectList(
-            Wrappers.<RpmProjectAcceptance>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectAcceptance::getProjectId)
                 .eq(RpmProjectAcceptance::getAcceptanceStatus, RpmProjectAcceptanceStatus.SUBMITTED)
                 .lt(RpmProjectAcceptance::getSubmitTime, threshold)));
         int count = 0;
@@ -152,7 +153,7 @@ public class RpmApprovalUrgeScheduler {
 
     private int urgeClosureRequest(Date threshold, String urgeDate, Set<Long> approverUserIds) {
         List<RpmProjectClosureRequest> rows = RpmDataPermissionIgnores.ignore(() -> closureRequestMapper.selectList(
-            Wrappers.<RpmProjectClosureRequest>lambdaQuery()
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectClosureRequest::getProjectId)
                 .eq(RpmProjectClosureRequest::getRequestStatus, RpmProjectClosureRequestStatus.SUBMITTED)
                 .lt(RpmProjectClosureRequest::getSubmitTime, threshold)));
         int count = 0;

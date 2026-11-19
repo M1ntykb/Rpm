@@ -46,6 +46,7 @@ import org.dromara.warm.flow.orm.mapper.FlowNodeMapper;
 import org.dromara.warm.flow.orm.mapper.FlowTaskMapper;
 import org.dromara.workflow.common.ConditionalOnEnable;
 import org.dromara.workflow.common.FlowInternalBypassFlags;
+import org.dromara.workflow.common.RpmFlowCatalog;
 import org.dromara.workflow.common.FlowParticipantChecker;
 import org.dromara.workflow.common.constant.FlowConstant;
 import org.dromara.workflow.common.enums.TaskAssigneeType;
@@ -237,7 +238,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         }
         boolean ignore = Convert.toBool(variables.getOrDefault(VAR_IGNORE, false));
         assertTaskHandleAccess(taskId, ignore);
-        Instance ins = insService.getById(flowTask.getInstanceId());
+        Instance ins = loadInstanceForTaskTransition(flowTask);
         if (ObjectUtil.isNull(ins)) {
             throw new ServiceException("流程实例不存在或已删除，无法办理当前任务");
         }
@@ -540,7 +541,7 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         }
         FlowInternalBypassFlags.strip(bo.getVariables());
         assertTaskHandleAccess(taskId, false);
-        Instance inst = insService.getById(task.getInstanceId());
+        Instance inst = loadInstanceForTaskTransition(task);
         BusinessStatusEnum.checkBackStatus(inst.getFlowStatus());
         Long definitionId = task.getDefinitionId();
         String applyNodeCode = flwCommonService.applyNodeCode(definitionId);
@@ -712,6 +713,27 @@ public class FlwTaskServiceImpl implements IFlwTaskService {
         if (!containsAssignee(userId, currentTaskAllUser(List.of(taskId)))) {
             throw new ServiceException("无权办理该任务");
         }
+    }
+
+    /** 科研任务流转与项目删除后的流程关闭按同一实例串行。 */
+    private Instance loadInstanceForTaskTransition(FlowTask task) {
+        Definition definition = defService.getById(task.getDefinitionId());
+        if (definition == null || !RpmFlowCatalog.isRpm(definition.getFlowCode())) {
+            return insService.getById(task.getInstanceId());
+        }
+        FlowInstance instance = flowInstanceMapper.selectOne(Wrappers.<FlowInstance>lambdaQuery()
+            .eq(FlowInstance::getId, task.getInstanceId())
+            .last(" FOR UPDATE"));
+        if (instance == null || !BusinessStatusEnum.runningStatus().contains(instance.getFlowStatus())) {
+            throw new ServiceException("流程实例已结束，无法办理当前任务");
+        }
+        FlowTask currentTask = flowTaskMapper.selectOne(Wrappers.<FlowTask>lambdaQuery()
+            .eq(FlowTask::getId, task.getId())
+            .last(" FOR UPDATE"));
+        if (currentTask == null) {
+            throw new ServiceException("任务不存在或已办理");
+        }
+        return instance;
     }
 
     public static boolean containsAssignee(String userId, List<org.dromara.common.core.domain.dto.UserDTO> users) {

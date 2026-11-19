@@ -69,12 +69,14 @@ import org.dromara.rpm.service.support.RpmApprovalErrorMessages;
 import org.dromara.rpm.service.support.RpmApprovalRoleSupport;
 import org.dromara.rpm.service.support.RpmDataPermissionIgnores;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveConstants;
+import org.dromara.rpm.service.support.RpmHistoricalArchiveErrorMessages;
 import org.dromara.rpm.service.support.RpmHistoricalArchiveSupplementSessionStore;
 import org.dromara.rpm.service.support.RpmProjectDataScopeSync;
 import org.dromara.rpm.service.support.RpmProjectGuardErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectCategoryPolicy;
 import org.dromara.rpm.service.support.RpmProjectLifecycleErrorMessages;
 import org.dromara.rpm.service.support.RpmProjectSpecialExtSupport;
+import org.dromara.rpm.service.support.RpmProjectWorkflowDeletion;
 import org.dromara.rpm.service.support.RpmApplyMaterialSupport;
 import org.dromara.rpm.service.support.applyform.RpmApplyFormDataQualitySupport;
 import org.dromara.rpm.service.support.RpmProjectNoGenerator;
@@ -181,6 +183,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     private final RpmSysUserDeptMasterHelper sysUserDeptMasterHelper;
     private final RpmProjectSpecialExtSupport specialExtSupport;
     private final RpmApplyFormDataQualitySupport applyFormDataQualitySupport;
+    private final RpmProjectWorkflowDeletion workflowDeletion;
 
     @Override
     public RpmProjectVo queryById(Long projectId) {
@@ -195,7 +198,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             vo.setPlanId(pa.getPlanId());
         }
         vo.setMemberList(loadMemberVos(projectId));
-        vo.setEditable(isProjectOperatorEditable(toProjectStub(vo)));
+        fillProjectOperationFlags(vo);
         specialExtSupport.fillVo(vo);
         return vo;
     }
@@ -257,7 +260,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return Map.of();
         }
         List<Long> validProjectIds = projects.stream()
-            .filter(this::isPersonalDraftAccessible)
+            .filter(RpmProjectServiceImpl::isPersonalDraftAccessible)
             .map(RpmProject::getProjectId)
             .filter(Objects::nonNull)
             .distinct()
@@ -343,7 +346,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         List<RpmProjectVo> rows = page.getRecords();
         if (rows != null && !rows.isEmpty()) {
             for (RpmProjectVo vo : rows) {
-                vo.setEditable(isProjectOperatorEditable(toProjectStub(vo)));
+                fillProjectOperationFlags(vo);
             }
         }
         return TableDataInfo.build(page);
@@ -816,11 +819,11 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
     }
 
     /** 列表/批量场景：不可见草稿静默排除（不抛错）。 */
-    private boolean isPersonalDraftAccessible(RpmProject project) {
+    private static boolean isPersonalDraftAccessible(RpmProject project) {
         if (project == null || !APPLY_DRAFT.equals(project.getApplyStatus())) {
             return true;
         }
-        if (isHistoricalDraft(project)) {
+        if (isHistoricalDraftState(project)) {
             return true;
         }
         if (LoginHelper.isSuperAdmin()) {
@@ -835,8 +838,8 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return true;
         }
         Long uid = loginUser.getUserId();
-        return Objects.equals(uid, project.getApplicantUserId())
-            || Objects.equals(uid, project.getCreateBy());
+        return uid != null && (Objects.equals(uid, project.getApplicantUserId())
+            || Objects.equals(uid, project.getCreateBy()));
     }
 
     /**
@@ -844,7 +847,7 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
      * 科研管理员（rpm_admin）与超管不受限。部门负责人仅在自己为上述角色之一时可操作，
      * 其审批权由立项/变更/结题审批流独立承载，不在此处放行。
      */
-    private boolean isProjectOperatorEditable(RpmProject project) {
+    private static boolean isProjectOperatorEditable(RpmProject project) {
         if (project == null) {
             return false;
         }
@@ -860,9 +863,9 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
             return true;
         }
         Long uid = loginUser.getUserId();
-        return Objects.equals(uid, project.getCreateBy())
+        return uid != null && (Objects.equals(uid, project.getCreateBy())
             || Objects.equals(uid, project.getLeaderUserId())
-            || Objects.equals(uid, project.getApplicantUserId());
+            || Objects.equals(uid, project.getApplicantUserId()));
     }
 
     /** 修改/申报等写操作的业务级归属校验：非负责人/创建人/申报人调用时抛异常。 */
@@ -880,6 +883,13 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
         if (!isProjectOperatorEditable(project)) {
             throw RpmProjectLifecycleErrorMessages.projectOperatorForbidden();
         }
+    }
+
+    static void fillProjectOperationFlags(RpmProjectVo vo) {
+        RpmProject project = toProjectStub(vo);
+        boolean operator = isProjectOperatorEditable(project);
+        vo.setEditable(operator);
+        vo.setDeletable(operator && isPersonalDraftAccessible(project));
     }
 
     private static RpmProject toProjectStub(RpmProjectVo vo) {
@@ -974,40 +984,38 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Boolean deleteWithValidByIds(Collection<Long> ids, boolean isValid) {
-        if (isValid) {
-            if (ids.stream().anyMatch(Objects::isNull)) {
+    public Boolean deleteByIds(Collection<Long> ids) {
+        return deleteProjects(ids, false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteHistoricalDraftByIds(Collection<Long> ids) {
+        return deleteProjects(ids, true);
+    }
+
+    private boolean deleteProjects(Collection<Long> ids, boolean historicalDraftOnly) {
+        if (ids == null || ids.isEmpty() || ids.stream().anyMatch(Objects::isNull)) {
+            throw RpmProjectLifecycleErrorMessages.deleteForbidden();
+        }
+        List<Long> lockOrder = ids.stream().distinct().sorted().toList();
+        List<RpmProject> projects = new ArrayList<>(lockOrder.size());
+        // 同一批次先锁定并校验全部项目，再记录流程清理和执行逻辑删除。
+        for (Long id : lockOrder) {
+            RpmProject project = baseMapper.selectByIdForUpdate(id);
+            if (project == null || !isProjectOperatorEditable(project) || !isPersonalDraftAccessible(project)) {
                 throw RpmProjectLifecycleErrorMessages.deleteForbidden();
             }
-            // 按主键排序后依次加锁，降低批量删除与并发状态变更的死锁概率
-            List<Long> lockOrder = ids.stream().distinct().sorted().toList();
-            Map<Long, RpmProject> lockedById = new HashMap<>(lockOrder.size());
-            for (Long id : lockOrder) {
-                RpmProject row = baseMapper.selectByIdForUpdate(id);
-                if (row == null) {
-                    throw RpmProjectLifecycleErrorMessages.deleteForbidden();
-                }
-                lockedById.put(id, row);
+            if (historicalDraftOnly && !isHistoricalDraft(project)) {
+                throw RpmHistoricalArchiveErrorMessages.deleteForbidden();
             }
-            List<RpmProject> list = ids.stream().map(lockedById::get).toList();
-            if (list.size() != ids.size() || list.stream().anyMatch(Objects::isNull)) {
-                throw RpmProjectLifecycleErrorMessages.deleteForbidden();
-            }
-            for (RpmProject p : list) {
-                if (!APPLY_DRAFT.equals(p.getApplyStatus())) {
-                    throw RpmProjectLifecycleErrorMessages.deleteDraftOnly(p.getProjectName());
-                }
-                assertPersonalDraftAccessible(p);
-            }
+            projects.add(project);
         }
-        boolean removed = baseMapper.deleteByIds(ids) > 0;
-        if (removed) {
-            for (Long id : ids) {
-                projectApplyMapper.delete(Wrappers.<RpmProjectApply>lambdaQuery().eq(RpmProjectApply::getProjectId, id));
-                projectMemberMapper.delete(Wrappers.<RpmProjectMember>lambdaQuery().eq(RpmProjectMember::getProjectId, id));
-            }
+        projects.forEach(workflowDeletion::enqueue);
+        if (baseMapper.deleteByIds(lockOrder) != lockOrder.size()) {
+            throw RpmProjectLifecycleErrorMessages.deleteForbidden();
         }
-        return removed;
+        return true;
     }
 
     @Override
@@ -1608,6 +1616,10 @@ public class RpmProjectServiceImpl implements IRpmProjectService {
 
     @Override
     public boolean isHistoricalDraft(RpmProject project) {
+        return isHistoricalDraftState(project);
+    }
+
+    private static boolean isHistoricalDraftState(RpmProject project) {
         return project != null
             && RpmHistoricalArchiveConstants.ENTRY_SOURCE_HISTORICAL.equals(project.getEntrySource())
             && RpmHistoricalArchiveConstants.STATUS_HISTORICAL_DRAFT.equals(project.getProjectStatus());

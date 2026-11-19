@@ -130,6 +130,9 @@ public class RpmProjectVo implements Serializable {
      */
     private Boolean editable;
 
+    /** 当前用户是项目归属人或管理员，可删除该项目。接口另行校验菜单权限和数据范围。 */
+    private Boolean deletable;
+
     /**
      * 项目组主要成员（rpm_project_member）
      */

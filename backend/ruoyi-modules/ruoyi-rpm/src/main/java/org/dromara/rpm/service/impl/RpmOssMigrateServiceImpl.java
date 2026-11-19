@@ -27,6 +27,7 @@ import org.dromara.rpm.mapper.RpmProjectMapper;
 import org.dromara.rpm.mapper.RpmProjectMilestoneMapper;
 import org.dromara.rpm.mapper.RpmProjectStatusRequestMapper;
 import org.dromara.rpm.service.IRpmOssMigrateService;
+import org.dromara.rpm.service.support.RpmActiveProjectQueries;
 import org.dromara.rpm.service.support.oss.RpmOssCategoryResolver;
 import org.dromara.rpm.service.support.oss.RpmOssPathBuilder;
 import org.dromara.system.domain.SysUser;
@@ -91,7 +92,7 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
 
     private void collectRpmCandidates(Map<Long, MigrateCandidate> candidates) {
         List<RpmProjectFile> files = projectFileMapper.selectList(
-            Wrappers.lambdaQuery(RpmProjectFile.class).isNotNull(RpmProjectFile::getOssId));
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectFile::getProjectId).isNotNull(RpmProjectFile::getOssId));
         for (RpmProjectFile file : files) {
             putProjectCandidate(candidates, file.getOssId(), file.getProjectId(), file.getDocTypeId(), null);
         }
@@ -103,25 +104,25 @@ public class RpmOssMigrateServiceImpl implements IRpmOssMigrateService {
         }
 
         List<RpmProjectMilestone> milestones = milestoneMapper.selectList(
-            Wrappers.lambdaQuery(RpmProjectMilestone.class).isNotNull(RpmProjectMilestone::getAttachmentOssIds));
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectMilestone::getProjectId).isNotNull(RpmProjectMilestone::getAttachmentOssIds));
         for (RpmProjectMilestone milestone : milestones) {
             addProjectOssIds(candidates, milestone.getAttachmentOssIds(), milestone.getProjectId(), RpmOssCategory.MILESTONE);
         }
 
         List<RpmProjectClosure> closures = closureMapper.selectList(
-            Wrappers.lambdaQuery(RpmProjectClosure.class).isNotNull(RpmProjectClosure::getReportOssId));
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectClosure::getProjectId).isNotNull(RpmProjectClosure::getReportOssId));
         for (RpmProjectClosure closure : closures) {
             putProjectCandidate(candidates, closure.getReportOssId(), closure.getProjectId(), null, RpmOssCategory.CLOSURE);
         }
 
         List<RpmProjectAcceptance> acceptances = acceptanceMapper.selectList(
-            Wrappers.lambdaQuery(RpmProjectAcceptance.class).isNotNull(RpmProjectAcceptance::getAttachmentOssIds));
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectAcceptance::getProjectId).isNotNull(RpmProjectAcceptance::getAttachmentOssIds));
         for (RpmProjectAcceptance acceptance : acceptances) {
             addProjectOssIds(candidates, acceptance.getAttachmentOssIds(), acceptance.getProjectId(), RpmOssCategory.CLOSURE);
         }
 
         List<RpmProjectStatusRequest> statusRequests = statusRequestMapper.selectList(
-            Wrappers.lambdaQuery(RpmProjectStatusRequest.class).isNotNull(RpmProjectStatusRequest::getAttachmentOssIds));
+            RpmActiveProjectQueries.lambdaQuery(RpmProjectStatusRequest::getProjectId).isNotNull(RpmProjectStatusRequest::getAttachmentOssIds));
         for (RpmProjectStatusRequest request : statusRequests) {
             addProjectOssIds(candidates, request.getAttachmentOssIds(), request.getProjectId(), RpmOssCategory.OTHER);
         }
